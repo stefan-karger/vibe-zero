@@ -899,14 +899,17 @@ const RELIEF = new URL('./ship/player-relief.webp', import.meta.url).href;
 
 /** Ein Pixel, der nichts verändert: Bis das Bild da ist, steht der Gleiter einfach ohne Feinschatten da. */
 function plain(r: number, g: number, b: number): Texture { const t = new DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; }
+const loading: Promise<void>[] = [];
+/** Fertig, sobald alle bisher angeforderten Bilder da sind oder endgültig fehlen. */
+export function shipTexturesReady(): Promise<unknown> { return Promise.all(loading); }
 /** Lädt im Hintergrund und tauscht dann das Bild im Uniform aus. */
 function baked(url: string, rest: Texture): IUniform<Texture> {
   const slot = { value: rest };
-  new TextureLoader().load(url, (t) => {
+  loading.push(new TextureLoader().loadAsync(url).then((t) => {
     t.flipY = false; t.colorSpace = NoColorSpace; t.anisotropy = 4;
     t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter;
     slot.value = t; rest.dispose();
-  });
+  }, () => console.warn(`Gleitertextur fehlt: ${url}`)));
   return slot;
 }
 

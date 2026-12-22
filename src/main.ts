@@ -9,7 +9,7 @@ import { Sparks, SpeedStreaks } from './render/effects';
 import { createEnvironment } from './render/environment';
 import { Pipeline } from './render/pipeline';
 import { LEVELS, measureRefresh, QualityGovernor } from './render/quality';
-import { createShipFleet, createShipModel } from './render/ship-model';
+import { createShipFleet, createShipModel, shipTexturesReady } from './render/ship-model';
 import { shared } from './render/shading';
 import { createTrackVisual } from './render/track-mesh';
 import { Autopilot } from './sim/autopilot';
@@ -259,19 +259,23 @@ function bench(level: number, frames = 24): number {
 }
 
 /**
- * Zeichnet einmal alles ohne Sichtprüfung, damit Shader und Texturen vor dem Losfahren bereit
- * sind, und wählt dann die erste Qualitätsstufe, die in den Bildtakt passt.
+ * Zeichnet einmal alles, auch was gerade verdeckt, ausgeblendet oder weit weg ist. So liegen Shader, Netze
+ * und Texturen vor dem Losfahren auf der Grafikkarte und nicht erst mitten in der ersten Runde.
+ * Danach wählt es die erste Qualitätsstufe, die in den Bildtakt passt.
  */
 function warmUp(): void {
-  const culled: Object3D[] = [];
-  scene.traverse((o) => {
-    if (o.frustumCulled) {
-      o.frustumCulled = false;
-      culled.push(o);
-    }
-  });
   draw(0);
-  for (const o of culled) o.frustumCulled = true;
+  const before: [Object3D, boolean, boolean][] = [];
+  scene.traverse((o) => {
+    before.push([o, o.visible, o.frustumCulled]);
+    o.visible = true;
+    o.frustumCulled = false;
+  });
+  fx.render(look);
+  for (const [o, visible, culled] of before) {
+    o.visible = visible;
+    o.frustumCulled = culled;
+  }
   while (forced === null && quality.level < LEVELS.length - 1 && bench(quality.level, 3) > quality.budget) quality.level++;
   resize();
 }
@@ -301,6 +305,8 @@ function advance(dt: number): void {
 
 resize();
 restart();
+// Bei langsamer Leitung geht es nach zwei Sekunden auch ohne die Detailtexturen los
+await Promise.race([shipTexturesReady(), new Promise((done) => setTimeout(done, 2000))]);
 warmUp();
 
 // Für Screenshots und Tests: ?auto&skip=20 spult vor, &freeze hält das Bild an.
