@@ -22,10 +22,10 @@ Neuer Look und deutlich mehr Bilder pro Sekunde.
 - Eigene Bildpipeline: ein HDR-Ziel, Leuchten in vier Stufen, ein gemeinsamer letzter Durchgang.
 - Fahrbahn mit einem Bruchteil der Dreiecke, in Abschnitten, die einzeln ausgeblendet werden.
 - Alle Netze und Texturen liegen vor dem Losfahren auf der Grafikkarte, dadurch ruckelt auch die erste Runde nicht.
-- Auf einer Intel UHD 630 im Schnitt 148 fps bei 85 % von 1080p, vorher 71 fps bei 55 %.
+- Auf einer Intel UHD 630 im Schnitt 154 fps bei 85 % von 1080p, vorher 71 fps bei 55 %.
 - Funken an der Bande und beim Boost rechnet die Grafikkarte selbst. Nachgeladene Punkte ließen das Bild vorher kurz nach dem letzten Funken hängen.
 - Die Stufe der Auflösung wird beim Start zuverlässiger gewählt und danach nicht mehr überschritten.
-- `tests/city.test.ts` prüft ohne Browser, dass in der Stadt nichts schwebt und sich nichts durchdringt.
+- `tests/city.test.ts` prüft ohne Browser, dass in der Stadt nichts schwebt, sich nichts durchdringt und Fahrbahnen, Schilder und Bögen Abstand halten.
 
 ## [0.1.0] - 2026-12-22
 

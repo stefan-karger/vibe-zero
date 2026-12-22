@@ -59,11 +59,11 @@ export function blade(b: Batch, x: number, y: number, z: number, w: number, h: n
   const piece = scroll ? h : 2 * w; const start = v0 < 0.5 ? 0 : 1;
   for (let y0 = y, i = start; y0 < y1 - 0.3; y0 += piece, i++) {
     const e = Math.min(y1, y0 + piece); const u0 = (i & 1) / 2 + 0.004; const u1 = u0 + 0.492; const v1 = (e - y0) / (2 * w);
-    b.quad(v3(x + 0.6, y0, z), v3(x + 0.6, y0, z0), v3(x + 0.6, e, z0), v3(x + 0.6, e, z), u0, 0, u1, v1);
-    b.quad(v3(x - 0.6, y0, z0), v3(x - 0.6, y0, z), v3(x - 0.6, e, z), v3(x - 0.6, e, z0), u0, 0, u1, v1);
+    b.quad(v3(x + 0.35, y0, z), v3(x + 0.35, y0, z0), v3(x + 0.35, e, z0), v3(x + 0.35, e, z), u0, 0, u1, v1);
+    b.quad(v3(x - 0.35, y0, z0), v3(x - 0.35, y0, z), v3(x - 0.35, e, z), v3(x - 0.35, e, z0), u0, 0, u1, v1);
   }
   b.style(solid(c, 1.6));
-  b.quad(v3(x + 0.6, y, z0), v3(x - 0.6, y, z0), v3(x - 0.6, y1, z0), v3(x + 0.6, y1, z0), 0, 0, 1, 1);
+  b.quad(v3(x + 0.35, y, z0), v3(x - 0.35, y, z0), v3(x - 0.35, y1, z0), v3(x + 0.35, y1, z0), 0, 0, 1, 1);
 }
 
 /** Schildwand flach vor der Fassade, zeigt zur Straße. */
@@ -102,10 +102,10 @@ function crown(city: City, site: Site, roof: Roof, r: Rng): void {
     const wx = Math.min(2 + r() * 5, hx * 0.45); const wz = Math.min(2 + r() * 5, hz * 0.45); const h = 5 + r() * 9;
     const x = roof.cx + (r() * 2 - 1) * (hx - wx); const z = roof.cz + (r() * 2 - 1) * (hz - wz);
     f.stand(site.x, 0, site.z, site.rx, site.rz);
-    if (city.put(f, () => f.style({ ...ROOF, ai: 0.9 }).box(x, y + h / 2 - 1, z, wx, h / 2, wz, { floor: false }))) for (const [q, w] of [[-1, -1], [1, 1], [1, -1], [-1, 1]] as const) city.feet.push(world(x + q * wx * 0.95, z + w * wz * 0.95, y));
+    if (city.put(f, () => f.style({ ...ROOF, ai: 0.9 }).box(x, y + h / 2 - 1, z, wx, h / 2, wz, { floor: false, cap: y < site.road + 40 }))) for (const [q, w] of [[-1, -1], [1, 1], [1, -1], [-1, 1]] as const) city.feet.push(world(x + q * wx * 0.95, z + w * wz * 0.95, y));
   }
   const m = city.massAt(site.x, site.z, d);
-  const k = 1 + Math.floor(r() * 3);
+  const k = 1 + Math.floor(r() * 2);
   for (let i = 0; i < k; i++) {
     const x = roof.cx + (r() * 2 - 1) * hx * 0.7; const z = roof.cz + (r() * 2 - 1) * hz * 0.7; const h = 18 + r() * 44;
     m.stand(site.x, 0, site.z, site.rx, site.rz);
@@ -159,7 +159,7 @@ export function tower(city: City, site: Site, r: Rng, street: boolean, o: { plai
     const f = city.fineAt(x, z, d); const step = 10;
     for (let y = Math.ceil((site.road - 22) / step) * step; y < Math.min(y1 - 3, site.road + 62); y += step) {
       f.stand(x, 0, z, rx, rz);
-      city.put(f, () => f.style({ layer: L.Girder, body: DARK.concrete }).prism(round(1.06, 2), [y - 0.6, y + 1.7], { floor: true, stretch: true, capStyle: { layer: L.Tech, body: DARK.concrete } }));
+      city.put(f, () => f.style({ layer: L.Girder, body: DARK.concrete }).prism(round(1.06, 2), [y - 0.6, y + 1.7], { floor: y > site.road - 6, cap: y < site.road + 14, stretch: true, capStyle: { layer: L.Tech, body: DARK.concrete } }));
     }
     at(b);
   } else if (kind < 0.30 || !tall) {
@@ -350,6 +350,19 @@ export function buildCanyon(city: City, setback: Setback): void {
         tower(city, { x, z, rx: out.z, rz: -out.x, hx, hz, top, road: f.pos.y, s: mid, d }, r, true);
         break place;
       }
+    }
+  }
+}
+
+/** Setzt schmale Türme in Lücken der Schlucht: [s von, s bis, Seite]. */
+export function buildFill(city: City, gaps: readonly (readonly [number, number, number])[]): void {
+  const r = makeRandom(6120);
+  for (const [s0, s1, side] of gaps) for (let s = s0, n = 0; s < s1; s += 16) {
+    const f = city.frame(s); const out = flatSide(f).multiplyScalar(side); const d = city.district(s); const rise = 70 + 60 * r();
+    place: for (let off = f.width / 2 + 14; off < 96; off += 6) for (const [hx, hz] of [[19, 17], [14, 13], [10, 10]] as const) {
+      const c = off + hz; const x = f.pos.x + out.x * c; const z = f.pos.z + out.z * c; const top = Math.min(f.pos.y + rise + off * 0.7, city.roofLimit(x, z));
+      if (top < f.pos.y + 40 || city.corridor.lowest(x, z, out.z, -out.x, hx, hz, GROUND, 5) < Infinity || city.solids.hit(plot(x, z, out.z, -out.x, hx, hz, top))) continue;
+      city.plan.take(x, z, out.z, -out.x, hx, hz); tower(city, { x, z, rx: out.z, rz: -out.x, hx, hz, top, road: f.pos.y, s, d }, r, true); n++; s += hx * 2; break place;
     }
   }
 }

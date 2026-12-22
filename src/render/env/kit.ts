@@ -136,10 +136,10 @@ class Occupancy {
 }
 
 /** Kantenlänge der Stadtstücke: grob für die Baumassen, fein für die Einzelheiten. */
-const MASS = 760;
+const MASS = 730;
 const FINE = 460;
 /** Ab hier entfallen Einzelheiten. */
-const FINE_RANGE = 430;
+const FINE_RANGE = 400;
 
 /** Senkrechter Baukörper, lokales x zeigt nach (rx, rz). */
 export interface Wall { x: number; z: number; rx: number; rz: number; hx: number; hz: number; y0: number; y1: number }
@@ -243,12 +243,12 @@ export class City {
   /** Wie put(), prüft das Teil aber auch gegen alles Gebaute und trägt es ein. (rx, rz) = Ausrichtung seines Kastens. */
   claim(b: Batch, kind: Kind, owner: number, rx: number, rz: number, build: () => void): boolean {
     const m = b.mark(); if (!this.put(b, build)) return false;
-    const box = boxSince(kind, owner, rx, rz, b, m.v); if (this.solids.hit(box)) { b.rollback(m); return false; }
+    const box = boxSince(kind, owner, rx, rz, b, m.v); if (this.solids.tight(box)) { b.rollback(m); return false; }
     this.solids.add(box); return true;
   }
   /** Wie claim(), aber mit vorgegebenen Kästen für schräge und gebogene Teile. */
   fit(b: Batch, boxes: readonly Solid[], build: () => void): boolean {
-    for (const q of boxes) if (this.solids.hit(q)) { b.at(null); return false; }
+    for (const q of boxes) if (this.solids.tight(q)) { b.at(null); return false; }
     if (!this.put(b, build)) return false;
     for (const q of boxes) this.solids.add(q);
     return true;

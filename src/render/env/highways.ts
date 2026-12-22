@@ -48,7 +48,7 @@ const slab = (owner: number, a: Vector3, e: Vector3, hw: number): Solid => boxAl
 /** Freies Stück um die Mitte des Zugs, als Bereich von Abschnitten: der Fahrkorridor und alles Gebaute bleiben unberührt. */
 function freeRun(city: City, { path, hw }: Line, lift: number, d: District, owner: number): [number, number] {
   const s = sides(path); const probe = new Batch(); const q = path.map((p) => p.clone().setY(p.y + lift));
-  const ok = (i: number): boolean => { if (city.solids.hit(slab(owner, q[i]!, q[i + 1]!, hw))) return false; const m = probe.mark(); segment(probe, q[i]!, q[i + 1]!, s[i]!, s[i + 1]!, hw, 0, 1, d); const hit = city.corridor.batchHit(probe, m); probe.rollback(m); return hit < 0; };
+  const ok = (i: number): boolean => { if (city.solids.tight(slab(owner, q[i]!, q[i + 1]!, hw))) return false; const m = probe.mark(); segment(probe, q[i]!, q[i + 1]!, s[i]!, s[i + 1]!, hw, 0, 1, d); const hit = city.corridor.batchHit(probe, m); probe.rollback(m); return hit < 0; };
   const mid = path.length >> 1; let a = mid; let e = mid;
   while (a > 0 && ok(a - 1)) a--;
   while (e < path.length - 1 && ok(e)) e++;
@@ -90,9 +90,11 @@ export function highway(city: City, lines: readonly (() => Line)[], d: District,
   else for (let i = 0; i < path.length; i++) {
     if (since++ < every) continue;
     const p = path[i]!; const b = city.massAt(p.x, p.z, d); b.flags = HIGHWAY; const y = p.y - DEPTH + 0.3; const side = s[i]!;
-    const shape = (h: number): readonly [number, number, number, number] => (h >= y - 0.1 ? [3.0, 1.1, 0, 0] : h > y - 4 ? [2.9, 1.1, 0, 0] : [1, 1, 0, 0]);
+    // Der Kopf ist so breit wie die Unterseite des Trägers, sonst ragt er in der Schräglage über die Kante hinaus
+    const head = hw * 0.42 / 3.1; const shape = (h: number): readonly [number, number, number, number] => (h > y - 4 ? [head, 1.1, 0, 0] : [1, 1, 0, 0]);
     const box = (hx: number, hz: number, y0: number, y1: number): Solid => ({ kind: 'pfeiler', owner, x: p.x, z: p.z, rx: side.x, rz: side.z, hx, hz, y0, y1 });
-    if (city.fit(b, [box(3.1, 2.7, GROUND, y - 9), box(9.4, 3, y - 9, y)], () => { b.stand(p.x, 0, p.z, side.x, side.z).style({ layer: L.Wall, body: DARK.concrete }).prism(rect(3.1, 2.7), [GROUND, y - 70, y - 9, y - 3.6, y], { shape, cap: false }); })) since = 1;
+    if (city.solids.near(box(3.1, 2.7, GROUND, y), 14, ['schiene', 'mast', 'bogen'])) continue;
+    if (city.fit(b, [box(3.1, 2.7, GROUND, y - 9), box(hw * 0.42, 3, y - 9, y)], () => { b.stand(p.x, 0, p.z, side.x, side.z).style({ layer: L.Wall, body: DARK.concrete }).prism(rect(3.1, 2.7), [GROUND, y - 70, y - 9, y - 3.6, y], { shape, cap: false }); })) since = 1;
   }
   // Verkehr hinter der Brüstung, auf gleichmäßigem Takt, damit er in Kurven nicht springt
   const lane = (q: number): Vector3[] => path.map((p, i) => v3(p.x + s[i]!.x * hw * q, p.y + 3.4, p.z + s[i]!.z * hw * q));
@@ -114,7 +116,8 @@ function column(city: City, hub: Vector3, path: readonly Vector3[], hw: number, 
   city.streaks.lamp(v3(hub.x, top + 1, hub.z), N.amber, 3, 1.6);
   for (let i = 1; i < path.length; i += 4) {
     const p = path[i]!; const y = p.y - DEPTH + 0.8; const out = p.clone().sub(hub).setY(0); const r = out.length(); out.divideScalar(r); const at = (q: number, h: number): Vector3 => v3(hub.x + out.x * q, h, hub.z + out.z * q);
-    city.put(b, () => b.style({ layer: L.Wall, body: DARK.concrete }).beam(at(4, y - 4.5), at(r + hw * 0.4, y - 0.9), 2.6, 2.4, 60));
+    const from = at(4, y - 4.5); const to = at(r + hw * 0.4, y - 0.9);
+    city.fit(b, [boxAlong('pfeiler', owner, from, to, 1.3, 1.2, 1.2)], () => b.style({ layer: L.Wall, body: DARK.concrete }).beam(from, to, 2.6, 2.4, 60));
   }
 }
 
@@ -169,5 +172,5 @@ export function buildHighways(city: City): void {
   ] as const) add(`Querung t ${t}`, crossing(city, t, angle, h, half, bend, climb), t, { need: 9, piers: 2, lift: 30 }, [[0.2, 0], [-0.2, 0], [0, 12], [0, -12], [0.4, 0], [-0.4, 0], [0.4, 12], [-0.4, -12], [0.7, 0], [-0.7, 0]].map(([dt, da]) => () => crossing(city, t + dt!, angle + da!, h, half, bend, climb)));
   // Wendeln in der Mitte des Bilds
   for (const [t, a, h, r, turns, rise] of [[4.0, 128, -34, 52, 1.6, 46], [9.4, 124, -30, 50, 1.5, 48], [26.2, -150, -46, 58, 1.7, 52], [34.0, -132, -30, 54, 1.6, 50], [43.2, -136, -36, 52, 1.6, 50], [56.0, 128, -30, 52, 1.6, 52], [61.4, -140, -36, 54, 1.6, 54], [68.2, 126, -28, 50, 1.5, 48]] as const)
-    add(`Wendel t ${t}`, helix(city, t, a, h, r, turns, rise), t, { need: 12, piers: 4, lift: 0 });
+    add(`Wendel t ${t}`, helix(city, t, a, h, r, turns, rise), t, { need: 12, piers: 4, lift: 0 }, [[0, 14], [0.4, 0], [-0.4, 0], [0.4, 14], [-0.4, 14], [0, 30], [0.8, 0], [-0.8, 0], [0.8, 20], [-0.8, 20], [-1.2, 10], [1.2, 10], [-1.6, 10]].map(([dt, da]) => () => helix(city, t + dt!, a + Math.sign(a) * da!, h, r, turns, rise)));
 }

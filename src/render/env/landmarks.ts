@@ -204,7 +204,7 @@ export function buildLeaning(city: City): void {
 /** Die Schilderwand an der Schikane: Sägezahn aus Schildern, Stockwerk über Stockwerk. */
 export function buildSignWall(city: City): void {
   const r = makeRandom(66); const colors: readonly RGB[] = [N.red, N.magenta, N.amber, N.cyan, N.orange, N.red, N.pink, N.violet];
-  for (const [t0, t1, side] of [[66.6, 69.2, -1], [68.9, 71.4, 1]] as const) {
+  for (const [t0, t1, side] of [[66.6, 69.2, -1], [68.9, 71.1, 1]] as const) {
     let k = 0; const owner = city.solids.owner();
     for (let s = city.S(t0); s < city.S(t1); s += 21, k++) {
       const f = city.frame(s); const d = city.district(s); const out = flatSide(f).multiplyScalar(side); const t = f.tangent.clone().setY(0).normalize();
@@ -229,7 +229,7 @@ export function buildSignWall(city: City): void {
           b.quad(a.clone().add(lo), e.clone().add(lo), e.clone().setY(f.pos.y - 46), a.clone().setY(f.pos.y - 46), 0, 0, 0.3, 2.4);
           b.quad(e.clone().add(o).add(lo), a.clone().add(o).add(lo), a.clone().add(o).add(hi), e.clone().add(o).add(hi), 0, 0, 0.3, 4.6);
         });
-        if (!ok) continue; const slab = e.clone().sub(a).normalize(); const box = boxSince('schild', owner, slab.x, slab.z, b, mark.v); if (city.solids.hit(box)) { b.rollback(mark); continue; }
+        if (!ok) continue; const slab = e.clone().sub(a).normalize(); const box = boxSince('schild', owner, slab.x, slab.z, b, mark.v); if (city.solids.tight(box)) { b.rollback(mark); continue; }
         city.solids.add(box); city.count(true, s); city.plan.take(p.x, p.z, t.x, t.z, 11, 14); break place;
       }
     }
@@ -244,7 +244,7 @@ export function buildHolograms(city: City): void {
     const x = side.clone().multiplyScalar(size / 2).addScaledVector(f.tangent.clone().setY(0), (-Math.sign(a) * size) / 6); const y = v3(0, size, 0); const m = v3(0, 4, 0); const w = x.clone().normalize();
     for (const [da, dh, ds] of [[0, 0, 0], [0, 14, 0], [0, 0, 24], [0, 14, 24], [0, 28, 0], [8, 28, 0], [-8, 28, 0], [0, 44, 0], [0, 28, 40], [0, 28, -40], [0, 44, 40], [0, 60, 0], [0, 60, 40]] as const) {
       const c = f.pos.clone().addScaledVector(side, a + Math.sign(a) * da).addScaledVector(f.tangent, ds).add(v3(0, h + dh, 0)); const p = [c.clone().sub(x).sub(y), c.clone().add(x).sub(y), c.clone().add(x).add(y), c.clone().sub(x).add(y)] as const;
-      const box: Solid = { kind: 'schild', owner, x: c.x, z: c.z, rx: w.x, rz: w.z, hx: x.length(), hz: 0.6, y0: c.y - size - 4, y1: c.y + size + 4 }; if (city.solids.hit(box)) continue;
+      const box: Solid = { kind: 'schild', owner, x: c.x, z: c.z, rx: w.x, rz: w.z, hx: x.length(), hz: 0.6, y0: c.y - size - 4, y1: c.y + size + 4 }; if (city.solids.tight(box)) continue;
       city.solids.add(box); city.holo.quad(p, i & 2 ? L.BannerB : L.BannerA, i % 4 === 3 ? N.cyan : N.magenta, 1.9, { uv: [u + 0.004, 0.002, u + 0.496, 0.998], phase: (i * 0.37) % 1, move: [m, m, m, m], rate: 0.12 });
       break;
     }

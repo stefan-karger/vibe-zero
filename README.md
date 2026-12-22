@@ -95,4 +95,4 @@ Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost,
 
 - Kein Ton, keine Touch-Steuerung.
 - Gegner gibt es nur als Lasttest, ohne Berührungen, Platzierung und Angriffe.
-- Beim Start wählt das Spiel die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Gemessen über eine ganze Runde ohne Bildtakt: allein im Schnitt 148 fps, mit 19 Gegnern 130 fps, in keinem Zwölftel der Strecke unter 119 fps. Mit Bildtakt fällt dabei kein Bild aus.
+- Beim Start wählt das Spiel die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Gemessen über eine ganze Runde ohne Bildtakt: allein im Schnitt 154 fps, mit 19 Gegnern 144 fps, in keinem Zwölftel der Strecke unter 136 fps. Mit Bildtakt fällt dabei kein Bild aus.

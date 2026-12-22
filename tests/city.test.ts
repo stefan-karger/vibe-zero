@@ -3,6 +3,7 @@ import { Vector3 } from 'three';
 import type { Batch } from '../src/render/env/batch';
 import { buildCity } from '../src/render/env/build';
 import type { City } from '../src/render/env/kit';
+import { AIR, AIRY } from '../src/render/env/solids';
 import { saltglassBarrage } from '../src/track/layout';
 import { Track } from '../src/track/track';
 
@@ -58,6 +59,12 @@ describe('Stadt', () => {
   it('lässt Pfeiler, Bahnen, Schilder, Bögen und Türme einander nicht durchdringen', () => {
     expect(city.solids.list.length).toBeGreaterThan(5000);
     expect(city.solids.clashes().map(([a, b]) => `${a.kind} und ${b.kind} bei s=${city.nearest(a.x, a.z).s}`)).toEqual([]);
+  });
+
+  it('hält Fahrbahnen, Schienen, Schilder und Masten sichtbar auseinander', () => {
+    // Etwas weniger als beim Bauen verlangt, damit Rundung nicht zählt
+    const bad = city.solids.list.filter((q) => AIRY[q.kind] && city.solids.near(q, AIR - 1, AIRY[q.kind]!));
+    expect(bad.map((q) => `${q.kind} bei s=${city.nearest(q.x, q.z).s}`)).toEqual([]);
   });
 
   it('findet für fast alle Hochstraßen einen Platz', () => { expect(city.missed.length, city.missed.join(', ')).toBeLessThanOrEqual(2); });

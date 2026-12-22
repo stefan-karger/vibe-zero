@@ -41,6 +41,9 @@ export function cityMaterial(atlas: DataArrayTexture): ShaderMaterial {
       varying vec4 vUv; varying vec3 vBody; varying vec3 vA; varying vec3 vB; varying vec3 vHaze;
       void main() {
         vec4 t = texture(uAtlas, vUv.xyz);
+        // Nahe Schilder: liegt ein Bildpunkt der Vorlage über mehreren Pixeln, wird die Zeichenkante auf Pixelbreite geschärft, der Hof bleibt weich
+        vec2 g = fwidth(vUv.xy) * 512.0;
+        if (vUv.z > ${L.Fine0}.0 - 0.5) { float w = clamp(max(g.x, g.y), 0.12, 1.0); vec2 e = smoothstep(vec2(0.76 - 0.24 * w), vec2(0.76 + 0.24 * w), t.rg); t.rg = mix(min(t.rg, vec2(0.52)), vec2(1.0), e); }
         gl_FragColor = vec4(vBody * t.b + vA * t.r + vB * t.g + vec3(1.15, 0.78, 0.46) * (t.a * vUv.w) + vHaze, 1.0);
       }`,
   });

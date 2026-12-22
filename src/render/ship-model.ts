@@ -1,7 +1,7 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, InstancedBufferAttribute,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, InstancedInterleavedBuffer, InterleavedBufferAttribute,
   InstancedMesh, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, ShaderMaterial, Sphere, TextureLoader, Vector3, Vector4,
-  type IUniform, type Texture, type Matrix4, type PerspectiveCamera,
+  type InstancedBufferAttribute, type IUniform, type Texture, type Matrix4, type PerspectiveCamera,
 } from 'three';
 import type { ShipFleet, ShipModel, ShipVisualState } from './contracts';
 import { FOG_FRAGMENT, FOG_VERTEX } from './shading';
@@ -41,9 +41,9 @@ interface Skin {
 const skin = (rgb: P3, gloss: number, rough: number, slot = 0, glow = 0): Skin => ({ rgb, slot, gloss, rough, glow });
 
 /** Lack: scharfer Klarlack über matter Farbe. */
-const MAIN = skin([1, 1, 1], 0.15, 0.4, 1);
-const BASE = skin([1, 1, 1], 0.19, 0.4, 2);
-const TRIM = skin([1, 1, 1], 0.12, 0.6, 3);
+const MAIN = skin([1, 1, 1], 0.16, 0.2, 1);
+const BASE = skin([1, 1, 1], 0.22, 0.2, 2);
+const TRIM = skin([1, 1, 1], 0.15, 0.4, 3);
 /** Gleicher Lack wie BASE und MAIN, nur zum Wiederfinden beim Lackieren. */
 const WING: Skin = { ...BASE };
 const NECK: Skin = { ...MAIN };
@@ -53,8 +53,15 @@ const METAL = skin([0.250, 0.258, 0.280], 0.52, 3);
 const STEEL = skin([0.46, 0.465, 0.48], 0.75, 2);
 /** Maschinenrücken und Schächte: matt. */
 const DARK = skin([0.036, 0.039, 0.048], 0.045, 5);
-/** Typenschild am Heck. Unschärfe 8 heißt: Die Schrift darauf leuchtet. */
-const PLATE = skin([0.010, 0.014, 0.026], 0.04, 8);
+/** Düsenlamellen: Metall, das nach hinten anläuft. Die Farbe je Punkt kommt aus `temper`. */
+const HOT: Skin = { ...METAL };
+/** Anlassfarben von kalt (Wurzel) nach heiß (Mündung): grau, strohgelb, purpur, blau. */
+const TEMPER: readonly (readonly [number, P3])[] = [[2.98, METAL.rgb], [3.12, [0.36, 0.27, 0.15]], [3.26, [0.27, 0.13, 0.12]], [3.38, [0.12, 0.11, 0.27]], [3.50, [0.10, 0.19, 0.33]]];
+function temper(z: number): P3 {
+  let i = 0; while (i < TEMPER.length - 2 && z > TEMPER[i + 1]![0]) i++;
+  const [z0, a] = TEMPER[i]!; const [z1, b] = TEMPER[i + 1]!; const t = clamp01((z - z0) / (z1 - z0));
+  return [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+}
 const VOID = skin([0.006, 0.007, 0.010], 0, 0);
 const GLASS = skin([0.010, 0.016, 0.022], 1, 0, 0, 5);
 const HEAT_WALL = skin([0.02, 0.16, 0.55], 0, 0, 0, 1);
@@ -68,7 +75,7 @@ const HOVER = skin([0.08, 0.62, 1.0], 0, 0, 0, 4);
 const BAND = skin([1, 1, 1], 0, 0, 0, 6);
 
 type Scheme = readonly [P3, P3, P3];
-const LIMELIGHT: Scheme = [[0.95, 0.235, 0.022], [0.020, 0.055, 0.185], [0.80, 0.80, 0.78]];
+const LIMELIGHT: Scheme = [[0.95, 0.235, 0.022], [0.022, 0.066, 0.245], [0.80, 0.80, 0.78]];
 /** Lackschemata der Flotte. Orange mit Navy bleibt dem Spieler. */
 const SCHEMES: readonly Scheme[] = [
   [[0.92, 0.52, 0.015], [0.040, 0.043, 0.054], [0.72, 0.72, 0.70]],
@@ -389,13 +396,13 @@ class Shell {
       if (ka === kb || kb === kc || kc === ka) continue;
       const s = t.skin; const at = mapping(t); const spot = place?.get(t.chart) ?? [0, 0, 0];
       for (const v of t.v) {
-        const n = unit(v.n).map((x) => Math.round(x * 127));
-        const k = `${key(v.p)}|${n.join()}|${s.rgb.join()}|${s.slot}|${s.gloss}|${s.rough}|${s.glow}|${t.flap}|${byte(v.ao)}|${at}|${place ? `${t.chart}|${v.t.map((x) => Math.round(x * 1e4)).join()}|${t.mirror}` : ''}`;
+        const n = unit(v.n).map((x) => Math.round(x * 127)); const rgb = s === HOT ? temper(v.p[2]) : s.rgb;
+        const k = `${key(v.p)}|${n.join()}|${rgb.join()}|${s.slot}|${s.gloss}|${s.rough}|${s.glow}|${t.flap}|${byte(v.ao)}|${at}|${place ? `${t.chart}|${v.t.map((x) => Math.round(x * 1e4)).join()}|${t.mirror}` : ''}`;
         let i = seen.get(k);
         if (i === undefined) {
           i = pos.length / 3; seen.set(k, i);
           pos.push(...v.p); nrm.push(n[0]!, n[1]!, n[2]!, 0);
-          col.push(byte(Math.sqrt(s.rgb[0])), byte(Math.sqrt(s.rgb[1])), byte(Math.sqrt(s.rgb[2])), byte(v.ao));
+          col.push(byte(Math.sqrt(rgb[0])), byte(Math.sqrt(rgb[1])), byte(Math.sqrt(rgb[2])), byte(v.ao));
           surf.push(byte(s.gloss), byte(s.rough / 8));
           const [mu, mv] = mapPoint(at, v.p); map.push(Math.round(clamp01(mu) * 65535), Math.round(clamp01(mv) * 65535));
           bake.push(...[0, 1].map((q) => Math.round(clamp01((v.t[q]! * spot[0] + spot[q + 1]!) / (size || 1)) * 65535)));
@@ -423,29 +430,25 @@ class Shell {
 /** Startnummer. Bewusst nicht 07: Die gehört in diesem Genre schon zu einem bekannten Gleiter. */
 const RACE_NUMBER = '73';
 /** Aufteilung der Textur in Pixeln: oben die Draufsicht, darunter die rechte und die linke Seitenansicht. */
-const MAP = { w: 1024, h: 2048, top: 222, side: 138, right: 1650, left: 1850, x: 2.3, z: 3.85, y: 0.85, plate: 400 } as const;
-type Mapping = 0 | 1 | 2 | 3 | 4;
-/** 0 keine Zeichnung, 1 Draufsicht, 2 rechte Seite, 3 linke Seite, 4 Typenschild am Heck (oben links in der Textur, neben dem Bug). */
+const MAP = { w: 1024, h: 2048, top: 222, side: 138, right: 1650, left: 1850, x: 2.3, z: 3.85, y: 0.85 } as const;
+type Mapping = 0 | 1 | 2 | 3;
+/** 0 keine Zeichnung, 1 Draufsicht, 2 rechte Seite, 3 linke Seite. */
 function mapping(t: Tri): Mapping {
-  if (t.skin === PLATE) return 4;
-  if (t.skin.glow || t.skin === VOID || t.skin === STEEL || t.skin === DARK) return 0;
+  if (t.skin.glow || t.skin === VOID || t.skin === STEEL || t.skin === DARK || t.skin === HOT) return 0;
   const x = t.v[0].n[0] + t.v[1].n[0] + t.v[2].n[0]; const y = t.v[0].n[1] + t.v[1].n[1] + t.v[2].n[1];
   return y > 1.2 ? 1 : t.skin === METAL ? 0 : x > 1.1 ? 2 : x < -1.1 ? 3 : 0;
 }
 function mapPoint(at: Mapping, p: P3): P2 {
   if (at === 0) return [0.5, 1646 / MAP.h];
   if (at === 1) return [((p[0] + MAP.x) * MAP.top) / MAP.w, ((p[2] + MAP.z) * MAP.top) / MAP.h];
-  if (at === 4) return [(4 + (p[0] + 0.35) * MAP.plate) / MAP.w, (4 + (0.014 - p[1]) * MAP.plate) / MAP.h];
   return [((at === 2 ? MAP.z - p[2] : p[2] + MAP.z) * MAP.side) / MAP.w, ((at === 2 ? MAP.right : MAP.left) + (MAP.y - p[1]) * MAP.side) / MAP.h];
 }
 
 /** Eigene eckige Schrift: Striche auf einem Raster von 4 x 6. */
 const GLYPHS: Record<string, string> = {
-  A: '0,6 0,2 2,0 4,0 4,6|0,4 4,4', B: '0,3 3,3 4,2 4,1 3,0 0,0 0,6 4,6 4,3.6 3,3', E: '4,0 0,0 0,6 4,6|0,3 3,3', G: '4,0 1.4,0 0,1.4 0,6 4,6 4,3 2.2,3',
-  H: '0,0 0,6|4,0 4,6|0,3 4,3', I: '2,0 2,6', K: '0,0 0,6|4,0 1,3 4,6|0,3 1,3', L: '0,0 0,6 4,6', M: '0,6 0,0 2,2.4 4,0 4,6', N: '0,6 0,0 4,6 4,0',
-  R: '0,6 0,0 4,0 4,3 0,3|2,3 4,6', S: '4,0 0,0 0,3 4,3 4,6 0,6', T: '0,0 4,0|2,0 2,6', U: '0,0 0,6 4,6 4,0', 3: '0,0 4,0 4,6 0,6|1.2,3 4,3', 7: '0,0 4,0 4,1.2 1.6,6',
-  // Erfundene Zeichen für kleine Hinweise
-  '*': '0,0 4,0 4,3|0,3 2,3 2,6|4,5 4,6', '+': '0,6 0,2 4,2|2,2 2,6 4,6|0,0 2,0', '=': '0,0 0,4 4,4 4,0|2,1.5 2,6|0,6 4,6',
+  B: '0,3 3,3 4,2 4,1 3,0 0,0 0,6 4,6 4,3.6 3,3', E: '4,0 0,0 0,6 4,6|0,3 3,3',
+  K: '0,0 0,6|4,0 1,3 4,6|0,3 1,3', L: '0,0 0,6 4,6', N: '0,6 0,0 4,6 4,0',
+  R: '0,6 0,0 4,0 4,3 0,3|2,3 4,6', U: '0,0 0,6 4,6 4,0', 3: '0,0 4,0 4,6 0,6|1.2,3 4,3', 7: '0,0 4,0 4,1.2 1.6,6',
 };
 
 let drawing: CanvasTexture | null = null;
@@ -488,22 +491,21 @@ function drawingTexture(): CanvasTexture {
   // Bleche sind nie ganz gleich lackiert: einzelne Felder einen Hauch dunkler
   const tone = (v: number, ...pts: P2[]): void => { g.fillStyle = `rgb(${v},0,0)`; for (const s of [1, -1]) { path(pts.map(([x, z]) => at(x * s, z)), true); g.fill(); } };
   tone(108, [0.86, 1.76], [1.10, 1.76], [1.10, 2.6], [0.86, 2.6]); tone(112, [1.70, 0.86], [2.02, 0.86], [2.02, 1.62], [1.70, 1.62]); tone(110, [0.86, 0.3], [1.36, 0.3], [1.36, 0.84], [0.86, 0.8]);
-  tone(110, [1.46, -0.2], [1.50, -2.35], [1.30, -1.95], [1.22, -0.2]); tone(114, [1.70, -1.05], [1.95, -1.10], [1.95, -1.95], [1.74, -1.95]); tone(106, [0.72, -1.7], [0.95, -1.55], [0.99, -0.6], [0.72, -0.6]);
+  tone(110, [1.46, -0.2], [1.50, -2.35], [1.30, -1.95], [1.22, -0.2]); tone(106, [0.72, -1.7], [0.95, -1.55], [0.99, -0.6], [0.72, -0.6]);
   tone(110, [0.40, -0.9], [0.66, -0.7], [0.74, 0.35], [0.44, 0.2]); tone(112, [0, -2.05], [0.14, -2.12], [0.50, -1.92], [0.44, -2.62], [0, -2.72]); tone(112, [0.58, 1.10], [0.92, 1.16], [0.92, 2.02], [0.58, 2.02]);
   // Rumpf
   both([[0, -2.72], [0.16, -2.72], [0.44, -2.62]]); both([[0, -2.05], [0.14, -2.12], [0.50, -1.92]]); both([[0.13, -2.72], [0.17, -2.10]], 1.8); both([[0, -3.40], [0.03, -3.36], [0.05, -2.76]], 1.6);
   both([[0.40, -0.9], [0.66, -0.7]]); both([[0.44, 0.2], [0.74, 0.35]]); both([[0.46, 0.95], [0.80, 0.80]]); both([[0.58, -0.7], [0.61, 0.90]], 1.6);
   // Flügel
   both([[0.72, -1.7], [0.72, -0.6], [0.99, -0.6]]); both([[0.95, -1.55], [1.05, 0.55]]); both([[1.30, -1.95], [1.22, 0.40]]); both([[1.50, -2.35], [1.46, 0.35]]);
-  both([[1.30, -1.95], [1.50, -1.88], [1.74, -1.95], [1.95, -1.95]]); both([[1.46, -0.30], [1.70, -0.38]]); both([[1.74, -1.95], [1.70, -1.05], [1.95, -1.10]], 1.8);
+  both([[1.30, -1.95], [1.50, -1.88], [1.95, -1.95]]);
   // Gondeln
   both([[0.86, 0.78], [1.98, 0.88]]); both([[0.86, 1.60], [1.10, 1.60], [1.16, 1.70], [1.70, 1.74], [1.98, 1.66]]); both([[0.86, 2.60], [1.95, 2.60]], 3);
   both([[1.10, 1.70], [1.10, 2.60]], 1.6); both([[1.68, 0.86], [1.70, 1.60]], 1.6);
   slot(0.66, -0.30, 0.045, 0.16); slot(0.68, 0.02, 0.045, 0.16); slot(1.20, 2.70, 0.05, 0.12); slot(1.40, 2.70, 0.05, 0.12); slot(1.60, 2.70, 0.05, 0.12);
   // Luken, Schlitze und Bleche auf den großen Flächen
   const hatch = (x: number, z: number, w: number, l: number, cut = 0.035): void => both([[x - w + cut, z - l], [x + w - cut, z - l], [x + w, z - l + cut], [x + w, z + l - cut], [x + w - cut, z + l], [x - w + cut, z + l], [x - w, z + l - cut], [x - w, z - l + cut], [x - w + cut, z - l]], 1.8);
-  hatch(1.84, -1.62, 0.065, 0.15); hatch(1.58, -0.62, 0.07, 0.09); hatch(0.85, -0.98, 0.08, 0.16); hatch(0.20, -2.42, 0.08, 0.11, 0.02);
-  for (let i = 0; i < 4; i++) slot(1.56 + i * 0.05, -2.26, 0.020, 0.15);
+  hatch(0.85, -0.98, 0.08, 0.16); hatch(0.20, -2.42, 0.08, 0.11, 0.02);
   for (let i = 0; i < 5; i++) slot(0.98, -0.42 + i * 0.05, 0.12, 0.022);
   both([[0.62, 1.10], [0.82, 1.16]]); both([[0.62, 2.02], [0.84, 2.02]]); both([[0.40, 1.62], [0.56, 1.62]]); both([[0.40, 2.72], [0.55, 2.72]]);
   hatch(1.25, 1.08, 0.07, 0.07, 0.02); hatch(0.30, -1.98, 0.08, 0.055, 0.02);
@@ -511,7 +513,7 @@ function drawingTexture(): CanvasTexture {
   g.fillStyle = 'rgb(70,0,0)';
   for (const s of [1, -1]) {
     for (let i = 0; i < 9; i++) { const [a, b] = at(s * (0.93 + i * 0.123), 2.555); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
-    for (const [x, z, w, l] of [[1.84, -1.62, 0.045, 0.125], [0.85, -0.98, 0.058, 0.135], [1.58, -0.62, 0.048, 0.065]] as const) for (const u of [-1, 1]) for (const v of [-1, 1]) { const [a, b] = at(s * (x + u * w), z + v * l); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
+    for (const [x, z, w, l] of [[0.85, -0.98, 0.058, 0.135]] as const) for (const u of [-1, 1]) for (const v of [-1, 1]) { const [a, b] = at(s * (x + u * w), z + v * l); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
     for (let i = 0; i < 7; i++) { const [a, b] = at(s * 0.735, -0.1 + i * 0.42); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
     for (let i = 0; i < 10; i++) { const [a, b] = at(s * (1.265 - i * 0.004), -1.70 + i * 0.2); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
   }
@@ -521,11 +523,9 @@ function drawingTexture(): CanvasTexture {
     both([[0.82, 0.5], [0.83, 0.9], [0.81, 2.2], [0.66, 3.2]], w, shade); both([[0.90, 0.2], [0.87, 1.0], [0.85, 1.7], [0.89, 3.1]], w, shade);
     both([[0.18, -1.9], [0.33, -1.4], [0.45, -0.6], [0.46, 0.2], [0.40, 0.9], [0.55, 1.3], [0.57, 2.6], [0.50, 3.2]], w * 0.7, shade);
   }
-  // Schrift: wenig, dafür groß. Die Nummer steht nur auf den beiden Gondeln, lesbar aus Sicht des Fahrers dahinter.
-  label(RACE_NUMBER, 1.41, 2.17, 0.58, OWN, 0, 0.53, 0.125);
-  label('BARRAGE', 1.615, -1.30, 0.120, MARK, 1, 1, 0.18, 1.35); label('KEELBURN', 1.865, 2.02, 0.105, MARK, 1, 1, 0.18, 1.3);
-  word('SALTGLASS', 4 + 0.35 * MAP.plate, 4 + 0.0875 * MAP.plate, 0.078 * MAP.plate, MARK, 0, 0.80, 0.17, 1.4);
-  label('*+=', 1.80, -1.28, 0.055, MARK, 1); label('+*=+', 1.25, 0.70, 0.045, MARK);
+  // Schrift: die Nummer und ein einziges Wort, sonst nichts
+  label(RACE_NUMBER, 1.455, 2.17, 0.60, OWN, 0, 0.61, 0.13);
+  label('KEELBURN', 1.895, 2.02, 0.105, MARK, 1, 1, 0.18, 1.3);
   // Gebrauchsspuren: kurze Kratzer in Fahrtrichtung, dichter an den Vorderkanten
   const scratch = (x: number, z: number, spread: number, n: number): void => {
     for (let i = 0; i < n; i++) {
@@ -535,10 +535,10 @@ function drawingTexture(): CanvasTexture {
     }
   };
   for (const s of [1, -1]) {
-    for (let i = 0; i < 12; i++) { const t = i / 11; scratch(s * mix(0.62, 1.74, t), mix(-1.70, -2.60, t * t) + 0.12, 0.20, 10); }
+    for (let i = 0; i < 12; i++) { const t = i / 11; scratch(s * mix(0.62, 1.74, t), mix(-1.70, -2.60, t * t) + 0.12, 0.18, 5); }
     for (let i = 0; i < 10; i++) scratch(s * (0.92 + i * 0.115), 2.60, 0.16, 8);
     for (let i = 0; i < 8; i++) scratch(s * (0.98 + i * 0.125), 0.36, 0.18, 6);
-    scratch(s * 0.15, -3.1, 0.5, 40); scratch(s * 1.4, 1.2, 1.1, 46); scratch(s * 0.5, 0.4, 1.4, 34); scratch(s * 1.5, -1.0, 1.0, 34);
+    scratch(s * 1.4, 0.7, 0.8, 12);
   }
 
   // Seitenansichten
@@ -547,7 +547,6 @@ function drawingTexture(): CanvasTexture {
     const seam = (...pts: P2[]): void => { g.strokeStyle = SEAM; g.lineWidth = 1.6; path(pts.map(([z, y]) => to(z, y))); g.stroke(); };
     seam([0.95, 0.45], [0.85, -0.45]); seam([1.75, 0.45], [1.62, -0.05], [1.75, -0.45]); seam([2.6, 0.45], [2.6, -0.45]); seam([1.68, -0.02], [2.6, -0.02]);
     seam([-2.4, 0.2], [-2.3, -0.5]); seam([-1.1, 0.4], [-1.2, -0.5]);
-    { const [a, b] = to(-2.53, -0.098); word('LIMELIGHT', a, b, 0.100 * MAP.side, OWN, 0.067 * side, 0.82, 0.18, 1.3); }
   }
   drawing = new CanvasTexture(canvas);
   drawing.flipY = false; drawing.colorSpace = NoColorSpace; drawing.anisotropy = 4;
@@ -608,7 +607,7 @@ function buildFuselage(s: Shell, level: Level): void {
     if (k === 7) return DARK;
     if (k === 0 || k === 6) return DARK;
     return k === 1 || k === 5 ? BASE : MAIN;
-  }, { bevel: pick(level, 0.022, 0.022, 0) });
+  }, { bevel: pick(level, 0.055, 0.055, 0) });
   s.cap(e.first, DARK, true).cap(e.last, DARK);
 
   // Kragen um das Glas, dann die Kanzel selbst: fünf ebene Scheiben je Abschnitt
@@ -639,7 +638,7 @@ function buildSpine(s: Shell, level: Level): void {
   const e = rail.loft(zs.map((z): P3[] => {
     const y = d(Math.min(z, TAIL)); const h = rise(z); const t = smooth(2.8, 3.4, z) * 0.10; const i = mix(0.42, 0.225, smooth(0.75, 1.5, z)); const o = 0.53 - t;
     return [[o + 0.03, y - 0.16, z], [o, y + h * 0.72, z], [o - 0.09, y + h, z], [i + 0.03, y + h, z], [i, y - 0.05, z], [i + 0.05, y - 0.16, z]];
-  }), (k) => (k === 5 ? DARK : k === 4 || k === 3 ? METAL : BASE), { bevel: pick(level, 0.022, 0.022, 0) });
+  }), (k) => (k === 5 ? DARK : k === 4 || k === 3 ? METAL : BASE), { bevel: pick(level, 0.045, 0.045, 0) });
   rail.cap(e.last, METAL);
   s.mirrored(rail);
   if (level > 1) return;
@@ -689,9 +688,9 @@ const NX = 1.40;
 /** Schacht vorn, Düse hinten. */
 const MOUTH = 0.30;
 const POD_END = 2.94;
-const POD: readonly P2[] = [[-0.30, -0.44], [0.26, -0.44], [0.53, -0.21], [0.58, 0.08], [0.33, 0.33], [-0.28, 0.43], [-0.54, 0.20], [-0.54, -0.22]];
-const podX = curve([[MOUTH, 0.86], [0.9, 0.98], [1.6, 1.03], [2.3, 1.0], [POD_END, 0.89]]);
-const podY = curve([[MOUTH, 0.84], [0.9, 0.96], [1.6, 1.02], [2.3, 1.02], [POD_END, 1.0]]);
+const POD: readonly P2[] = [[-0.28, -0.44], [0.26, -0.44], [0.53, -0.21], [0.575, 0.07], [0.36, 0.345], [-0.37, 0.425], [-0.54, 0.24], [-0.54, -0.22]];
+const podX = curve([[MOUTH, 0.84], [0.8, 1.01], [1.5, 1.09], [2.2, 1.06], [POD_END, 0.89]]);
+const podY = curve([[MOUTH, 0.85], [0.8, 1.03], [1.5, 1.12], [2.2, 1.11], [POD_END, 1.0]]);
 /** Ecke k der rechten Gondel bei z. Das Maul ist schräg angeschnitten: Oberkante und Innenseite stehen vor. */
 function pod(k: number, z: number, inset = 0): P3 {
   const [px, py] = POD[k]!; const x = px * podX(z) * (1 - inset); const y = py * podY(z) * (1 - inset);
@@ -709,7 +708,7 @@ const EXIT = 3.50;
 const HEARTH = 3.0;
 
 function buildPod(s: Shell, level: Level): void {
-  const zs = pick<number[]>(level, [MOUTH, 0.42, 0.9, 1.25, 1.6, 1.95, 2.3, 2.62, POD_END], [MOUTH, 0.42, 0.9, 1.6, 2.3, 2.62, POD_END], [MOUTH, 0.9, 1.6, 2.62, POD_END], [MOUTH, 1.6, POD_END]);
+  const zs = pick<number[]>(level, [MOUTH, 0.5, 0.9, 1.3, 1.75, 2.2, 2.62, POD_END], [MOUTH, 0.8, 1.5, 2.2, 2.62, POD_END], [MOUTH, 0.9, 1.6, 2.62, POD_END], [MOUTH, 1.6, POD_END]);
   // Ein Zug: vom Verdichter durch den Trichter nach vorn, um die Lippe herum und außen nach hinten
   const flat = (z: number, k: number): P3[] => POD.map(([x, y]): P3 => [NX + x * k, y * k, z]);
   const inner = level < 3 ? [flat(1.15, 0.62), podRing(MOUTH, 0.10).map(([x, y, z]): P3 => [x, y, z + 0.03])] : [];
@@ -720,8 +719,8 @@ function buildPod(s: Shell, level: Level): void {
     if (r < 0) return METAL;
     const z = zs[r]!;
     if (level < 3 && z >= 2.6) return METAL;
-    return k === 7 || k === 0 || k === 1 ? DARK : BASE;
-  }, { bevel: pick(level, 0.024, 0.024, 0), crease: skip ? [1, 2] : [], ao: (p) => (level === 3 ? 1 : mix(0.4, 1, Math.hypot(p[0] - NX, p[1]) < 0.40 ? smooth(1.1, 0.2, p[2]) : 1)) });
+    return k === 7 || k === 0 || k === 1 ? DARK : k === 5 || k === 6 ? DECK : BASE;
+  }, { bevel: pick(level, 0.10, 0.10, 0), crease: skip ? [1, 2] : [], ao: (p) => (level === 3 ? 1 : mix(0.4, 1, Math.hypot(p[0] - NX, p[1]) < 0.40 ? smooth(1.1, 0.2, p[2]) : 1)) });
   s.cap(e.last, DARK);
   s.cap(e.first, VOID, true);
   if (level < 2) {
@@ -737,7 +736,7 @@ const circle = (x: number, y: number, z: number, r: number, n: number): P3[] => 
 
 /** Runde Schubdüse aus zwölf Lamellen um einen glühenden Schlund. */
 function buildNozzle(s: Shell, j: Jet, level: Level): void {
-  if (level === 3) { s.patch([circle(j.x, j.y, 2.9, 0.44, 8), circle(j.x, j.y, EXIT, 0.38, 8)], METAL); s.fan(circle(j.x, j.y, EXIT, 0.38, 8), [j.x, j.y, EXIT - 0.1], HEAT_MID); return; }
+  if (level === 3) { s.patch([circle(j.x, j.y, 2.9, 0.44, 8), circle(j.x, j.y, EXIT, 0.38, 8)], HOT); s.fan(circle(j.x, j.y, EXIT, 0.38, 8), [j.x, j.y, EXIT - 0.1], HEAT_MID); return; }
   const n = 12;
   // Ring je Lamelle: Anfang, Ende, zwei Punkte in der Fuge
   const petals = (z: number, r: number, deep: number): P3[] => Array.from({ length: n }, (_, i) => [[0.10, 0], [0.90, 0], [0.93, 1], [1.07, 1]].map(([t, g]): P3 => {
@@ -748,11 +747,11 @@ function buildNozzle(s: Shell, j: Jet, level: Level): void {
     s.loft([circle(j.x, j.y, 2.84, 0.475, 24).slice(0, 24), circle(j.x, j.y, 3.0, 0.47, 24).slice(0, 24), circle(j.x, j.y, 3.03, 0.45, 24).slice(0, 24)], () => METAL, {});
     s.patch([circle(j.x, j.y, 3.03, 0.45, 24), circle(j.x, j.y, 3.03, 0.345, 24)], VOID); // nur ein Ring: dahinter liegt die Glut
     const rows = [petals(2.98, 0.415, 0.05), petals(3.10, 0.452, 0.05), petals(3.30, 0.436, 0.045), petals(EXIT, 0.378, 0.035)];
-    s.loft(rows, (k) => (k % 4 === 0 ? METAL : k % 4 === 2 ? VOID : DARK), {});
-    s.loft([petals(EXIT - 0.02, 0.352, 0.012), petals(EXIT, 0.378, 0.035)], () => STEEL);
-  } else s.patch([circle(j.x, j.y, 2.9, 0.46, 12), circle(j.x, j.y, 3.15, 0.45, 12), circle(j.x, j.y, EXIT, 0.378, 12), circle(j.x, j.y, EXIT, 0.352, 12)], METAL);
+    s.loft(rows, (k) => (k % 4 === 0 ? HOT : k % 4 === 2 ? VOID : DARK), {});
+    s.loft([petals(EXIT - 0.02, 0.352, 0.012), petals(EXIT, 0.378, 0.035)], () => HOT);
+  } else s.patch([circle(j.x, j.y, 2.9, 0.46, 12), circle(j.x, j.y, 3.15, 0.45, 12), circle(j.x, j.y, EXIT, 0.378, 12), circle(j.x, j.y, EXIT, 0.352, 12)], HOT);
   // Schlund: von innen gesehen, hell am Grund
-  const m = pick(level, 32, 20, 12);
+  const m = pick(level, 26, 20, 12);
   const deep = (p: P3): number => mix(1, 0.04, Math.sqrt(smooth(HEARTH, EXIT - 0.10, p[2])));
   s.patch([[EXIT - 0.02, 0.354], [mix(HEARTH, EXIT, 0.5), 0.345], [mix(HEARTH, EXIT, 0.2), 0.338], [HEARTH, 0.335]].map(([z, q]) => circle(j.x, j.y, z!, q!, m)), HEAT_WALL, deep);
   s.patch([circle(j.x, j.y, HEARTH, 0.335, m), circle(j.x, j.y, HEARTH, 0.29, m)], HEAT_EDGE);
@@ -760,18 +759,29 @@ function buildNozzle(s: Shell, j: Jet, level: Level): void {
   s.fan(circle(j.x, j.y, HEARTH, 0.21, m), [j.x, j.y, HEARTH - 0.04], HEAT_CORE, (p) => (Math.hypot(p[0] - j.x, p[1] - j.y) > 0.1 ? 0.85 : 1));
 }
 
-/** Breite Schulter zwischen Rumpf und Gondel: Hier ist nirgends Luft. */
+/**
+ * Verkleidung zwischen Rumpf und Gondel: ein durchgehender Sattel, der auf der Rumpfschulter beginnt, flach
+ * durchhängt und oben auf der Gondel ausläuft. Vorn taucht er in Flügelhöhe aus der Haut auf.
+ */
 function buildShoulder(s: Shell, level: Level): void {
   const width = curve([[-0.75, 0.60], [-0.2, 0.80], [0.3, 0.92], [1.0, 0.94], [1.5, 1.12], [3.08, 1.10]]);
-  const top = curve([[-0.75, 0.02], [-0.2, 0.15], [0.6, 0.225], [2.2, 0.225], [3.08, 0.12]]);
-  const zs = pick<number[]>(level, [-0.75, -0.2, 0.2, 0.6, 1.0, 1.5, 2.2, 3.08], [-0.75, -0.2, 0.5, 1.5, 3.08], [-0.75, 0.3, 1.5, 3.08], [-0.75, 1.0, 3.08]);
-  const e = s.loft(zs.map((z): P3[] => { const w = width(z); const y = top(z); return [[0.2, -0.43, z], [w - 0.16, -0.43, z], [w, -0.12, z], [w - 0.07, y - 0.02, z], [0.2, y + 0.06, z]]; }),
-    (k) => (k === 4 ? null : k < 2 ? DARK : k === 2 ? BASE : DECK), { bevel: pick(level, 0.028, 0.028, 0) });
+  const low = curve([[-0.75, -0.02], [-0.2, 0.09], [0.2, 0.165], [0.5, 0.20], [3.08, 0.20]]);
+  const reach = curve([[-0.75, 0.60], [-0.2, 0.79], [0.25, 0.94], [0.7, 0.97], [1.2, 1.00], [2.5, 1.01], [3.08, 0.96]]);
+  const up = curve([[-0.35, 0], [0.90, 1], [2.45, 1], [3.08, 0]]);
+  const zs = pick<number[]>(level, [-0.75, -0.2, 0.2, 0.5, 0.85, 1.4, 2.1, 2.7, 3.08], [-0.75, -0.2, 0.4, 0.85, 1.6, 2.5, 3.08], [-0.75, 0.3, 1.0, 2.5, 3.08], [-0.75, 1.0, 3.08]);
+  const cols = pick<number[]>(level, [1, 0.64, 0.28], [1, 0.45], [1, 0.45], [1]);
+  const e = s.loft(zs.map((z): P3[] => {
+    const w = width(z); const h = up(z); const xo = reach(z); const xi = 0.60;
+    const a = pod(5, Math.max(z, 0.5)); const b = pod(6, Math.max(z, 0.5)); // Innenflanke der Gondel, daran läuft der Sattel aus
+    const yo = mix(low(z) - 0.02, mix(b[1], a[1], clamp01((xo - b[0]) / (a[0] - b[0]))) - 0.012, h);
+    const yi = mix(low(z) + 0.02, hullAt[5]!(z) - 0.004, h);
+    return [[0.2, -0.43, z], [w - 0.16, -0.43, z], [w, -0.12, z], ...cols.map((t): P3 => [mix(xi, xo, t), mix(yi, yo, t * t) - 0.045 * h * Math.sin(Math.PI * t), z]), [0.2, yi, z]];
+  }), (k) => (k === 3 + cols.length ? null : k < 2 ? DARK : k === 2 ? BASE : DECK), { bevel: pick(level, 0.06, 0.05, 0) });
   const mid: P3 = [0.72, -0.14, 3.08];
   const inner = e.last.map((p): P3 => { const l = dist(p, mid); const t = Math.min(0.055 / l, 0.5); return [mix(p[0], mid[0], t), mix(p[1], mid[1], t), p[2]]; });
   s.patch([e.last, inner], BASE).cap(inner, STEEL);
   if (level > 1) return;
-  const j = SIDE_JET; const n = pick(level, 16, 10); const z = 3.08;
+  const j = SIDE_JET; const n = pick(level, 12, 10); const z = 3.08;
   s.patch([circle(j.x, j.y, z - 0.04, 0.115, n), circle(j.x, j.y, z + 0.13, 0.100, n), circle(j.x, j.y, z + 0.13, 0.082, n), circle(j.x, j.y, z + 0.02, 0.075, n)], STEEL);
   s.fan(circle(j.x, j.y, z + 0.05, 0.079, n), [j.x, j.y, z + 0.04], HEAT_MID);
 }
@@ -793,15 +803,15 @@ function buildWing(s: Shell, level: Level): void {
     const root = (z: number): number => { const q = clamp01((x - hullAt[4]!(z) + 0.02) / 0.46); return (1 - q) * (1 - q) * (1 - q); };
     const edge = (z: number): P3 => [x, mix(-0.01, hullAt[3]!(z) + 0.02, root(z)), z];
     const over = (z: number, h: number): P3 => [x, mix(t * h, Math.max(t * h, hullAt[5]!(z) - 0.012 - 0.06 * (1 - smooth(-2.3, -1.4, z))), root(z)), z];
-    const under = (z: number, h: number): P3 => [x, mix(-t * 0.85 * h, -0.36, root(z)), z];
+    const under = (z: number, h: number): P3 => { const q = clamp01((x - 0.42) / 0.75); return [x, mix(-t * 0.85 * h, -0.34, (1 - q) * (1 - q)), z]; };
     return [edge(a), over(a + lip, 0.58), ...(fine ? [over(a + c * 0.34, 1), over(a + c * 0.68, 0.94)] : [over(a + c * 0.5, 1)]), over(b - lip, 0.42), edge(b), under(b - lip, 0.42), ...(fine ? [under(a + c * 0.5, 1)] : []), under(a + lip, 0.58)];
-  }), (k) => { const back = fine ? 4 : 3; return k === back ? METAL : k < back ? WING : k === (fine ? 7 : 5) ? METAL : DARK; }, { bevel: pick(level, 0.012, 0.012, 0) });
+  }), (k) => { const back = fine ? 4 : 3; return k === back ? METAL : k < back ? WING : DARK; }, { bevel: pick(level, 0.035, 0.035, 0) });
   s.cap(e.last, METAL);
 }
 
 /** Kante außen an der Gondel: beginnt flach in der Flanke, wird nach hinten breiter und endet vor der Düse. */
 function buildChine(s: Shell, level: Level): void {
-  const reach = curve([[0.95, -0.03], [1.5, 0.035], [2.35, 0.095], [2.72, 0.095], [2.92, 0.02]]);
+  const reach = curve([[0.95, -0.03], [1.5, 0.030], [2.35, 0.075], [2.72, 0.085], [2.92, 0.02]]);
   const zs = pick<number[]>(level, [0.95, 1.3, 1.7, 2.1, 2.5, 2.76, 2.92], [0.95, 1.6, 2.4, 2.74, 2.92], [0.95, 2.4, 2.92]);
   const e = s.loft(zs.map((z): P3[] => { const w = NX + 0.575 * podX(z); const x = w + reach(z); const h = 0.022; return [[w - 0.06, -0.20, z], [x, -0.035 - h, z], [x, -0.035 + h, z], [w - 0.06, 0.125, z]]; }),
     (k) => (k === 3 ? null : k === 0 ? DARK : k === 1 ? (level ? BAND : METAL) : MAIN), { bevel: pick(level, 0.010, 0) });
@@ -817,9 +827,9 @@ function podDeck(z: number, t: number, lift: number): P3 {
   return [mix(a[0], b[0], t) + ((a[1] - b[1]) / l) * lift, mix(a[1], b[1], t) + ((b[0] - a[0]) / l) * lift, z];
 }
 function buildBrakeFlap(s: Shell): void {
-  const ring = (z: number): P3[] => [podDeck(z, 0.14, -0.012), podDeck(z, 0.86, -0.012), podDeck(z, 0.86, 0.030), podDeck(z, 0.14, 0.030)];
+  const ring = (z: number): P3[] => [podDeck(z, 0.20, -0.012), podDeck(z, 0.80, -0.012), podDeck(z, 0.80, 0.026), podDeck(z, 0.20, 0.026)];
   const zs = [BRAKE_Z[0], BRAKE_Z[1] - 0.10, BRAKE_Z[1]];
-  const e = s.loft(zs.map(ring), (k, r) => (k === 0 ? BRAKE : r === 1 ? TRIM : MAIN), { bevel: 0.010, flap: 2 });
+  const e = s.loft(zs.map(ring), (k) => (k === 0 ? BRAKE : MAIN), { bevel: 0.010, flap: 2 });
   s.cap(e.first, METAL, true, 1, 2).cap(e.last, METAL, false, 1, 2);
 }
 
@@ -834,7 +844,7 @@ function paintHull(s: Shell, level: Level): void {
   both([[-0.01, -4], [0.7, -4], [0.7, -1.72], [-0.01, -2.18]], BASE, nose);
   both([[-0.01, -4], [0.7, -4], [0.7, -3.02], [-0.01, -3.46]], MAIN, nose);
   if (level < 3) {
-    both([[-0.01, -2.18], [0.7, -1.72], [0.7, -1.60], [-0.01, -2.06]], TRIM, nose); both([[-0.01, -3.46], [0.7, -3.02], [0.7, -2.95], [-0.01, -3.39]], TRIM, nose);
+    both([[-0.01, -2.18], [0.7, -1.72], [0.7, -1.56], [-0.01, -2.02]], TRIM, nose);
     // Positionslicht als schmaler Schlitz in der Bugflanke
     for (const k of [1, -1]) s.stamp(0, k, [[-3.36, -0.252], [-3.02, -0.205], [-2.96, -0.176], [-3.36, -0.226]], LAMP, nose);
   }
@@ -843,22 +853,22 @@ function paintHull(s: Shell, level: Level): void {
   // Flügel: Navy fließt aus der Rumpfflanke, weiße Schräge, außen Orange bis in den Einlauf
   const wing = (t: Tri): boolean => t.skin === WING;
   both([[0.98, -3.2], [2.3, -3.2], [2.3, 0.9], [1.70, 0.9]], MAIN, wing);
-  if (level < 3) both([[0.88, -3.2], [0.98, -3.2], [1.70, 0.9], [1.60, 0.9]], TRIM, wing);
+  if (level < 3) both([[0.85, -3.2], [0.98, -3.2], [1.70, 0.9], [1.57, 0.9]], TRIM, wing);
   // Die Schulter taucht in Navy aus dem Flügel auf und wird erst am Einlauf orange
-  const ramp = (t: Tri): boolean => t.skin === DECK;
-  both([[-0.01, -0.9], [1.0, -0.9], [1.0, 0.62], [-0.01, 0.10]], BASE, ramp);
+  const ramp = (t: Tri): boolean => t.skin === DECK && t.v.every((v) => v.p[1] > 0 || Math.abs(v.p[0]) < 0.95);
+  both([[-0.01, -0.9], [1.2, -0.9], [1.2, 0.52], [-0.01, 0.10]], BASE, ramp);
   // Gondeln: Orange vorn, weißer Winkel, dahinter Navy als Grund für die Nummer
   const pods = (t: Tri): boolean => painted(t) && t.v.some((v) => Math.abs(v.p[0]) > 0.97) && t.flap === 0 && Math.abs(mid(t)) > 0.84 && t.v.every((v) => v.p[2] > -0.1 && v.p[2] < 2.7);
   const flanks = (poly: readonly P2[], paint: Skin): void => { s.stamp(0, 1, poly, paint, pods).stamp(0, -1, poly, paint, pods); };
-  both([[0.7, -0.2], [2.1, -0.2], [2.1, 0.86], [1.40, 1.62], [0.7, 1.62]], MAIN, pods);
-  flanks([[-0.2, 0.5], [-0.2, -0.5], [0.62, -0.5], [0.86, 0.5]], MAIN);
+  both([[0.7, -0.2], [2.2, -0.2], [2.2, 0.75], [1.40, 1.62], [0.7, 1.62]], MAIN, pods);
+  flanks([[-0.2, 0.5], [-0.2, -0.5], [0.56, -0.5], [0.96, 0.5]], MAIN);
   if (level < 3) {
-    both([[0.7, 1.62], [1.40, 1.62], [1.40, 1.75], [0.7, 1.75]], TRIM, pods); both([[1.40, 1.62], [2.1, 0.86], [2.1, 0.99], [1.40, 1.75]], TRIM, pods);
-    flanks([[0.86, 0.5], [0.62, -0.5], [0.74, -0.5], [0.98, 0.5]], TRIM);
+    both([[0.7, 1.62], [1.40, 1.62], [1.40, 1.80], [0.7, 1.80]], TRIM, pods); both([[1.40, 1.62], [2.2, 0.75], [2.2, 0.93], [1.40, 1.80]], TRIM, pods);
+    flanks([[0.96, 0.5], [0.56, -0.5], [0.74, -0.5], [1.14, 0.5]], TRIM);
   }
   if (level === 0) {
     const c = (z: number, t: number): P2 => { const p = podDeck(z, t, 0); return [p[0], p[2]]; };
-    both([c(BRAKE_Z[0] - 0.03, 0.10), c(BRAKE_Z[0] - 0.03, 0.90), c(BRAKE_Z[1] + 0.03, 0.90), c(BRAKE_Z[1] + 0.03, 0.10)], BRAKE, (t) => pods(t) && t.flap === 0);
+    both([c(BRAKE_Z[0] - 0.03, 0.17), c(BRAKE_Z[0] - 0.03, 0.83), c(BRAKE_Z[1] + 0.03, 0.83), c(BRAKE_Z[1] + 0.03, 0.17)], BRAKE, (t) => pods(t) && t.flap === 0);
   }
   // Schwebefeld: leuchtende Bahnen unter Rumpf und Gondeln
   if (level < 3) {
@@ -871,9 +881,11 @@ function paintHull(s: Shell, level: Level): void {
 /** Heckspiegel zwischen den Gondeln: Gitter, Bremslicht, zwei senkrechte Leuchten. */
 function buildTail(s: Shell): void {
   const z = TAIL;
-  s.box(-0.37, 0.37, -0.32, 0.005, z - 0.05, z + 0.05, METAL, 0.02);
-  for (let i = 0; i < 3; i++) s.box(-0.31, 0.31, -0.295 + i * 0.052, -0.268 + i * 0.052, z, z + 0.075, DARK, 0.008);
-  s.box(-0.335, 0.335, -0.135, -0.012, z, z + 0.060, PLATE, 0.004);
+  // Kühlgitter mit Mittelsteg, darüber eine schmale Leuchtleiste
+  s.box(-0.37, 0.37, -0.32, 0.005, z - 0.05, z + 0.05, METAL, 0.03);
+  for (let i = 0; i < 4; i++) s.box(-0.31, 0.31, -0.285 + i * 0.058, -0.253 + i * 0.058, z, z + 0.080, DARK, 0.010);
+  s.box(-0.035, 0.035, -0.300, -0.055, z, z + 0.092, METAL, 0.014);
+  s.box(-0.31, 0.31, -0.036, -0.014, z, z + 0.060, LAMP, 0.004);
   s.box(-0.35, 0.35, 0.03, 0.115, z - 0.05, z + 0.055, BRAKE, 0.01);
   s.box(-0.22, 0.22, 0.145, 0.31, z - 0.05, z + 0.04, METAL, 0.03);
   for (let i = 0; i < 3; i++) s.box(-0.17, 0.17, 0.172 + i * 0.045, 0.192 + i * 0.045, z, z + 0.055, DARK, 0.006);
@@ -922,27 +934,30 @@ let reflection: CanvasTexture | null = null;
  */
 function reflectionTexture(): CanvasTexture {
   if (reflection) return reflection;
-  const n = 128;
+  const n = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = n;
   const g = canvas.getContext('2d')!;
-  const y = (up: number): number => (1 - (up * 0.5 + 0.5)) * n;
+  const y = (up: number): number => (1 - (up * 0.5 + 0.5)) * n; const x = (to: number): number => (to * 0.5 + 0.5) * n;
   const sky = g.createLinearGradient(0, 0, 0, n);
   const stop = (up: number, c: string): void => sky.addColorStop(clamp01(y(up) / n), c);
-  // Dunkler Himmel und ein breiter, weicher Horizont: Er hellt die Flächen nur dort auf, wo sie wegkippen
-  stop(1, '#1c2036'); stop(0.62, '#15182c'); stop(0.36, '#1d1f3a'); stop(0.17, '#2c3048'); stop(0.05, '#62687f'); stop(0.0, '#5a5668');
-  stop(-0.06, '#3a2c44'); stop(-0.22, '#0e0b16'); stop(-1, '#08070e');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, n, n);
-  // Klare Oberkante des Horizonts: gibt dem Klarlack eine Kante, die beim Rollen wandert
-  g.fillStyle = '#8f95ab'; g.fillRect(0, y(0.13), n, 2);
-  /** Neonlinie entlang der Strecke: zieht sich als ein schmaler Strich über die Schulter. */
-  const neon = (to: number, height: number, thick: number, color: string): void => {
-    g.strokeStyle = color; g.lineWidth = thick; g.beginPath();
-    g.moveTo((to * 0.37 + 0.5) * n, y(0.10)); g.lineTo((to * 0.48 + 0.5) * n, y(height)); g.stroke();
-  };
-  neon(-1, 0.66, 2.2, '#1f93ad');
-  neon(1, 0.66, 2.2, '#9a3f78');
+  // Himmel der blauen Stunde: oben hell genug für klare Flächen im Klarlack, zum Horizont hin Glut, darunter dunkle Bahn
+  stop(1, '#1d2338'); stop(0.80, '#161a2e'); stop(0.55, '#141930'); stop(0.36, '#26284a'); stop(0.20, '#5c4d62'); stop(0.11, '#94766e'); stop(0.0, '#40374a');
+  stop(-0.07, '#221a2c'); stop(-0.30, '#0e0b16'); stop(-1, '#08070e');
+  g.fillStyle = sky; g.fillRect(0, 0, n, n);
+  // Häuserzeile links und rechts: harte dunkle Kanten vor dem Himmel, darin Fensterbänder und Leuchtschilder
+  let seed = 11; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const side of [-1, 1]) for (let i = 0; i < 9; i++) {
+    const a = side * (0.30 + i * 0.076); const top = 0.16 + 0.05 * i + 0.16 * rnd(); const w = 0.040 + 0.022 * rnd();
+    g.fillStyle = '#10111f'; g.fillRect(x(a) - (w * n) / 2, y(top), w * n, (top + 0.04) * 0.5 * n);
+    g.fillStyle = rnd() > 0.5 ? '#6f5f4c' : '#3d5268'; for (let k = 0; k < 3; k++) g.fillRect(x(a) - w * n * 0.35, y(top * (0.85 - k * 0.24)), w * n * 0.7, 1);
+    if (i % 3 === 1) { g.fillStyle = side > 0 ? '#d0509c' : '#2fb6cf'; g.fillRect(x(a + side * 0.03), y(top * 0.9), 3, top * 0.32 * n); }
+  }
+  /** Leuchtlinie längs der Bahn: läuft als schmaler Strich über Schulter und Flanke. */
+  const neon = (points: readonly P2[], thick: number, color: string): void => { g.strokeStyle = color; g.lineWidth = thick; g.beginPath(); points.forEach(([a, b], i) => (i ? g.lineTo(x(a), y(b)) : g.moveTo(x(a), y(b)))); g.stroke(); };
+  neon([[-0.60, 0.16], [-0.74, 0.64]], 3, '#2ba3bb'); neon([[0.60, 0.16], [0.74, 0.64]], 3, '#ab4785');
+  // Glasbanden knapp unter dem Horizont
+  neon([[-0.10, 0.0], [-0.95, -0.10]], 4, '#35b0be'); neon([[0.10, 0.0], [0.95, -0.10]], 4, '#35b0be');
   reflection = new CanvasTexture(canvas);
   reflection.colorSpace = NoColorSpace;
   reflection.minFilter = LinearMipmapLinearFilter;
@@ -980,6 +995,9 @@ const FLAPS = 2;
 const TINTS = [[0.05, 0.72, 1.25], [0.95, 0.10, 0.95], [0.08, 1.05, 0.32], [0.42, 0.16, 1.35], [0.05, 0.80, 1.10], [1.25, 0.42, 0.04], [1.10, 0.12, 0.62], [0.10, 0.60, 1.30]];
 const TINT_GLSL = `const vec3 TINT[${TINTS.length}] = vec3[](${TINTS.map((c) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`).join(', ')});`;
 
+/** Lackschema und Leistung stecken in der letzten Zeile der Matrix, die sonst immer 0, 0, 0, 1 wäre: spart einen Puffer. */
+const INSTANCE_GLSL = 'vec2 aShip = vec2(instanceMatrix[0].w, instanceMatrix[1].w); mat4 place = mat4(vec4(instanceMatrix[0].xyz, 0.0), vec4(instanceMatrix[1].xyz, 0.0), vec4(instanceMatrix[2].xyz, 0.0), vec4(instanceMatrix[3].xyz, 1.0));';
+
 const HULL_VERTEX = /* glsl */ `
   attribute vec4 aColor; attribute vec4 aSurf; attribute vec4 aId; attribute vec2 aMap;
   #ifdef BAKED
@@ -989,7 +1007,6 @@ const HULL_VERTEX = /* glsl */ `
   ${FOG_VERTEX}
   uniform vec4 uGlow; // Düse, Positionslicht, Bremslicht, Schwebefeld
   #ifdef USE_INSTANCING
-    attribute vec2 aShip; // Lackschema, Leistung
     uniform vec3 uPaint[${SCHEMES.length * 3}];
     ${TINT_GLSL}
   #else
@@ -1007,9 +1024,10 @@ const HULL_VERTEX = /* glsl */ `
     int slot = int(aId.x + 0.5);
     vec3 base = aColor.rgb * aColor.rgb;
     #ifdef USE_INSTANCING
+      ${INSTANCE_GLSL}
       if (slot > 0) base = uPaint[int(aShip.x + 0.5) * 3 + slot - 1];
       glow.x = 0.55 + 0.85 * min(aShip.y, 1.0) + 1.3 * max(aShip.y - 1.0, 0.0);
-      mat4 world = modelMatrix * instanceMatrix;
+      mat4 world = modelMatrix * place;
     #else
       if (slot > 0) base = uPaint[slot - 1];
       int flap = int(aId.y + 0.5);
@@ -1085,13 +1103,11 @@ const HULL_FRAGMENT = /* glsl */ `
       c = mix(vec3(0.012, 0.014, 0.018) * (1.0 + 2.0 * max(n.y, 0.0)), vec3(0.002, 0.030, 0.042) + vec3(0.0, 0.20, 0.28) * smoothstep(0.24, 0.42, q.y), visor);
       c += vec3(0.05, 0.012, 0.001) * step(abs(q.x), 0.16) * step(0.0, q.y) * (1.0 - visor) + vec3(0.005, 0.16, 0.22) * pow(1.0 - abs(dot(n, d)), 3.0);
     }
-    vec3 o = p - vec3(0.0, 0.44, 0.27); vec3 box = vec3(0.13, 0.13, 0.075); // Sitzlehne
-    vec3 inv = 1.0 / d; vec3 lo = -inv * o - abs(inv) * box; vec3 hi = -inv * o + abs(inv) * box;
-    float enter = max(max(lo.x, lo.y), lo.z);
-    if (enter < min(min(hi.x, hi.y), hi.z) && enter > 0.0 && enter < near) {
-      vec3 q = abs(o + d * enter) - box + 0.010; // zwei Achsen am Rand: Kante
-      float rim = step(0.0, q.x) + step(0.0, q.y) + step(0.0, q.z) - 1.0;
-      c = vec3(0.050, 0.058, 0.072) * (lo.y == enter ? 1.8 : 1.0) + vec3(0.004, 0.085, 0.115) * clamp(rim, 0.0, 1.0);
+    vec3 el = vec3(7.4, 5.6, 11.0); vec3 ml = (p - vec3(0.0, 0.405, 0.27)) * el; vec3 kl = d * el; // Sitzlehne, rund gepolstert
+    float al = dot(kl, kl); float bl = dot(ml, kl) / al; float hl = bl * bl - (dot(ml, ml) - 1.0) / al; float enter = -bl - sqrt(max(hl, 0.0));
+    if (hl > 0.0 && enter > 0.0 && enter < near) {
+      vec3 q = ml + kl * enter; vec3 n = normalize(q * el);
+      c = vec3(0.030, 0.034, 0.044) * (0.5 + 0.9 * max(n.y, 0.0)) * (1.0 - 0.5 * step(abs(abs(q.x) - 0.42), 0.035)) + vec3(0.004, 0.10, 0.14) * pow(1.0 - abs(dot(n, d)), 3.0);
     }
     return c * 0.72;
   }
@@ -1120,13 +1136,15 @@ const HULL_FRAGMENT = /* glsl */ `
     float fresnel = edge * edge; fresnel *= fresnel;
     bool glass = vSurf.x > 0.95; float shine = glass ? 0.35 : vSurf.x;
     float metal = glass ? 0.0 : smoothstep(0.30, 0.38, shine);
-    float gloss = shine + max(0.40 - shine, 0.0) * fresnel * smoothstep(0.03, 0.10, shine);
+    float gloss = shine + max(0.50 - shine, 0.0) * fresnel * smoothstep(0.03, 0.10, shine);
     // Kühles Licht von oben, warmer Widerschein von der Bahn
     vec3 light = mix(vec3(0.05, 0.035, 0.07), vec3(0.34, 0.37, 0.42), clamp(n.y * 0.85 + 0.15, 0.0, 1.0))
       + vec3(0.56, 0.55, 0.50) * pow(max(dot(n, vec3(-0.30, 0.90, 0.31)), 0.0), 2.6);
+    // Das Schwebefeld leuchtet die Unterseite an und füllt die Schatten zwischen Flügel und Kiel
+    float below = max(-n.y, 0.0); light += vec3(0.05, 0.17, 0.23) * below; ao = mix(ao, 1.0, 0.55 * below);
     float spark = max(dot(r, vec3(-0.41, 0.76, -0.50)), 0.0);
     spark *= spark; spark *= spark; spark *= spark; float broad = spark; // hoch 8: Metall, breit verschmiert
-    spark *= spark; spark *= spark; spark *= 0.55 + 0.45 * spark; // ab hoch 32: Klarlack, heller Kern mit weichem Saum
+    spark *= spark; spark *= spark; float halo = spark * 0.16; spark *= spark; spark *= spark; spark = spark * 1.5 + halo; // hoch 128: Klarlack, kleiner harter Kern mit schwachem Saum
     spark = glass ? spark * 0.25 : mix(spark, broad * 0.22, clamp(vSurf.y / 2.5, 0.0, 1.0));
     // Zeichnung: Fugen dunkel, Kratzer blank, Schrift hell auf dunklem und dunkel auf hellem Lack
     vec3 mark = texture2D(uDrawing, vMap).rgb;
@@ -1138,7 +1156,6 @@ const HULL_FRAGMENT = /* glsl */ `
     base *= 0.22 + 0.78 * min(mark.r * 2.0, 1.0);
     base = mix(base, vec3(0.30, 0.29, 0.28), max(mark.r * 2.0 - 1.0, 0.0) * 0.8);
     base = mix(base, ink > 0.30 ? vec3(0.018, 0.028, 0.07) : vec3(0.74), max(mark.g, mark.b * uOwn));
-    if (vSurf.y > 7.9) emit += mark.g * vec3(0.42, 0.52, 0.56);
     // Nur Lack und Metall altern, Glut und Glas nicht
     base = mix(base, vec3(0.34, 0.33, 0.32), worn.g * 0.75);
     base *= 1.0 - (0.55 - 0.25 * metal) * worn.b; gloss *= 1.0 - (0.6 - 0.35 * metal) * worn.b;
@@ -1176,15 +1193,15 @@ const PLUME_VERTEX = /* glsl */ `
   uniform vec2 uPower; // Gas, Boost
   uniform float uTime;
   #ifdef USE_INSTANCING
-    attribute vec2 aShip;
     ${TINT_GLSL}
   #endif
   void main() {
     float t = position.z;
     #ifdef USE_INSTANCING
+      ${INSTANCE_GLSL}
       vec2 power = vec2(min(aShip.y, 1.0), max(aShip.y - 1.0, 0.0));
       float phase = aShip.x * 1.7;
-      mat4 world = modelMatrix * instanceMatrix;
+      mat4 world = modelMatrix * place;
       vTint = TINT[int(aShip.x + 0.5)];
     #else
       vec2 power = uPower; float phase = 0.0;
@@ -1196,7 +1213,7 @@ const PLUME_VERTEX = /* glsl */ `
     float len = (0.35 + 1.75 * power.x + 3.2 * power.y) * big * flicker * mix(1.0, 0.72, aLayer.x);
     float s = max(t * (len + aLayer.y) - aLayer.y, 0.0) / len; // im Schlund voll, ab der Mündung schmaler
     float knot = pow(s, 0.8) * mix(3.0, 6.0, power.y);
-    float taper = 0.985 * (1.0 + (0.03 + 0.06 * power.y) * (cos(knot * 6.2832) - 1.0) * (1.0 - s)) * mix(1.0, 0.20, pow(s, 0.85)) * mix(1.0 + 0.10 * sin(min(s * 9.0, 3.14)) * (1.0 - s), 0.60, aLayer.x);
+    float taper = 0.985 * (1.0 + (0.025 + 0.015 * power.y) * (cos(knot * 6.2832) - 1.0) * (1.0 - s)) * mix(1.0, 0.20, pow(s, 0.85)) * mix(1.0 + 0.10 * sin(min(s * 9.0, 3.14)) * (1.0 - s), 0.60, aLayer.x);
     vec3 p = vec3(aJet.xy + position.xy * aJet.z * taper, aJet.w - aLayer.y + t * (len + aLayer.y));
     vec4 w = world * vec4(p, 1.0);
     vN = mat3(world) * vec3(position.xy, 0.25);
@@ -1222,18 +1239,18 @@ const PLUME_FRAGMENT = /* glsl */ `
     // Schneller, unregelmäßiger Zug nach hinten; der Rand franst mit aus
     float rush = 0.5 * sin(t * 47.0 - uTime * 83.0) + 0.3 * sin(t * 19.0 - uTime * 131.0 + 1.7) + 0.2 * sin(t * 90.0 - uTime * 57.0);
     float body = facing * facing * smoothstep(0.0, 0.30, facing - (0.04 + 0.22 * power.y * t) * (0.6 + 0.4 * rush));
-    float fade = pow(1.0 - t, mix(1.8, 1.25, power.y));
+    float fade = pow(1.0 - t, mix(1.8, mix(1.25, 0.85, inner), power.y));
     float pulse = 1.0 + (0.05 + 0.13 * power.y) * rush;
     // Stoßknoten: helle Rauten auf der Achse, dazwischen schnürt der Strahl ein. Abstand wird nach hinten kürzer
     float cell = pow(t, 0.8) * mix(3.0, 6.0, power.y) + 0.03 * sin(uTime * 37.0);
     float gap = abs(fract(cell) * 2.0 - 1.0); float off = sqrt(max(1.0 - facing * facing, 0.0));
-    float knot = smoothstep(0.0, 0.45, 1.0 - gap - off * 1.7) * smoothstep(0.35, 0.65, cell);
+    float knot = smoothstep(0.0, 0.75, 1.0 - gap - off * 1.4) * smoothstep(0.35, 0.65, cell) * (1.0 - t);
     vec3 cyan = vTint; vec3 violet = vTint * vec3(0.8, 0.30, 0.85) + vec3(0.06, 0.0, 0.08); vec3 white = vec3(0.95, 1.2, 1.4) + vTint * 0.15;
     vec3 outer = mix(violet, cyan, smoothstep(0.15, 0.85, facing) * (1.0 - 0.75 * t));
     vec3 c = mix(outer, mix(white * (1.0 + 0.25 * power.y), cyan, t * mix(0.9, 0.55, power.y)), inner);
-    c *= 1.0 - (0.12 + 0.76 * power.y) * smoothstep(0.10, 0.90, gap) * smoothstep(0.0, 0.05, t);
-    c *= 1.0 - 0.45 * power.y * inner; // Kern nicht ins Weiße laufen lassen, sonst sieht man die Knoten von hinten nicht
-    c += white * knot * (0.22 + 0.75 * power.y) * (1.0 - inner);
+    c *= 1.0 - (0.10 + 0.25 * power.y) * (1.0 - 0.6 * inner) * smoothstep(0.10, 0.90, gap) * smoothstep(0.0, 0.05, t);
+    c *= 1.0 - 0.38 * power.y * inner; // Kern nicht ins Weiße laufen lassen, sonst sieht man die Knoten von hinten nicht
+    c += white * knot * (0.20 + 0.70 * power.y) * (1.0 - inner);
     c *= body * fade * pulse * (0.05 + 0.69 * power.x + 0.36 * power.y);
     // Blick in den Strahl hinein: zurücknehmen, sonst verschwindet das Heck im Weiß
     c *= mix(1.0, 0.45, smoothstep(0.80, 0.99, along));
@@ -1346,34 +1363,31 @@ export function createShipFleet(capacity: number): ShipFleet {
   const order = new Int32Array(capacity);
   const time01 = { value: 0 };
   const hull = (level: 0 | 1 | 2 | 3): ShaderMaterial => hullMaterial(SCHEMES, 0, level < 3 ? baked(SHADE[level as 1 | 2], plain(255, 0, 0)) : null, {});
-  const layer = (geometry: BufferGeometry, material: ShaderMaterial, max: number, name: string): InstancedMesh<BufferGeometry, ShaderMaterial> => {
-    const g = geometry;
-    const ship = new InstancedBufferAttribute(new Float32Array(max * 2), 2);
-    ship.setUsage(DynamicDrawUsage);
-    g.setAttribute('aShip', ship);
-    const mesh = new InstancedMesh(g, material, max);
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  // Zwei Puffer je Bild statt acht: Alle drei Rumpfstufen lesen aus demselben, jede ab ihrem festen Platz
+  const nearMax = Math.min(NEAR_MAX, capacity); const midMax = Math.min(MID_MAX, capacity);
+  const stream = (count: number): InstancedInterleavedBuffer => new InstancedInterleavedBuffer(new Float32Array(count * 16), 16, 1).setUsage(DynamicDrawUsage) as InstancedInterleavedBuffer;
+  const hulls = stream(nearMax + midMax + capacity); const jets = stream(capacity);
+  const layer = (geometry: BufferGeometry, material: ShaderMaterial, buffer: InstancedInterleavedBuffer, first: number, name: string): InstancedMesh<BufferGeometry, ShaderMaterial> => {
+    const mesh = new InstancedMesh(geometry, material, 0);
+    mesh.instanceMatrix = new InterleavedBufferAttribute(buffer, 16, first * 16) as unknown as InstancedBufferAttribute;
     mesh.frustumCulled = false;
     mesh.name = name;
-    mesh.count = 0;
     object.add(mesh);
     return mesh;
   };
-  const near = layer(buildShip(1), hull(1), Math.min(NEAR_MAX, capacity), 'near');
-  const middle = layer(buildShip(2), hull(2), Math.min(MID_MAX, capacity), 'middle');
-  const far = layer(buildShip(3), hull(3), capacity, 'far');
-  const plumes = layer(plumeGeometry(JETS.slice(0, 2), 8, 5, 2), plumeMaterial({ value: new Vector4() }, time01), capacity, 'plumes');
+  const near = layer(buildShip(1), hull(1), hulls, 0, 'near');
+  const middle = layer(buildShip(2), hull(2), hulls, nearMax, 'middle');
+  const far = layer(buildShip(3), hull(3), hulls, nearMax + midMax, 'far');
+  const plumes = layer(plumeGeometry(JETS.slice(0, 2), 8, 5, 2), plumeMaterial({ value: new Vector4() }, time01), jets, 0, 'plumes');
   plumes.renderOrder = 2;
   const layers = [near, middle, far, plumes];
 
-  const put = (mesh: InstancedMesh, i: number): void => {
-    const at = mesh.count++;
-    const to = mesh.instanceMatrix.array; const o = at * 16; const s = i * 16;
+  const put = (mesh: InstancedMesh, to: Float32Array, first: number, i: number): void => {
+    const o = (first + mesh.count++) * 16; const s = i * 16;
     for (let k = 0; k < 16; k++) to[o + k] = matrices[s + k]!;
-    const ship = mesh.geometry.attributes['aShip'] as InstancedBufferAttribute;
-    ship.array[at * 2] = i % SCHEMES.length;
-    ship.array[at * 2 + 1] = powers[i]!;
+    to[o + 3] = i % SCHEMES.length; to[o + 7] = powers[i]!; // liest INSTANCE_GLSL
   };
+  const hullData = hulls.array as Float32Array; const jetData = jets.array as Float32Array;
 
   return {
     object,
@@ -1410,17 +1424,13 @@ export function createShipFleet(capacity: number): ShipFleet {
       }
       for (let k = 0; k < visible; k++) {
         const i = order[k]!; const d = depth[k]!;
-        if (d < 14 * 14 && near.count < NEAR_MAX) put(near, i);
-        else if (d < 42 * 42 && middle.count < MID_MAX) put(middle, i);
-        else put(far, i);
-        if (d < 220 * 220) put(plumes, i);
+        if (d < 14 * 14 && near.count < nearMax) put(near, hullData, 0, i);
+        else if (d < 42 * 42 && middle.count < midMax) put(middle, hullData, nearMax, i);
+        else put(far, hullData, nearMax + midMax, i);
+        if (d < 220 * 220) put(plumes, jetData, 0, i);
       }
-      for (const m of layers) {
-        m.visible = m.count > 0;
-        if (!m.visible) continue;
-        m.instanceMatrix.needsUpdate = true;
-        m.geometry.attributes['aShip']!.needsUpdate = true;
-      }
+      for (const m of layers) m.visible = m.count > 0;
+      if (visible) { hulls.needsUpdate = true; jets.needsUpdate = true; }
     },
   };
 }

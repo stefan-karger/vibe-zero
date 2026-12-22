@@ -4,7 +4,7 @@ import { buildHighways } from './highways';
 import { City } from './kit';
 import { buildArcology, buildBasin, buildBeams, buildDam, buildFocals, buildHolograms, buildHorizon, buildLeaning, buildSignWall } from './landmarks';
 import { buildAvenues, buildBridges, buildMegas, buildRibs, buildRoadside } from './roadside';
-import { buildBlocks, buildCanyon } from './towers';
+import { buildBlocks, buildCanyon, buildFill } from './towers';
 
 /** Kantenlänge eines Häuserblocks im Straßenraster. */
 export const BLOCK = 120;
@@ -30,7 +30,9 @@ export function buildCity(track: Track): City {
     const d = city.district(s);
     return { back: d.back[0] + (d.back[1] - d.back[0]) * (0.5 + 0.5 * Math.sin(s * 0.021 + side)), tall: 1 };
   });
-  buildBlocks(city, BLOCK, 1150);
+  // Rechts an der Mole, links am Sprung, vor der Kuppe und hinter der Schilderwand stand zu wenig neben der Fahrbahn
+  buildFill(city, [[1500, 1900, 1], [4530, 4780, -1], [4560, 4760, 1], [8060, 8260, -1], [11500, 11740, -1]]);
+  buildBlocks(city, BLOCK, 1060);
   buildBridges(city);
   for (const build of city.later) build();
   buildHolograms(city);

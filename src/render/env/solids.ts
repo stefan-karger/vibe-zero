@@ -11,6 +11,12 @@ const CELL = 48;
 /** So tief dürfen sich zwei Kästen berühren, ohne dass es auffällt. */
 const SKIN = 0.35;
 
+/** So viel Luft bleibt mindestens zwischen Teilen, die einander im Vorbeiflug sonst zu berühren scheinen. */
+export const AIR = 3;
+export const AIRY: Partial<Record<Kind, readonly Kind[]>> = {
+  bahn: ['bahn', 'schiene', 'schild', 'mast', 'spant', 'bogen'], schiene: ['bahn', 'schild', 'mast', 'pfeiler'], schild: ['bahn', 'schiene', 'bogen'], mast: ['bahn', 'schiene'], spant: ['bahn', 'schiene'], pfeiler: ['schiene'], bogen: ['bahn', 'schild'],
+};
+
 /** Anbauten am eigenen Bauwerk dürfen einander nicht treffen, alles andere vom selben Bauwerk gehört zusammen. */
 const attached = (k: Kind): boolean => k === 'schild' || k === 'anbau';
 
@@ -60,6 +66,15 @@ export class Solids {
     });
     return found;
   }
+
+  /** Steht ein fremdes Bauteil der Arten `kinds` näher als `gap` Meter neben `a`? Hält Teile auseinander, die im Bild sonst ineinander zu stecken scheinen. */
+  near(a: Solid, gap: number, kinds: readonly Kind[]): boolean {
+    const w = { ...a, hx: a.hx + gap, hz: a.hz + gap, y0: a.y0 - gap, y1: a.y1 + gap };
+    return this.each(w, (c) => (this.cells.get(c) ?? []).some((i) => { const b = this.list[i]!; return b.owner !== a.owner && kinds.includes(b.kind) && overlap(w, b); }));
+  }
+
+  /** Wie hit(), verlangt aber zusätzlich Luft zwischen Fahrbahnen, Schienen, Schildern und Masten verschiedener Bauwerke. */
+  tight(a: Solid): boolean { const k = AIRY[a.kind]; return this.hit(a) !== null || (k !== undefined && this.near(a, AIR, k)); }
 
   add(a: Solid): void {
     const i = this.list.push(a) - 1;

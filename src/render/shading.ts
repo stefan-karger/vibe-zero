@@ -51,7 +51,9 @@ export const FOG_VERTEX = /* glsl */ `
     vec3 c = mix(${v3(FOG.low)}, mix(${v3(DUSK.cool)}, ${v3(DUSK.warm)}, sun * sun), smoothstep(-70.0, 170.0, world.y));
     c = mix(c, ${v3(DUSK.mid)}, smoothstep(150.0, 560.0, world.y));
     c = mix(c, ${v3(FOG.high)}, smoothstep(420.0, 1350.0, world.y));
-    return c + hazeTint(world.xz) * 0.14 * (1.0 - smoothstep(40.0, 420.0, world.y));
+    // Am Sprung steht die Fahrbahnkante vor dem freien Horizont: dort ist der tiefe Dunst etwas dunkler, sonst verschwimmt sie
+    vec2 j = (cameraPosition.xz - vec2(2235.0, -420.0)) / 300.0;
+    return (c + hazeTint(world.xz) * 0.14 * (1.0 - smoothstep(40.0, 420.0, world.y))) * (1.0 - 0.32 * exp(-dot(j, j)) * (1.0 - smoothstep(120.0, 420.0, world.y)));
   }
   /** rgb = beigemischte Farbe, a = Anteil, der vom Objekt übrig bleibt. Jede fernere Reihe wird heller und flacher. */
   vec4 fogAt(vec3 world) {
