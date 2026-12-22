@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keelburn</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23173036'/%3E%3Cpath d='M10 5v10a6 6 0 0 0 12 0V5M16 21v7' fill='none' stroke='%23ff5a3c' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hud">
+      <section class="laps" aria-label="Rundenzeiten">
+        <div class="now"><span class="label">Runde <b data-hud="lap">1</b></span><span class="time" data-hud="time"></span></div>
+        <div class="row"><span class="label">Letzte</span><span data-hud="last"></span></div>
+        <div class="row"><span class="label">Beste</span><span data-hud="best"></span></div>
+      </section>
+      <button class="reset" type="button" data-hud="reset">Zum Start <kbd>R</kbd></button>
+      <p class="message" data-hud="message" role="status"></p>
+      <section class="gauge" aria-label="Tempo und Energie">
+        <div class="speed"><span data-hud="kmh">0</span><small>km/h</small></div>
+        <div class="bar speedbar"><i data-hud="speedbar"></i></div>
+        <div class="energy"><span class="label">Energie</span><span data-hud="energy">100</span></div>
+        <div class="bar energybar"><i data-hud="energybar"></i></div>
+      </section>
+      <section class="help">
+        <dl>
+          <div><dt><kbd>W</kbd></dt><dd>Gas</dd></div>
+          <div><dt><kbd>S</kbd></dt><dd>Bremse, in der Luft gleiten</dd></div>
+          <div><dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>Lenken</dd></div>
+          <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Seitenschub, verengt Kurven</dd></div>
+          <div><dt><kbd>Shift</kbd></dt><dd>Drift, in der Luft sinken</dd></div>
+          <div><dt><kbd>Leertaste</kbd></dt><dd>Boost, kostet Energie</dd></div>
+        </dl>
+      </section>
+      <div class="curtain"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

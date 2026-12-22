@@ -1,0 +1,268 @@
+import {
+  ACESFilmicToneMapping, BackSide, Color, Group, Matrix4, Mesh, PMREMGenerator, Quaternion, Scene,
+  ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer,
+} from 'three';
+import './style.css';
+import { Hud } from './game/hud';
+import { InputReader } from './game/input';
+import { ChaseCamera, type CameraTarget } from './render/chase-camera';
+import type { ShipVisualState } from './render/contracts';
+import { PostFx, Sparks, SpeedStreaks } from './render/effects';
+import { createEnvironment } from './render/environment';
+import { createShipModel } from './render/ship-model';
+import { createTrackVisual } from './render/track-mesh';
+import { Autopilot } from './sim/autopilot';
+import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from './sim/ship-sim';
+import { saltglassBarrage } from './track/layout';
+import { Track } from './track/track';
+
+const BEST_KEY = 'keelburn.best.saltglass-barrage.v1';
+const query = new URLSearchParams(location.search);
+
+const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
+const renderer = new WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false });
+renderer.toneMapping = ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const scene = new Scene();
+const track = new Track(saltglassBarrage);
+const environment = createEnvironment(scene, track);
+const trackVisual = createTrackVisual(track);
+scene.add(trackVisual.object);
+
+/** Spiegelungen: ein kleiner Dämmerungshimmel statt eines HDRI. */
+function reflections(): void {
+  const sky = new Scene();
+  sky.add(new Mesh(new SphereGeometry(50, 32, 16), new ShaderMaterial({
+    side: BackSide,
+    uniforms: { uSun: { value: environment.sunDirection.clone().normalize() } },
+    vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+      uniform vec3 uSun; varying vec3 vD;
+      void main() {
+        vec3 d = normalize(vD);
+        vec3 c = mix(vec3(1.0, 0.5, 0.3), vec3(0.12, 0.3, 0.34), smoothstep(-0.02, 0.6, d.y));
+        c = mix(c, vec3(0.03, 0.09, 0.1), smoothstep(0.0, -0.2, d.y));
+        c += vec3(5.0, 2.7, 1.4) * pow(max(dot(d, uSun), 0.0), 60.0);
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  })));
+  const pmrem = new PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(sky, 0.02).texture;
+  scene.environmentIntensity = 0.75;
+  pmrem.dispose();
+}
+reflections();
+
+const ship = createShipModel();
+const shipRoot = new Group();
+shipRoot.add(ship.object);
+scene.add(shipRoot);
+const streaks = new SpeedStreaks();
+const sparks = new Sparks();
+scene.add(streaks.object, sparks.object);
+
+const chase = new ChaseCamera();
+const fx = new PostFx(renderer, scene, chase.camera);
+
+const sim = new ShipSim(track);
+sim.bestLap = Number(localStorage.getItem(BEST_KEY)) || 0;
+const reader = new InputReader();
+const pilot = query.has('auto') ? new Autopilot(sim, { boost: query.get('auto') !== 'calm' }) : null;
+const input: ShipInput = { ...NEUTRAL_INPUT };
+
+// Darstellung zwischen zwei Physik-Ticks
+const prevPos = new Vector3();
+const prevQuat = new Quaternion();
+const currQuat = new Quaternion();
+const drawQuat = new Quaternion();
+const basis = new Matrix4();
+const right = new Vector3();
+const back = new Vector3();
+const target: CameraTarget = {
+  pos: new Vector3(), forward: new Vector3(), normal: new Vector3(), vel: sim.vel, speed: 0, boost: 0, airborne: false,
+};
+const visual: ShipVisualState = { throttle: 0, boost: 0, brake: 0, steer: 0, lean: 0, speed: 0, airborne: false };
+
+let accumulator = 0;
+let time = 0;
+let boostGlow = 0;
+let flash = 0;
+let message = '';
+let messageLeft = 0;
+let lostFor = 0;
+let wrongWayFor = 0;
+let roll = 0;
+let pitch = 0;
+
+function shipQuaternion(out: Quaternion): Quaternion {
+  right.crossVectors(sim.forward, sim.normal);
+  back.copy(sim.forward).negate();
+  return out.setFromRotationMatrix(basis.makeBasis(right, sim.normal, back));
+}
+
+function say(text: string, seconds: number): void {
+  message = text;
+  messageLeft = seconds;
+}
+
+function restart(): void {
+  sim.reset();
+  accumulator = 0;
+  lostFor = boostGlow = flash = wrongWayFor = roll = pitch = 0;
+  say('', 0);
+  prevPos.copy(sim.pos);
+  shipQuaternion(prevQuat);
+  currQuat.copy(prevQuat);
+  target.pos.copy(sim.pos);
+  target.forward.copy(sim.forward);
+  target.normal.copy(sim.normal);
+  chase.snap(target);
+  hud.fade(false);
+}
+
+const hud = new Hud(document.querySelector<HTMLElement>('#hud')!, restart);
+
+function tick(): void {
+  prevPos.copy(sim.pos);
+  prevQuat.copy(currQuat);
+  if (pilot) pilot.read(input);
+  sim.step(input);
+  input.boost = false;
+  shipQuaternion(currQuat);
+  for (const e of sim.events) {
+    switch (e.type) {
+      case 'wall':
+        chase.bump(Math.min(0.9, e.impact / 60));
+        flash = Math.min(0.5, flash + e.impact / 110);
+        break;
+      case 'land':
+        chase.bump(Math.min(0.6, e.impact / 130));
+        break;
+      case 'lap':
+        say(e.time <= sim.bestLap ? 'Bestzeit' : `Runde ${sim.lap - 1}`, 2);
+        if (!pilot && e.time <= sim.bestLap) localStorage.setItem(BEST_KEY, String(e.time));
+        break;
+      case 'lost':
+        say(e.reason === 'fall' ? 'Von der Strecke gefallen' : 'Keine Energie mehr', 2);
+        lostFor = 1e-6;
+        break;
+    }
+  }
+  sim.events.length = 0;
+}
+
+const DOWN = new Vector3(0, -0.6, 0);
+const sparkAt = new Vector3();
+
+function draw(dt: number): void {
+  const alpha = accumulator / FIXED_DT;
+  target.pos.lerpVectors(prevPos, sim.pos, alpha);
+  drawQuat.slerpQuaternions(prevQuat, currQuat, alpha);
+  target.forward.set(0, 0, -1).applyQuaternion(drawQuat);
+  target.normal.set(0, 1, 0).applyQuaternion(drawQuat);
+  const speed = sim.speed / sim.params.maxSpeed;
+  boostGlow += ((sim.boosting ? 1 : 0) - boostGlow) * (1 - Math.exp(-(sim.boosting ? 14 : 3) * dt));
+  target.speed = speed;
+  target.boost = boostGlow;
+  target.airborne = !sim.grounded;
+
+  const ease = 1 - Math.exp(-9 * dt);
+  const bank = -(sim.steer * 0.3 * Math.min(1, speed * 1.4) + sim.lean * 0.34);
+  roll += (bank - roll) * ease;
+  const nose = !sim.grounded ? Math.atan2(sim.vel.dot(sim.normal), sim.speed + 20) * 0.8 + input.brake * 0.12 : input.brake * -0.05 + boostGlow * 0.03;
+  pitch += (nose - pitch) * ease;
+  // Beim Rollen anheben, damit die Außenkante nicht in die Fahrbahn taucht
+  shipRoot.position.copy(target.pos).addScaledVector(target.normal, Math.abs(Math.sin(roll)) * 1.5);
+  shipRoot.quaternion.copy(drawQuat);
+  shipRoot.rotateY(-sim.steer * sim.drift * 0.22);
+  shipRoot.rotateX(pitch);
+  shipRoot.rotateZ(roll);
+
+  visual.throttle = input.throttle;
+  visual.brake = input.brake;
+  visual.boost = boostGlow;
+  visual.steer = sim.steer;
+  visual.lean = sim.lean;
+  visual.speed = speed;
+  visual.airborne = !sim.grounded;
+  ship.update(visual, dt, time);
+
+  if (sim.grounded && sim.sinceWall < 0.05 && sim.speed > 40) {
+    const side = Math.sign(sim.local.u);
+    right.crossVectors(sim.forward, sim.normal);
+    sparkAt.copy(target.pos).addScaledVector(right, side * 2.3).addScaledVector(sim.normal, DOWN.y);
+    sparks.emit(sparkAt, sim.vel, sim.normal, 5);
+  }
+  sparks.update(dt);
+
+  chase.update(target, dt, time);
+  streaks.update(chase.camera.position, sim.vel, speed);
+  environment.update(chase.camera, dt, time);
+  trackVisual.update(time);
+  flash *= Math.exp(-5 * dt);
+
+  hud.update({
+    kmh: sim.speed * 3.6, energy: sim.energy, maxEnergy: sim.params.maxEnergy,
+    boosting: sim.boosting, recharging: sim.recharging,
+    lap: sim.lap, lapTime: sim.lapTime, lastLap: sim.lastLap, bestLap: sim.bestLap,
+    wrongWay: wrongWayFor > 0.8, message, showHelp: !reader.used && !pilot,
+  });
+  fx.render(Math.min(0.16, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.07), flash);
+}
+
+function resize(): void {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const ratio = Math.min(window.devicePixelRatio, 1.5);
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(w, h, false);
+  fx.resize(w, h, ratio);
+  chase.camera.aspect = w / h;
+  chase.camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+function advance(dt: number): void {
+  time += dt;
+  const boostHeld = input.boost;
+  if (!pilot) {
+    reader.read(input);
+    input.boost ||= boostHeld;
+  }
+  if (reader.takeReset()) restart();
+  accumulator += dt;
+  while (accumulator >= FIXED_DT) {
+    accumulator -= FIXED_DT;
+    tick();
+  }
+  if (messageLeft > 0 && (messageLeft -= dt) <= 0) message = '';
+  const against = sim.speed > 20 && sim.vel.dot(sim.local.frame.tangent) < 0;
+  wrongWayFor = against ? wrongWayFor + dt : 0;
+  if (lostFor > 0) {
+    lostFor += dt;
+    if (lostFor > 0.5) hud.fade(true);
+    if (lostFor > 1.1) restart();
+  }
+}
+
+resize();
+restart();
+
+// Für Screenshots und Tests: ?auto&skip=20 spult vor, &freeze hält das Bild an.
+const skip = Math.min(300, Number(query.get('skip')) || 0);
+for (let t = 0; t < skip; t += 1 / 60) {
+  advance(1 / 60);
+  if (t > skip - 1.5) draw(1 / 60);
+}
+renderer.setClearColor(new Color(0x10201f));
+
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  last = now;
+  if (!query.has('freeze')) advance(dt);
+  draw(query.has('freeze') ? 0 : dt);
+});
+
+if (import.meta.env.DEV) Object.assign(window, { keelburn: { sim, renderer, chase, restart } });

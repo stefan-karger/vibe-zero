@@ -1,0 +1,51 @@
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { saltglassBarrage } from '../src/track/layout';
+import { createFrame, Track, type TrackLocal } from '../src/track/track';
+
+const track = new Track(saltglassBarrage);
+
+describe('Strecke', () => {
+  it('ist geschlossen, auch in Lage und Rollwinkel', () => {
+    const a = track.frameAt(track.length - 0.01);
+    const b = track.frameAt(0.01);
+    expect(a.pos.distanceTo(b.pos)).toBeLessThan(0.05);
+    expect(a.up.dot(b.up)).toBeGreaterThan(0.9999);
+    expect(a.tangent.dot(b.tangent)).toBeGreaterThan(0.9999);
+  });
+
+  it('hat überall orthonormale Rahmen und fahrbare Radien', () => {
+    for (let s = 0; s < track.length; s += 17) {
+      const f = track.frameAt(s);
+      expect(Math.abs(f.tangent.dot(f.up))).toBeLessThan(1e-9);
+      expect(f.up.length()).toBeCloseTo(1, 9);
+      expect(Math.abs(track.curvatureAt(s).lateral)).toBeLessThan(1 / 250);
+      expect(f.pos.y).toBeGreaterThan(10);
+    }
+  });
+
+  it('locate() ist die Umkehrung von surface(), auch in der Halbröhre', () => {
+    const out: TrackLocal = { s: 0, u: 0, h: 0, frame: createFrame() };
+    for (let s = 5; s < track.length; s += 97) {
+      const f = track.frameAt(s);
+      for (const k of [-0.9, -0.3, 0, 0.5, 0.95]) {
+        const u = (k * f.width) / 2;
+        const p = track.surface(f, u, 1.5).pos.clone();
+        track.locate(p.add(new Vector3(0, 0, 0)), s - 4, out);
+        expect(Math.abs(track.delta(out.s, s))).toBeLessThan(0.02);
+        expect(out.u).toBeCloseTo(u, 1);
+        expect(out.h).toBeCloseTo(1.5, 1);
+      }
+    }
+  });
+
+  it('kreuzt sich nur mit genug Abstand', () => {
+    const pts: { s: number; p: Vector3 }[] = [];
+    for (let s = 0; s < track.length; s += 25) pts.push({ s, p: track.frameAt(s).pos.clone() });
+    let min = Infinity;
+    for (const a of pts) for (const b of pts) {
+      if (Math.abs(track.delta(a.s, b.s)) > 300) min = Math.min(min, a.p.distanceTo(b.p));
+    }
+    expect(min).toBeGreaterThan(60);
+  });
+});
