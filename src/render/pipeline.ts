@@ -103,6 +103,8 @@ export class Pipeline {
         if (amount > 0.006) {
           float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           vec2 stepUv = d * amount * 0.25;
+          // Under about three pixels per step the jitter only draws a dot pattern on hard edges.
+          j = mix(0.5, j, smoothstep(1.0, 3.0, length(stepUv / uPx)));
           vec2 p = vUv - stepUv * (j + 0.35);
           c += at(p); p -= stepUv; c += at(p); p -= stepUv; c += at(p); p -= stepUv; c += at(p);
           c *= 0.2;

@@ -56,6 +56,9 @@ const RUDDER = skin([0.722, 0.164, 0.017], 0.05, 5);
 /** Blankes Metall ab Glanz 0,3: spiegelt breit und in der eigenen Farbe. */
 const METAL = skin([0.250, 0.258, 0.280], 0.52, 3);
 const STEEL = skin([0.46, 0.465, 0.48], 0.75, 2);
+/** Gebürstetes Blech am Heck: hell und matt, damit es auch gegen den dunklen Schacht und die Bahn steht. */
+const BRUSHED = skin([0.56, 0.57, 0.60], 0.27, 5);
+const SHEET = skin([0.47, 0.48, 0.51], 0.20, 5);
 /** Maschinenrücken und Schächte: matt. */
 const DARK = skin([0.036, 0.039, 0.048], 0.045, 5);
 /** Düsenlamellen: Metall, das nach hinten anläuft. Die Farbe je Punkt kommt aus `temper`. */
@@ -127,15 +130,19 @@ function unroll(grid: readonly (readonly P3[])[]): P2[][] {
 
 /** Ebene Gitter (Deckel, Ringe) behalten ihre wahre Form: Projektion längs der dünnsten Achse, sonst null. */
 function planeOf(grid: readonly (readonly P3[])[]): ((p: P3) => P2) | null {
-  for (const axis of [0, 1, 2] as const) {
+  let axis = 0; let thin = 0.045;
+  for (const k of [0, 1, 2] as const) {
     let lo = Infinity; let hi = -Infinity;
-    for (const row of grid) for (const p of row) { lo = Math.min(lo, p[axis]); hi = Math.max(hi, p[axis]); }
-    if (hi - lo < 0.045) return axis === 0 ? (p) => [p[2], p[1]] : axis === 1 ? (p) => [p[0], p[2]] : (p) => [p[0], p[1]];
+    for (const row of grid) for (const p of row) { lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k]); }
+    if (hi - lo < thin) { axis = k; thin = hi - lo; }
   }
-  return null;
+  if (thin === 0.045) return null;
+  return axis === 0 ? (p) => [p[2], p[1]] : axis === 1 ? (p) => [p[0], p[2]] : (p) => [p[0], p[1]];
 }
 
 let charts = 0;
+type Station = readonly [y: number, z: number, left: number, right: number];
+
 class Shell {
   tris: Tri[] = [];
 
@@ -243,6 +250,14 @@ class Shell {
     const ring = (y: number, i: number): P3[] => [[x0 + i, y, z0 + i], [x0 + i, y, z1 - i], [x1 - i, y, z1 - i], [x1 - i, y, z0 + i]];
     const e = this.loft([ring(y0, 0), ring(y1 - c, 0), ring(y1, c)], () => paint, { crease: [1], flap });
     return this.cap(e.last, top, false, 1, flap);
+  }
+
+  /** Querträger: ein Profil von oben vorn über hinten nach unten, je Punkt y, z, linkes und rechtes Ende. Vorn bleibt er offen. */
+  bar(profile: readonly Station[], paint: (face: number) => Skin, ends?: Skin): this {
+    for (let i = 0; i + 1 < profile.length; i++) this.patch([profile[i]!, profile[i + 1]!].map(([y, z, l, r]): P3[] => [[r, y, z], [l, y, z]]), paint(i));
+    if (!ends) return this;
+    const right = profile.map(([y, z, , r]): P3 => [r, y, z]); const left = profile.map(([y, z, l]): P3 => [l, y, z]);
+    return this.cap([...right, right[0]!], ends).cap([...left, left[0]!], ends, true);
   }
 
   /** Schließt einen Ring mit einem Fächer. */
@@ -439,7 +454,7 @@ const MAP = { w: 1024, h: 2048, top: 222, side: 138, right: 1650, left: 1850, x:
 type Mapping = 0 | 1 | 2 | 3;
 /** 0 keine Zeichnung, 1 Draufsicht, 2 rechte Seite, 3 linke Seite. */
 function mapping(t: Tri): Mapping {
-  if (t.skin.glow || t.skin === VOID || t.skin === STEEL || t.skin === DARK || t.skin === HOT || t.skin === FIN_SKIN || t.skin === FIN_TRIM || t.skin === RUDDER) return 0;
+  if (t.skin.glow || t.skin === VOID || t.skin === STEEL || t.skin === BRUSHED || t.skin === SHEET || t.skin === DARK || t.skin === HOT || t.skin === FIN_SKIN || t.skin === FIN_TRIM || t.skin === RUDDER) return 0;
   const x = t.v[0].n[0] + t.v[1].n[0] + t.v[2].n[0]; const y = t.v[0].n[1] + t.v[1].n[1] + t.v[2].n[1];
   return y > 1.2 ? 1 : t.skin === METAL ? 0 : x > 1.1 ? 2 : x < -1.1 ? 3 : 0;
 }
@@ -613,7 +628,7 @@ function buildFuselage(s: Shell, level: Level): void {
     if (k === 0 || k === 6) return DARK;
     return k === 1 || k === 5 ? BASE : MAIN;
   }, { bevel: pick(level, 0.055, 0.055, 0) });
-  s.cap(e.first, DARK, true).cap(e.last, DARK);
+  s.cap(e.first, DARK, true).cap(e.last, METAL);
 
   // Kragen um das Glas, dann die Kanzel selbst: fünf ebene Scheiben je Abschnitt
   const cab = (z: number, grow: number): P3[] => {
@@ -706,9 +721,8 @@ const podRing = (z: number, inset = 0): P3[] => POD.map((_, k) => pod(k, z, inse
 
 interface Jet { x: number; y: number; r: number }
 const POD_JET: Jet = { x: NX, y: -0.02, r: 0.335 };
-const SIDE_JET: Jet = { x: 0.775, y: -0.16, r: 0.075 };
-/** Zwei große Triebwerke, dazu ein Paar kleiner Steuerdüsen in den Schultern. Immer gespiegelt. */
-const JETS: readonly Jet[] = [{ ...POD_JET, x: -NX }, POD_JET, { ...SIDE_JET, x: -SIDE_JET.x }, SIDE_JET];
+/** Zwei große Triebwerke, immer gespiegelt. */
+const JETS: readonly Jet[] = [{ ...POD_JET, x: -NX }, POD_JET];
 const EXIT = 3.50;
 const HEARTH = 3.0;
 
@@ -785,10 +799,19 @@ function buildShoulder(s: Shell, level: Level): void {
   const mid: P3 = [0.72, -0.14, 3.08];
   const inner = e.last.map((p): P3 => { const l = dist(p, mid); const t = Math.min(0.055 / l, 0.5); return [mix(p[0], mid[0], t), mix(p[1], mid[1], t), p[2]]; });
   s.patch([e.last, inner], BASE).cap(inner, STEEL);
-  if (level > 1) return;
-  const j = SIDE_JET; const n = pick(level, 12, 10); const z = 3.08;
-  s.patch([circle(j.x, j.y, z - 0.04, 0.115, n), circle(j.x, j.y, z + 0.13, 0.100, n), circle(j.x, j.y, z + 0.13, 0.082, n), circle(j.x, j.y, z + 0.02, 0.075, n)], STEEL);
-  s.fan(circle(j.x, j.y, z + 0.05, 0.079, n), [j.x, j.y, z + 0.04], HEAT_MID);
+  if (level < 2) buildBridge(s);
+}
+
+/** Heckschräge zwischen Mitte und Gondel: nimmt Neigung und Unterkante des Heckspiegels auf, zwei Rippen tragen hinüber. */
+function buildBridge(s: Shell): void {
+  const y0 = 0.125; const y1 = -0.290; const z0 = 3.075; const z1 = 3.235;
+  const inner = (y: number): number => mix(0.34, 0.52, (y - y1) / (y0 - y1)); const outer = (y: number): number => mix(0.985, 0.925, (y - y1) / (y0 - y1));
+  const at = (y: number, z: number): Station => [y, z, inner(y), outer(y)];
+  s.bar([at(y0 + 0.03, z0 - 0.02), at(y0, z0 + 0.015), at(y1, z1), at(y1 - 0.045, z1), at(-0.42, z0 - 0.02)], (i) => (i === 1 ? SHEET : i === 3 ? METAL : BRUSHED), METAL);
+  for (const [x, slant] of [[0.680, 0.30], [0.850, 0.12]] as const) {
+    const rib = (y: number, z: number): Station => [y, z, x + slant * (y + 0.08) - 0.030, x + slant * (y + 0.08) + 0.030];
+    s.bar([rib(y0 + 0.02, z0), rib(y0 - 0.02, z0 + 0.076), rib(y1 + 0.02, z1 + 0.036), rib(y1 - 0.03, z1 + 0.036), rib(y1 - 0.045, z1 - 0.02)], () => BRUSHED, METAL);
+  }
 }
 
 // ---------------------------------------------------------------- Flossen
@@ -929,20 +952,37 @@ function paintHull(s: Shell, level: Level): void {
   }
 }
 
-/** Heckspiegel zwischen den Gondeln: Gitter, Bremslicht, zwei senkrechte Leuchten. */
+/**
+ * Heckspiegel: Der Rumpf läuft in einem nach unten verjüngten Trapez aus, dessen Fläche sich nach oben neigt.
+ * Darin drei breite helle Lamellen vor dunklem Schacht, darüber das Bremslicht.
+ */
 function buildTail(s: Shell): void {
-  const z = TAIL;
-  // Kühlgitter mit Mittelsteg, darüber eine schmale Leuchtleiste
-  s.box(-0.37, 0.37, -0.32, 0.005, z - 0.05, z + 0.05, METAL, 0.03);
-  for (let i = 0; i < 4; i++) s.box(-0.31, 0.31, -0.285 + i * 0.058, -0.253 + i * 0.058, z, z + 0.080, DARK, 0.010);
-  s.box(-0.035, 0.035, -0.300, -0.055, z, z + 0.092, METAL, 0.014);
-  s.box(-0.31, 0.31, -0.036, -0.014, z, z + 0.060, LAMP, 0.004);
-  s.box(-0.35, 0.35, 0.03, 0.115, z - 0.05, z + 0.055, BRAKE, 0.01);
-  s.box(-0.22, 0.22, 0.145, 0.31, z - 0.05, z + 0.04, METAL, 0.03);
-  for (let i = 0; i < 3; i++) s.box(-0.17, 0.17, 0.172 + i * 0.045, 0.192 + i * 0.045, z, z + 0.055, DARK, 0.006);
-  const side = new Shell();
-  side.box(0.40, 0.44, -0.24, 0.17, z - 0.05, z + 0.045, LAMP, 0.008);
+  const low = -0.335; const top = 0.012;
+  const lean = (y: number): number => mix(3.46, 3.32, (y - low) / (top - low));
+  const ring = (right: readonly P2[], z: (y: number) => number): P3[] => whole(right, 0).map(([x, y]): P3 => [x, y, z(y)]);
+  const body = s.loft([ring([[0.385, -0.372], [0.602, -0.045], [0.560, 0.012]], () => 3.14), ring([[0.275, low], [0.480, -0.035], [0.440, top]], lean)], (k) => (k === 1 || k === 4 ? BASE : METAL), { bevel: 0.022 });
+  const shaft = body.last.map(([x, y]): P3 => { const v = mix(y, -0.170, 0.22); return [x * 0.80, v, lean(v) - 0.012]; });
+  const deep = shaft.map(([x, y]): P3 => [x, y, 3.24]);
+  s.patch([body.last, shaft], METAL).patch([shaft, deep], DARK).cap(deep, VOID);
+  // Lamellen: Die obere schließt an den Rahmen an, die untere läuft in ihn aus. Dazwischen bleiben zwei dunkle Bänder,
+  // breit genug für die Verfolgerkamera: Schmale Schlitze zerfallen dort in Punkte.
+  const wide = (y: number): number => mix(0.215, 0.385, clamp01((y + 0.305) / 0.27));
+  for (const [upper, lower] of [[-0.018, -0.084], [-0.128, -0.190], [-0.238, -0.306]] as const) {
+    const z = lean(lower) - 0.020; const at = (v: number, d: number): Station => [v, z + d, -wide(v), wide(v)];
+    s.bar([at(upper, -0.046), at(lower, 0), at(lower - 0.004, -0.06)], () => BRUSHED);
+  }
+  // Senkrechte Leuchten folgen den schrägen Flanken
+  const side = new Shell(); const lamp = (x: number, y: number): P3 => [x, y, lean(y) + 0.006];
+  side.patch([[lamp(0.248, -0.288), lamp(0.283, -0.288)], [lamp(0.405, -0.052), lamp(0.440, -0.052)]], LAMP);
   s.mirrored(side);
+  s.box(-0.35, 0.35, 0.03, 0.115, TAIL - 0.05, TAIL + 0.055, BRAKE, 0.01);
+  // Darüber laufen zwei gleiche Lamellen zwischen den Holmen zum Rücken hinauf
+  const step = (y: number, z: number): Station => [y, z, -0.215, 0.215];
+  s.bar([step(0.335, 3.14), step(0.315, 3.17), step(0.155, 3.28), step(0.135, 3.28), step(0.135, 3.16)], () => DARK, DARK);
+  for (const [y, z] of [[0.247, 3.258], [0.150, 3.318]] as const) {
+    const at = (v: number, d: number): Station => [v, z + d, -0.200, 0.200];
+    s.bar([at(y + 0.056, -0.052), at(y, 0), at(y - 0.004, -0.06)], () => BRUSHED, METAL);
+  }
 }
 
 // ---------------------------------------------------------------- Zusammenbau
@@ -1234,9 +1274,6 @@ function hullMaterial(schemes: readonly Scheme[], own: number, shade: IUniform<T
 
 // ---------------------------------------------------------------- Abgasstrahl
 
-const exitZ = (j: Jet): number => (j.r > 0.2 ? EXIT : 3.21);
-const hearthZ = (j: Jet): number => (j.r > 0.2 ? HEARTH + 0.01 : 3.14);
-
 /*
  * Ein Strahl ist eine einzige Kegelhülle, je Pixel genau einmal gezeichnet. Der Shader sucht den Punkt der
  * Düsenachse, dem der Blickstrahl am nächsten kommt, und färbt nach diesem Abstand. So bleibt der Kern aus
@@ -1317,7 +1354,7 @@ function plumeGeometry(jets: readonly Jet[], round: number): BufferGeometry {
     const base = pos.length / 3;
     for (const z of [-1, 0, 0.35, 0.7, 1]) for (let k = 0; k < round; k++) {
       const a = (k / round) * Math.PI * 2;
-      pos.push(Math.cos(a) * wide, Math.sin(a) * wide, z); jet.push(j.x, j.y, j.r, exitZ(j)); depth.push(exitZ(j) - hearthZ(j));
+      pos.push(Math.cos(a) * wide, Math.sin(a) * wide, z); jet.push(j.x, j.y, j.r, EXIT); depth.push(EXIT - HEARTH - 0.01);
     }
     for (let i = 0; i < 4; i++) for (let k = 0; k < round; k++) {
       const a = base + i * round + k; const b = base + i * round + ((k + 1) % round);
@@ -1393,7 +1430,7 @@ export function createShipModel(fins = true): ShipModel {
   };
   update({ throttle: 0, boost: 0, brake: 0, steer: 0, lean: 0, speed: 0, airborne: false }, 0, 0);
 
-  return { object, nozzles: JETS.map((j) => new Vector3(j.x, j.y, exitZ(j))), update };
+  return { object, nozzles: JETS.map((j) => new Vector3(j.x, j.y, EXIT)), update };
 }
 
 // ---------------------------------------------------------------- Flotte
@@ -1428,7 +1465,7 @@ export function createShipFleet(capacity: number): ShipFleet {
   const near = layer(buildShip(1), hull(1), hulls, 0, 'near');
   const middle = layer(buildShip(2), hull(2), hulls, nearMax, 'middle');
   const far = layer(buildShip(3), hull(3), hulls, nearMax + midMax, 'far');
-  const plumes = layer(plumeGeometry(JETS.slice(0, 2), 8), plumeMaterial({ value: new Vector4() }, time01), jets, 0, 'plumes');
+  const plumes = layer(plumeGeometry(JETS, 8), plumeMaterial({ value: new Vector4() }, time01), jets, 0, 'plumes');
   plumes.renderOrder = 2;
   const layers = [near, middle, far, plumes];
 
