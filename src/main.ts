@@ -71,6 +71,8 @@ const back = new Vector3();
 const target: CameraTarget = {
   pos: new Vector3(), forward: new Vector3(), normal: new Vector3(), vel: sim.vel, speed: 0, boost: 0, airborne: false,
 };
+// Nur Darstellung: ?brems=1 zeigt Bremslicht und Klappen, die Simulation merkt davon nichts
+const shownBrake = Math.min(1, Math.max(0, Number(query.get('brems')) || 0));
 const visual: ShipVisualState = { throttle: 0, boost: 0, brake: 0, steer: 0, lean: 0, speed: 0, airborne: false };
 
 let accumulator = 0;
@@ -182,7 +184,7 @@ function draw(dt: number): void {
   shipRoot.rotateZ(roll);
 
   visual.throttle = input.throttle;
-  visual.brake = input.brake;
+  visual.brake = Math.max(input.brake, shownBrake);
   visual.boost = boostGlow;
   visual.steer = sim.steer;
   visual.lean = sim.lean;

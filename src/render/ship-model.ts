@@ -77,7 +77,9 @@ const HEAT_EDGE = skin([0.03, 0.22, 1.0], 0, 0, 0, 1);
 const HEAT_MID = skin([0.03, 0.42, 0.85], 0, 0, 0, 1);
 const HEAT_CORE = skin([0.06, 0.62, 0.95], 0, 0, 0, 1);
 const LAMP = skin([0.10, 0.80, 1.0], 0, 0, 0, 2);
-const BRAKE = skin([0.10, 0.02, 0.015], 0.05, 3, 0, 3);
+const BRAKE = skin([0.115, 0.002, 0.005], 0.02, 4, 0, 3);
+/** Innenseite der Bremsklappen. */
+const CARBON = skin([0.052, 0.055, 0.066], 0.22, 5);
 const HOVER = skin([0.08, 0.62, 1.0], 0, 0, 0, 4);
 /** Kennlicht der Gegner: hält auch dunkle Lackierungen gegen die Bahn sichtbar. */
 const BAND = skin([1, 1, 1], 0, 0, 0, 6);
@@ -277,10 +279,10 @@ class Shell {
   add(other: Shell): this { for (const t of other.tris) this.tris.push(t); return this; }
 
   /**
-   * Schneidet ein konvexes Vieleck in die Haut und färbt das Innere um.
+   * Schneidet ein konvexes Vieleck in die Haut und färbt das Innere um. Ohne Farbe bleibt der Lack, `flap` macht das Stück beweglich.
    * `axis` ist die Blickrichtung, `sign` die Seite, von der aus gestempelt wird.
    */
-  stamp(axis: 0 | 1 | 2, sign: number, poly: readonly P2[], paint: Skin, only: (t: Tri) => boolean): this {
+  stamp(axis: 0 | 1 | 2, sign: number, poly: readonly P2[], paint: Skin | null, only: (t: Tri) => boolean, flap = 0): this {
     const u = axis === 0 ? 2 : 0; const w = axis === 1 ? 2 : 1;
     let area = 0;
     for (let i = 0; i < poly.length; i++) { const a = poly[i]!; const b = poly[(i + 1) % poly.length]!; area += a[0] * b[1] - a[1] * b[0]; }
@@ -313,11 +315,11 @@ class Shell {
         if (inside.length < 3) break;
       }
       if (inside.length < 3) { out.push(t); continue; }
-      const emit = (f: Vert[], s: Skin): void => {
-        for (let i = 1; i + 1 < f.length; i++) out.push({ ...t, v: [f[0]!, f[i]!, f[i + 1]!], skin: s });
+      const emit = (f: Vert[], s: Skin, flap: number): void => {
+        for (let i = 1; i + 1 < f.length; i++) out.push({ ...t, v: [f[0]!, f[i]!, f[i + 1]!], skin: s, flap });
       };
-      emit(inside, paint);
-      for (const f of rest) emit(f, t.skin);
+      emit(inside, paint ?? t.skin, flap || t.flap);
+      for (const f of rest) emit(f, t.skin, t.flap);
     }
     this.tris = out;
     return this;
@@ -404,8 +406,8 @@ class Shell {
     }
   }
 
-  /** `size` ist die Kantenlänge der gebackenen Textur, 0 ohne. `hide` lässt Flächen weg, ohne die Packung zu ändern. */
-  geometry(size: number, hide: (t: Tri) => boolean): BufferGeometry {
+  /** `size` ist die Kantenlänge der gebackenen Textur, 0 ohne. `hide` lässt Flächen weg, `lift` hebt sie an, beides ohne die Packung zu ändern. */
+  geometry(size: number, hide: (t: Tri) => boolean, lift: (t: Tri) => number = () => 0): BufferGeometry {
     const place = size ? this.pack(size, size > 1024 ? 4 : size > 512 ? 3 : 2) : null; const bake: number[] = [];
     const index: number[] = []; const seen = new Map<string, number>();
     const pos: number[] = []; const nrm: number[] = []; const col: number[] = []; const surf: number[] = []; const id: number[] = []; const map: number[] = [];
@@ -421,7 +423,7 @@ class Shell {
         let i = seen.get(k);
         if (i === undefined) {
           i = pos.length / 3; seen.set(k, i);
-          pos.push(...v.p); nrm.push(n[0]!, n[1]!, n[2]!, 0);
+          pos.push(v.p[0], v.p[1] + lift(t), v.p[2]); nrm.push(n[0]!, n[1]!, n[2]!, 0);
           col.push(byte(Math.sqrt(rgb[0])), byte(Math.sqrt(rgb[1])), byte(Math.sqrt(rgb[2])), byte(v.ao));
           surf.push(byte(s.gloss), byte(s.rough / 8));
           const [mu, mv] = mapPoint(at, v.p); map.push(Math.round(clamp01(mu) * 65535), Math.round(clamp01(mv) * 65535));
@@ -454,7 +456,7 @@ const MAP = { w: 1024, h: 2048, top: 222, side: 138, right: 1650, left: 1850, x:
 type Mapping = 0 | 1 | 2 | 3;
 /** 0 keine Zeichnung, 1 Draufsicht, 2 rechte Seite, 3 linke Seite. */
 function mapping(t: Tri): Mapping {
-  if (t.skin.glow || t.skin === VOID || t.skin === STEEL || t.skin === BRUSHED || t.skin === SHEET || t.skin === DARK || t.skin === HOT || t.skin === FIN_SKIN || t.skin === FIN_TRIM || t.skin === RUDDER) return 0;
+  if (t.skin.glow || t.skin === VOID || t.skin === STEEL || t.skin === BRUSHED || t.skin === SHEET || t.skin === CARBON || t.skin === DARK || t.skin === HOT || t.skin === FIN_SKIN || t.skin === FIN_TRIM || t.skin === RUDDER) return 0;
   const x = t.v[0].n[0] + t.v[1].n[0] + t.v[2].n[0]; const y = t.v[0].n[1] + t.v[1].n[1] + t.v[2].n[1];
   return y > 1.2 ? 1 : t.skin === METAL ? 0 : x > 1.1 ? 2 : x < -1.1 ? 3 : 0;
 }
@@ -528,7 +530,7 @@ function drawingTexture(): CanvasTexture {
   hatch(0.85, -0.98, 0.08, 0.16); hatch(0.20, -2.42, 0.08, 0.11, 0.02);
   for (let i = 0; i < 5; i++) slot(0.98, -0.42 + i * 0.05, 0.12, 0.022);
   both([[0.62, 1.10], [0.82, 1.16]]); both([[0.62, 2.02], [0.84, 2.02]]); both([[0.40, 1.62], [0.56, 1.62]]); both([[0.40, 2.72], [0.55, 2.72]]);
-  hatch(1.25, 1.08, 0.07, 0.07, 0.02); hatch(0.30, -1.98, 0.08, 0.055, 0.02);
+  hatch(0.30, -1.98, 0.08, 0.055, 0.02);
   // Nieten entlang der Hauptfugen
   g.fillStyle = 'rgb(70,0,0)';
   for (const s of [1, -1]) {
@@ -884,18 +886,62 @@ function buildChine(s: Shell, level: Level): void {
 
 // ---------------------------------------------------------------- Bremsklappen
 
-const BRAKE_Z = [0.98, 1.50] as const;
-/** Punkt auf dem Deck der rechten Gondel: t = 0 innen, 1 außen. */
-function podDeck(z: number, t: number, lift: number): P3 {
-  const a = pod(5, z); const b = pod(4, z); const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  return [mix(a[0], b[0], t) + ((a[1] - b[1]) / l) * lift, mix(a[1], b[1], t) + ((b[0] - a[0]) / l) * lift, z];
-}
+/** Umriss der rechten Klappe von oben (x, z), Scharnier vorn. Sie wird aus der Deckhaut geschnitten und liegt deshalb bündig. */
+const FLAP_PLAN: readonly P2[] = [[1.14, 0.92], [1.65, 0.92], [1.655, 1.46], [1.60, 1.52], [1.19, 1.52], [1.135, 1.46]];
+const FLAP_OPEN = (52 * Math.PI) / 180;
+/** Stößel: Fußpunkt hinter dem Scharnier, Tiefe der Achse unter der Haut, Länge. Der Kopf gleitet auf der Innenseite. */
+const STRUT = { foot: 0.13, deep: 0.052, long: 0.33 } as const;
+/** Drehachse und Drehpunkte rechts, beim Bau aus der Deckhaut abgelesen. */
+const joint: { axis: P3; hinge: P3; foot: P3 } = { axis: [-1, 0, 0], hinge: [0, 0, 0], foot: [0, 0, 0] };
+
 function buildBrakeFlap(s: Shell): void {
-  const ring = (z: number): P3[] => [podDeck(z, 0.20, -0.012), podDeck(z, 0.80, -0.012), podDeck(z, 0.80, 0.026), podDeck(z, 0.20, 0.026)];
-  const zs = [BRAKE_Z[0], BRAKE_Z[1] - 0.10, BRAKE_Z[1]];
-  const e = s.loft(zs.map(ring), (k) => (k === 0 ? BRAKE : MAIN), { bevel: 0.010, flap: 2 });
-  s.cap(e.first, METAL, true, 1, 2).cap(e.last, METAL, false, 1, 2);
+  const skinAbove = s.tris.filter((t) => t.v[0].n[1] > 0.6);
+  /** Höhe der Deckhaut über einem Punkt des Grundrisses. */
+  const deck = (x: number, z: number): number => {
+    let y = -1;
+    for (const { v: [a, b, c] } of skinAbove) {
+      const [ax, az, bx, bz] = [b.p[0] - a.p[0], b.p[2] - a.p[2], c.p[0] - a.p[0], c.p[2] - a.p[2]]; const d = ax * bz - az * bx;
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((x - a.p[0]) * bz - (z - a.p[2]) * bx) / d; const w = (ax * (z - a.p[2]) - az * (x - a.p[0])) / d;
+      if (u > -1e-6 && w > -1e-6 && u + w < 1 + 1e-6) y = Math.max(y, a.p[1] + u * (b.p[1] - a.p[1]) + w * (c.p[1] - a.p[1]));
+    }
+    return y;
+  };
+  const middle: P2 = [1.395, 1.22];
+  const ring = (inset: number, drop: number): P3[] => {
+    const r = FLAP_PLAN.map(([x, z]): P3 => { const px = x + Math.sign(middle[0] - x) * inset; const pz = z + Math.sign(middle[1] - z) * inset; return [px, deck(px, pz) - drop, pz]; });
+    return [...r, r[0]!];
+  };
+  const sides = (to: Shell, a: readonly P3[], b: readonly P3[], paint: Skin, flap: number): void => { for (let i = 0; i + 1 < a.length; i++) to.patch([[a[i]!, a[i + 1]!], [b[i]!, b[i + 1]!]], paint, 1, flap); };
+  // Klappe: Kanten und Innenseite. Oben schließt die Haut selbst ab, die paintHull ausschneidet
+  const lid = new Shell(); const under = ring(0.012, 0.030); const inner = (t: Tri): boolean => t.skin !== BRUSHED;
+  sides(lid, ring(0, 0), under, BRUSHED, 2);
+  lid.cap(under, METAL, false, 1, 2);
+  lid.stamp(1, -1, [[1.185, 0.96], [1.605, 0.96], [1.605, 1.48], [1.185, 1.48]], CARBON, inner);
+  lid.stamp(1, -1, [[1.185, 1.40], [1.605, 1.40], [1.605, 1.465], [1.185, 1.465]], BRAKE, inner);
+  s.add(lid);
+  // Mulde darunter
+  const rim = [...ring(0, 0)].reverse(); const floor = [...ring(0.004, 0.085)].reverse();
+  sides(s, rim, floor, METAL, 0); s.cap(floor, CARBON);
+  // Achsen im Raum der Klappe: u quer, n nach oben, e nach hinten
+  const [a, b] = [ring(0, 0)[0]!, ring(0, 0)[1]!]; const o: P3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  const u = unit(sub(b, a)); const c = sub([middle[0], deck(middle[0], 1.52), 1.52], o); const k = c[0] * u[0] + c[1] * u[1] + c[2] * u[2];
+  const e = unit([c[0] - u[0] * k, c[1] - u[1] * k, c[2] - u[2] * k]); const n = cross(e, u);
+  const at = (x: number, y: number, z: number): P3 => [0, 1, 2].map((i) => o[i]! + u[i]! * x + n[i]! * y + e[i]! * z) as unknown as P3;
+  joint.axis = [-u[0], -u[1], -u[2]]; joint.hinge = o; joint.foot = at(0, -STRUT.deep, STRUT.foot);
+  // Ein Stößel mit Gabelkopf, der Fuß sitzt in der Mulde
+  const bar = (z0: number, z1: number, w: number, y0: number, y1: number, paint: Skin, flap: number): void => {
+    const f = s.loft([z0, z1].map((z) => [at(-w, y0, z), at(w, y0, z), at(w, y1, z), at(-w, y1, z)]), () => paint, { flap });
+    s.cap(f.first, paint, true, 1, flap).cap(f.last, paint, false, 1, flap);
+  };
+  const tip = STRUT.foot + STRUT.long;
+  bar(STRUT.foot - 0.02, tip - 0.02, 0.024, -0.072, -0.034, BRUSHED, 4);
+  bar(tip - 0.045, tip + 0.025, 0.050, -0.074, -0.032, METAL, 4);
+  bar(STRUT.foot - 0.045, STRUT.foot + 0.045, 0.055, -0.095, -0.060, METAL, 0);
 }
+
+/** Winkel des Stößels, bei dem sein Kopf auf der Innenseite der um `open` geöffneten Klappe liegt. */
+const strutAngle = (open: number): number => open + Math.asin((STRUT.foot * Math.sin(open) + STRUT.deep * Math.cos(open) - STRUT.deep) / STRUT.long);
 
 // ---------------------------------------------------------------- Lackierung
 
@@ -931,8 +977,8 @@ function paintHull(s: Shell, level: Level): void {
     flanks([[0.96, 0.5], [0.56, -0.5], [0.74, -0.5], [1.14, 0.5]], TRIM);
   }
   if (level === 0) {
-    const c = (z: number, t: number): P2 => { const p = podDeck(z, t, 0); return [p[0], p[2]]; };
-    both([c(BRAKE_Z[0] - 0.03, 0.17), c(BRAKE_Z[0] - 0.03, 0.83), c(BRAKE_Z[1] + 0.03, 0.83), c(BRAKE_Z[1] + 0.03, 0.17)], BRAKE, (t) => pods(t) && t.flap === 0);
+    // Die Bremsklappe ist ein Stück dieser Haut: gleicher Lack, gleiche Textur, nur beweglich
+    s.stamp(1, 1, FLAP_PLAN, null, pods, 2).stamp(1, 1, FLAP_PLAN.map(([x, z]) => [-x, z] as const), null, pods, 1);
   }
   // Heckflossen: weiße Schräge gleichlaufend mit der Vorderkante, ein dunkleres Ruderblatt, oben ein kleines Positionslicht
   if (level < 3) {
@@ -975,7 +1021,10 @@ function buildTail(s: Shell): void {
   const side = new Shell(); const lamp = (x: number, y: number): P3 => [x, y, lean(y) + 0.006];
   side.patch([[lamp(0.248, -0.288), lamp(0.283, -0.288)], [lamp(0.405, -0.052), lamp(0.440, -0.052)]], LAMP);
   s.mirrored(side);
-  s.box(-0.35, 0.35, 0.03, 0.115, TAIL - 0.05, TAIL + 0.055, BRAKE, 0.01);
+  // Bremslicht: eine einzige Fläche über die ganze Breite, zum Verfolger geneigt, in dunkler Fassung
+  const band = (y: number, z: number, w: number): Station => [y, z, -w, w];
+  s.bar([band(0.142, 3.17, 0.425), band(0.136, 3.235, 0.425), band(0.012, 3.295, 0.445)], () => DARK, DARK);
+  s.bar([band(0.126, 3.225, 0.405), band(0.124, 3.252, 0.405), band(0.026, 3.300, 0.420), band(0.020, 3.285, 0.420)], (i) => (i === 1 ? BRAKE : DARK), DARK);
   // Darüber laufen zwei gleiche Lamellen zwischen den Holmen zum Rücken hinauf
   const step = (y: number, z: number): Station => [y, z, -0.215, 0.215];
   s.bar([step(0.335, 3.14), step(0.315, 3.17), step(0.155, 3.28), step(0.135, 3.28), step(0.135, 3.16)], () => DARK, DARK);
@@ -990,8 +1039,9 @@ function buildTail(s: Shell): void {
 /** Kantenlänge der gebackenen Texturen je Stufe; die fernste kommt ohne aus. */
 const BAKE = [2048, 1024, 512, 0] as const;
 
-/** Stufe 0 = Spieler, 1 bis 3 = Flotte nah, mittel, fern. Ohne `fins` fehlen nur die Heckflossen, die Texturen passen weiter. */
-function buildShip(level: Level, fins = true): BufferGeometry {
+/** Stufe 0 = Spieler, 1 bis 3 = Flotte nah, mittel, fern. Ohne `fins` fehlen nur die Heckflossen, die Texturen passen weiter.
+ * `apart` zieht Klappe, Stößel und Mulde fürs Backen auseinander: Geschlossen lägen sie einander im Schatten. */
+function buildShip(level: Level, fins = true, apart = false): BufferGeometry {
   charts = 0;
   const hull = new Shell(); const right = new Shell();
   buildFuselage(hull, level);
@@ -1001,18 +1051,19 @@ function buildShip(level: Level, fins = true): BufferGeometry {
   buildWing(right, level);
   buildChine(right, level);
   const from = charts; buildFin(right, level); const to = charts;
-  if (level === 0) buildBrakeFlap(right);
+  const lid = charts; if (level === 0) buildBrakeFlap(right); const end = charts;
   if (level < 2) buildTail(hull);
   // Klappe 1 links, 2 rechts
   hull.mirrored(right, (f) => (f ? f - 1 : 0));
   paintHull(hull, level);
   if (level < 2) hull.seal();
-  return hull.geometry(BAKE[level], (t) => !fins && t.chart >= from && t.chart < to);
+  return hull.geometry(BAKE[level], (t) => !fins && t.chart >= from && t.chart < to,
+    (t) => (apart && t.chart >= lid && t.chart < end ? (t.flap === 0 ? 8 : t.flap < 3 ? 4 : 12) : 0));
 }
 
 /** Alles, was tools/blender/bake-ship.mjs zum Backen braucht. Im Spiel ruft das niemand auf. */
 export function shipBakeSource(level: Level): { size: number; drawing: string; index: number[]; attributes: Record<string, number[]> } {
-  const g = buildShip(level);
+  const g = buildShip(level, true, true);
   const attributes = Object.fromEntries(['position', 'normal', 'aBake', 'aMap', 'aId', 'aColor'].map((k) => [k, Array.from(g.attributes[k]!.array)]));
   return { size: BAKE[level], drawing: (drawingTexture().image as HTMLCanvasElement).toDataURL(), index: Array.from(g.index!.array), attributes };
 }
@@ -1081,7 +1132,7 @@ function baked(url: string, rest: Texture): IUniform<Texture> {
 
 // ---------------------------------------------------------------- Material
 
-const FLAPS = 2;
+const FLAPS = 4;
 
 /** Strahlfarben der Flotte, passend zu SCHEMES. Der Spieler fliegt immer eisblau. */
 const TINTS = [[0.05, 0.72, 1.25], [0.95, 0.10, 0.95], [0.08, 1.05, 0.32], [0.42, 0.16, 1.35], [0.05, 0.80, 1.10], [1.25, 0.42, 0.04], [1.10, 0.12, 0.62], [0.10, 0.60, 1.30]];
@@ -1138,7 +1189,7 @@ const HULL_VERTEX = /* glsl */ `
     #ifdef USE_INSTANCING
       if (kind == 6) { base = TINT[int(aShip.x + 0.5)] + 0.12; e = 0.9; }
     #endif
-    vEmit = kind == 5 ? vec3(0.0) : kind == 3 ? vec3(1.0, 0.13, 0.008) * e : base * e * aColor.a;
+    vEmit = kind == 5 ? vec3(0.0) : kind == 3 ? vec3(1.0, 0.007, 0.004) * e : base * e * aColor.a;
     vColor = vec4(kind == 0 || kind == 3 || kind == 5 ? base : vec3(0.0), aColor.a);
     vSurf = vec2(aSurf.x, aSurf.y * 8.0);
     vMap = aMap;
@@ -1385,48 +1436,46 @@ const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 
 /** `fins: false` ist nur zum Messen da (dev/ship.html?flossen=0). */
 export function createShipModel(fins = true): ShipModel {
-  // Bremsklappen 1 links, 2 rechts auf den Gondeln
-  const hinge = podDeck(BRAKE_Z[0], 0.5, 0.03);
-  const across = unit(sub(podDeck(BRAKE_Z[0], 1, 0), podDeck(BRAKE_Z[0], 0, 0)));
-  const flapL = new Vector4(across[0], -across[1], -across[2], 0); const flapR = new Vector4(...across, 0);
+  const shape = buildShip(0, fins);
+  // 1 und 2: Bremsklappen links und rechts, 3 und 4: ihre Stößel. Die linke Seite ist gespiegelt
+  const { axis, hinge, foot } = joint;
+  const left = (): Vector4 => new Vector4(axis[0], -axis[1], -axis[2], 0); const right = (): Vector4 => new Vector4(...axis, 0);
+  const flaps = [left(), right(), left(), right()] as const;
   const glow = new Vector4(1, 1.5, 0, 0.8);
   const power = { value: new Vector4() }; const time01 = { value: 0 };
   const material = hullMaterial([LIMELIGHT], 1, baked(SHADE[0], plain(255, 0, 0)), {
     uRelief: baked(RELIEF, plain(128, 128, 128)),
     uGlow: { value: glow },
-    uFlap: { value: [flapL, flapR] },
-    uHinge: { value: [new Vector3(-hinge[0], hinge[1], hinge[2]), new Vector3(...hinge)] },
+    uFlap: { value: flaps },
+    uHinge: { value: [hinge, foot].flatMap((p) => [new Vector3(-p[0], p[1], p[2]), new Vector3(...p)]) },
   });
   const object = new Group();
   object.name = 'Limelight';
-  const hull = new Mesh(buildShip(0, fins), material);
+  const hull = new Mesh(shape, material);
   hull.name = 'hull';
   const plumes = new Mesh(plumeGeometry(JETS, 16), plumeMaterial(power, time01));
   plumes.name = 'plumes';
   plumes.renderOrder = 2;
   object.add(hull, plumes);
 
-  let throttle = 0; let boost = 0; let brake = 0; let steer = 0; let lean = 0; let speed = 0; let ground = 1;
+  let throttle = 0; let boost = 0; let brake = 0; let lamp = 0; let speed = 0; let ground = 1;
   const update = (state: ShipVisualState, dt: number, time: number): void => {
     throttle += (state.throttle - throttle) * ease(7, dt);
     boost += (state.boost - boost) * ease(state.boost > boost ? 14 : 5, dt);
     brake += (state.brake - brake) * ease(12, dt);
-    steer += (state.steer - steer) * ease(11, dt);
-    lean += (state.lean - lean) * ease(11, dt);
+    lamp += (state.brake - lamp) * ease(26, dt); // Licht in rund 90 ms, die Klappen folgen etwas träger
     speed += (state.speed - speed) * ease(4, dt);
     ground += ((state.airborne ? 0 : 1) - ground) * ease(8, dt);
 
     const flicker = 1 + 0.03 * Math.sin(time * 47) + 0.02 * Math.sin(time * 83 + 1.3);
     glow.x = (1.05 + 0.65 * throttle + 0.7 * boost) * flicker;
-    glow.z = 3.4 * brake;
+    glow.z = 0.035 + 2.1 * lamp; // aus: dunkles Rubinrot
     glow.w = (0.35 + 0.9 * Math.min(speed, 1.45)) * (0.3 + 0.7 * ground);
     power.value.set(throttle, Math.min(1, Math.max(0, boost)), 0, 0);
     time01.value = time % 1000;
 
-    // Beim Lenken und beim Seitenschub hebt sich die kurveninnere Klappe
-    const turn = 0.55 * steer + 0.45 * lean;
-    flapL.w = 0.80 * brake + 0.40 * Math.max(0, -turn);
-    flapR.w = 0.80 * brake + 0.40 * Math.max(0, turn);
+    const open = FLAP_OPEN * brake; const strut = strutAngle(open);
+    flaps[0].w = flaps[1].w = open; flaps[2].w = flaps[3].w = strut;
   };
   update({ throttle: 0, boost: 0, brake: 0, steer: 0, lean: 0, speed: 0, airborne: false }, 0, 0);
 
