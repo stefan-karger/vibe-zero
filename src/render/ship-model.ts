@@ -454,10 +454,19 @@ class Shell {
 const RACE_NUMBER = '73';
 /** Aufteilung der Textur in Pixeln: oben die Draufsicht, darunter die rechte und die linke Seitenansicht. */
 const MAP = { w: 1024, h: 2048, top: 222, side: 138, right: 1650, left: 1850, x: 2.3, z: 3.85, y: 0.85 } as const;
-type Mapping = 0 | 1 | 2 | 3;
-/** 0 keine Zeichnung, 1 Draufsicht, 2 rechte Seite, 3 linke Seite. */
+/** Abwicklung der Gondelflanke mit dem Schriftzug, in den freien Ecken neben der Nase: Pixel je Meter, vorderes und hinteres Ende, Höhe der Mittellinie. */
+const FLANK = { scale: 254, front: 1.10, back: 2.64, rim: 8, y: 76 } as const;
+type Mapping = 0 | 1 | 2 | 3 | 4 | 5;
+/** Lage auf der schrägen Außenbahn der Gondel: Höhe über ihrer Mittellinie und Abstand von der Fläche. */
+function onFlank(p: P3): P2 {
+  const a = pod(3, p[2]); const b = pod(4, p[2]); const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const x = Math.abs(p[0]) - (a[0] + b[0]) / 2; const y = p[1] - (a[1] + b[1]) / 2;
+  return [(x * (b[0] - a[0]) + y * (b[1] - a[1])) / l, (x * (b[1] - a[1]) - y * (b[0] - a[0])) / l];
+}
+/** 0 keine Zeichnung, 1 Draufsicht, 2 rechte Seite, 3 linke Seite, 4 und 5 Gondelflanke rechts und links. */
 function mapping(t: Tri): Mapping {
   if (t.skin.glow || t.skin === VOID || t.skin === STEEL || t.skin === BRUSHED || t.skin === SHEET || t.skin === CARBON || t.skin === DARK || t.skin === HOT || t.skin === FIN_SKIN || t.skin === FIN_TRIM || t.skin === RUDDER) return 0;
+  if (t.skin === BASE && t.v.every(({ p }) => p[1] > 0 && p[2] > FLANK.front && p[2] < FLANK.back && Math.abs(onFlank(p)[1]) < 0.02)) return t.v[0].p[0] > 0 ? 4 : 5;
   const x = t.v[0].n[0] + t.v[1].n[0] + t.v[2].n[0]; const y = t.v[0].n[1] + t.v[1].n[1] + t.v[2].n[1];
   return y > 1.2 ? 1 : t.skin === METAL ? 0 : x > 1.1 ? 2 : x < -1.1 ? 3 : 0;
 }
@@ -470,14 +479,18 @@ const clothPoint = (axis: number, p: P3): P2 => [((axis === 0 ? p[2] : p[0]) + 4
 function mapPoint(at: Mapping, p: P3): P2 {
   if (at === 0) return [0.5, 1646 / MAP.h];
   if (at === 1) return [((p[0] + MAP.x) * MAP.top) / MAP.w, ((p[2] + MAP.z) * MAP.top) / MAP.h];
+  if (at > 3) return flankPoint(at === 4, p[2], onFlank(p)[0]);
   return [((at === 2 ? MAP.z - p[2] : p[2] + MAP.z) * MAP.side) / MAP.w, ((at === 2 ? MAP.right : MAP.left) + (MAP.y - p[1]) * MAP.side) / MAP.h];
 }
+
+/** Beide Seiten stehen aufrecht und lesen sich von außen von links nach rechts: rechts vom Heck zur Nase, links umgekehrt. */
+const flankPoint = (right: boolean, z: number, up: number): P2 => [(right ? FLANK.rim + (FLANK.back - z) * FLANK.scale : MAP.w - FLANK.rim - (FLANK.back - z) * FLANK.scale) / MAP.w, (FLANK.y - up * FLANK.scale) / MAP.h];
 
 /** Eigene eckige Schrift: Striche auf einem Raster von 4 x 6. */
 const GLYPHS: Record<string, string> = {
   B: '0,3 3,3 4,2 4,1 3,0 0,0 0,6 4,6 4,3.6 3,3', E: '4,0 0,0 0,6 4,6|0,3 3,3',
-  K: '0,0 0,6|4,0 1,3 4,6|0,3 1,3', L: '0,0 0,6 4,6', N: '0,6 0,0 4,6 4,0',
-  R: '0,6 0,0 4,0 4,3 0,3|2,3 4,6', U: '0,0 0,6 4,6 4,0', 3: '0,0 4,0 4,6 0,6|1.2,3 4,3', 7: '0,0 4,0 4,1.2 1.6,6',
+  K: '0,0 0,6|4.2,-0.2 1,3 4.2,6.2|0,3 1,3', L: '0,0 0,6 4,6', N: '0,6 0,0 4,6 4,0',
+  R: '0,6 0,0 4,0 4,3 0,3|2,3 4.2,6.3', U: '0,0 0,6 4,6 4,0', 3: '0,0 4,0 4,6 0,6|1.2,3 4,3', 7: '0,0 4,0 4,1.2 1.6,6',
 };
 
 let drawing: CanvasTexture | null = null;
@@ -491,11 +504,12 @@ function drawingTexture(grooves = false): CanvasTexture {
   g.lineJoin = 'miter'; g.lineCap = 'butt';
   const SEAM = 'rgb(34,0,0)'; const MARK = 'rgb(128,255,0)'; const OWN = 'rgb(128,0,255)';
   const path = (pts: readonly P2[], close = false): void => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); };
-  /** Schrift, um die Mitte herum gesetzt. `turn` in Vierteldrehungen, `air` sperrt die Buchstaben. */
-  const word = (text: string, x: number, y: number, h: number, color: string, turn = 0, wide = 1, bold = 0.17, air = 1): void => {
+  /** Schrift, um die Mitte herum gesetzt. `air` sperrt die Buchstaben, `flush` schneidet alle Enden oben und unten auf gleicher Höhe ab. */
+  const word = (text: string, x: number, y: number, h: number, color: string, wide = 1, bold = 0.17, air = 1, flush = false): void => {
     const u = h / 6; const step = (4 + 1.7 * air) * u * wide;
-    g.save(); g.translate(x, y); g.rotate((turn * Math.PI) / 2); g.translate((-text.length * step + 1.7 * air * u * wide) / 2, -h / 2);
+    g.save(); g.translate(x, y); g.translate((-text.length * step + 1.7 * air * u * wide) / 2, -h / 2);
     g.strokeStyle = color; g.lineWidth = h * bold;
+    if (flush) { g.lineCap = 'square'; g.beginPath(); g.rect(-h, -h * bold / 2, text.length * step + 2 * h, h * (1 + bold)); g.clip(); }
     for (const ch of text) {
       for (const stroke of (GLYPHS[ch] ?? '').split('|')) { path(stroke.split(' ').map((p): P2 => { const [a, b] = p.split(','); return [Number(a) * u * wide, Number(b) * u]; })); g.stroke(); }
       g.translate(step, 0);
@@ -513,13 +527,9 @@ function drawingTexture(grooves = false): CanvasTexture {
     g.fillStyle = color;
     for (const s of [1, -1]) { const [a, b] = at(x * s, z); g.fillRect(a - (w * MAP.top) / 2, b, w * MAP.top, l * MAP.top); }
   };
-  // Gedrehte Schrift steht mit der Oberkante zur Mitte: von außen liest sie sich auf beiden Seiten richtig
-  const label = (text: string, x: number, z: number, h: number, color: string, turn = 0, wide = 1, bold = 0.17, air = 1): void => {
-    for (const s of [1, -1]) { const [a, b] = at(x * s, z); word(text, a, b, h * MAP.top, color, -turn * s, wide, bold, air); }
-  };
   // Bleche sind nie ganz gleich lackiert: einzelne Felder einen Hauch dunkler
   const tone = (v: number, ...pts: P2[]): void => { g.fillStyle = `rgb(${v},0,0)`; for (const s of [1, -1]) { path(pts.map(([x, z]) => at(x * s, z)), true); g.fill(); } };
-  tone(108, [0.86, 1.76], [1.10, 1.76], [1.10, 2.6], [0.86, 2.6]); tone(112, [1.70, 0.86], [2.02, 0.86], [2.02, 1.62], [1.70, 1.62]); tone(110, [0.86, 0.3], [1.36, 0.3], [1.36, 0.84], [0.86, 0.8]);
+  tone(108, [0.86, 1.76], [1.10, 1.76], [1.10, 2.6], [0.86, 2.6]); tone(112, [1.70, 0.86], [2.02, 0.86], [2.02, 0.95], [1.70, 1.28]); tone(110, [0.86, 0.3], [1.36, 0.3], [1.36, 0.84], [0.86, 0.8]);
   tone(110, [1.46, -0.2], [1.50, -2.35], [1.30, -1.95], [1.22, -0.2]); tone(106, [0.72, -1.7], [0.95, -1.55], [0.99, -0.6], [0.72, -0.6]);
   tone(110, [0.40, -0.9], [0.66, -0.7], [0.74, 0.35], [0.44, 0.2]); tone(112, [0, -2.05], [0.14, -2.12], [0.50, -1.92], [0.44, -2.62], [0, -2.72]); tone(112, [0.58, 1.10], [0.92, 1.16], [0.92, 2.02], [0.58, 2.02]);
   // Rumpf
@@ -529,8 +539,8 @@ function drawingTexture(grooves = false): CanvasTexture {
   both([[0.72, -1.7], [0.72, -0.6], [0.99, -0.6]]); both([[0.95, -1.55], [1.05, 0.55]]); both([[1.30, -1.95], [1.22, 0.40]]); both([[1.50, -2.35], [1.46, 0.35]]);
   both([[1.30, -1.95], [1.50, -1.88], [1.95, -1.95]]);
   // Gondeln
-  both([[0.86, 0.78], [1.98, 0.88]]); both([[0.86, 1.60], [1.10, 1.60], [1.16, 1.70], [1.70, 1.74], [1.98, 1.66]]); both([[0.86, 2.60], [1.95, 2.60]], 3);
-  both([[1.10, 1.70], [1.10, 2.60]], 1.6); both([[1.68, 0.86], [1.70, 1.60]], 1.6);
+  both([[0.86, 0.78], [1.98, 0.88]]); both([[0.86, 1.60], [1.10, 1.60], [1.16, 1.70], [1.70, 1.74]]); both([[0.86, 2.60], [1.95, 2.60]], 3);
+  both([[1.10, 1.70], [1.10, 2.60]], 1.6); both([[1.68, 0.86], [1.70, 1.74]], 1.6);
   slot(0.66, -0.30, 0.045, 0.16); slot(0.68, 0.02, 0.045, 0.16); slot(1.20, 2.70, 0.05, 0.12); slot(1.40, 2.70, 0.05, 0.12); slot(1.60, 2.70, 0.05, 0.12);
   // Luken, Schlitze und Bleche auf den großen Flächen
   const hatch = (x: number, z: number, w: number, l: number, cut = 0.035): void => both([[x - w + cut, z - l], [x + w - cut, z - l], [x + w, z - l + cut], [x + w, z + l - cut], [x + w - cut, z + l], [x - w + cut, z + l], [x - w, z + l - cut], [x - w, z - l + cut], [x - w + cut, z - l]], 1.8);
@@ -553,13 +563,18 @@ function drawingTexture(grooves = false): CanvasTexture {
     both([[0.18, -1.9], [0.33, -1.4], [0.45, -0.6], [0.46, 0.2], [0.40, 0.9], [0.55, 1.3], [0.57, 2.6], [0.50, 3.2]], w * 0.7, shade);
   }
   // Schrift: die Nummer und ein einziges Wort, sonst nichts
-  label(RACE_NUMBER, 1.40, 2.17, 0.57, OWN, 0, 0.61, 0.13);
-  label('KEELBURN', 1.895, 2.02, 0.105, MARK, 1, 1, 0.18, 1.3);
+  for (const s of [1, -1]) word(RACE_NUMBER, ...at(1.40 * s, 2.17), 0.57 * MAP.top, OWN, 0.61, 0.13);
+  // Der Schriftzug sitzt auf der Mittellinie der Gondelflanke, mit Luft zu Streifen, Flossenfuß und Rand
+  for (const right of [true, false]) {
+    const to = (z: number, up: number): P2 => { const [u, v] = flankPoint(right, z, up); return [u * MAP.w, v * MAP.h]; };
+    word('KEELBURN', ...to(1.96, 0), 0.13 * FLANK.scale, MARK, 1, 0.18, 1.3, true);
+    g.strokeStyle = SEAM; g.lineWidth = 3.4; path([to(2.6, 0.2), to(2.6, -0.2)]); g.stroke();
+  }
   // Seitenansichten
   for (const [side, top] of [[1, MAP.right], [-1, MAP.left]] as const) {
     const to = (z: number, y: number): P2 => [(side > 0 ? MAP.z - z : z + MAP.z) * MAP.side, top + (MAP.y - y) * MAP.side];
     const seam = (...pts: P2[]): void => { g.strokeStyle = SEAM; g.lineWidth = 1.6; path(pts.map(([z, y]) => to(z, y))); g.stroke(); };
-    seam([0.95, 0.45], [0.85, -0.45]); seam([1.75, 0.45], [1.62, -0.05], [1.75, -0.45]); seam([2.6, 0.45], [2.6, -0.45]); seam([1.68, -0.02], [2.6, -0.02]);
+    seam([0.95, 0.45], [0.85, -0.45]); seam([1.62, -0.05], [1.75, -0.45]); seam([2.6, 0.45], [2.6, -0.45]); seam([1.68, -0.02], [2.6, -0.02]);
     seam([-2.4, 0.2], [-2.3, -0.5]); seam([-1.1, 0.4], [-1.2, -0.5]);
   }
   drawing = new CanvasTexture(canvas);
