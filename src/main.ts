@@ -239,23 +239,27 @@ function resize(): void {
 }
 window.addEventListener('resize', resize);
 
-/** Reine Renderzeit einer Qualitätsstufe in ms, unabhängig von der Bildwiederholrate. */
+/**
+ * Renderzeit einer Qualitätsstufe in ms je Bild, unabhängig von der Bildwiederholrate. Gemessen an mehreren
+ * Bildern am Stück: Wartet man nach jedem einzelnen, taktet die Grafikkarte herunter und wirkt halb so schnell.
+ */
 function bench(level: number, frames = 24): number {
   const before = quality.level;
   quality.level = level;
   resize();
   const gl = renderer.getContext();
   const pixel = new Uint8Array(4);
-  const times: number[] = [];
-  for (let i = 0; i < frames + 2; i++) {
-    const t = performance.now();
-    draw(0);
+  const run = (count: number): number => {
+    const from = performance.now();
+    for (let i = 0; i < count; i++) draw(0);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // wartet auf die GPU
-    if (i >= 2) times.push(performance.now() - t);
-  }
+    return (performance.now() - from) / count;
+  };
+  run(4);
+  const ms = run(frames);
   quality.level = before;
   resize();
-  return times.sort((a, b) => a - b)[times.length >> 1]!;
+  return ms;
 }
 
 /**
@@ -276,7 +280,7 @@ function warmUp(): void {
     o.visible = visible;
     o.frustumCulled = culled;
   }
-  while (forced === null && quality.level < LEVELS.length - 1 && bench(quality.level, 3) > quality.budget) quality.level++;
+  while (forced === null && quality.level < LEVELS.length - 1 && bench(quality.level, 8) > quality.budget) quality.level++;
   resize();
 }
 

@@ -8,7 +8,7 @@ export const LEVELS: readonly QualityLevel[] = [
 ];
 
 /** Renderzeit in ms, die beim Start höchstens anfallen darf. Lässt Luft für Gegner, Ton und Spitzen. */
-const START_BUDGET = 9;
+const START_BUDGET = 8;
 
 const WINDOW = 45;
 const RETRY_AFTER = 1200;
