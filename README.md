@@ -1,12 +1,12 @@
 # Keelburn
 
-![Der Gleiter Diapason in der Kaikurve der Strecke Saltglass Barrage](docs/keelburn.jpg)
+![Der Gleiter Limelight im Boost unter den Hochstraßen von Saltglass](docs/keelburn.jpg)
 
-Anti-Grav-Racer im Browser: 1000 km/h Reisetempo, Wandfahrt, Rolle über Kopf, ein Sprung über ein Hafenbecken. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet.
+Anti-Grav-Racer im Browser: 1000 km/h Reisetempo, Wandfahrt, Rolle über Kopf, ein Sprung über ein Schleusenbecken, mitten durch eine Megacity zur blauen Stunde. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet.
 
 Prototyp mit einer Strecke, einem Gleiter und freiem Fahren. Kein Menü, keine Gegner, keine Musik.
 
-Keelburn ist ein eigenständiges Spiel. Name, Gleiter, Strecke, Welt und Grafik sind eigene Entwürfe, alle Modelle und Texturen entstehen zur Laufzeit im Code. Es gibt keine fremden Assets.
+Keelburn ist ein eigenständiges Spiel. Name, Gleiter, Strecke, Welt und Grafik sind eigene Entwürfe, Strecke und Stadt entstehen zur Laufzeit im Code, die Detailtexturen des Gleiters backt ein eigenes Blender-Skript. Es gibt keine fremden Assets.
 
 ## Starten
 
@@ -36,17 +36,17 @@ Danach http://localhost:5188 öffnen. `npm run build` legt eine statische Fassun
 - Seitenschub in Kurvenrichtung verengt den Bogen, dagegen öffnet er ihn.
 - Drift dreht am stärksten, rutscht aber und kostet Tempo.
 - Tempo über 1000 km/h baut sich nur langsam ab. Kurze Boosts vor langen Geraden lohnen sich am meisten.
-- Hellgrüne Streifen laden Energie, orange Winkel geben Schub ohne Kosten.
+- Grüne Felder laden Energie, gelbe Pfeile geben Schub ohne Kosten.
 - Der Sprung klappt ab etwa 750 km/h. Harte Landungen kosten Tempo, Gleiten macht sie weicher.
-- Links ist die Bande rot, rechts grün, wie Backbord und Steuerbord. Das hilft über Kopf.
+- Die Pfeile auf den Glasbanden zeigen in Fahrtrichtung. Ohne Bande markiert nur eine orange Kante den Abgrund.
 
 Wer von der Strecke fällt oder keine Energie mehr hat, steht nach einer Sekunde wieder am Start. Die Bestzeit bleibt im Browser gespeichert.
 
 ## Strecke und Gleiter
 
-**Saltglass Barrage** ist ein Rundkurs von rund 12 km um ein Gezeitenkraftwerk in der Dämmerung: Wellenbrecher, Fahrt an der senkrechten Staumauer, Rolle über der Schleuse, Sprung über das Hafenbecken, ein Vollkreis um den Destillenturm, Abfahrt, Überlaufrinne als Halbröhre und die Hafenschikane. Eine Runde dauert gut 40 Sekunden.
+**Saltglass Barrage** ist ein Rundkurs von rund 12 km durch Saltglass, eine Stadt auf einem Gezeitenkraftwerk: Boulevard unter Hochstraßen, Fahrt an der senkrechten Staumauer, Rolle über der Schleuse, Sprung über das Becken, ein Vollkreis um die Arkologie, Abfahrt zwischen den schiefen Türmen, Halbröhre und die Schilderwand vor dem Ziel. Eine Runde dauert gut 40 Sekunden.
 
-**Diapason** (französisch für Stimmgabel) ist ein ausgewogener Allrounder mit zwei langen Zinken und zwei Ringtriebwerken.
+**Limelight**, Startnummer 73, ist ein ausgewogener Allrounder in Orange, Navy und Weiß: Glaskanzel in der Mitte, zwei runde Haupttriebwerke, Bugflossen und Bremsklappen, die sich beim Fahren bewegen.
 
 ## Aufbau
 
@@ -54,9 +54,11 @@ Wer von der Strecke fällt oder keine Energie mehr hat, steht nach einer Sekunde
 | --- | --- |
 | `src/track/` | Streckendefinition, B-Spline, Abfragen wie „welche Fläche liegt unter diesem Punkt“ |
 | `src/sim/` | Fahrphysik, Fahrwerte, Autopilot. Ohne Rendering, deterministisch, 120 Ticks pro Sekunde |
-| `src/render/` | Fahrbahn, Umgebung, Gleiter, Kamera, Effekte, Qualitätsregler |
-| `src/game/` | Eingabe und HUD |
-| `scripts/` | Telemetrie, Streckenplot, Screenshots, Browsertest |
+| `src/render/` | Fahrbahn, Gleiter, Kamera, Effekte, Bildpipeline, Qualitätsregler; die Stadt liegt in `env/` |
+| `src/game/` | Eingabe, HUD mit Streckenkarte, Lasttest mit Gegnern |
+| `scripts/` | Telemetrie, Leistungsmessung, Bewertung von Gleiter und Stadt, Browsertest |
+| `tools/blender/` | Backt die Detailtexturen des Gleiters, nur zum Ändern nötig |
+| `docs/GOALS.md` | Messbare Ziele für Gleiter, Welt und Leistung |
 | `dev/` | Ansichtsseiten für Gleiter und Umgebung |
 
 ### Fahrphysik
@@ -64,6 +66,12 @@ Wer von der Strecke fällt oder keine Energie mehr hat, steht nach einer Sekunde
 Am Boden hält ein Magnetfeld den Gleiter an der Fläche. Tempo und Nase liegen in der Tangentialebene, die Flächennormale wird in jedem Tick mitgeführt, deshalb kosten Wandfahrt und Rolle kein Tempo. Die Haftung dreht das Tempo in Richtung Nase, mit einer Obergrenze für die Querbeschleunigung: Im Boost trägt es den Gleiter weiter nach außen. In der Luft gilt ein Wurf mit einstellbarer Schwerkraft.
 
 Alle Stellschrauben stehen in `src/sim/params.ts`. Nach einer Änderung zeigt `node scripts/telemetry.ts` Rundenzeiten, Beschleunigung, Bandenkontakte und das Tempofenster des Sprungs.
+
+### Bild und Leistung
+
+Die Szene wird in ein HDR-Ziel gerechnet, daraus entsteht in vier Stufen das Leuchten, und ein letzter Durchgang macht Kantenglättung, Tempo-Unschärfe und Farbumsetzung zusammen. Materialien geben lineares HDR aus: Alles ab Helligkeit 1 glüht. Dunst wird pro Eckpunkt gerechnet, die Stadt ist in wenige große Netze gebündelt, Gegner werden instanziert und in drei Detailstufen gezeichnet.
+
+`?rivals=19` startet den Lasttest: 19 weitere Gleiter mit voller Fahrphysik und eigener Steuerung, die sich um den Spieler halten. Berührungen untereinander gibt es noch nicht.
 
 ### Eine Strecke ändern
 
@@ -75,7 +83,10 @@ Alle Stellschrauben stehen in `src/sim/params.ts`. Nach einer Änderung zeigt `n
 npm test                      # Physik, Strecke, Qualitätsregler
 npm run build                 # Typprüfung und Produktions-Build
 node scripts/telemetry.ts     # Fahrwerte headless
-node scripts/e2e.mjs          # echte Tastendrücke in Chrome, braucht laufendes npm run dev
+node scripts/e2e.mjs          # echte Tastendrücke in Chrome, braucht wie alles Folgende laufendes npm run dev
+node scripts/perf.mjs --rivals 0,19 --level 4   # Leistung über eine Runde, --vsync zählt verpasste Bilder
+node scripts/score-ship.mjs   # Form und Lack des Gleiters gegen docs/GOALS.md
+node scripts/score-world.mjs  # Stadt und Strecke gegen docs/GOALS.md
 ```
 
 Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost, `?auto&skip=20&freeze` spult 20 Sekunden vor und hält das Bild an.
@@ -83,5 +94,5 @@ Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost,
 ## Grenzen des Prototyps
 
 - Kein Ton, keine Touch-Steuerung.
-- Angriffe gegen andere Fahrzeuge fehlen, weil es keine Gegner gibt.
-- Beim Start wählt das Spiel die Qualitätsstufe passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 heißt das für 60 fps in 1080p etwa 55 bis 70 % Auflösung (`node scripts/bench.mjs` misst es nach).
+- Gegner gibt es nur als Lasttest, ohne Berührungen, Platzierung und Angriffe.
+- Beim Start wählt das Spiel die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Gemessen über eine ganze Runde ohne Bildtakt: allein im Schnitt 149 fps, mit 19 Gegnern 136 fps, in keinem Zwölftel der Strecke unter 128 fps.

@@ -4,6 +4,27 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+## [0.2.0] - 2026-12-22
+
+Neuer Look und deutlich mehr Bilder pro Sekunde.
+
+### Neu
+
+- Gleiter „Limelight“ mit Glaskanzel, zwei runden Haupttriebwerken, Bugflossen und beweglichen Klappen. Er ersetzt „Diapason“.
+- Megacity Saltglass zur blauen Stunde: Hochstraßen mit Verkehr, Lichtbögen über der Strecke, Bildflächen, ein eigenes Wahrzeichen je Abschnitt. Sie ersetzt die Hafenstadt.
+- Fahrbahn aus nassem Asphalt mit Neon-Spiegelungen, Glasbanden mit Pfeilen und Lichtleisten.
+- HUD mit Energiesegmenten, Boost-Anzeige und Streckenkarte.
+- Lasttest mit bis zu 40 Gegnern (`?rivals=19`).
+- Messbare Ziele in `docs/GOALS.md` und Skripte, die sie prüfen.
+
+### Geändert
+
+- Eigene Bildpipeline: ein HDR-Ziel, Leuchten in vier Stufen, ein gemeinsamer letzter Durchgang.
+- Fahrbahn mit einem Bruchteil der Dreiecke, in Abschnitten, die einzeln ausgeblendet werden.
+- Alle Netze und Texturen liegen vor dem Losfahren auf der Grafikkarte, dadurch ruckelt auch die erste Runde nicht.
+- Auf einer Intel UHD 630 im Schnitt 149 fps bei 85 % von 1080p, vorher 71 fps bei 55 %.
+- Funken sind Lichtstriche entlang der Flugrichtung.
+
 ## [0.1.0] - 2026-12-22
 
 Erster spielbarer Prototyp.
