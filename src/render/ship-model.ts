@@ -7,16 +7,14 @@ import type { ShipFleet, ShipModel, ShipVisualState } from './contracts';
 import { FOG_FRAGMENT, FOG_VERTEX } from './shading';
 
 /*
- * "Limelight": ein einziger geschlossener Rumpf. Vorn ein breites, gespaltenes Kinn, hinter dem
- * Cockpit eine Taille, dahinter zwei Hüften, aus denen kurze Stummelflossen wachsen. Vier eckige
- * Düsen sitzen im Heck. Eine einzelne Finne steht links der Mitte, ein Streifen führt zu ihr hin.
+ * "Limelight": streng symmetrisch. Ein schlanker Rumpf mit langer facettierter Glaskanzel, hinten zwei
+ * schwere Triebwerksgondeln, die über breite Schultern fest mit ihm verwachsen sind, vorn zwei nach vorn
+ * gepfeilte Flossen, die aus dem Rumpf wachsen. Hinter der Kanzel liegt ein dunkler Maschinenrücken.
  *
- * Der Rumpf ist eine Fläche über (z, Umfang). Farbfelder, Nummer und Lampen werden als Vielecke
- * in die Dreiecke geschnitten: scharfe Farbkanten in jeder Auflösung, ohne Textur.
+ * Jeder Körper ist ein Zug aus wenigen ebenen Flächen mit schmalen Fasen, die das Licht fangen.
+ * Große Farbfelder werden als Vielecke in die Dreiecke geschnitten: scharf in jeder Auflösung.
+ * Fugen, Beschriftung und Gebrauchsspuren stehen in einer einzigen gezeichneten Textur.
  */
-
-/** Startnummer. Bewusst nicht 07: Die gehört in diesem Genre schon zu einem bekannten Gleiter. */
-const RACE_NUMBER = '73';
 
 type P3 = readonly [number, number, number];
 type P2 = readonly [number, number];
@@ -24,11 +22,11 @@ type P2 = readonly [number, number];
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 const smooth = (a: number, b: number, x: number): number => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
-const range = (a: number, b: number, n: number): number[] => Array.from({ length: n + 1 }, (_, i) => mix(a, b, i / n));
+const range = (a: number, b: number, n: number): number[] => Array.from({ length: n + 1 }, (_, i) => (i === n ? b : mix(a, b, i / n)));
 
 // ---------------------------------------------------------------- Oberflächen
 
-/** Farbplatz: 0 fest, 1 bis 3 kommen aus dem Lackschema (Haupt-, Zweit-, Akzentfarbe). */
+/** Farbplatz: 0 fest, 1 bis 3 kommen aus dem Lackschema (Haupt-, Grund-, Trennfarbe). */
 interface Skin {
   rgb: P3;
   slot: number;
@@ -36,38 +34,41 @@ interface Skin {
   gloss: number;
   /** Unschärfe der Spiegelung in Mip-Stufen, 0..8 */
   rough: number;
-  /** 0 keins, 1 Düse, 2 Positionslicht, 3 Bremslicht, 4 Schwebefeld */
+  /** 0 keins, 1 Düse, 2 Positionslicht, 3 Bremslicht, 4 Schwebefeld, 5 Kanzelglas */
   glow: number;
 }
 const skin = (rgb: P3, gloss: number, rough: number, slot = 0, glow = 0): Skin => ({ rgb, slot, gloss, rough, glow });
 
-const PAINT = skin([1, 1, 1], 0.10, 0, 1);
-const SECOND = skin([1, 1, 1], 0.10, 0, 2);
-const ACCENT = skin([1, 1, 1], 0.09, 0, 3);
-const GRAPHITE = skin([0.040, 0.046, 0.062], 0.20, 1.6);
-const DARK = skin([0.012, 0.013, 0.020], 0.06, 3);
-const BEZEL = skin([0.10, 0.11, 0.14], 0.34, 1.2);
-const GLASS = skin([0.006, 0.010, 0.016], 0.24, 0);
-const HEAT_WALL = skin([0.03, 0.05, 0.30], 0, 0, 0, 1);
-const HEAT_EDGE = skin([0.26, 0.05, 1.0], 0, 0, 0, 1);
-const HEAT_MID = skin([0.03, 0.62, 1.1], 0, 0, 0, 1);
-const HEAT_CORE = skin([1.0, 1.0, 1.0], 0, 0, 0, 1);
-const LAMP = skin([0.62, 0.95, 1.0], 0, 0, 0, 2);
-const BRAKE = skin([1.0, 0.10, 0.02], 0, 0, 0, 3);
-const HOVER = skin([0.10, 0.65, 1.0], 0, 0, 0, 4);
+const MAIN = skin([1, 1, 1], 0.13, 0.6, 1);
+const BASE = skin([1, 1, 1], 0.17, 0.6, 2);
+const TRIM = skin([1, 1, 1], 0.10, 1, 3);
+/** Rotguss: Kanten, Triebwerke, Rahmen. */
+const METAL = skin([0.105, 0.112, 0.130], 0.20, 3);
+const STEEL = skin([0.21, 0.215, 0.235], 0.26, 2.5);
+/** Maschinenrücken und Schächte. */
+const DARK = skin([0.026, 0.029, 0.037], 0.09, 3.5);
+const VOID = skin([0.006, 0.007, 0.010], 0, 0);
+const GLASS = skin([0.010, 0.016, 0.022], 0.35, 0, 0, 5);
+const HEAT_WALL = skin([0.02, 0.16, 0.55], 0, 0, 0, 1);
+const HEAT_EDGE = skin([0.03, 0.22, 1.0], 0, 0, 0, 1);
+const HEAT_MID = skin([0.05, 0.66, 1.1], 0, 0, 0, 1);
+const HEAT_CORE = skin([0.48, 0.97, 1.0], 0, 0, 0, 1);
+const LAMP = skin([0.10, 0.80, 1.0], 0, 0, 0, 2);
+const BRAKE = skin([0.10, 0.02, 0.015], 0.05, 3, 0, 3);
+const HOVER = skin([0.08, 0.62, 1.0], 0, 0, 0, 4);
 
 type Scheme = readonly [P3, P3, P3];
-const LIMELIGHT: Scheme = [[0.36, 0.80, 0.008], [0.78, 0.80, 0.84], [1.0, 0.15, 0.004]];
-/** Lackschemata der Flotte. Kein Limettengelb: Das bleibt dem Spieler. */
+const LIMELIGHT: Scheme = [[0.95, 0.235, 0.022], [0.020, 0.055, 0.185], [0.80, 0.80, 0.78]];
+/** Lackschemata der Flotte. Orange mit Navy bleibt dem Spieler. */
 const SCHEMES: readonly Scheme[] = [
-  [[0.80, 0.02, 0.30], [0.82, 0.84, 0.88], [0.05, 0.70, 0.90]],
-  [[0.95, 0.20, 0.010], [0.05, 0.05, 0.07], [0.90, 0.88, 0.80]],
-  [[0.03, 0.55, 0.62], [0.88, 0.90, 0.90], [1.0, 0.20, 0.02]],
-  [[0.26, 0.05, 0.72], [0.80, 0.80, 0.88], [0.45, 0.90, 0.02]],
-  [[0.72, 0.012, 0.02], [0.88, 0.86, 0.82], [0.06, 0.06, 0.08]],
-  [[0.76, 0.78, 0.82], [0.62, 0.02, 0.22], [0.05, 0.06, 0.09]],
-  [[0.02, 0.50, 0.20], [0.86, 0.88, 0.80], [0.90, 0.05, 0.35]],
-  [[0.90, 0.30, 0.42], [0.10, 0.04, 0.22], [0.10, 0.80, 0.95]],
+  [[0.92, 0.52, 0.015], [0.022, 0.023, 0.028], [0.60, 0.60, 0.58]],
+  [[0.80, 0.80, 0.80], [0.62, 0.018, 0.026], [0.05, 0.05, 0.07]],
+  [[0.09, 0.62, 0.08], [0.020, 0.075, 0.045], [0.78, 0.82, 0.70]],
+  [[0.30, 0.06, 0.78], [0.055, 0.020, 0.15], [0.80, 0.78, 0.88]],
+  [[0.02, 0.50, 0.58], [0.72, 0.74, 0.76], [0.95, 0.20, 0.02]],
+  [[0.70, 0.015, 0.020], [0.035, 0.036, 0.045], [0.86, 0.72, 0.40]],
+  [[0.85, 0.10, 0.36], [0.74, 0.74, 0.78], [0.06, 0.03, 0.14]],
+  [[0.60, 0.68, 0.76], [0.030, 0.060, 0.085], [0.50, 0.90, 0.05]],
 ];
 
 // ---------------------------------------------------------------- Netz
@@ -82,6 +83,7 @@ const lerpVert = (a: Vert, b: Vert, t: number): Vert => ({
 });
 const sub = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dist = (a: P3, b: P3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const unit = (a: P3): P3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 /** Ort auf 0,1 mm gerundet, als eine Zahl: 3 x 17 Bit. */
 const key = (p: P3): number => ((Math.round(p[0] * 1e4) + 65536) * 131072 + Math.round(p[1] * 1e4) + 65536) * 131072 + Math.round(p[2] * 1e4) + 65536;
@@ -127,6 +129,69 @@ class Shell {
     return this;
   }
 
+  /**
+   * Körper aus Ringen gleicher Punktzahl. Jede Seite zwischen zwei Ecken ist eine eigene ebene Bahn, an den
+   * Ecken liegt eine schmale Fase, deren Normalen von Bahn zu Bahn überblenden: ein rundes Glanzlicht je Kante.
+   * Außen ist (Umlauf × Reihe). `crease` nennt Reihen, an denen die Bahnen quer brechen. Gibt die Endringe zurück.
+   */
+  loft(rows: readonly (readonly P3[])[], paint: (side: number, row: number) => Skin | null, o: { bevel?: number; crease?: readonly number[]; ao?: AoAt; flap?: number } = {}): { first: P3[]; last: P3[] } {
+    const { bevel = 0, crease = [], ao = 1, flap = 0 } = o; const n = rows[0]!.length;
+    const toward = (p: P3, q: P3): P3 => { const l = dist(p, q); const t = l < 1e-6 ? 0 : Math.min(bevel / l, 0.3); return [mix(p[0], q[0], t), mix(p[1], q[1], t), mix(p[2], q[2], t)]; };
+    const A = rows.map((r) => r.map((p, k) => toward(p, r[(k + 1) % n]!)));
+    const B = rows.map((r) => r.map((p, k) => toward(r[(k + 1) % n]!, p)));
+    const stops = [0, ...crease, rows.length - 1];
+    const shade = typeof ao === 'number' ? (): number => ao : ao;
+    const quad = (p: readonly P3[], m: readonly P3[], s: Skin): void => {
+      const v = p.map((x, i): Vert => ({ p: x, n: m[i]!, ao: shade(x) }));
+      const flip = dist(p[1]!, p[3]!) < dist(p[0]!, p[2]!) - 1e-6;
+      for (const [a, b, c] of flip ? [[0, 1, 3], [1, 2, 3]] as const : [[0, 1, 2], [0, 2, 3]] as const) {
+        if (Math.hypot(...cross(sub(p[b]!, p[a]!), sub(p[c]!, p[a]!))) > 1e-7) this.tris.push({ v: [v[a]!, v[b]!, v[c]!], skin: s, flap });
+      }
+    };
+    for (let s = 0; s + 1 < stops.length; s++) {
+      const from = stops[s]!; const to = stops[s + 1]!;
+      const normals = range(from, to, to - from).map((r) => rows[0]!.map((_, k): P3 => {
+        let x = 0; let y = 0; let z = 0;
+        for (const q of [r - 1, r]) {
+          if (q < from || q >= to) continue;
+          const g = cross(sub(B[q + 1]![k]!, A[q]![k]!), sub(A[q + 1]![k]!, B[q]![k]!));
+          x += g[0]; y += g[1]; z += g[2];
+        }
+        return unit([x, y, z]);
+      }));
+      for (let r = from; r < to; r++) {
+        const m = normals[r - from]!; const w = normals[r - from + 1]!;
+        for (let k = 0; k < n; k++) {
+          const own = paint(k, r); const j = (k + n - 1) % n; const prev = paint(j, r);
+          if (own) quad([A[r]![k]!, B[r]![k]!, B[r + 1]![k]!, A[r + 1]![k]!], [m[k]!, m[k]!, w[k]!, w[k]!], own);
+          if (bevel > 0 && own && prev) quad([B[r]![j]!, A[r]![k]!, A[r + 1]![k]!, B[r + 1]![j]!], [m[j]!, m[k]!, w[k]!, w[j]!], own);
+        }
+      }
+    }
+    const ring = (r: number): P3[] => {
+      const out: P3[] = [];
+      for (let k = 0; k < n; k++) for (const p of [A[r]![k]!, B[r]![k]!]) if (!out.length || dist(p, out[out.length - 1]!) > 1e-6) out.push(p);
+      if (dist(out[0]!, out[out.length - 1]!) > 1e-6) out.push(out[0]!);
+      return out;
+    };
+    return { first: ring(0), last: ring(rows.length - 1) };
+  }
+
+  /** Schließt einen Endring eben ab. `flip` für den ersten Ring eines Zuges. */
+  cap(ring: readonly P3[], paint: Skin, flip = false, ao: AoAt = 1, flap = 0): this {
+    const c: [number, number, number] = [0, 0, 0]; const m = ring.length - 1;
+    for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) c[k as 0 | 1 | 2] += ring[i]![k as 0 | 1 | 2] / m;
+    return this.fan(flip ? [...ring].reverse() : ring, c, paint, ao, flap);
+  }
+
+  /** Quader mit abgeschrägter Oberseite, für Aggregate und Leisten. */
+  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, paint: Skin, slope = 0.02, top: Skin = paint, flap = 0): this {
+    const c = Math.min(slope, (x1 - x0) * 0.4, (z1 - z0) * 0.4);
+    const ring = (y: number, i: number): P3[] => [[x0 + i, y, z0 + i], [x0 + i, y, z1 - i], [x1 - i, y, z1 - i], [x1 - i, y, z0 + i]];
+    const e = this.loft([ring(y0, 0), ring(y1 - c, 0), ring(y1, c)], () => paint, { crease: [1], flap });
+    return this.cap(e.last, top, false, 1, flap);
+  }
+
   /** Schließt einen Ring mit einem Fächer. */
   fan(ring: readonly P3[], centre: P3, paint: Skin, ao: AoAt = 1, flap = 0): this {
     return this.patch([ring, ring.map(() => centre)], paint, ao, flap);
@@ -147,7 +212,7 @@ class Shell {
    * Schneidet ein konvexes Vieleck in die Haut und färbt das Innere um.
    * `axis` ist die Blickrichtung, `sign` die Seite, von der aus gestempelt wird.
    */
-  stamp(axis: 0 | 1 | 2, sign: number, poly: readonly P2[], paint: Skin, only: (t: Tri) => boolean = (t) => t.skin === PAINT): this {
+  stamp(axis: 0 | 1 | 2, sign: number, poly: readonly P2[], paint: Skin, only: (t: Tri) => boolean): this {
     const u = axis === 0 ? 2 : 0; const w = axis === 1 ? 2 : 1;
     let area = 0;
     for (let i = 0; i < poly.length; i++) { const a = poly[i]!; const b = poly[(i + 1) % poly.length]!; area += a[0] * b[1] - a[1] * b[0]; }
@@ -205,7 +270,8 @@ class Shell {
           if (open(c[i]!, c[k]!)) { loose.set(c[i]!, t.v[i]!.p); loose.set(c[k]!, t.v[k]!.p); }
         }
       });
-      const points = [...loose.values()];
+      const points = [...loose.values()].sort((a, b) => a[2] - b[2]);
+      const from = (z: number): number => { let lo = 0; let hi = points.length; while (lo < hi) { const m = (lo + hi) >> 1; if (points[m]![2] < z) lo = m + 1; else hi = m; } return lo; };
       const out: Tri[] = [];
       let hits = 0;
       for (const [n, t] of this.tris.entries()) {
@@ -215,7 +281,9 @@ class Shell {
           if (!open(corners[n]![i]!, corners[n]![(i + 1) % 3]!)) continue;
           const d = sub(b.p, a.p); const l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
           const on: (readonly [number, P3])[] = [];
-          for (const p of points) {
+          const end = Math.max(a.p[2], b.p[2]) + 3e-4;
+          for (let q = from(Math.min(a.p[2], b.p[2]) - 3e-4); q < points.length && points[q]![2] <= end; q++) {
+            const p = points[q]!;
             const e = sub(p, a.p); const s = (e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / l2;
             if (s < 1e-4 || s > 1 - 1e-4) continue;
             if (Math.hypot(e[0] - d[0] * s, e[1] - d[1] * s, e[2] - d[2] * s) < 2e-4) on.push([s, p]);
@@ -242,20 +310,23 @@ class Shell {
 
   geometry(): BufferGeometry {
     const index: number[] = []; const seen = new Map<string, number>();
-    const pos: number[] = []; const nrm: number[] = []; const col: number[] = []; const surf: number[] = []; const id: number[] = [];
+    const pos: number[] = []; const nrm: number[] = []; const col: number[] = []; const surf: number[] = []; const id: number[] = []; const map: number[] = [];
     // Dunkle Farben brauchen Stufen: als Wurzel gespeichert, im Shader quadriert
     const byte = (x: number): number => Math.round(clamp01(x) * 255);
     for (const t of this.tris) {
-      const s = t.skin;
+      const [ka, kb, kc] = [key(t.v[0].p), key(t.v[1].p), key(t.v[2].p)];
+      if (ka === kb || kb === kc || kc === ka) continue;
+      const s = t.skin; const at = mapping(t);
       for (const v of t.v) {
         const n = unit(v.n).map((x) => Math.round(x * 127));
-        const k = `${key(v.p)}|${n.join()}|${s.rgb.join()}|${s.slot}|${s.gloss}|${s.rough}|${s.glow}|${t.flap}|${byte(v.ao)}`;
+        const k = `${key(v.p)}|${n.join()}|${s.rgb.join()}|${s.slot}|${s.gloss}|${s.rough}|${s.glow}|${t.flap}|${byte(v.ao)}|${at}`;
         let i = seen.get(k);
         if (i === undefined) {
           i = pos.length / 3; seen.set(k, i);
           pos.push(...v.p); nrm.push(n[0]!, n[1]!, n[2]!, 0);
           col.push(byte(Math.sqrt(s.rgb[0])), byte(Math.sqrt(s.rgb[1])), byte(Math.sqrt(s.rgb[2])), byte(v.ao));
           surf.push(byte(s.gloss), byte(s.rough / 8));
+          const [mu, mv] = mapPoint(at, v.p); map.push(Math.round(clamp01(mu) * 65535), Math.round(clamp01(mv) * 65535));
           id.push(s.slot, t.flap, s.glow, 0);
         }
         index.push(i);
@@ -267,10 +338,134 @@ class Shell {
     g.setAttribute('aColor', new BufferAttribute(new Uint8Array(col), 4, true));
     g.setAttribute('aSurf', new BufferAttribute(new Uint8Array(surf.flatMap((x, i) => (i % 2 ? [x, 0, 0] : [x]))), 4, true));
     g.setAttribute('aId', new BufferAttribute(new Uint8Array(id), 4));
+    g.setAttribute('aMap', new BufferAttribute(new Uint16Array(map), 2, true));
     g.setIndex(new BufferAttribute(pos.length / 3 < 65536 ? new Uint16Array(index) : new Uint32Array(index), 1));
     g.boundingSphere = new Sphere(new Vector3(0, 0.1, 0), 4.4);
     return g;
   }
+}
+
+// ---------------------------------------------------------------- Zeichnung: Fugen, Schrift, Gebrauchsspuren
+
+/** Startnummer. Bewusst nicht 07: Die gehört in diesem Genre schon zu einem bekannten Gleiter. */
+const RACE_NUMBER = '73';
+/** Aufteilung der Textur in Pixeln: oben die Draufsicht, darunter die rechte und die linke Seitenansicht. */
+const MAP = { w: 1024, h: 2048, top: 222, side: 138, right: 1650, left: 1850, x: 2.3, z: 3.7, y: 0.85 } as const;
+type Mapping = 0 | 1 | 2 | 3;
+/** 0 keine Zeichnung, 1 Draufsicht, 2 rechte Seite, 3 linke Seite. */
+function mapping(t: Tri): Mapping {
+  if (t.skin.glow || t.skin === VOID || t.skin === STEEL || t.skin === DARK) return 0;
+  const x = t.v[0].n[0] + t.v[1].n[0] + t.v[2].n[0]; const y = t.v[0].n[1] + t.v[1].n[1] + t.v[2].n[1];
+  return y > 1.2 ? 1 : t.skin === METAL ? 0 : x > 1.1 ? 2 : x < -1.1 ? 3 : 0;
+}
+function mapPoint(at: Mapping, p: P3): P2 {
+  if (at === 0) return [0.5, 1646 / MAP.h];
+  if (at === 1) return [((p[0] + MAP.x) * MAP.top) / MAP.w, ((p[2] + MAP.z) * MAP.top) / MAP.h];
+  return [((at === 2 ? MAP.z - p[2] : p[2] + MAP.z) * MAP.side) / MAP.w, ((at === 2 ? MAP.right : MAP.left) + (MAP.y - p[1]) * MAP.side) / MAP.h];
+}
+
+/** Eigene eckige Schrift: Striche auf einem Raster von 4 x 6. */
+const GLYPHS: Record<string, string> = {
+  A: '0,6 0,2 2,0 4,0 4,6|0,4 4,4', B: '0,3 3,3 4,2 4,1 3,0 0,0 0,6 4,6 4,3.6 3,3', E: '4,0 0,0 0,6 4,6|0,3 3,3', G: '4,0 1.4,0 0,1.4 0,6 4,6 4,3 2.2,3',
+  H: '0,0 0,6|4,0 4,6|0,3 4,3', I: '2,0 2,6', K: '0,0 0,6|4,0 1,3 4,6|0,3 1,3', L: '0,0 0,6 4,6', M: '0,6 0,0 2,2.4 4,0 4,6', N: '0,6 0,0 4,6 4,0',
+  R: '0,6 0,0 4,0 4,3 0,3|2,3 4,6', S: '4,0 0,0 0,3 4,3 4,6 0,6', T: '0,0 4,0|2,0 2,6', U: '0,0 0,6 4,6 4,0', 3: '0,0 4,0 4,6 0,6|1.2,3 4,3', 7: '0,0 4,0 4,1.2 1.6,6',
+  // Erfundene Zeichen für kleine Hinweise
+  '*': '0,0 4,0 4,3|0,3 2,3 2,6|4,5 4,6', '+': '0,6 0,2 4,2|2,2 2,6 4,6|0,0 2,0', '=': '0,0 0,4 4,4 4,0|2,1.5 2,6|0,6 4,6',
+};
+
+let drawing: CanvasTexture | null = null;
+/** Rot: 0,5 neutral, darunter Fuge, darüber blankes Metall. Grün: Beschriftung für alle. Blau: nur für den Spieler. */
+function drawingTexture(): CanvasTexture {
+  if (drawing) return drawing;
+  const canvas = document.createElement('canvas'); canvas.width = MAP.w; canvas.height = MAP.h;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, MAP.w, MAP.h);
+  g.lineJoin = 'miter'; g.lineCap = 'butt';
+  let seed = 7; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const SEAM = 'rgb(34,0,0)'; const MARK = 'rgb(128,255,0)'; const OWN = 'rgb(128,0,255)';
+  const path = (pts: readonly P2[], close = false): void => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); };
+  /** Schrift, um die Mitte herum gesetzt. `turn` in Vierteldrehungen. */
+  const word = (text: string, x: number, y: number, h: number, color: string, turn = 0, wide = 1, bold = 0.17): void => {
+    const u = h / 6; const step = 5.7 * u * wide;
+    g.save(); g.translate(x, y); g.rotate((turn * Math.PI) / 2); g.translate((-text.length * step + 1.7 * u * wide) / 2, -h / 2);
+    g.strokeStyle = color; g.lineWidth = h * bold;
+    for (const ch of text) {
+      for (const stroke of (GLYPHS[ch] ?? '').split('|')) { path(stroke.split(' ').map((p): P2 => { const [a, b] = p.split(','); return [Number(a) * u * wide, Number(b) * u]; })); g.stroke(); }
+      g.translate(step, 0);
+    }
+    g.restore();
+  };
+
+  // Draufsicht, in Metern; `both` zeichnet gespiegelt mit
+  const at = (x: number, z: number): P2 => [(x + MAP.x) * MAP.top, (z + MAP.z) * MAP.top];
+  const both = (pts: readonly P2[], width = 2.2, color = SEAM): void => {
+    g.strokeStyle = color; g.lineWidth = width;
+    for (const s of [1, -1]) { path(pts.map(([x, z]) => at(x * s, z))); g.stroke(); }
+  };
+  const slot = (x: number, z: number, w: number, l: number, color = SEAM): void => {
+    g.fillStyle = color;
+    for (const s of [1, -1]) { const [a, b] = at(x * s, z); g.fillRect(a - (w * MAP.top) / 2, b, w * MAP.top, l * MAP.top); }
+  };
+  // Gedrehte Schrift steht mit der Oberkante zur Mitte: von außen liest sie sich auf beiden Seiten richtig
+  const label = (text: string, x: number, z: number, h: number, color: string, turn = 0, wide = 1, bold = 0.17): void => {
+    for (const s of [1, -1]) { const [a, b] = at(x * s, z); word(text, a, b, h * MAP.top, color, -turn * s, wide, bold); }
+  };
+  // Rumpf
+  both([[0, -2.92], [0.16, -2.92], [0.40, -2.70]]); both([[0, -2.05], [0.14, -2.12], [0.50, -1.92]]); both([[0.13, -2.92], [0.17, -2.10]], 1.8);
+  both([[0.40, -0.9], [0.66, -0.7]]); both([[0.44, 0.2], [0.74, 0.35]]); both([[0.46, 0.95], [0.80, 0.80]]); both([[0.58, -0.7], [0.61, 0.90]], 1.6);
+  // Flossen
+  both([[0.95, -1.35], [1.02, 0.35]]); both([[1.32, -1.20], [2.0, -1.90]]); both([[1.62, -2.45], [1.74, -0.80]]);
+  // Gondeln
+  both([[0.86, 0.78], [1.98, 0.88]]); both([[0.86, 1.60], [1.10, 1.60], [1.16, 1.70], [1.70, 1.74], [1.98, 1.66]]); both([[0.86, 2.60], [1.95, 2.60]], 3);
+  both([[1.10, 1.70], [1.10, 2.60]], 1.6); both([[1.68, 0.86], [1.70, 1.60]], 1.6); both([[1.72, 2.02], [1.94, 2.02], [1.94, 2.40], [1.72, 2.40], [1.72, 2.02]], 1.6);
+  for (let i = 0; i < 4; i++) slot(1.83, 2.08 + i * 0.075, 0.13, 0.035);
+  slot(0.66, -0.30, 0.045, 0.16); slot(0.68, 0.02, 0.045, 0.16); slot(1.20, 2.70, 0.05, 0.12); slot(1.40, 2.70, 0.05, 0.12); slot(1.60, 2.70, 0.05, 0.12);
+  // Nieten entlang der Hauptfugen
+  g.fillStyle = 'rgb(70,0,0)';
+  for (const s of [1, -1]) {
+    for (let i = 0; i < 9; i++) { const [a, b] = at(s * (0.93 + i * 0.123), 2.555); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
+    for (let i = 0; i < 8; i++) { const [a, b] = at(s * (1.05 + i * 0.105), -0.56 - i * 0.10); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
+  }
+  // Schatten in den Kehlen zwischen den Körpern
+  for (const [w, a] of [[34, 0.16], [22, 0.18], [12, 0.22]] as const) {
+    const shade = `rgba(20,0,0,${a})`;
+    both([[0.60, -1.3], [0.78, -0.2], [0.83, 0.9], [0.81, 2.2], [0.66, 3.2]], w, shade); both([[0.90, 0.2], [0.87, 1.0], [0.85, 1.7], [0.89, 3.1]], w, shade);
+    both([[0.18, -1.9], [0.33, -1.4], [0.45, -0.6], [0.46, 0.2], [0.40, 0.9], [0.55, 1.3], [0.57, 2.6], [0.50, 3.2]], w * 0.7, shade); both([[0.66, -1.75], [0.78, -0.5]], w, shade);
+  }
+  // Schrift
+  { const [a, b] = at(0, -2.46); word(RACE_NUMBER, a, b, 0.34 * MAP.top, OWN, 0, 0.85, 0.15); }
+  label(RACE_NUMBER, 1.41, 2.17, 0.58, OWN, 0, 0.53, 0.125);
+  label('LIMELIGHT', 0.55, -0.02, 0.085, OWN, 1); label('KEELBURN', 1.12, -0.52, 0.085, MARK, 1, 0.95);
+  label('SALTGLASS', 0.375, 2.25, 0.078, MARK, 1); label('BARRAGE', 1.005, 2.16, 0.06, MARK, 1);
+  label('*+=', 1.78, -1.55, 0.07, MARK, 1); label('=*', 1.83, 1.80, 0.06, MARK); label('+*=+', 1.25, 0.70, 0.045, MARK);
+  // Gebrauchsspuren: kurze Kratzer in Fahrtrichtung, dichter an den Vorderkanten
+  const scratch = (x: number, z: number, spread: number, n: number): void => {
+    for (let i = 0; i < n; i++) {
+      const [a, b] = at(x + (rnd() - 0.5) * spread, z + (rnd() - 0.5) * spread);
+      g.fillStyle = `rgba(${rnd() > 0.35 ? 225 : 78},0,0,${(0.25 + rnd() * 0.5).toFixed(2)})`;
+      g.fillRect(a, b, 1 + rnd() * 2.2, 3 + rnd() * rnd() * 26);
+    }
+  };
+  for (const s of [1, -1]) {
+    for (let i = 0; i < 12; i++) { const t = i / 11; scratch(s * mix(0.62, 1.74, t), mix(-1.15, -2.55, t * t) + 0.12, 0.20, 9); }
+    for (let i = 0; i < 10; i++) scratch(s * (0.92 + i * 0.115), 2.60, 0.16, 8);
+    for (let i = 0; i < 8; i++) scratch(s * (0.98 + i * 0.125), 0.36, 0.18, 6);
+    scratch(s * 0.2, -3.0, 0.4, 30); scratch(s * 1.4, 1.2, 1.1, 34); scratch(s * 0.5, 0.4, 1.4, 26);
+  }
+
+  // Seitenansichten
+  for (const [side, top] of [[1, MAP.right], [-1, MAP.left]] as const) {
+    const to = (z: number, y: number): P2 => [(side > 0 ? MAP.z - z : z + MAP.z) * MAP.side, top + (MAP.y - y) * MAP.side];
+    const seam = (...pts: P2[]): void => { g.strokeStyle = SEAM; g.lineWidth = 1.6; path(pts.map(([z, y]) => to(z, y))); g.stroke(); };
+    seam([0.95, 0.45], [0.85, -0.45]); seam([1.75, 0.45], [1.62, -0.05], [1.75, -0.45]); seam([2.6, 0.45], [2.6, -0.45]); seam([1.68, -0.02], [2.6, -0.02]);
+    seam([-2.4, 0.2], [-2.3, -0.5]); seam([-1.1, 0.4], [-1.2, -0.5]);
+    { const [a, b] = to(1.34, -0.07); word('KEELBURN', a, b, 0.085 * MAP.side, MARK); }
+    { const [a, b] = to(-2.43, -0.085); word('LIMELIGHT', a, b, 0.07 * MAP.side, OWN); }
+  }
+  drawing = new CanvasTexture(canvas);
+  drawing.flipY = false; drawing.colorSpace = NoColorSpace; drawing.anisotropy = 4;
+  drawing.minFilter = LinearMipmapLinearFilter; drawing.magFilter = LinearFilter;
+  return drawing;
 }
 
 // ---------------------------------------------------------------- Rumpfform
@@ -279,7 +474,7 @@ class Shell {
 function curve(keys: readonly P2[]): (x: number) => number {
   const n = keys.length;
   const slope = keys.map((_, i) => {
-    if (i === 0 || i === n - 1) return 0;
+    if (i === 0 || i === n - 1) { const [x0, y0] = keys[i ? i - 1 : 0]!; const [x1, y1] = keys[i || 1]!; return (y1 - y0) / (x1 - x0); }
     const [x0, y0] = keys[i - 1]!; const [x1, y1] = keys[i]!; const [x2, y2] = keys[i + 1]!;
     const a = (y1 - y0) / (x1 - x0); const b = (y2 - y1) / (x2 - x1);
     return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
@@ -295,355 +490,283 @@ function curve(keys: readonly P2[]): (x: number) => number {
   };
 }
 
-const NOSE = -3.62;
-const TAIL = 3.45;
-/** Spanten von vorn nach hinten: Breite am Gürtel, Höhe Gürtel, Kamm der Hüfte, Tal, Mitte, Boden. */
-const FRAMES: readonly (readonly number[])[] = [
-  //  z     xw     ys     xt     yt     yv     yc     xb     yb
-  [-3.62, 1.46, -0.24, 1.02, 0.03, -0.01, -0.03, 1.22, -0.39],
-  [-3.30, 1.61, -0.23, 1.12, 0.09, 0.01, 0.00, 1.34, -0.42],
-  [-2.40, 1.65, -0.19, 1.14, 0.18, 0.06, 0.09, 1.34, -0.46],
-  [-1.20, 1.52, -0.15, 1.08, 0.27, 0.13, 0.27, 1.22, -0.50],
-  [0.00, 1.33, -0.10, 1.00, 0.34, 0.21, 0.36, 1.06, -0.50],
-  [0.60, 1.38, -0.06, 1.02, 0.40, 0.25, 0.38, 1.08, -0.49],
-  [1.50, 1.74, 0.00, 1.20, 0.54, 0.29, 0.38, 1.28, -0.46],
-  [2.40, 1.92, 0.02, 1.38, 0.61, 0.33, 0.38, 1.46, -0.43],
-  [3.00, 1.92, 0.02, 1.43, 0.59, 0.35, 0.38, 1.50, -0.40],
-  [3.45, 1.88, 0.01, 1.42, 0.53, 0.35, 0.37, 1.48, -0.37],
+const NOSE = -3.55;
+const TAIL = 3.22;
+/** Rumpfquerschnitt rechts: Kiel, breiteste Stelle, Schulter, Deckkante. Je Zeile: z, x und y der vier Ecken. */
+const HULL: readonly (readonly number[])[] = [
+  [NOSE, 0.24, -0.36, 0.37, -0.275, 0.325, -0.215, 0.235, -0.175],
+  [-3.25, 0.29, -0.40, 0.45, -0.25, 0.39, -0.145, 0.285, -0.095],
+  [-2.30, 0.34, -0.45, 0.56, -0.18, 0.48, 0.03, 0.345, 0.11],
+  [-1.20, 0.39, -0.49, 0.67, -0.12, 0.575, 0.17, 0.41, 0.25],
+  [0.0, 0.46, -0.50, 0.78, -0.07, 0.675, 0.27, 0.475, 0.345],
+  [1.1, 0.50, -0.50, 0.82, -0.04, 0.71, 0.33, 0.52, 0.41],
+  [2.2, 0.48, -0.47, 0.80, -0.02, 0.68, 0.34, 0.50, 0.42],
+  [TAIL, 0.40, -0.38, 0.62, -0.03, 0.55, 0.27, 0.42, 0.345],
 ];
-const frame = [1, 2, 3, 4, 5, 6, 7, 8].map((c) => curve(FRAMES.map((r) => [r[0]!, r[c]!] as const)));
-/** Stummelflosse: Ausladung über die Rumpfbreite hinaus. */
-const finOut = curve([[1.2, 0], [1.9, 0.09], [2.75, 0.23], [3.2, 0.24], [3.45, 0.21]]);
-const VALLEY = 0.6;
+const hullAt = range(1, 8, 7).map((c) => curve(HULL.map((r): P2 => [r[0]!, r[c]!])));
+const half = (z: number): P2[] => [0, 2, 4, 6].map((c): P2 => [hullAt[c]!(z), hullAt[c + 1]!(z)]);
+/** Höhe des Decks auf der Mittellinie. */
+const deckY = (z: number): number => hullAt[7]!(z);
 
-/** Schulterkante zwischen Flanke und Hüftdeck, als Anteil von Kamm (0) bis Gürtel (1) und in der Höhe. */
-const SHOULDER_X = 0.86;
-const SHOULDER_Y = 0.74;
-/** Flanke von Gürtel (t = 0) über die Schulter (t = 0,5) zum Kamm (t = 1): zwei gespannte Bögen mit einer Kante. */
-function flank(t: number): P2 {
-  if (t <= 0.5) { const a = t * 2; return [mix(1, SHOULDER_X, a) + 0.10 * a * (1 - a), SHOULDER_Y * a]; }
-  const a = t * 2 - 1;
-  return [mix(SHOULDER_X, 0, a), mix(SHOULDER_Y, 1, 1 - (1 - a) * (1 - a))];
-}
+/** Ganzer Ring aus der rechten Hälfte, gegen den Uhrzeigersinn von hinten gesehen, unten beginnend. */
+const whole = (right: readonly P2[], z: number): P3[] => [...right.map(([x, y]): P3 => [x, y, z]), ...[...right].reverse().map(([x, y]): P3 => [-x, y, z])];
 
-/** Verzieht das fertige Netz: Kerbe im Kinn, Heck nach vorn geneigt, damit die Düsen zur Kamera zeigen. */
-function bend(x: number, y: number, z: number): P3 {
-  const front = 1 - smooth(NOSE, -2.0, z);
-  // Unten bleibt eine Lippe stehen: Das Kinn ist gespalten, aber nicht offen
-  const cleft = (1 - smooth(0.06, 0.38, Math.abs(x))) * mix(0.25, 1, smooth(-0.36, -0.22, y));
-  const rear = smooth(2.2, TAIL, z);
-  // Ecken leicht zurückgenommen, damit das breite Kinn nach vorn drängt
-  const sweep = 0.30 * Math.pow(Math.abs(x) / 1.5, 2.5);
-  return [x, y - 0.09 * front * cleft, z + front * (0.46 * cleft + sweep) - rear * 0.42 * (y + 0.05)];
-}
+const lowAo = (p: P3): number => mix(0.35, 1, smooth(-0.5, 0.05, p[1]));
+type Level = 0 | 1 | 2 | 3;
+const pick = <T>(level: Level, ...of: readonly T[]): T => of[Math.min(level, of.length - 1)]!;
 
-interface Detail { z: readonly number[]; bottom: number; side: number; band: number; fender: number; deck: number }
+function buildFuselage(s: Shell, level: Level): void {
+  const zs = pick<number[]>(level, [NOSE, -3.25, -2.8, -2.3, -1.75, -1.2, -0.6, 0, 0.55, 1.1, 1.65, 2.2, 2.75, TAIL], [NOSE, -3.25, -2.3, -1.2, 0, 1.1, 2.2, TAIL], [NOSE, -3.25, -1.2, 1.1, TAIL], [NOSE, 0, TAIL]);
+  const e = s.loft(zs.map((z) => whole(half(z), z)), (k, r) => {
+    if (r === 0 && level < 3) return METAL;
+    if (k === 7) return DARK;
+    if (k === 0 || k === 6) return DARK;
+    return k === 1 || k === 5 ? BASE : MAIN;
+  }, { bevel: pick(level, 0.022, 0.022, 0), crease: level < 3 ? [1] : [], ao: lowAo });
+  s.cap(e.first, METAL, true).cap(e.last, DARK);
+  if (level < 3) for (const k of [1, -1]) s.box(k > 0 ? 0.10 : -0.29, k > 0 ? 0.29 : -0.10, -0.262, -0.238, NOSE - 0.012, NOSE + 0.05, LAMP, 0.004);
 
-/** Ein Spant als Ring: Boden Mitte, rechts hoch, Deck Mitte, links herunter. */
-function ringAt(z: number, d: Detail): P3[] {
-  const [xw0, ys0, xt0, yt0, yv0, yc0, xb0, yb0] = frame.map((f) => f(z)) as [number, number, number, number, number, number, number, number];
-  // Runde Bugkante: Höhe läuft zum Ende hin elliptisch zusammen
-  const s = clamp01((z - NOSE) / 0.42);
-  const k = mix(0.58, 1, Math.sqrt(1 - (1 - s) * (1 - s)));
-  const mid = ys0 - 0.02;
-  const h = (y: number): number => mid + (y - mid) * k;
-  const ys = h(ys0); const yt = h(yt0); const yv = h(yv0); const yc = h(yc0); const yb = h(yb0);
-  const out = finOut(z);
-  const half = (0.026 + 0.05 * clamp01(out / 0.3)) * k;
-  const right: P2[] = [];
-  for (let j = 0; j <= d.bottom; j++) { const a = j / d.bottom; right.push([xb0 * a, yb + 0.035 * a * a * a]); }
-  for (let j = 1; j <= d.side; j++) {
-    const a = j / d.side;
-    right.push([mix(xb0, xw0, Math.pow(a, 0.85)) + out * a * a * a, mix(yb + 0.035, ys - half, a)]);
-  }
-  for (let j = 1; j <= d.band; j++) right.push([xw0 + out, ys - half + (2 * half * j) / d.band]);
-  for (let j = 1; j <= d.fender; j++) {
-    const [x, y] = flank(j / d.fender);
-    right.push([mix(xt0, xw0, x) + out * Math.pow(clamp01(1 - (2 * j) / d.fender), 2), mix(ys + half, yt, y)]);
-  }
-  const deck = (a: number): number => (a > VALLEY
-    ? mix(yv, yt, Math.pow((a - VALLEY) / (1 - VALLEY), 1.7))
-    : mix(yv, yc, 1 - smooth(0, VALLEY, a)));
-  for (let j = 1; j <= d.deck; j++) { const a = 1 - j / d.deck; right.push([xt0 * a, deck(a)]); }
-  const ring: P3[] = right.map(([x, y]) => bend(x, y, z));
-  for (let j = right.length - 2; j >= 0; j--) { const [x, y] = right[j]!; ring.push(bend(-x, y, z)); }
-  return ring;
-}
-
-/** Höhe des Decks bei (x, z), vor der Verformung. Für Teile, die auf dem Deck sitzen. */
-function deckHeight(x: number, z: number): number {
-  const xt = frame[2]!(z); const yt = frame[3]!(z); const yv = frame[4]!(z); const yc = frame[5]!(z);
-  const a = Math.min(1, Math.abs(x) / xt);
-  return a > VALLEY ? mix(yv, yt, Math.pow((a - VALLEY) / (1 - VALLEY), 1.7)) : mix(yv, yc, 1 - smooth(0, VALLEY, a));
-}
-
-const hullAo = (p: P3): number => mix(0.35, 1, smooth(-0.52, -0.05, p[1]));
-
-/** Abgerundetes Rechteck als Superellipse, gegen den Uhrzeigersinn von unten beginnend. */
-function roundRect(hw: number, hh: number, n: number, e: number): P2[] {
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const a = -Math.PI / 2 + (i / n) * Math.PI * 2; const c = Math.cos(a); const s = Math.sin(a);
-    const r = Math.pow(Math.pow(Math.abs(c), e) + Math.pow(Math.abs(s), e), -1 / e);
-    return [c * r * hw, s * r * hh] as const;
-  });
-}
-
-// ---------------------------------------------------------------- Heck
-
-const TRANSOM_Y = 0.02;
-const RECESS = 0.34;
-interface Jet { x: number; y: number; hw: number; hh: number }
-const JETS: readonly Jet[] = [
-  { x: -1.29, y: 0.03, hw: 0.27, hh: 0.165 },
-  { x: -0.48, y: 0.03, hw: 0.45, hh: 0.225 },
-  { x: 0.48, y: 0.03, hw: 0.45, hh: 0.225 },
-  { x: 1.29, y: 0.03, hw: 0.27, hh: 0.165 },
-];
-const tilt = (y: number): number => -0.42 * (y + 0.05);
-
-function buildTransom(s: Shell, outer: readonly P3[], level: number): void {
-  // Öffnung: Trapez mit runden Ecken, Punkt für Punkt in Richtung der Außenkante
-  const opening = (p: P3, inset: number): P2 => {
-    const dx = p[0]; const dy = p[1] - TRANSOM_Y;
-    const hw = 1.66 - inset; const hh = (dy > 0 ? 0.315 : 0.300) - inset;
-    const a = Math.atan2(dy / hh, dx / hw); const c = Math.cos(a); const v = Math.sin(a);
-    const r = Math.pow(Math.pow(Math.abs(c), 6) + Math.pow(Math.abs(v), 6), -1 / 6);
-    const y = TRANSOM_Y + v * r * hh;
-    return [c * r * hw * (1 + 0.10 * (y - TRANSOM_Y)), y];
+  // Kragen um das Glas, dann die Kanzel selbst: fünf ebene Scheiben je Abschnitt
+  const cab = (z: number, grow: number): P3[] => {
+    const w = cabHalf(z) + grow; const h = cabRise(z); const y = deckY(z);
+    return whole([[w, y - 0.10], [w * 0.90, y + h * 0.48], [w * 0.47, y + h]], z);
   };
-  const lip = outer.map((p): P3 => { const [x, y] = opening(p, 0); return [x, y, TAIL + tilt(y)]; });
-  const lip2 = outer.map((p): P3 => { const [x, y] = opening(p, 0.02); return [x, y, TAIL - 0.03 + tilt(y)]; });
-  const deep = outer.map((p): P3 => { const [x, y] = opening(p, 0.03); return [x, y, TAIL - RECESS + tilt(y)]; });
-  // Der Lack zieht sich als Wulst um die Heckkante, darunter Graphit
-  const roll = outer.map((p, i): P3 => [mix(p[0], lip[i]![0], 0.42), mix(p[1], lip[i]![1], 0.42), mix(p[2], lip[i]![2], 0.42) + 0.045]);
-  s.patch([outer, roll], (_, j) => (outer[j]![1] > 0.06 && outer[j + 1]![1] > 0.06 ? PAINT : GRAPHITE), 0.95);
-  s.patch([roll, lip], GRAPHITE, 0.9);
-  s.patch([lip, lip2], BEZEL, 1);
-  s.patch([lip2, deep], DARK, 0.5);
-  s.fan(deep, [0, TRANSOM_Y, TAIL - RECESS + tilt(TRANSOM_Y)], DARK, 0.5);
-  // Bremslichter: schmale Streifen über der Öffnung
-  if (level < 3) for (const k of [1, -1]) s.stamp(2, 1, [[k * 0.80, 0.385], [k * 1.62, 0.385], [k * 1.60, 0.350], [k * 0.80, 0.350]], BRAKE, (t) => t.skin === GRAPHITE);
-
-  const n = level === 0 ? 28 : level === 1 ? 20 : level === 2 ? 12 : 4;
-  for (const j of JETS) {
-    const loop = (k: number, z: number): P3[] => roundRect(j.hw * k - (1 - k) * 0, j.hh * k, n, level === 3 ? 1 : 4.5)
-      .map(([x, y]) => [j.x + x, j.y + y, TAIL + z + tilt(j.y + y)] as const);
-    const inset = (d: number, z: number): P3[] => roundRect(j.hw - d, j.hh - d, n, level === 3 ? 1 : 4.5)
-      .map(([x, y]) => [j.x + x, j.y + y, TAIL + z + tilt(j.y + y)] as const);
-    const centre: P3 = [j.x, j.y, TAIL - RECESS + 0.06 + tilt(j.y)];
-    if (level === 3) {
-      const quad: P3[] = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([x, y]) => [j.x + x! * j.hw * 0.85, j.y + y! * j.hh * 0.8, TAIL - 0.05 + tilt(j.y + y! * j.hh)] as const);
-      s.fan(quad, [j.x, j.y, TAIL - 0.05 + tilt(j.y)], HEAT_MID);
-      continue;
-    }
-    s.patch([inset(0, -RECESS), inset(0, -0.06)], GRAPHITE, 0.6);
-    s.patch([inset(0, -0.06), inset(0.018, -0.035), inset(0.045, -0.035)], BEZEL);
-    s.patch([inset(0.045, -0.035), inset(0.06, -RECESS + 0.06)], HEAT_WALL);
-    s.patch([inset(0.06, -RECESS + 0.06), loop(0.66, -RECESS + 0.06)], HEAT_EDGE);
-    s.patch([loop(0.66, -RECESS + 0.06), loop(0.46, -RECESS + 0.06)], HEAT_MID);
-    s.fan(loop(0.46, -RECESS + 0.06), centre, HEAT_CORE);
+  const glass = pick<number[]>(level, [-1.85, -1.45, -1.0, -0.94, -0.35, 0.1, 0.48, 0.55, 0.95, 1.02, 1.42], [-1.85, -1.0, -0.94, -0.2, 0.48, 0.55, 0.95, 1.02, 1.42], [-1.85, -0.9, -0.1, 1.02, 1.42], [-1.85, -0.2, 1.42]);
+  const frame = (r: number): boolean => { const a = glass[r]!; return a === -1.0 || a === 0.48 || a === 0.95; };
+  const shut = s.loft(glass.map((z) => cab(z, 0)), (k, r) => (k === 5 ? null : level < 2 && frame(r) ? METAL : GLASS), { bevel: pick(level, 0.016, 0.016, 0) });
+  s.cap(shut.last, METAL);
+  if (level < 2) {
+    const zc = pick<number[]>(level, [-2.02, -1.85, -1.4, -0.8, -0.2, 0.4, 1.0, 1.44], [-2.02, -1.0, -0.2, 0.6, 1.44]);
+    const e2 = s.loft(zc.map((z) => { const w = cabHalf(z) + 0.055; const y = deckY(z); return whole([[w, y - 0.12], [w, y + 0.045 * smooth(-2.02, -1.7, z)], [w - 0.05, y + 0.075 * smooth(-2.02, -1.7, z)]], z); }), (k) => (k === 5 ? null : METAL), { bevel: 0.01 });
+    s.cap(e2.last, METAL);
   }
 }
+const cabHalf = curve([[-2.02, 0.07], [-1.85, 0.12], [-1.35, 0.255], [-0.6, 0.365], [0.1, 0.385], [0.8, 0.335], [1.44, 0.235]]);
+const cabRise = curve([[-2.02, 0.0], [-1.85, 0.03], [-1.35, 0.17], [-0.6, 0.36], [-0.1, 0.42], [0.45, 0.42], [1.0, 0.32], [1.44, 0.12]]);
 
-// ---------------------------------------------------------------- Aufbauten
-
-/** Gewölbter Körper auf dem Deck. Unten offen, die Unterkante steckt im Rumpf. */
-function arch(z: number, w: number, y0: number, y1: number, n: number, e = 2.3): P3[] {
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const a = (i / n) * Math.PI; const c = Math.cos(a); const s = Math.sin(a);
-    const r = Math.pow(Math.pow(Math.abs(c), e) + Math.pow(Math.abs(s), e), -1 / e);
-    return [c * r * w, y0 + s * r * (y1 - y0), z] as const;
-  });
+/** Maschinenrücken: zwei lackierte Holme, dazwischen Aggregate, Rohre und Rippen. */
+function buildSpine(s: Shell, level: Level): void {
+  const d = (z: number): number => deckY(z);
+  // Holme: beginnen flach an der Kanzel und laufen als zwei Klingen über das Heck hinaus
+  const rail = new Shell();
+  const rise = curve([[0.75, -0.03], [1.5, 0.10], [2.6, 0.15], [2.9, 0.13], [3.40, -0.07]]);
+  const zs = pick<number[]>(level, [0.75, 1.1, 1.5, 2.0, 2.6, 2.9, 3.15, 3.40], [0.75, 1.5, 2.6, 2.9, 3.40], [0.75, 1.5, 2.8, 3.40], [0.75, 2.2, 3.40]);
+  const e = rail.loft(zs.map((z): P3[] => {
+    const y = d(Math.min(z, TAIL)); const h = rise(z); const t = smooth(2.8, 3.4, z) * 0.10; const i = mix(0.42, 0.225, smooth(0.75, 1.5, z)); const o = 0.53 - t;
+    return [[o + 0.03, y - 0.16, z], [o, y + h * 0.72, z], [o - 0.09, y + h, z], [i + 0.03, y + h, z], [i, y - 0.05, z], [i + 0.05, y - 0.16, z]];
+  }), (k) => (k === 5 ? DARK : k === 4 || k === 3 ? METAL : BASE), { bevel: pick(level, 0.022, 0.022, 0) });
+  rail.cap(e.last, METAL);
+  s.mirrored(rail);
+  if (level > 1) return;
+  s.box(-0.17, 0.17, d(1.4) - 0.06, d(1.4) + 0.135, 1.40, 1.72, MAIN, 0.05);
+  if (level === 1) { s.box(-0.13, 0.13, d(2) - 0.05, d(2) + 0.10, 1.82, 2.9, METAL, 0.04); return; }
+  s.box(-0.13, 0.13, d(1.9) - 0.05, d(1.9) + 0.12, 1.78, 2.14, METAL, 0.05, STEEL);
+  s.box(-0.06, 0.06, d(1.9) + 0.10, d(1.9) + 0.145, 1.86, 2.05, DARK, 0.015);
+  for (let i = 0; i < 6; i++) { const z = 2.22 + i * 0.085; s.box(-0.145, 0.145, d(z) - 0.05, d(z) + 0.095 - i * 0.004, z, z + 0.04, METAL, 0.012, STEEL); }
+  s.box(-0.055, 0.055, d(2.4) - 0.05, d(2.4) + 0.062, 2.23, 2.64, HOVER, 0.01);
+  s.box(-0.15, 0.15, d(2.9) - 0.06, d(2.9) + 0.085, 2.78, 3.14, METAL, 0.05, DARK);
+  const pipe = new Shell();
+  const tube = (z: number, x: number, y: number): P3[] => range(0, 5, 5).map((i): P3 => { const a = (i / 6) * Math.PI * 2; return [x + Math.cos(a) * 0.026, y + Math.sin(a) * 0.026, z]; });
+  pipe.loft([[1.66, 0.12], [1.80, 0.185], [2.15, 0.19], [2.7, 0.19], [2.86, 0.13]].map(([z, x]) => tube(z!, x!, d(z!) + 0.045)), () => STEEL, { bevel: 0.008 });
+  s.mirrored(pipe);
 }
 
-const CANOPY_Z = [-2.12, 0.30] as const;
-function buildCanopy(s: Shell, level: number): void {
-  const nz = [18, 14, 7, 4][level]!; const n = [20, 16, 8, 4][level]!;
-  const top = curve([[0, 0.02], [0.06, 0.20], [0.2, 0.50], [0.38, 0.735], [0.52, 0.80], [0.7, 0.75], [1, 0.50]]);
-  const wide = curve([[0, 0.02], [0.05, 0.20], [0.2, 0.42], [0.42, 0.55], [0.6, 0.55], [0.8, 0.46], [1, 0.32]]);
-  const rows = range(0, 1, nz).map((t) => {
-    const u = t * t * 0.35 + t * 0.65; const z = mix(CANOPY_Z[0], CANOPY_Z[1], u);
-    return arch(z, wide(u), Math.min(-0.02, top(u) - 0.02), top(u), n, 2.15);
-  });
-  s.patch(rows, GLASS);
-  s.fan(rows[rows.length - 1]!, [0, 0.1, CANOPY_Z[1]], DARK, 0.4);
+// ---------------------------------------------------------------- Gondeln
+
+const NX = 1.40;
+/** Schacht vorn, Düse hinten. */
+const MOUTH = 0.30;
+const POD_END = 2.94;
+const POD: readonly P2[] = [[-0.30, -0.44], [0.26, -0.44], [0.53, -0.21], [0.58, 0.08], [0.33, 0.33], [-0.28, 0.43], [-0.54, 0.20], [-0.54, -0.22]];
+const podX = curve([[MOUTH, 0.86], [0.9, 0.98], [1.6, 1.03], [2.3, 1.0], [POD_END, 0.89]]);
+const podY = curve([[MOUTH, 0.84], [0.9, 0.96], [1.6, 1.02], [2.3, 1.02], [POD_END, 1.0]]);
+/** Ecke k der rechten Gondel bei z. Das Maul ist schräg angeschnitten: Oberkante und Innenseite stehen vor. */
+function pod(k: number, z: number, inset = 0): P3 {
+  const [px, py] = POD[k]!; const x = px * podX(z) * (1 - inset); const y = py * podY(z) * (1 - inset);
+  const rake = (0.36 * y - 0.30 * x) * (1 - smooth(MOUTH, 1.3, z));
+  return [NX + x, y, z - rake];
+}
+const podRing = (z: number, inset = 0): P3[] => POD.map((_, k) => pod(k, z, inset));
+
+interface Jet { x: number; y: number; r: number }
+const POD_JET: Jet = { x: NX, y: -0.02, r: 0.335 };
+const SIDE_JET: Jet = { x: 0.775, y: -0.16, r: 0.075 };
+/** Zwei große Triebwerke, dazu ein Paar kleiner Steuerdüsen in den Schultern. Immer gespiegelt. */
+const JETS: readonly Jet[] = [{ ...POD_JET, x: -NX }, POD_JET, { ...SIDE_JET, x: -SIDE_JET.x }, SIDE_JET];
+const EXIT = 3.50;
+const HEARTH = 3.0;
+
+function buildPod(s: Shell, level: Level): void {
+  const zs = pick<number[]>(level, [MOUTH, 0.42, 0.9, 1.25, 1.6, 1.95, 2.3, 2.62, POD_END], [MOUTH, 0.42, 0.9, 1.6, 2.3, 2.62, POD_END], [MOUTH, 0.9, 1.6, 2.62, POD_END], [MOUTH, 1.6, POD_END]);
+  // Ein Zug: vom Verdichter durch den Trichter nach vorn, um die Lippe herum und außen nach hinten
+  const flat = (z: number, k: number): P3[] => POD.map(([x, y]): P3 => [NX + x * k, y * k, z]);
+  const inner = level < 3 ? [flat(1.15, 0.62), podRing(MOUTH, 0.10).map(([x, y, z]): P3 => [x, y, z + 0.03])] : [];
+  const skip = inner.length;
+  const e = s.loft([...inner, ...zs.map((z) => podRing(z))], (k, row) => {
+    const r = row - skip;
+    if (r < -1) return DARK;
+    if (r < 0) return METAL;
+    const z = zs[r]!;
+    if (level < 3 && z >= 2.6) return METAL;
+    if (level < 2 && z < 0.4) return METAL;
+    return k === 7 || k === 0 || k === 1 ? DARK : BASE;
+  }, { bevel: pick(level, 0.024, 0.024, 0), crease: skip ? [1, 2] : [], ao: (p) => lowAo(p) * (Math.hypot(p[0] - NX, p[1]) < 0.40 ? mix(0.25, 1, smooth(1.1, 0.2, p[2])) : 1) });
+  s.cap(e.last, DARK);
+  s.cap(e.first, VOID, true);
+  if (level < 2) {
+    // Verdichter mit leuchtendem Ring, davor zwei Leitbleche
+    const n = pick(level, 20, 12);
+    s.patch([circle(NX, 0, 1.10, 0.17, n), circle(NX, 0, 1.10, 0.205, n)], HOVER);
+    s.patch([circle(NX, 0, 0.92, 0.012, n), circle(NX, 0, 1.12, 0.17, n)], METAL);
+    for (const y of [-0.13, 0.09]) s.box(NX - 0.43, NX + 0.43, y - 0.012, y + 0.012, 0.62, 0.86, STEEL, 0.006);
+  }
+  buildNozzle(s, POD_JET, level);
 }
 
-function buildScoop(s: Shell, level: number): void {
-  const nz = [10, 8, 4, 1][level]!; const n = [16, 12, 8, 4][level]!;
-  const z0 = 0.16; const z1 = 3.1;
-  const top = curve([[0, 0.725], [0.12, 0.73], [0.4, 0.65], [0.75, 0.53], [1, 0.455]]);
-  const wide = curve([[0, 0.58], [0.15, 0.60], [0.5, 0.56], [1, 0.47]]);
-  // Maul nach vorn geneigt: oben weiter vorn als unten
-  const lean = (p: P3, k: number): P3 => [p[0], p[1], p[2] - 0.30 * (p[1] - 0.45) * k];
-  const rows = range(0, 1, nz).map((t) => arch(mix(z0, z1, t), wide(t), mix(0.1, 0.345, smooth(0.5, 0.8, t)), top(t), n, 4.5).map((p) => lean(p, 1 - t)));
-  s.patch(rows, GRAPHITE);
-  s.fan(rows[nz]!, [0, 0.345, z1], DARK, 0.6);
-  const lip = arch(z0, 0.545, 0.1, 0.695, n, 4.5).map((p) => lean(p, 1));
-  const lip0 = arch(z0 - 0.025, 0.575, 0.1, 0.725, n, 4.5).map((p) => lean(p, 1));
-  const deep = arch(z0 + 0.35, 0.50, 0.1, 0.64, n, 4.5).map((p) => lean(p, 1));
-  s.patch([lip, lip0, rows[0]!], ACCENT);
-  s.patch([deep, lip], DARK, 0.6);
-  s.fan([...deep].reverse(), [0, 0.1, z0 + 0.4], DARK, 0.3);
+const circle = (x: number, y: number, z: number, r: number, n: number): P3[] => range(0, n, n).map((i): P3 => { const a = (i / n) * Math.PI * 2; return [x + Math.cos(a) * r, y + Math.sin(a) * r, z]; });
+
+/** Runde Schubdüse aus zwölf Lamellen um einen glühenden Schlund. */
+function buildNozzle(s: Shell, j: Jet, level: Level): void {
+  if (level === 3) { s.patch([circle(j.x, j.y, 2.9, 0.44, 8), circle(j.x, j.y, EXIT, 0.38, 8)], METAL); s.fan(circle(j.x, j.y, EXIT, 0.38, 8), [j.x, j.y, EXIT - 0.1], HEAT_MID); return; }
+  const n = 12;
+  // Ring je Lamelle: Anfang, Ende, zwei Punkte in der Fuge
+  const petals = (z: number, r: number, deep: number): P3[] => Array.from({ length: n }, (_, i) => [[0.10, 0], [0.90, 0], [0.93, 1], [1.07, 1]].map(([t, g]): P3 => {
+    const a = ((i + t!) / n) * Math.PI * 2; const q = r - g! * deep;
+    return [j.x + Math.cos(a) * q, j.y + Math.sin(a) * q, z];
+  })).flat();
+  if (level < 2) {
+    s.loft([circle(j.x, j.y, 2.84, 0.475, 24).slice(0, 24), circle(j.x, j.y, 3.0, 0.47, 24).slice(0, 24), circle(j.x, j.y, 3.03, 0.45, 24).slice(0, 24)], () => METAL, {});
+    s.patch([circle(j.x, j.y, 3.03, 0.45, 24), circle(j.x, j.y, 3.03, 0.345, 24)], VOID); // nur ein Ring: dahinter liegt die Glut
+    const rows = [petals(2.98, 0.415, 0.05), petals(3.10, 0.452, 0.05), petals(3.30, 0.436, 0.045), petals(EXIT, 0.378, 0.035)];
+    s.loft(rows, (k) => (k % 4 === 0 ? METAL : k % 4 === 2 ? VOID : DARK), {});
+    s.loft([petals(EXIT - 0.02, 0.352, 0.012), petals(EXIT, 0.378, 0.035)], () => STEEL);
+  } else s.patch([circle(j.x, j.y, 2.9, 0.46, 12), circle(j.x, j.y, 3.15, 0.45, 12), circle(j.x, j.y, EXIT, 0.378, 12), circle(j.x, j.y, EXIT, 0.352, 12)], METAL);
+  // Schlund: von innen gesehen, hell am Grund
+  const m = pick(level, 32, 20, 12);
+  const deep = (p: P3): number => mix(1, 0.04, Math.sqrt(smooth(HEARTH, EXIT - 0.10, p[2])));
+  s.patch([[EXIT - 0.02, 0.354], [mix(HEARTH, EXIT, 0.5), 0.345], [mix(HEARTH, EXIT, 0.2), 0.338], [HEARTH, 0.335]].map(([z, q]) => circle(j.x, j.y, z!, q!, m)), HEAT_WALL, deep);
+  s.patch([circle(j.x, j.y, HEARTH, 0.335, m), circle(j.x, j.y, HEARTH, 0.29, m)], HEAT_EDGE);
+  s.patch([circle(j.x, j.y, HEARTH, 0.29, m), circle(j.x, j.y, HEARTH, 0.21, m)], HEAT_MID, (p) => (Math.hypot(p[0] - j.x, p[1] - j.y) > 0.25 ? 0.55 : 1));
+  s.fan(circle(j.x, j.y, HEARTH, 0.21, m), [j.x, j.y, HEARTH - 0.04], HEAT_CORE, (p) => (Math.hypot(p[0] - j.x, p[1] - j.y) > 0.1 ? 0.85 : 1));
 }
 
-const FIN_X = -0.74;
-const FIN_HINGE = 2.80;
-/** Einzelne Finne links der Mitte. Der hintere Teil ist das Seitenruder. */
-function buildFin(s: Shell, level: number): void {
-  const y0 = 0.345; const y1 = 0.885; // Wurzel dicht unter dem Deck, darunter liegt schon der Düsenschacht
-  const nose = (y: number): number => mix(1.62, 2.45, Math.pow((y - y0) / (y1 - y0), 0.85));
-  const tail = (y: number): number => mix(3.24, 3.42, (y - y0) / (y1 - y0));
-  const thick = (y: number): number => mix(0.105, 0.055, (y - y0) / (y1 - y0));
-  const ys = range(y0, y1 - 0.03, level === 0 ? 4 : level === 1 ? 3 : 1); ys.push(y1);
-  /** Umriss eines Höhenschnitts zwischen den Tiefen a und b, gegen den Uhrzeigersinn von oben. */
-  const section = (y: number, from: number, to: number, n: number): P3[] => {
-    const a = nose(y); const b = tail(y); const lipIn = y === y1 ? 0.55 : 1;
-    const side = (t: number): number => thick(y) * lipIn * Math.min(1, Math.sqrt(clamp01(t / 0.28))) * mix(1, 0.62, smooth(0.5, 1, t));
-    const ts = range(from, to, n).map((t) => (from === 0 ? (t * t) / to : t));
-    const pt = (t: number, k: number): P3 => [FIN_X + k * side(t), y, mix(a, b, t)];
-    return [...ts.map((t) => pt(t, -1)), ...[...ts].reverse().map((t) => pt(t, 1)), pt(ts[0]!, -1)];
-  };
-  const split = (y: number): number => (FIN_HINGE - nose(y)) / (tail(y) - nose(y));
-  const n = [6, 5, 3, 2][level]!;
-  const body = (from: (y: number) => number, to: (y: number) => number, paint: Skin, flap: number): void => {
-    const rows = ys.map((y) => section(y, from(y), to(y), n));
-    const g = rows[0]!.map((_, i) => rows.map((r) => r[i]!));
-    // Flanken getrennt, damit Vorder- und Hinterkante scharf bleiben
-    s.patch(g.slice(0, n + 1), paint, 1, flap);
-    s.patch(g.slice(n, n + 2), paint, 1, flap);
-    s.patch(g.slice(n + 1, 2 * n + 2), paint, 1, flap);
-    s.patch(g.slice(2 * n + 1), paint, 1, flap);
-    const top = rows[rows.length - 1]!;
-    const mid = top[Math.floor(n * 0.6)]!;
-    s.fan([...top].reverse(), [FIN_X, y1, mid[2]], paint, 1, flap);
-  };
-  if (level >= 2) { body(() => 0, () => 1, ACCENT, 0); return; }
-  body(() => 0, (y) => split(y) - 0.006, PAINT, 0);
-  body((y) => split(y) + 0.006, () => 1, ACCENT, level === 0 ? 3 : 0);
+/** Breite Schulter zwischen Rumpf und Gondel: Hier ist nirgends Luft. */
+function buildShoulder(s: Shell, level: Level): void {
+  const width = curve([[-1.25, 0.56], [-0.5, 0.84], [0.3, 0.92], [1.0, 0.94], [1.5, 1.12], [3.08, 1.10]]);
+  const top = curve([[-1.25, 0.0], [-0.5, 0.13], [0.6, 0.20], [2.2, 0.215], [3.08, 0.12]]);
+  const zs = pick<number[]>(level, [-1.25, -0.9, -0.5, 0, 0.5, 1.0, 1.5, 2.2, 3.08], [-1.25, -0.5, 0.5, 1.5, 3.08], [-1.25, 0.3, 1.5, 3.08], [-1.25, 1.0, 3.08]);
+  const e = s.loft(zs.map((z): P3[] => { const w = width(z); const y = top(z); return [[0.2, -0.43, z], [w - 0.16, -0.43, z], [w, -0.12, z], [w - 0.07, y - 0.02, z], [0.2, y + 0.06, z]]; }),
+    (k) => (k === 4 ? null : k < 2 ? DARK : k === 2 ? BASE : MAIN), { bevel: pick(level, 0.028, 0.028, 0), ao: lowAo });
+  const mid: P3 = [0.72, -0.14, 3.08];
+  const inner = e.last.map((p): P3 => { const l = dist(p, mid); const t = Math.min(0.055 / l, 0.5); return [mix(p[0], mid[0], t), mix(p[1], mid[1], t), p[2]]; });
+  s.patch([e.last, inner], BASE).cap(inner, METAL);
+  if (level > 1) return;
+  const j = SIDE_JET; const n = pick(level, 16, 10); const z = 3.08;
+  s.patch([circle(j.x, j.y, z - 0.04, 0.115, n), circle(j.x, j.y, z + 0.13, 0.100, n), circle(j.x, j.y, z + 0.13, 0.082, n), circle(j.x, j.y, z + 0.02, 0.075, n)], STEEL);
+  s.fan(circle(j.x, j.y, z + 0.05, 0.079, n), [j.x, j.y, z + 0.04], HEAT_MID);
 }
 
-const BRAKE_Z = [2.22, 3.12] as const;
-const brakeEdge = (z: number): P2 => { const t = (z - BRAKE_Z[0]) / (BRAKE_Z[1] - BRAKE_Z[0]); return [mix(1.06, 1.10, t), mix(1.50, 1.62, t)]; };
+// ---------------------------------------------------------------- Flossen
 
-/** Oberfläche des Rumpfs über (x, z): vom Kamm nach außen fällt die Hüfte ab. */
-function skinHeight(x: number, z: number): number {
-  const xt = frame[2]!(z); const ax = Math.abs(x);
-  if (ax <= xt) return deckHeight(x, z);
-  const xw = frame[0]!(z); const ys = frame[1]!(z); const yt = frame[3]!(z);
-  const a = 1 - clamp01((ax - xt) / (xw - xt)) / SHOULDER_X;
-  return mix(ys, yt, mix(SHOULDER_Y, 1, 1 - (1 - a) * (1 - a)));
+type Span = readonly [number, number, number, number, number];
+/** Flosse aus Profilen entlang der Spannweite. Je Zeile: x, y, Vorderkante z, Hinterkante z, Dicke. */
+function buildFin(s: Shell, spans: readonly Span[], level: Level, flap = 0): void {
+  const e = s.loft(spans.map(([x, y, a, b, t]): P3[] => {
+    const c = b - a; const h = t / 2; const lead = Math.min(0.13, c * 0.25);
+    return [[x, y, a], [x, y + h, a + lead], [x, y + h * 0.8, b - lead * 0.8], [x, y, b], [x, y - h * 0.8, b - lead * 0.8], [x, y - h, a + lead]];
+  }), (k) => (k === 0 || k === 5 ? METAL : k === 1 ? BASE : k === 2 ? METAL : DARK), { bevel: pick(level, 0.010, 0.010, 0), flap });
+  s.cap(e.last, METAL, false, 1, flap);
 }
+const FRONT_FIN: readonly Span[] = [[0.40, -0.02, -1.42, 0.64, 0.30], [0.92, -0.01, -1.62, 0.56, 0.26], [1.38, -0.005, -2.12, 0.08, 0.205], [1.72, 0.0, -2.80, -0.66, 0.15], [1.95, 0.0, -2.55, -1.16, 0.10]];
+/** Drehachse der hinteren Flossen, quer durch die Wurzel. */
+const FIN_ROOT: P3 = [1.92, -0.05, 2.35];
+const REAR_FIN: readonly Span[] = [[1.76, -0.02, 1.74, 2.94, 0.15], [1.98, -0.06, 1.94, 3.00, 0.12], [2.24, -0.15, 2.42, 3.16, 0.07]];
 
-/** Rechte Bremsklappe: folgt der Hüfte und liegt einen Fingerbreit über ihr. */
+// ---------------------------------------------------------------- Bremsklappen
+
+const BRAKE_Z = [0.98, 1.50] as const;
+/** Punkt auf dem Deck der rechten Gondel: t = 0 innen, 1 außen. */
+function podDeck(z: number, t: number, lift: number): P3 {
+  const a = pod(5, z); const b = pod(4, z); const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return [mix(a[0], b[0], t) + ((a[1] - b[1]) / l) * lift, mix(a[1], b[1], t) + ((b[0] - a[0]) / l) * lift, z];
+}
 function buildBrakeFlap(s: Shell): void {
-  const nz = 6; const nx = 8;
-  const at = (i: number, j: number, lift: number): P3 => {
-    const z = mix(BRAKE_Z[0], BRAKE_Z[1], i / nz); const [a, b] = brakeEdge(z); const x = mix(a, b, j / nx);
-    const p = bend(x, skinHeight(x, z), z);
-    return [p[0], p[1] + lift, p[2]];
-  };
-  const grid = (lift: number): P3[][] => Array.from({ length: nz + 1 }, (_, i) => Array.from({ length: nx + 1 }, (_, j) => at(i, nx - j, lift)));
-  const top = grid(0.022); const low = grid(-0.02);
-  s.patch(top, (i) => (i >= nz - 1 ? ACCENT : PAINT), 1, 2);
-  s.patch(low.map((r) => [...r].reverse()), DARK, 0.6, 2);
-  const rim = (g: P3[][]): P3[] => [...g[0]!, ...g.slice(1).map((r) => r[nx]!), ...[...g[nz]!].reverse().slice(1), ...g.slice(0, nz).reverse().map((r) => r[0]!)];
-  s.patch([rim(low), rim(top)], GRAPHITE, 0.8, 2);
+  const ring = (z: number): P3[] => [podDeck(z, 0.14, -0.012), podDeck(z, 0.86, -0.012), podDeck(z, 0.86, 0.030), podDeck(z, 0.14, 0.030)];
+  const zs = [BRAKE_Z[0], BRAKE_Z[1] - 0.10, BRAKE_Z[1]];
+  const e = s.loft(zs.map(ring), (k, r) => (k === 0 ? BRAKE : r === 1 ? TRIM : MAIN), { bevel: 0.010, flap: 2 });
+  s.cap(e.first, METAL, true, 1, 2).cap(e.last, METAL, false, 1, 2);
 }
 
 // ---------------------------------------------------------------- Lackierung
 
-/** Ziffern aus sieben Balken: oben, rechts oben, rechts unten, unten, links unten, links oben, Mitte. */
-const DIGITS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
-function digitBars(digit: number): P2[][] {
-  const w = 1; const h = 1.7; const b = 0.30; const m = h / 2;
-  const box = (x0: number, y0: number, x1: number, y1: number): P2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-  const bars: Record<string, P2[]> = {
-    a: box(0, h - b, w, h), d: box(0, 0, w, b), g: box(digit === 4 ? 0 : 0.12, m - b / 2, w, m + b / 2),
-    b: box(w - b, m, w, h), c: box(w - b, 0, w, m), f: box(0, m, b, h), e: box(0, 0, b, m),
-  };
-  if (digit === 7) return [bars['a']!, [[0.16, 0], [0.50, 0], [w, h - b], [w - 0.36, h - b]]];
-  return [...DIGITS[digit]!].map((k) => bars[k]!);
-}
-
-/** Setzt die Startnummer. `at` bildet Zahlenkoordinaten (Breite, Höhe) auf die Stempelebene ab. */
-function stampNumber(s: Shell, axis: 0 | 1, sign: number, at: (u: number, v: number) => P2, paint: Skin, only: (t: Tri) => boolean): void {
-  let u0 = 0;
-  for (const ch of RACE_NUMBER) {
-    for (const bar of digitBars(Number(ch))) s.stamp(axis, sign, bar.map(([u, v]) => at(u0 + u, v)), paint, only);
-    u0 += 1.28;
+function paintHull(s: Shell, level: Level): void {
+  const both = (poly: readonly P2[], paint: Skin, only: (t: Tri) => boolean): void => { s.stamp(1, 1, poly, paint, only).stamp(1, 1, poly.map(([x, z]) => [-x, z] as const), paint, only); };
+  const painted = (t: Tri): boolean => t.skin === MAIN || t.skin === BASE || t.skin === TRIM;
+  const mid = (t: Tri): number => (t.v[0].p[0] + t.v[1].p[0] + t.v[2].p[0]) / 3;
+  const nose = (t: Tri): boolean => painted(t) && Math.abs(mid(t)) < 0.62;
+  // Bug: Navy mit weißem Winkel, dahinter Orange
+  both([[-0.01, -3.6], [0.7, -3.6], [0.7, -1.72], [-0.01, -2.18]], BASE, nose);
+  if (level < 3) both([[-0.01, -2.18], [0.7, -1.72], [0.7, -1.60], [-0.01, -2.06]], TRIM, nose);
+  // Maschinenrücken zwischen den Holmen
+  if (level < 3) s.stamp(1, 1, [[-0.30, 1.36], [0.30, 1.36], [0.30, 3.6], [-0.30, 3.6]], DARK, (t) => t.skin === MAIN && t.v[0].n[1] > 0.9 && t.v[0].p[1] < 0.43 && t.v[1].p[1] < 0.43 && t.v[2].p[1] < 0.43);
+  // Flossen: Navy an der Wurzel, weiße Schräge, außen Orange
+  const fin = (t: Tri): boolean => t.skin === BASE && t.v.every((v) => v.p[1] < 0.20 && v.p[2] < 0.7) && Math.abs(mid(t)) > 0.5 && Math.abs(t.v[0].n[0]) < 0.5;
+  both([[0.98, -3.2], [2.3, -3.2], [2.3, 0.7], [1.62, 0.7]], MAIN, fin);
+  if (level < 3) both([[0.88, -3.2], [0.98, -3.2], [1.62, 0.7], [1.52, 0.7]], TRIM, fin);
+  // Hintere Flossen: orange Spitze mit Trennstreifen
+  const rear = (t: Tri): boolean => t.skin === BASE && t.v.some((v) => Math.abs(v.p[0]) > 2.01 && v.p[2] > 1.6);
+  both([[2.11, 1.6], [2.5, 1.6], [2.5, 3.4], [2.11, 3.4]], MAIN, rear);
+  if (level < 3) both([[2.07, 1.6], [2.11, 1.6], [2.11, 3.4], [2.07, 3.4]], TRIM, rear);
+  // Gondeln: Orange vorn, weißer Winkel, dahinter Navy als Grund für die Nummer
+  const pods = (t: Tri): boolean => painted(t) && t.flap === 0 && Math.abs(mid(t)) > 0.84 && t.v.every((v) => v.p[2] > -0.1 && v.p[2] < 2.7);
+  const flanks = (poly: readonly P2[], paint: Skin): void => { s.stamp(0, 1, poly, paint, pods).stamp(0, -1, poly, paint, pods); };
+  both([[0.7, -0.2], [2.1, -0.2], [2.1, 0.86], [1.40, 1.62], [0.7, 1.62]], MAIN, pods);
+  flanks([[-0.2, 0.5], [-0.2, -0.5], [0.62, -0.5], [0.86, 0.5]], MAIN);
+  if (level < 3) {
+    both([[0.7, 1.62], [1.40, 1.62], [1.40, 1.75], [0.7, 1.75]], TRIM, pods); both([[1.40, 1.62], [2.1, 0.86], [2.1, 0.99], [1.40, 1.75]], TRIM, pods);
+    flanks([[0.86, 0.5], [0.62, -0.5], [0.74, -0.5], [0.98, 0.5]], TRIM);
+  }
+  if (level === 0) {
+    const c = (z: number, t: number): P2 => { const p = podDeck(z, t, 0); return [p[0], p[2]]; };
+    both([c(BRAKE_Z[0] - 0.03, 0.10), c(BRAKE_Z[0] - 0.03, 0.90), c(BRAKE_Z[1] + 0.03, 0.90), c(BRAKE_Z[1] + 0.03, 0.10)], BRAKE, (t) => pods(t) && t.flap === 0);
+  }
+  // Schwebefeld: leuchtende Bahnen unter Rumpf und Gondeln
+  if (level < 3) {
+    const under = (t: Tri): boolean => t.skin === DARK && t.v.every((v) => v.p[1] < -0.35);
+    s.stamp(1, -1, [[-0.09, -2.2], [0.09, -2.2], [0.09, 2.6], [-0.09, 2.6]], HOVER, under);
+    for (const k of [1, -1]) s.stamp(1, -1, [[k * 1.24, 0.9], [k * 1.52, 0.9], [k * 1.52, 2.4], [k * 1.24, 2.4]], HOVER, under);
   }
 }
 
-const flipX = (poly: readonly P2[]): P2[] => poly.map(([x, z]) => [-x, z] as const);
-
-function paintHull(s: Shell, level: number): void {
-  const onPaint = (t: Tri): boolean => t.skin === PAINT;
-  const both = (poly: readonly P2[], paint: Skin, only = onPaint): void => { s.stamp(1, 1, poly, paint, only).stamp(1, 1, flipX(poly), paint, only); };
-  // Streifen links der Mitte, vom Kinn bis zur Finne
-  s.stamp(1, 1, [[-0.90, -3.7], [-0.56, -3.7], [-0.60, 3.5], [-0.88, 3.5]], SECOND);
-  if (level < 2) s.stamp(1, 1, [[-0.51, -3.7], [-0.45, -3.7], [-0.49, 3.5], [-0.54, 3.5]], ACCENT);
-  // Schräge Felder über den Hüften
-  both([[1.02, 1.02], [2.3, 1.86], [2.3, 2.16], [1.02, 1.42]], SECOND);
-  if (level < 2) both([[1.02, 1.52], [2.3, 2.24], [2.3, 2.32], [1.02, 1.60]], ACCENT);
-  if (level < 2) {
-    // Schacht unter den Bremsklappen
-    const [a0, b0] = brakeEdge(BRAKE_Z[0]); const [a1, b1] = brakeEdge(BRAKE_Z[1]);
-    if (level === 0) both([[a0 - 0.02, BRAKE_Z[0] - 0.07], [b0 + 0.02, BRAKE_Z[0] - 0.07], [b1 + 0.02, BRAKE_Z[1] - 0.2], [a1 - 0.02, BRAKE_Z[1] - 0.2]], DARK);
-    // Lampen im Kinn
-    for (const k of [1, -1]) {
-      const lamp: P2[] = [[k * 0.56, -0.185], [k * 1.20, -0.13], [k * 1.14, -0.075], [k * 0.62, -0.115]];
-      s.stamp(2, -1, lamp, LAMP, (t) => t.v[0].p[2] < -2.9 && t.skin !== LAMP);
-    }
-  }
+/** Heckspiegel zwischen den Gondeln: Gitter, Bremslicht, zwei senkrechte Leuchten. */
+function buildTail(s: Shell): void {
+  const z = TAIL;
+  s.box(-0.36, 0.36, -0.30, -0.02, z - 0.05, z + 0.05, METAL, 0.02);
+  for (let i = 0; i < 4; i++) s.box(-0.30, 0.30, -0.265 + i * 0.058, -0.235 + i * 0.058, z, z + 0.075, DARK, 0.008);
+  s.box(-0.35, 0.35, 0.03, 0.115, z - 0.05, z + 0.055, BRAKE, 0.01);
+  s.box(-0.20, 0.20, 0.15, 0.31, z - 0.05, z + 0.04, METAL, 0.03);
+  for (let i = 0; i < 3; i++) s.box(-0.15, 0.15, 0.175 + i * 0.045, 0.195 + i * 0.045, z, z + 0.055, DARK, 0.006);
+  const side = new Shell();
+  side.box(0.40, 0.44, -0.24, 0.17, z - 0.05, z + 0.045, LAMP, 0.008);
+  s.mirrored(side);
 }
 
 // ---------------------------------------------------------------- Zusammenbau
 
-const DETAIL: readonly Detail[] = [
-  { z: [...range(0, 1, 7).map((t) => NOSE + 0.44 * t * t), ...range(-3.0, 1.0, 13), ...range(1.2, TAIL, 13)], bottom: 5, side: 4, band: 1, fender: 8, deck: 13 },
-  { z: [...range(0, 1, 5).map((t) => NOSE + 0.44 * t * t), ...range(-2.9, 1.0, 9), ...range(1.3, TAIL, 9)], bottom: 4, side: 3, band: 1, fender: 6, deck: 10 },
-  { z: [NOSE, -3.52, -3.2, -2.3, -1.1, 0.2, 1.2, 1.9, 2.6, TAIL], bottom: 3, side: 1, band: 1, fender: 2, deck: 5 },
-  { z: [NOSE, -3.3, -1.6, 0.2, 1.6, 2.6, TAIL], bottom: 1, side: 1, band: 0, fender: 2, deck: 2 },
-];
-
 /** Stufe 0 = Spieler, 1 bis 3 = Flotte nah, mittel, fern. */
-function buildShip(level: number): BufferGeometry {
-  const d = DETAIL[level]!;
-  const rings = d.z.map((z) => ringAt(z, d));
-  const hull = new Shell();
-  const total = rings[0]!.length - 1;
-  const cols = (from: number, to: number): P3[][] => rings.map((r) => r.slice(from, to + 1));
-  const chine = d.bottom; const belt = chine + d.side; const top = belt + d.band; const crown = top + d.fender;
-  const pad = (_: number, j: number): Skin => (j === Math.floor(d.bottom * 0.6) || j === 2 * d.bottom - 1 - Math.floor(d.bottom * 0.6) ? HOVER : DARK);
-  hull.patch(rings.map((r) => [...r.slice(total - chine, total), ...r.slice(0, chine + 1)]), level < 3 ? pad : DARK, 0.6);
-  for (const [a, b, c, e] of [[chine, belt, top, crown], [total - belt, total - chine, total - crown, total - top]] as const) {
-    hull.patch(cols(a, b), GRAPHITE, hullAo);
-    const m = (c + e) / 2;
-    if (d.fender % 2) hull.patch(cols(c, e), PAINT, hullAo);
-    else hull.patch(cols(c, m), PAINT, hullAo).patch(cols(m, e), PAINT, hullAo);
-  }
-  if (d.band) { hull.patch(cols(belt, top), ACCENT); hull.patch(cols(total - top, total - belt), ACCENT); }
-  hull.patch(cols(crown, total - crown), PAINT, hullAo);
-  // Der schmale Schlitz zwischen Ober- und Unterkiefer
-  const nose = rings[0]!; const noseY = frame[1]!(NOSE) - 0.02;
-  hull.patch([nose.map((p): P3 => [p[0] * 0.02, noseY, bend(0, 0, NOSE)[2] + 0.06]), nose.map((p): P3 => [p[0] * 0.94, mix(noseY, p[1], 0.62), p[2] + 0.05]), nose], (i) => (i ? GRAPHITE : DARK), 0.8);
-  buildScoop(hull, level);
-  buildFin(hull, level);
+function buildShip(level: Level): BufferGeometry {
+  const hull = new Shell(); const right = new Shell();
+  buildFuselage(hull, level);
+  buildSpine(hull, level);
+  buildShoulder(right, level);
+  buildPod(right, level);
+  buildFin(right, pick(level, FRONT_FIN, FRONT_FIN, FRONT_FIN, [FRONT_FIN[0]!, FRONT_FIN[3]!, FRONT_FIN[4]!]), level);
+  buildFin(right, pick(level, REAR_FIN, REAR_FIN, [REAR_FIN[0]!, REAR_FIN[2]!]), level, level === 0 ? 4 : 0);
+  if (level === 0) buildBrakeFlap(right);
+  if (level < 2) buildTail(hull);
+  // Klappen 1 und 3 links, 2 und 4 rechts
+  hull.mirrored(right, (f) => (f ? f - 1 : 0));
   paintHull(hull, level);
-  if (level < 2) {
-    // Nummer groß auf der Motorhaube, für die Verfolgerkamera in die Tiefe gestreckt
-    stampNumber(hull, 1, 1, (u, v) => [(u - 1.14 + (v - 0.85) * 0.10) * 0.34, 2.96 - v * 0.52], SECOND, (t) => t.skin === GRAPHITE && t.v[0].p[1] > 0.4);
-  }
-  const rest = new Shell();
-  buildTransom(rest, rings[rings.length - 1]!, level);
-  buildCanopy(rest, level);
-  if (level === 0) {
-    const flap = new Shell();
-    buildBrakeFlap(flap);
-    rest.mirrored(flap, (f) => (f === 2 ? 1 : f));
-  }
-  hull.add(rest);
   if (level < 2) hull.seal();
   return hull.geometry();
 }
@@ -664,24 +787,20 @@ function reflectionTexture(): CanvasTexture {
   const y = (up: number): number => (1 - (up * 0.5 + 0.5)) * n;
   const sky = g.createLinearGradient(0, 0, 0, n);
   const stop = (up: number, c: string): void => sky.addColorStop(clamp01(y(up) / n), c);
-  stop(1, '#1a1c3c'); stop(0.5, '#14153a'); stop(0.2, '#221a44'); stop(0.06, '#6a3478'); stop(0.0, '#5a2a60'); stop(-0.03, '#120c1e'); stop(-1, '#0a0812');
+  // Dunkler Himmel und ein breiter, weicher Horizont: Er hellt die Flächen nur dort auf, wo sie wegkippen
+  stop(1, '#1c2036'); stop(0.62, '#15182c'); stop(0.36, '#1d1f3a'); stop(0.17, '#2c3048'); stop(0.05, '#62687f'); stop(0.0, '#5a5668');
+  stop(-0.06, '#3a2c44'); stop(-0.22, '#0e0b16'); stop(-1, '#08070e');
   g.fillStyle = sky;
   g.fillRect(0, 0, n, n);
-  /** Lichtband entlang der Strecke: In der Kugelabbildung ein Bogen durch die Mitte. */
-  const band = (from: number, to: number, height: number, thick: number, color: string): void => {
+  // Klare Oberkante des Horizonts: gibt dem Klarlack eine Kante, die beim Rollen wandert
+  g.fillStyle = '#8f95ab'; g.fillRect(0, y(0.13), n, 2);
+  /** Neonlinie entlang der Strecke: zieht sich als ein schmaler Strich über die Schulter. */
+  const neon = (to: number, height: number, thick: number, color: string): void => {
     g.strokeStyle = color; g.lineWidth = thick; g.beginPath();
-    g.moveTo((from * 0.5 + 0.5) * n, y(height * 0.25)); g.lineTo((to * 0.5 + 0.5) * n, y(height)); g.stroke();
+    g.moveTo((to * 0.37 + 0.5) * n, y(0.10)); g.lineTo((to * 0.48 + 0.5) * n, y(height)); g.stroke();
   };
-  band(-0.12, -1, 0.62, 5, '#19c8f0');
-  band(-0.10, -1, 0.34, 3, '#0e7fc0');
-  band(0.12, 1, 0.62, 5, '#f0289c');
-  band(0.10, 1, 0.34, 3, '#b01c86');
-  // Lichttore über der Strecke
-  g.fillStyle = '#e8f0ff'; g.fillRect(n * 0.30, y(0.78), n * 0.40, 3);
-  g.fillStyle = '#7f8cf0'; g.fillRect(n * 0.36, y(0.50), n * 0.28, 2);
-  // Heller Horizont
-  g.fillStyle = '#ffd9c2'; g.fillRect(0, y(0.065), n, 3);
-  g.fillStyle = '#ff7fb0'; g.fillRect(0, y(0.115), n, 2);
+  neon(-1, 0.66, 2.2, '#1f93ad');
+  neon(1, 0.66, 2.2, '#9a3f78');
   reflection = new CanvasTexture(canvas);
   reflection.colorSpace = NoColorSpace;
   reflection.minFilter = LinearMipmapLinearFilter;
@@ -692,16 +811,20 @@ function reflectionTexture(): CanvasTexture {
 // ---------------------------------------------------------------- Material
 
 const FLAPS = 4;
-const f = (x: number): string => x.toFixed(4);
+
+/** Strahlfarben der Flotte, passend zu SCHEMES. Der Spieler fliegt immer eisblau. */
+const TINTS = [[0.05, 0.72, 1.25], [0.95, 0.10, 0.95], [0.08, 1.05, 0.32], [0.42, 0.16, 1.35], [0.05, 0.80, 1.10], [1.25, 0.42, 0.04], [1.10, 0.12, 0.62], [0.10, 0.60, 1.30]];
+const TINT_GLSL = `const vec3 TINT[${TINTS.length}] = vec3[](${TINTS.map((c) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`).join(', ')});`;
 
 const HULL_VERTEX = /* glsl */ `
-  attribute vec4 aColor; attribute vec4 aSurf; attribute vec4 aId;
-  varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec2 vSurf; varying vec3 vEmit;
+  attribute vec4 aColor; attribute vec4 aSurf; attribute vec4 aId; attribute vec2 aMap;
+  varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec2 vSurf; varying vec3 vEmit; varying vec2 vMap;
   ${FOG_VERTEX}
   uniform vec4 uGlow; // Düse, Positionslicht, Bremslicht, Schwebefeld
   #ifdef USE_INSTANCING
     attribute vec2 aShip; // Lackschema, Leistung
     uniform vec3 uPaint[${SCHEMES.length * 3}];
+    ${TINT_GLSL}
   #else
     uniform vec3 uPaint[3];
     uniform vec4 uFlap[${FLAPS}]; // Drehachse, Winkel
@@ -730,18 +853,68 @@ const HULL_VERTEX = /* glsl */ `
     vN = mat3(world) * n;
     vV = cameraPosition - w.xyz;
     int kind = int(aId.z + 0.5);
-    float e = kind == 0 ? 0.0 : kind == 1 ? glow.x : kind == 2 ? glow.y : kind == 3 ? glow.z : glow.w;
-    vEmit = base * e;
-    vColor = vec4(kind == 0 ? base : vec3(0.0), aColor.a);
+    #ifdef USE_INSTANCING
+      if (kind == 1 && base.r < 0.5) base = TINT[int(aShip.x + 0.5)] * base.b;
+    #endif
+    float e = kind == 0 ? 0.0 : kind == 1 ? glow.x : kind == 2 ? glow.y : kind == 3 ? glow.z : kind == 4 ? glow.w : 0.0;
+    if (kind == 1 && aColor.g < 0.45) e *= 0.5 * e; // Schlundwand: ohne Gas dunkel
+    vEmit = kind == 5 ? vec3(0.0) : kind == 3 ? vec3(1.0, 0.13, 0.008) * e : base * e * aColor.a;
+    vColor = vec4(kind == 0 || kind == 3 || kind == 5 ? base : vec3(0.0), aColor.a);
     vSurf = vec2(aSurf.x, aSurf.y * 8.0);
+    vMap = aMap;
+    #ifndef USE_INSTANCING
+      // Kanzelglas: Ort und Blick im Gleiter, damit das Cockpit dahinter Tiefe bekommt
+      if (kind == 5) { vEmit = p; vColor.rgb = transpose(mat3(world)) * (cameraPosition - world[3].xyz) - p; }
+    #endif
     vFog = fogAt(w.xyz);
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 
 const HULL_FRAGMENT = /* glsl */ `
-  uniform sampler2D uSky;
-  varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec2 vSurf; varying vec3 vEmit;
+  uniform sampler2D uSky; uniform sampler2D uDrawing; uniform float uOwn;
+  varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec2 vSurf; varying vec3 vEmit; varying vec2 vMap;
   ${FOG_FRAGMENT}
+  #ifndef USE_INSTANCING
+  /** Cockpit hinter dem Glas: Boden, Instrumente und Helm, vom Blickstrahl getroffen. */
+  vec3 cockpit(vec3 p, vec3 toEye) {
+    vec3 d = -normalize(toEye); d.y = min(d.y, -0.06);
+    vec3 c = vec3(0.004, 0.007, 0.011);
+    float t = (0.40 - p.y) / d.y; // Ebene der Instrumente
+    if (t > 0.0) {
+      vec2 q = p.xz + d.xz * t; vec2 a = vec2(abs(q.x), q.y);
+      float panel = step(a.x, 0.21 - 0.12 * (a.y + 0.62)) * step(-0.86, a.y) * step(a.y, -0.52);
+      float rows = step(0.45, fract(a.y * 26.0)) * step(0.25, fract(q.x * 17.0 + floor(a.y * 26.0) * 0.37));
+      c += vec3(0.02, 0.60, 0.80) * panel * (0.10 + 0.75 * rows);
+      c += vec3(0.02, 0.45, 0.62) * step(abs(a.x - 0.255), 0.010) * step(-0.95, a.y) * step(a.y, 0.75);
+      c += vec3(0.75, 0.05, 0.40) * step(abs(a.x - 0.215), 0.016) * step(0.16, a.y) * step(a.y, 0.40);
+      c += vec3(0.035, 0.050, 0.065) * step(a.x, 0.17) * step(-0.10, a.y) * step(a.y, 0.62); // Sitz
+    }
+    float w = (-0.50 - p.z) / d.z; // Schwebeanzeige vor dem Piloten
+    if (w > 0.0) {
+      vec2 q = p.xy + d.xy * w - vec2(0.0, 0.56); vec2 a = abs(q * 1.25);
+      float frame = step(a.x, 0.19) * step(a.y, 0.075) * (1.0 - step(a.x, 0.175) * step(a.y, 0.060));
+      c += vec3(0.03, 0.75, 1.0) * (frame + 0.7 * step(a.x, 0.14) * step(a.y, 0.045) * step(0.55, fract(q.y * 30.0)) * step(0.3, fract(q.x * 14.0)) + 0.10 * step(max(a.x - 0.19, a.y - 0.075), 0.0));
+    }
+    vec3 m = p - vec3(0.0, 0.515, 0.04); float b = dot(m, d); float h = b * b - dot(m, m) + 0.0169; // Helm
+    float near = 1e3;
+    if (h > 0.0) {
+      near = -b - sqrt(h);
+      vec3 n = (m + d * (-b - sqrt(h))) / 0.13;
+      vec3 paint = mix(vec3(0.62), vec3(0.75, 0.16, 0.015), step(abs(n.x), 0.30));
+      paint = mix(paint, vec3(0.01, 0.05, 0.07), step(n.z, -0.35) * step(abs(n.y), 0.45));
+      c = paint * (0.06 + 0.30 * max(n.y, 0.0)) + vec3(0.01, 0.34, 0.46) * pow(1.0 - abs(dot(n, d)), 2.5) + vec3(0.0, 0.14, 0.20) * max(-n.z, 0.0);
+    }
+    vec3 o = p - vec3(0.0, 0.44, 0.27); vec3 box = vec3(0.13, 0.13, 0.075); // Sitzlehne
+    vec3 inv = 1.0 / d; vec3 lo = -inv * o - abs(inv) * box; vec3 hi = -inv * o + abs(inv) * box;
+    float enter = max(max(lo.x, lo.y), lo.z);
+    if (enter < min(min(hi.x, hi.y), hi.z) && enter > 0.0 && enter < near) {
+      vec3 q = abs(o + d * enter) - box + 0.010; // zwei Achsen am Rand: Kante
+      float rim = step(0.0, q.x) + step(0.0, q.y) + step(0.0, q.z) - 1.0;
+      c = vec3(0.050, 0.058, 0.072) * (lo.y == enter ? 1.8 : 1.0) + vec3(0.01, 0.16, 0.21) * clamp(rim, 0.0, 1.0);
+    }
+    return c * 0.8;
+  }
+  #endif
   void main() {
     vec3 n = normalize(vN); vec3 v = normalize(vV);
     float nv = dot(n, v);
@@ -750,23 +923,33 @@ const HULL_FRAGMENT = /* glsl */ `
     sky *= sky * 4.0;
     float edge = 1.0 - clamp(nv, 0.0, 1.0);
     float fresnel = edge * edge; fresnel *= fresnel;
-    float gloss = vSurf.x + (0.55 - vSurf.x) * fresnel * step(0.001, vSurf.x);
+    float gloss = vSurf.x + max(0.32 - vSurf.x, 0.0) * fresnel * step(0.001, vSurf.x);
     // Kühles Licht von oben, warmer Widerschein von der Bahn
-    vec3 light = mix(vec3(0.13, 0.08, 0.16), vec3(0.34, 0.37, 0.42), n.y * 0.5 + 0.5)
-      + vec3(0.42, 0.41, 0.37) * max(dot(n, vec3(-0.36, 0.86, 0.36)), 0.0);
+    vec3 light = mix(vec3(0.05, 0.035, 0.07), vec3(0.34, 0.37, 0.42), clamp(n.y * 0.85 + 0.15, 0.0, 1.0))
+      + vec3(0.56, 0.55, 0.50) * pow(max(dot(n, vec3(-0.30, 0.90, 0.31)), 0.0), 2.6);
     float spark = max(dot(r, vec3(-0.41, 0.76, -0.50)), 0.0);
-    spark *= spark; spark *= spark; spark *= spark; spark *= spark; spark *= spark; spark *= spark; spark *= spark; spark *= spark;
-    vec3 c = vColor.rgb * light * vColor.a + (sky * gloss + vec3(1.0, 0.97, 0.90) * spark * vSurf.x * 22.0) * vColor.a + vEmit;
+    spark *= spark; spark *= spark; spark *= spark; spark *= spark; spark *= spark; // hoch 32: breites, weiches Glanzlicht
+    // Zeichnung: Fugen dunkel, Kratzer blank, Schrift hell auf dunklem und dunkel auf hellem Lack
+    vec3 mark = texture2D(uDrawing, vMap).rgb;
+    vec3 base = vColor.rgb; vec3 emit = vEmit;
+    #ifndef USE_INSTANCING
+      if (vSurf.x > 0.32) { emit = cockpit(vEmit, vColor.rgb); base = vec3(0.004, 0.006, 0.008); }
+    #endif
+    float ink = dot(base, vec3(0.3, 0.6, 0.1));
+    base *= 0.22 + 0.78 * min(mark.r * 2.0, 1.0);
+    base = mix(base, vec3(0.30, 0.29, 0.28), max(mark.r * 2.0 - 1.0, 0.0) * 0.8);
+    base = mix(base, ink > 0.45 ? vec3(0.018, 0.028, 0.07) : vec3(0.74), max(mark.g, mark.b * uOwn));
+    vec3 c = base * light * vColor.a + (sky * gloss + vec3(1.0, 0.97, 0.90) * spark * vSurf.x * 9.0) * vColor.a + emit;
     gl_FragColor = vec4(applyFog(c, vFog), 1.0);
   }`;
 
-function hullMaterial(schemes: readonly Scheme[], uniforms: Record<string, IUniform>): ShaderMaterial {
+function hullMaterial(schemes: readonly Scheme[], own: number, uniforms: Record<string, IUniform>): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: HULL_VERTEX, fragmentShader: HULL_FRAGMENT,
     uniforms: {
-      uSky: { value: reflectionTexture() },
+      uSky: { value: reflectionTexture() }, uDrawing: { value: drawingTexture() }, uOwn: { value: own },
       uPaint: { value: schemes.flatMap((s) => s.map((c) => new Vector3(...c))) },
-      uGlow: { value: new Vector4(1, 2.2, 0.35, 0.8) },
+      uGlow: { value: new Vector4(1, 1.5, 0, 0.8) },
       ...uniforms,
     },
   });
@@ -774,15 +957,19 @@ function hullMaterial(schemes: readonly Scheme[], uniforms: Record<string, IUnif
 
 // ---------------------------------------------------------------- Abgasstrahl
 
+const exitZ = (j: Jet): number => (j.r > 0.2 ? EXIT : 3.21);
+const hearthZ = (j: Jet): number => (j.r > 0.2 ? HEARTH + 0.01 : 3.14);
+
 const PLUME_VERTEX = /* glsl */ `
-  attribute vec4 aJet; // Mitte x, Mitte y, halbe Breite, halbe Höhe
-  attribute float aLayer;
-  varying vec3 vN; varying vec3 vV; varying vec3 vAxis; varying vec4 vJet;
+  attribute vec4 aJet; // Mitte x, Mitte y, Radius, Mündung
+  attribute vec2 aLayer; // Mantel oder Kern, Tiefe des Schlunds
+  varying vec3 vN; varying vec3 vV; varying vec3 vAxis; varying vec4 vJet; varying vec3 vTint;
   ${FOG_VERTEX}
   uniform vec2 uPower; // Gas, Boost
   uniform float uTime;
   #ifdef USE_INSTANCING
     attribute vec2 aShip;
+    ${TINT_GLSL}
   #endif
   void main() {
     float t = position.z;
@@ -790,29 +977,29 @@ const PLUME_VERTEX = /* glsl */ `
       vec2 power = vec2(min(aShip.y, 1.0), max(aShip.y - 1.0, 0.0));
       float phase = aShip.x * 1.7;
       mat4 world = modelMatrix * instanceMatrix;
+      vTint = TINT[int(aShip.x + 0.5)];
     #else
       vec2 power = uPower; float phase = 0.0;
       mat4 world = modelMatrix;
+      vTint = vec3(0.05, 0.72, 1.25);
     #endif
-    float big = aJet.w / 0.225;
-    float flicker = 1.0 + 0.05 * sin(uTime * 61.0 + aJet.x * 9.0 + phase) + 0.03 * sin(uTime * 97.0 + phase);
-    float len = (0.30 + 0.95 * power.x + 3.2 * power.y) * big * flicker * mix(1.0, 0.55, aLayer);
-    // Aus dem Rechteck wird zum Ende hin eine runde Spitze
-    float taper = mix(1.0, 0.10, pow(t, mix(0.8, 1.15, power.y))) * mix(0.94, 0.60, aLayer) + 0.10 * power.y * sin(min(t * 4.0, 1.0) * 3.1416);
-    vec2 size = mix(aJet.zw, vec2(min(aJet.z, aJet.w * 1.25), aJet.w), t);
-    vec3 p = vec3(aJet.xy + position.xy * size * taper, 0.0);
-    p.z = ${f(TAIL - 0.12)} - 0.42 * (p.y + 0.05) * (1.0 - t) + t * len;
+    float big = 0.04 + 2.72 * aJet.z; // große Düse, langer Strahl
+    float flicker = 1.0 + 0.05 * sin(uTime * 61.0 + abs(aJet.x) * 9.0 + phase) + 0.03 * sin(uTime * 97.0 + phase);
+    float len = (0.35 + 1.75 * power.x + 3.2 * power.y) * big * flicker * mix(1.0, 0.72, aLayer.x);
+    float s = max(t * (len + aLayer.y) - aLayer.y, 0.0) / len; // im Schlund voll, ab der Mündung schmaler
+    float taper = mix(1.0, 0.20, pow(s, 0.85)) * mix(1.0 + 0.10 * sin(min(s * 9.0, 3.14)) * (1.0 - s), 0.60, aLayer.x);
+    vec3 p = vec3(aJet.xy + position.xy * aJet.z * taper, aJet.w - aLayer.y + t * (len + aLayer.y));
     vec4 w = world * vec4(p, 1.0);
-    vN = mat3(world) * vec3(position.xy / size, 0.25);
+    vN = mat3(world) * vec3(position.xy, 0.25);
     vV = cameraPosition - w.xyz;
     vAxis = mat3(world) * vec3(0.0, 0.0, 1.0);
-    vJet = vec4(t, aLayer, power);
+    vJet = vec4(t, aLayer.x, power);
     vFog = fogAt(w.xyz);
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 
 const PLUME_FRAGMENT = /* glsl */ `
-  varying vec3 vN; varying vec3 vV; varying vec3 vAxis; varying vec4 vJet;
+  varying vec3 vN; varying vec3 vV; varying vec3 vAxis; varying vec4 vJet; varying vec3 vTint;
   uniform float uTime;
   ${FOG_FRAGMENT}
   void main() {
@@ -824,27 +1011,27 @@ const PLUME_FRAGMENT = /* glsl */ `
     vec3 n = normalize(vN - axis * dot(vN, axis));
     float facing = abs(dot(n, side)) / max(length(side), 0.05);
     float body = facing * facing;
-    float fade = pow(1.0 - t, mix(1.8, 1.35, power.y)) * smoothstep(0.0, 0.05, t);
-    float pulse = 1.0 + 0.22 * power.y * sin(t * 26.0 - uTime * 50.0);
-    vec3 cyan = vec3(0.05, 0.72, 1.25); vec3 violet = vec3(0.55, 0.12, 1.30); vec3 white = vec3(1.25, 1.45, 1.6);
+    float fade = pow(1.0 - t, mix(1.8, 1.35, power.y)) ;
+    float pulse = 1.0 + (0.10 + 0.22 * power.y) * sin(t * 30.0 - uTime * 9.0) * (1.0 - t); // Stoßknoten im Strahl
+    vec3 cyan = vTint; vec3 violet = vTint * vec3(0.8, 0.30, 0.85) + vec3(0.06, 0.0, 0.08); vec3 white = vec3(0.95, 1.2, 1.4) + vTint * 0.15;
     vec3 outer = mix(violet, cyan, smoothstep(0.15, 0.85, facing) * (1.0 - 0.75 * t));
     vec3 c = mix(outer, mix(white, cyan, t * 0.9), inner);
-    c *= body * fade * pulse * (0.10 + 0.55 * power.x + 0.75 * power.y);
+    c *= body * fade * pulse * (0.05 + 0.69 * power.x + 0.36 * power.y);
     // Blick in den Strahl hinein: zurücknehmen, sonst verschwindet das Heck im Weiß
     c *= mix(1.0, 0.45, smoothstep(0.80, 0.99, along));
     gl_FragColor = vec4(c * vFog.a, 1.0);
   }`;
 
-function plumeGeometry(around: number, along: number, layers: number): BufferGeometry {
+function plumeGeometry(jets: readonly Jet[], around: number, along: number, layers: number): BufferGeometry {
   const pos: number[] = []; const jet: number[] = []; const layer: number[] = []; const index: number[] = [];
-  const outline = roundRect(1, 1, around, 3.2);
-  for (const j of JETS) {
+  const outline = circle(0, 0, 0, 1, around);
+  for (const j of jets) {
     for (let l = 0; l < layers; l++) {
       const base = pos.length / 3;
       for (let i = 0; i <= along; i++) {
         for (let k = 0; k <= around; k++) {
           pos.push(outline[k]![0], outline[k]![1], i / along);
-          jet.push(j.x, j.y, j.hw - 0.05, j.hh - 0.05); layer.push(l);
+          jet.push(j.x, j.y, j.r, exitZ(j)); layer.push(l, exitZ(j) - hearthZ(j));
           if (i === along || k === around) continue;
           const a = base + i * (around + 1) + k; const b = a + around + 1;
           index.push(a, a + 1, b + 1, a, b + 1, b);
@@ -855,7 +1042,7 @@ function plumeGeometry(around: number, along: number, layers: number): BufferGeo
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('aJet', new BufferAttribute(new Float32Array(jet), 4));
-  g.setAttribute('aLayer', new BufferAttribute(new Float32Array(layer), 1));
+  g.setAttribute('aLayer', new BufferAttribute(new Float32Array(layer), 2));
   g.setIndex(index);
   // Die Form entsteht im Shader, deshalb hier von Hand
   g.boundingSphere = new Sphere(new Vector3(0, 0, 5.5), 4);
@@ -875,21 +1062,24 @@ function plumeMaterial(power: IUniform, time: IUniform<number>): ShaderMaterial 
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 
 export function createShipModel(): ShipModel {
-  // Klappen 1 und 2: Bremsen links und rechts, 3: Seitenruder
-  const flapL = new Vector4(1, 0, 0, 0); const flapR = new Vector4(1, 0, 0, 0); const rudder = new Vector4(0, 1, 0, 0); const spare = new Vector4(1, 0, 0, 0);
-  const hingeZ = BRAKE_Z[0]; const hinge = bend(1.2, skinHeight(1.2, hingeZ), hingeZ);
-  const glow = new Vector4(1, 2.2, 0.3, 0.8);
+  // Bremsklappen 1 links, 2 rechts auf den Gondeln; hintere Flossen 3 links, 4 rechts
+  const hinge = podDeck(BRAKE_Z[0], 0.5, 0.03);
+  const across = unit(sub(podDeck(BRAKE_Z[0], 1, 0), podDeck(BRAKE_Z[0], 0, 0)));
+  const spanAxis = unit([REAR_FIN[2]![0] - REAR_FIN[0]![0], REAR_FIN[2]![1] - REAR_FIN[0]![1], 0]);
+  const flapL = new Vector4(across[0], -across[1], -across[2], 0); const flapR = new Vector4(...across, 0);
+  const finL = new Vector4(spanAxis[0], -spanAxis[1], 0, 0); const finR = new Vector4(...spanAxis, 0);
+  const glow = new Vector4(1, 1.5, 0, 0.8);
   const power = { value: new Vector4() }; const time01 = { value: 0 };
-  const material = hullMaterial([LIMELIGHT], {
+  const material = hullMaterial([LIMELIGHT], 1, {
     uGlow: { value: glow },
-    uFlap: { value: [flapL, flapR, rudder, spare] },
-    uHinge: { value: [new Vector3(-hinge[0], hinge[1], hinge[2]), new Vector3(...hinge), new Vector3(FIN_X, 0, FIN_HINGE), new Vector3()] },
+    uFlap: { value: [flapL, flapR, finL, finR] },
+    uHinge: { value: [new Vector3(-hinge[0], hinge[1], hinge[2]), new Vector3(...hinge), new Vector3(-FIN_ROOT[0], FIN_ROOT[1], FIN_ROOT[2]), new Vector3(...FIN_ROOT)] },
   });
   const object = new Group();
   object.name = 'Limelight';
   const hull = new Mesh(buildShip(0), material);
   hull.name = 'hull';
-  const plumes = new Mesh(plumeGeometry(16, 9, 2), plumeMaterial(power, time01));
+  const plumes = new Mesh(plumeGeometry(JETS, 18, 10, 2), plumeMaterial(power, time01));
   plumes.name = 'plumes';
   plumes.renderOrder = 2;
   object.add(hull, plumes);
@@ -905,21 +1095,22 @@ export function createShipModel(): ShipModel {
     ground += ((state.airborne ? 0 : 1) - ground) * ease(8, dt);
 
     const flicker = 1 + 0.03 * Math.sin(time * 47) + 0.02 * Math.sin(time * 83 + 1.3);
-    glow.x = (0.55 + 0.85 * throttle + 1.3 * boost) * flicker;
-    glow.z = 0.25 + 3.2 * brake;
+    glow.x = (1.05 + 0.65 * throttle + 1.3 * boost) * flicker;
+    glow.z = 3.4 * brake;
     glow.w = (0.35 + 0.9 * Math.min(speed, 1.45)) * (0.3 + 0.7 * ground);
     power.value.set(throttle, Math.min(1, Math.max(0, boost)), 0, 0);
     time01.value = time % 1000;
 
     // Beim Lenken und beim Seitenschub hebt sich die kurveninnere Klappe
     const turn = 0.55 * steer + 0.45 * lean;
-    flapL.w = -0.85 * brake - 0.42 * Math.max(0, -turn);
-    flapR.w = -0.85 * brake - 0.42 * Math.max(0, turn);
-    rudder.w = 0.34 * steer + 0.10 * lean;
+    flapL.w = 0.80 * brake + 0.40 * Math.max(0, -turn);
+    flapR.w = 0.80 * brake + 0.40 * Math.max(0, turn);
+    // Die hinteren Flossen schlagen gegenläufig aus
+    finL.w = 0.22 * turn - 0.16 * brake; finR.w = -0.22 * turn - 0.16 * brake;
   };
   update({ throttle: 0, boost: 0, brake: 0, steer: 0, lean: 0, speed: 0, airborne: false }, 0, 0);
 
-  return { object, nozzles: JETS.map((j) => new Vector3(j.x, j.y, TAIL + tilt(j.y))), update };
+  return { object, nozzles: JETS.map((j) => new Vector3(j.x, j.y, exitZ(j))), update };
 }
 
 // ---------------------------------------------------------------- Flotte
@@ -938,7 +1129,7 @@ export function createShipFleet(capacity: number): ShipFleet {
   const depth = new Float32Array(capacity);
   const order = new Int32Array(capacity);
   const time01 = { value: 0 };
-  const hull = hullMaterial(SCHEMES, {});
+  const hull = hullMaterial(SCHEMES, 0, {});
   const layer = (geometry: BufferGeometry, material: ShaderMaterial, max: number, name: string): InstancedMesh<BufferGeometry, ShaderMaterial> => {
     const g = geometry;
     const ship = new InstancedBufferAttribute(new Float32Array(max * 2), 2);
@@ -955,7 +1146,7 @@ export function createShipFleet(capacity: number): ShipFleet {
   const near = layer(buildShip(1), hull, Math.min(NEAR_MAX, capacity), 'near');
   const middle = layer(buildShip(2), hull, Math.min(MID_MAX, capacity), 'middle');
   const far = layer(buildShip(3), hull, capacity, 'far');
-  const plumes = layer(plumeGeometry(8, 5, 1), plumeMaterial({ value: new Vector4() }, time01), capacity, 'plumes');
+  const plumes = layer(plumeGeometry(JETS.slice(0, 2), 8, 5, 2), plumeMaterial({ value: new Vector4() }, time01), capacity, 'plumes');
   plumes.renderOrder = 2;
   const layers = [near, middle, far, plumes];
 
@@ -1017,3 +1208,4 @@ export function createShipFleet(capacity: number): ShipFleet {
     },
   };
 }
+
