@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, InstancedBufferAttribute,
-  InstancedMesh, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, ShaderMaterial, Sphere, Vector3, Vector4,
-  type IUniform, type Matrix4, type PerspectiveCamera,
+  InstancedMesh, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, ShaderMaterial, Sphere, TextureLoader, Vector3, Vector4,
+  type IUniform, type Texture, type Matrix4, type PerspectiveCamera,
 } from 'three';
 import type { ShipFleet, ShipModel, ShipVisualState } from './contracts';
 import { FOG_FRAGMENT, FOG_VERTEX } from './shading';
@@ -43,10 +43,10 @@ const MAIN = skin([1, 1, 1], 0.13, 0.6, 1);
 const BASE = skin([1, 1, 1], 0.17, 0.6, 2);
 const TRIM = skin([1, 1, 1], 0.10, 1, 3);
 /** Rotguss: Kanten, Triebwerke, Rahmen. */
-const METAL = skin([0.105, 0.112, 0.130], 0.20, 3);
-const STEEL = skin([0.21, 0.215, 0.235], 0.26, 2.5);
+const METAL = skin([0.185, 0.195, 0.220], 0.22, 3);
+const STEEL = skin([0.34, 0.35, 0.375], 0.28, 2.5);
 /** Maschinenrücken und Schächte. */
-const DARK = skin([0.026, 0.029, 0.037], 0.09, 3.5);
+const DARK = skin([0.040, 0.044, 0.055], 0.09, 3.5);
 const VOID = skin([0.006, 0.007, 0.010], 0, 0);
 const GLASS = skin([0.010, 0.016, 0.022], 0.35, 0, 0, 5);
 const HEAT_WALL = skin([0.02, 0.16, 0.55], 0, 0, 0, 1);
@@ -73,13 +73,15 @@ const SCHEMES: readonly Scheme[] = [
 
 // ---------------------------------------------------------------- Netz
 
-interface Vert { p: P3; n: P3; ao: number }
-interface Tri { v: [Vert, Vert, Vert]; skin: Skin; flap: number }
+/** `t` liegt auf der Abwicklung des Flächenstücks `chart`, in Metern: der Platz in der gebackenen Textur. */
+interface Vert { p: P3; n: P3; ao: number; t: P2 }
+interface Tri { v: [Vert, Vert, Vert]; skin: Skin; flap: number; chart: number; mirror: boolean }
 
 const lerpVert = (a: Vert, b: Vert, t: number): Vert => ({
   p: [mix(a.p[0], b.p[0], t), mix(a.p[1], b.p[1], t), mix(a.p[2], b.p[2], t)],
   n: [mix(a.n[0], b.n[0], t), mix(a.n[1], b.n[1], t), mix(a.n[2], b.n[2], t)],
   ao: mix(a.ao, b.ao, t),
+  t: [mix(a.t[0], b.t[0], t), mix(a.t[1], b.t[1], t)],
 });
 const sub = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -91,6 +93,27 @@ const key = (p: P3): number => ((Math.round(p[0] * 1e4) + 65536) * 131072 + Math
 type SkinAt = Skin | ((i: number, j: number) => Skin);
 type AoAt = number | ((p: P3) => number);
 
+/** Wickelt ein Punktgitter ab: quer die Bogenlänge jeder Reihe um ihre Mitte, längs der mittlere Reihenabstand. */
+function unroll(grid: readonly (readonly P3[])[]): P2[][] {
+  let v = 0;
+  return grid.map((row, i) => {
+    if (i) { const above = grid[i - 1]!; v += row.reduce((s, p, j) => s + dist(p, above[j]!), 0) / row.length; }
+    let u = 0; const along = row.map((p, j) => (u += j ? dist(p, row[j - 1]!) : 0));
+    return along.map((x): P2 => [x - u / 2, v]);
+  });
+}
+
+/** Ebene Gitter (Deckel, Ringe) behalten ihre wahre Form: Projektion längs der dünnsten Achse, sonst null. */
+function planeOf(grid: readonly (readonly P3[])[]): ((p: P3) => P2) | null {
+  for (const axis of [0, 1, 2] as const) {
+    let lo = Infinity; let hi = -Infinity;
+    for (const row of grid) for (const p of row) { lo = Math.min(lo, p[axis]); hi = Math.max(hi, p[axis]); }
+    if (hi - lo < 0.045) return axis === 0 ? (p) => [p[2], p[1]] : axis === 1 ? (p) => [p[0], p[2]] : (p) => [p[0], p[1]];
+  }
+  return null;
+}
+
+let charts = 0;
 class Shell {
   tris: Tri[] = [];
 
@@ -100,17 +123,21 @@ class Shell {
    */
   patch(grid: readonly (readonly P3[])[], paint: SkinAt, ao: AoAt = 1, flap = 0): this {
     const sums = new Map<number, [number, number, number]>();
-    const faces: (readonly [P3, P3, P3, Skin])[] = [];
+    const faces: (readonly [P3, P3, P3, Skin, P2, P2, P2])[] = [];
+    const chart = charts++; let flat = unroll(grid);
+    const plane = planeOf(grid);
+    if (plane) flat = grid.map((row) => row.map(plane));
     for (let i = 0; i + 1 < grid.length; i++) {
       const a = grid[i]!; const b = grid[i + 1]!;
       for (let j = 0; j + 1 < a.length; j++) {
         const s = typeof paint === 'function' ? paint(i, j) : paint;
         const q = [a[j]!, a[j + 1]!, b[j + 1]!, b[j]!] as const;
+        const w = [flat[i]![j]!, flat[i]![j + 1]!, flat[i + 1]![j + 1]!, flat[i + 1]![j]!] as const;
         // Kürzere Diagonale, damit gebogene Flächen nicht knicken
         const d0 = sub(q[2], q[0]); const d1 = sub(q[3], q[1]);
         const swap = Math.hypot(...d1) < Math.hypot(...d0) - 1e-6;
         for (const t of swap ? [[0, 1, 3], [1, 2, 3]] as const : [[0, 1, 2], [0, 2, 3]] as const) {
-          faces.push([q[t[0]], q[t[1]], q[t[2]], s]);
+          faces.push([q[t[0]], q[t[1]], q[t[2]], s, w[t[0]], w[t[1]], w[t[2]]]);
         }
       }
     }
@@ -121,10 +148,10 @@ class Shell {
         if (s) { s[0] += n[0]; s[1] += n[1]; s[2] += n[2]; } else sums.set(k, [n[0], n[1], n[2]]);
       }
     }
-    const vert = (p: P3): Vert => ({ p, n: unit(sums.get(key(p))!), ao: typeof ao === 'number' ? ao : ao(p) });
-    for (const [a, b, c, s] of faces) {
+    const vert = (p: P3, t: P2): Vert => ({ p, t, n: unit(sums.get(key(p))!), ao: typeof ao === 'number' ? ao : ao(p) });
+    for (const [a, b, c, s, x, y, z] of faces) {
       if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-7) continue;
-      this.tris.push({ v: [vert(a), vert(b), vert(c)], skin: s, flap });
+      this.tris.push({ v: [vert(a, x), vert(b, y), vert(c, z)], skin: s, flap, chart, mirror: false });
     }
     return this;
   }
@@ -141,15 +168,18 @@ class Shell {
     const B = rows.map((r) => r.map((p, k) => toward(r[(k + 1) % n]!, p)));
     const stops = [0, ...crease, rows.length - 1];
     const shade = typeof ao === 'number' ? (): number => ao : ao;
-    const quad = (p: readonly P3[], m: readonly P3[], s: Skin): void => {
-      const v = p.map((x, i): Vert => ({ p: x, n: m[i]!, ao: shade(x) }));
+    // Abwicklung je Zugstück: einmal um den Ring, Bahnen und Fasen hängen zusammen
+    const rolled = unroll(rows.map((_, r) => [...A[r]!.flatMap((p, k) => [p, B[r]![k]!]), A[r]![0]!]));
+    let chart = 0;
+    const quad = (p: readonly P3[], m: readonly P3[], w: readonly P2[], s: Skin): void => {
+      const v = p.map((x, i): Vert => ({ p: x, n: m[i]!, ao: shade(x), t: w[i]! }));
       const flip = dist(p[1]!, p[3]!) < dist(p[0]!, p[2]!) - 1e-6;
       for (const [a, b, c] of flip ? [[0, 1, 3], [1, 2, 3]] as const : [[0, 1, 2], [0, 2, 3]] as const) {
-        if (Math.hypot(...cross(sub(p[b]!, p[a]!), sub(p[c]!, p[a]!))) > 1e-7) this.tris.push({ v: [v[a]!, v[b]!, v[c]!], skin: s, flap });
+        if (Math.hypot(...cross(sub(p[b]!, p[a]!), sub(p[c]!, p[a]!))) > 1e-7) this.tris.push({ v: [v[a]!, v[b]!, v[c]!], skin: s, flap, chart, mirror: false });
       }
     };
     for (let s = 0; s + 1 < stops.length; s++) {
-      const from = stops[s]!; const to = stops[s + 1]!;
+      const from = stops[s]!; const to = stops[s + 1]!; chart = charts++;
       const normals = range(from, to, to - from).map((r) => rows[0]!.map((_, k): P3 => {
         let x = 0; let y = 0; let z = 0;
         for (const q of [r - 1, r]) {
@@ -162,9 +192,10 @@ class Shell {
       for (let r = from; r < to; r++) {
         const m = normals[r - from]!; const w = normals[r - from + 1]!;
         for (let k = 0; k < n; k++) {
+          const u = rolled[r]!; const d = rolled[r + 1]!; const g = 2 * k; const h = k ? g - 1 : 2 * n - 1; const e = k ? g : 2 * n;
           const own = paint(k, r); const j = (k + n - 1) % n; const prev = paint(j, r);
-          if (own) quad([A[r]![k]!, B[r]![k]!, B[r + 1]![k]!, A[r + 1]![k]!], [m[k]!, m[k]!, w[k]!, w[k]!], own);
-          if (bevel > 0 && own && prev) quad([B[r]![j]!, A[r]![k]!, A[r + 1]![k]!, B[r + 1]![j]!], [m[j]!, m[k]!, w[k]!, w[j]!], own);
+          if (own) quad([A[r]![k]!, B[r]![k]!, B[r + 1]![k]!, A[r + 1]![k]!], [m[k]!, m[k]!, w[k]!, w[k]!], [u[g]!, u[g + 1]!, d[g + 1]!, d[g]!], own);
+          if (bevel > 0 && own && prev) quad([B[r]![j]!, A[r]![k]!, A[r + 1]![k]!, B[r + 1]![j]!], [m[j]!, m[k]!, w[k]!, w[j]!], [u[h]!, u[e]!, d[e]!, d[h]!], own);
         }
       }
     }
@@ -199,9 +230,9 @@ class Shell {
 
   /** Nimmt die rechte Hälfte und ergänzt die linke. `swap` ordnet der linken Seite andere Klappen zu. */
   mirrored(other: Shell, swap: (flap: number) => number = (f) => f): this {
-    const flip = (v: Vert): Vert => ({ p: [-v.p[0], v.p[1], v.p[2]], n: [-v.n[0], v.n[1], v.n[2]], ao: v.ao });
+    const flip = (v: Vert): Vert => ({ p: [-v.p[0], v.p[1], v.p[2]], n: [-v.n[0], v.n[1], v.n[2]], ao: v.ao, t: v.t });
     for (const t of other.tris) {
-      this.tris.push(t, { v: [flip(t.v[0]), flip(t.v[2]), flip(t.v[1])], skin: t.skin, flap: swap(t.flap) });
+      this.tris.push(t, { v: [flip(t.v[0]), flip(t.v[2]), flip(t.v[1])], skin: t.skin, flap: swap(t.flap), chart: t.chart, mirror: !t.mirror });
     }
     return this;
   }
@@ -246,7 +277,7 @@ class Shell {
       }
       if (inside.length < 3) { out.push(t); continue; }
       const emit = (f: Vert[], s: Skin): void => {
-        for (let i = 1; i + 1 < f.length; i++) out.push({ v: [f[0]!, f[i]!, f[i + 1]!], skin: s, flap: t.flap });
+        for (let i = 1; i + 1 < f.length; i++) out.push({ ...t, v: [f[0]!, f[i]!, f[i + 1]!], skin: s });
       };
       emit(inside, paint);
       for (const f of rest) emit(f, t.skin);
@@ -294,10 +325,10 @@ class Shell {
           for (const [s, p] of on) {
             if (key(last.p) === key(p)) continue;
             const m: Vert = { ...lerpVert(a, b, s), p };
-            out.push({ v: [last, m, c], skin: t.skin, flap: t.flap });
+            out.push({ ...t, v: [last, m, c] });
             last = m;
           }
-          out.push({ v: [last, b, c], skin: t.skin, flap: t.flap });
+          out.push({ ...t, v: [last, b, c] });
           done = true; hits++;
         }
         if (!done) out.push(t);
@@ -308,7 +339,37 @@ class Shell {
     return this;
   }
 
-  geometry(): BufferGeometry {
+  /**
+   * Legt die Abwicklungen dicht in ein Quadrat von `size` Pixeln: zeilenweise, hohe zuerst, im größten Maßstab, der passt.
+   * Rechte und linke Hälfte teilen sich ihren Platz. Gibt je Flächenstück Maßstab und Versatz zurück.
+   */
+  private pack(size: number, gap: number): Map<number, readonly [number, number, number]> {
+    const box = new Map<number, [number, number, number, number]>();
+    for (const t of this.tris) for (const v of t.v) {
+      const b = box.get(t.chart);
+      if (!b) box.set(t.chart, [v.t[0], v.t[1], v.t[0], v.t[1]]);
+      else { b[0] = Math.min(b[0], v.t[0]); b[1] = Math.min(b[1], v.t[1]); b[2] = Math.max(b[2], v.t[0]); b[3] = Math.max(b[3], v.t[1]); }
+    }
+    const mm = (x: number): number => Math.round(x * 1e3) / 1e3;
+    const list = [...box].map(([id, b]) => ({ id, x: b[0], y: b[1], w: mm(b[2] - b[0]), h: mm(b[3] - b[1]) })).sort((a, b) => b.h - a.h || b.w - a.w || a.id - b.id);
+    for (let scale = size; ; scale = Math.floor(scale * 0.985)) {
+      const place = new Map<number, readonly [number, number, number]>();
+      // Regale: Jedes Stück kommt in das erste, in dem noch Platz ist
+      const shelves: { y: number; h: number; x: number }[] = []; let top = 0; let fits = true;
+      for (const c of list) {
+        const w = Math.ceil(c.w * scale) + gap * 2; const h = Math.ceil(c.h * scale) + gap * 2;
+        let shelf = shelves.find((q) => q.h >= h && q.x + w <= size);
+        if (!shelf) { if (top + h > size || w > size) { fits = false; break; } shelf = { y: top, h, x: 0 }; shelves.push(shelf); top += h; }
+        place.set(c.id, [scale, shelf.x + gap - c.x * scale, shelf.y + gap - c.y * scale]);
+        shelf.x += w;
+      }
+      if (fits) return place;
+    }
+  }
+
+  /** `size` ist die Kantenlänge der gebackenen Textur, 0 ohne. */
+  geometry(size: number): BufferGeometry {
+    const place = size ? this.pack(size, size > 1024 ? 4 : size > 512 ? 3 : 2) : null; const bake: number[] = [];
     const index: number[] = []; const seen = new Map<string, number>();
     const pos: number[] = []; const nrm: number[] = []; const col: number[] = []; const surf: number[] = []; const id: number[] = []; const map: number[] = [];
     // Dunkle Farben brauchen Stufen: als Wurzel gespeichert, im Shader quadriert
@@ -316,10 +377,10 @@ class Shell {
     for (const t of this.tris) {
       const [ka, kb, kc] = [key(t.v[0].p), key(t.v[1].p), key(t.v[2].p)];
       if (ka === kb || kb === kc || kc === ka) continue;
-      const s = t.skin; const at = mapping(t);
+      const s = t.skin; const at = mapping(t); const spot = place?.get(t.chart) ?? [0, 0, 0];
       for (const v of t.v) {
         const n = unit(v.n).map((x) => Math.round(x * 127));
-        const k = `${key(v.p)}|${n.join()}|${s.rgb.join()}|${s.slot}|${s.gloss}|${s.rough}|${s.glow}|${t.flap}|${byte(v.ao)}|${at}`;
+        const k = `${key(v.p)}|${n.join()}|${s.rgb.join()}|${s.slot}|${s.gloss}|${s.rough}|${s.glow}|${t.flap}|${byte(v.ao)}|${at}|${place ? `${t.chart}|${v.t.map((x) => Math.round(x * 1e4)).join()}|${t.mirror}` : ''}`;
         let i = seen.get(k);
         if (i === undefined) {
           i = pos.length / 3; seen.set(k, i);
@@ -327,7 +388,8 @@ class Shell {
           col.push(byte(Math.sqrt(s.rgb[0])), byte(Math.sqrt(s.rgb[1])), byte(Math.sqrt(s.rgb[2])), byte(v.ao));
           surf.push(byte(s.gloss), byte(s.rough / 8));
           const [mu, mv] = mapPoint(at, v.p); map.push(Math.round(clamp01(mu) * 65535), Math.round(clamp01(mv) * 65535));
-          id.push(s.slot, t.flap, s.glow, 0);
+          bake.push(...[0, 1].map((q) => Math.round(clamp01((v.t[q]! * spot[0] + spot[q + 1]!) / (size || 1)) * 65535)));
+          id.push(s.slot, t.flap, s.glow, t.flap ? 1 : t.mirror ? 0 : 2);
         }
         index.push(i);
       }
@@ -339,6 +401,7 @@ class Shell {
     g.setAttribute('aSurf', new BufferAttribute(new Uint8Array(surf.flatMap((x, i) => (i % 2 ? [x, 0, 0] : [x]))), 4, true));
     g.setAttribute('aId', new BufferAttribute(new Uint8Array(id), 4));
     g.setAttribute('aMap', new BufferAttribute(new Uint16Array(map), 2, true));
+    if (place) g.setAttribute('aBake', new BufferAttribute(new Uint16Array(bake), 2, true));
     g.setIndex(new BufferAttribute(pos.length / 3 < 65536 ? new Uint16Array(index) : new Uint32Array(index), 1));
     g.boundingSphere = new Sphere(new Vector3(0, 0.1, 0), 4.4);
     return g;
@@ -420,10 +483,20 @@ function drawingTexture(): CanvasTexture {
   both([[1.10, 1.70], [1.10, 2.60]], 1.6); both([[1.68, 0.86], [1.70, 1.60]], 1.6); both([[1.72, 2.02], [1.94, 2.02], [1.94, 2.40], [1.72, 2.40], [1.72, 2.02]], 1.6);
   for (let i = 0; i < 4; i++) slot(1.83, 2.08 + i * 0.075, 0.13, 0.035);
   slot(0.66, -0.30, 0.045, 0.16); slot(0.68, 0.02, 0.045, 0.16); slot(1.20, 2.70, 0.05, 0.12); slot(1.40, 2.70, 0.05, 0.12); slot(1.60, 2.70, 0.05, 0.12);
+  // Luken, Schlitze und Bleche auf den großen Flächen
+  const hatch = (x: number, z: number, w: number, l: number, cut = 0.035): void => both([[x - w + cut, z - l], [x + w - cut, z - l], [x + w, z - l + cut], [x + w, z + l - cut], [x + w - cut, z + l], [x - w + cut, z + l], [x - w, z + l - cut], [x - w, z - l + cut], [x - w + cut, z - l]], 1.8);
+  hatch(1.55, -1.42, 0.10, 0.17); hatch(1.80, -1.62, 0.075, 0.12); hatch(1.60, -0.78, 0.09, 0.10); hatch(0.86, -0.92, 0.09, 0.14); hatch(0.20, -2.98, 0.07, 0.09, 0.02);
+  for (let i = 0; i < 4; i++) slot(1.50 + i * 0.055, -2.02, 0.022, 0.16);
+  for (let i = 0; i < 5; i++) slot(0.98, -0.42 + i * 0.05, 0.12, 0.022);
+  for (let i = 0; i < 3; i++) slot(1.06 + i * 0.06, 0.52, 0.026, 0.13);
+  both([[1.34, -2.05], [1.42, -1.30], [1.66, -0.34]]); both([[0.62, 1.10], [0.82, 1.16]]); both([[0.62, 2.02], [0.84, 2.02]]); both([[0.40, 1.62], [0.56, 1.62]]); both([[0.40, 2.72], [0.55, 2.72]]);
+  hatch(1.25, 1.08, 0.07, 0.07, 0.02); hatch(0.30, -1.98, 0.08, 0.055, 0.02);
   // Nieten entlang der Hauptfugen
   g.fillStyle = 'rgb(70,0,0)';
   for (const s of [1, -1]) {
     for (let i = 0; i < 9; i++) { const [a, b] = at(s * (0.93 + i * 0.123), 2.555); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
+    for (const [x, z, w, l] of [[1.55, -1.42, 0.075, 0.145], [1.80, -1.62, 0.05, 0.095], [0.86, -0.92, 0.065, 0.115], [1.60, -0.78, 0.065, 0.075]] as const) for (const u of [-1, 1]) for (const v of [-1, 1]) { const [a, b] = at(s * (x + u * w), z + v * l); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
+    for (let i = 0; i < 7; i++) { const [a, b] = at(s * 0.735, -0.1 + i * 0.42); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
     for (let i = 0; i < 8; i++) { const [a, b] = at(s * (1.05 + i * 0.105), -0.56 - i * 0.10); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
   }
   // Schatten in den Kehlen zwischen den Körpern
@@ -511,7 +584,6 @@ const deckY = (z: number): number => hullAt[7]!(z);
 /** Ganzer Ring aus der rechten Hälfte, gegen den Uhrzeigersinn von hinten gesehen, unten beginnend. */
 const whole = (right: readonly P2[], z: number): P3[] => [...right.map(([x, y]): P3 => [x, y, z]), ...[...right].reverse().map(([x, y]): P3 => [-x, y, z])];
 
-const lowAo = (p: P3): number => mix(0.35, 1, smooth(-0.5, 0.05, p[1]));
 type Level = 0 | 1 | 2 | 3;
 const pick = <T>(level: Level, ...of: readonly T[]): T => of[Math.min(level, of.length - 1)]!;
 
@@ -522,7 +594,7 @@ function buildFuselage(s: Shell, level: Level): void {
     if (k === 7) return DARK;
     if (k === 0 || k === 6) return DARK;
     return k === 1 || k === 5 ? BASE : MAIN;
-  }, { bevel: pick(level, 0.022, 0.022, 0), crease: level < 3 ? [1] : [], ao: lowAo });
+  }, { bevel: pick(level, 0.022, 0.022, 0), crease: level < 3 ? [1] : [] });
   s.cap(e.first, METAL, true).cap(e.last, DARK);
   if (level < 3) for (const k of [1, -1]) s.box(k > 0 ? 0.10 : -0.29, k > 0 ? 0.29 : -0.10, -0.262, -0.238, NOSE - 0.012, NOSE + 0.05, LAMP, 0.004);
 
@@ -610,7 +682,7 @@ function buildPod(s: Shell, level: Level): void {
     if (level < 3 && z >= 2.6) return METAL;
     if (level < 2 && z < 0.4) return METAL;
     return k === 7 || k === 0 || k === 1 ? DARK : BASE;
-  }, { bevel: pick(level, 0.024, 0.024, 0), crease: skip ? [1, 2] : [], ao: (p) => lowAo(p) * (Math.hypot(p[0] - NX, p[1]) < 0.40 ? mix(0.25, 1, smooth(1.1, 0.2, p[2])) : 1) });
+  }, { bevel: pick(level, 0.024, 0.024, 0), crease: skip ? [1, 2] : [], ao: (p) => (level === 3 ? 1 : mix(0.4, 1, Math.hypot(p[0] - NX, p[1]) < 0.40 ? smooth(1.1, 0.2, p[2]) : 1)) });
   s.cap(e.last, DARK);
   s.cap(e.first, VOID, true);
   if (level < 2) {
@@ -656,10 +728,10 @@ function buildShoulder(s: Shell, level: Level): void {
   const top = curve([[-1.25, 0.0], [-0.5, 0.13], [0.6, 0.20], [2.2, 0.215], [3.08, 0.12]]);
   const zs = pick<number[]>(level, [-1.25, -0.9, -0.5, 0, 0.5, 1.0, 1.5, 2.2, 3.08], [-1.25, -0.5, 0.5, 1.5, 3.08], [-1.25, 0.3, 1.5, 3.08], [-1.25, 1.0, 3.08]);
   const e = s.loft(zs.map((z): P3[] => { const w = width(z); const y = top(z); return [[0.2, -0.43, z], [w - 0.16, -0.43, z], [w, -0.12, z], [w - 0.07, y - 0.02, z], [0.2, y + 0.06, z]]; }),
-    (k) => (k === 4 ? null : k < 2 ? DARK : k === 2 ? BASE : MAIN), { bevel: pick(level, 0.028, 0.028, 0), ao: lowAo });
+    (k) => (k === 4 ? null : k < 2 ? DARK : k === 2 ? BASE : MAIN), { bevel: pick(level, 0.028, 0.028, 0) });
   const mid: P3 = [0.72, -0.14, 3.08];
   const inner = e.last.map((p): P3 => { const l = dist(p, mid); const t = Math.min(0.055 / l, 0.5); return [mix(p[0], mid[0], t), mix(p[1], mid[1], t), p[2]]; });
-  s.patch([e.last, inner], BASE).cap(inner, METAL);
+  s.patch([e.last, inner], BASE).cap(inner, STEEL);
   if (level > 1) return;
   const j = SIDE_JET; const n = pick(level, 16, 10); const z = 3.08;
   s.patch([circle(j.x, j.y, z - 0.04, 0.115, n), circle(j.x, j.y, z + 0.13, 0.100, n), circle(j.x, j.y, z + 0.13, 0.082, n), circle(j.x, j.y, z + 0.02, 0.075, n)], STEEL);
@@ -753,8 +825,12 @@ function buildTail(s: Shell): void {
 
 // ---------------------------------------------------------------- Zusammenbau
 
+/** Kantenlänge der gebackenen Texturen je Stufe; die fernste kommt ohne aus. */
+const BAKE = [2048, 1024, 512, 0] as const;
+
 /** Stufe 0 = Spieler, 1 bis 3 = Flotte nah, mittel, fern. */
 function buildShip(level: Level): BufferGeometry {
+  charts = 0;
   const hull = new Shell(); const right = new Shell();
   buildFuselage(hull, level);
   buildSpine(hull, level);
@@ -768,7 +844,14 @@ function buildShip(level: Level): BufferGeometry {
   hull.mirrored(right, (f) => (f ? f - 1 : 0));
   paintHull(hull, level);
   if (level < 2) hull.seal();
-  return hull.geometry();
+  return hull.geometry(BAKE[level]);
+}
+
+/** Alles, was tools/blender/bake-ship.mjs zum Backen braucht. Im Spiel ruft das niemand auf. */
+export function shipBakeSource(level: Level): { size: number; drawing: string; index: number[]; attributes: Record<string, number[]> } {
+  const g = buildShip(level);
+  const attributes = Object.fromEntries(['position', 'normal', 'aBake', 'aMap', 'aId', 'aColor'].map((k) => [k, Array.from(g.attributes[k]!.array)]));
+  return { size: BAKE[level], drawing: (drawingTexture().image as HTMLCanvasElement).toDataURL(), index: Array.from(g.index!.array), attributes };
 }
 
 // ---------------------------------------------------------------- Spiegelwelt
@@ -808,6 +891,25 @@ function reflectionTexture(): CanvasTexture {
   return reflection;
 }
 
+// ---------------------------------------------------------------- Gebackenes
+
+/** Backt tools/blender/bake-ship.mjs. Gelten nur für genau diese Form: Nach jeder Änderung am Netz neu backen. */
+const SHADE = [new URL('./ship/player-shade.webp', import.meta.url).href, new URL('./ship/near-shade.webp', import.meta.url).href, new URL('./ship/middle-shade.webp', import.meta.url).href] as const;
+const RELIEF = new URL('./ship/player-relief.webp', import.meta.url).href;
+
+/** Ein Pixel, der nichts verändert: Bis das Bild da ist, steht der Gleiter einfach ohne Feinschatten da. */
+function plain(r: number, g: number, b: number): Texture { const t = new DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; }
+/** Lädt im Hintergrund und tauscht dann das Bild im Uniform aus. */
+function baked(url: string, rest: Texture): IUniform<Texture> {
+  const slot = { value: rest };
+  new TextureLoader().load(url, (t) => {
+    t.flipY = false; t.colorSpace = NoColorSpace; t.anisotropy = 4;
+    t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter;
+    slot.value = t; rest.dispose();
+  });
+  return slot;
+}
+
 // ---------------------------------------------------------------- Material
 
 const FLAPS = 4;
@@ -818,6 +920,9 @@ const TINT_GLSL = `const vec3 TINT[${TINTS.length}] = vec3[](${TINTS.map((c) => 
 
 const HULL_VERTEX = /* glsl */ `
   attribute vec4 aColor; attribute vec4 aSurf; attribute vec4 aId; attribute vec2 aMap;
+  #ifdef BAKED
+    attribute vec2 aBake; varying vec3 vBake;
+  #endif
   varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec2 vSurf; varying vec3 vEmit; varying vec2 vMap;
   ${FOG_VERTEX}
   uniform vec4 uGlow; // Düse, Positionslicht, Bremslicht, Schwebefeld
@@ -862,6 +967,9 @@ const HULL_VERTEX = /* glsl */ `
     vColor = vec4(kind == 0 || kind == 3 || kind == 5 ? base : vec3(0.0), aColor.a);
     vSurf = vec2(aSurf.x, aSurf.y * 8.0);
     vMap = aMap;
+    #ifdef BAKED
+      vBake = vec3(aBake, aId.w - 1.0); // rechte Hälfte 1, gespiegelte -1, Klappen 0
+    #endif
     #ifndef USE_INSTANCING
       // Kanzelglas: Ort und Blick im Gleiter, damit das Cockpit dahinter Tiefe bekommt
       if (kind == 5) { vEmit = p; vColor.rgb = transpose(mat3(world)) * (cameraPosition - world[3].xyz) - p; }
@@ -872,6 +980,12 @@ const HULL_VERTEX = /* glsl */ `
 
 const HULL_FRAGMENT = /* glsl */ `
   uniform sampler2D uSky; uniform sampler2D uDrawing; uniform float uOwn;
+  #ifdef BAKED
+    uniform sampler2D uShade; varying vec3 vBake;
+    #ifndef USE_INSTANCING
+      uniform sampler2D uRelief; uniform mat4 modelMatrix;
+    #endif
+  #endif
   varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec2 vSurf; varying vec3 vEmit; varying vec2 vMap;
   ${FOG_FRAGMENT}
   #ifndef USE_INSTANCING
@@ -916,7 +1030,18 @@ const HULL_FRAGMENT = /* glsl */ `
   }
   #endif
   void main() {
-    vec3 n = normalize(vN); vec3 v = normalize(vV);
+    vec3 n = vN; vec3 v = normalize(vV);
+    float ao = vColor.a; vec3 worn = vec3(1.0, 0.0, 0.0);
+    #ifdef BAKED
+      worn = texture2D(uShade, vBake.xy).rgb; // Verschattung, blanke Kanten, Schmutz
+      ao *= worn.r;
+      #ifndef USE_INSTANCING
+        // Runde Kanten, Fugen und Schlitze als Abweichung der Normalen
+        vec3 relief = (texture2D(uRelief, vBake.xy).rgb * 255.0 - 128.0) / 127.0;
+        n = normalize(n) + mat3(modelMatrix) * vec3(relief.x * vBake.z, relief.yz * abs(vBake.z));
+      #endif
+    #endif
+    n = normalize(n);
     float nv = dot(n, v);
     vec3 r = 2.0 * nv * n - v;
     vec3 sky = texture2D(uSky, r.xy * 0.495 + 0.5, vSurf.y).rgb;
@@ -929,6 +1054,7 @@ const HULL_FRAGMENT = /* glsl */ `
       + vec3(0.56, 0.55, 0.50) * pow(max(dot(n, vec3(-0.30, 0.90, 0.31)), 0.0), 2.6);
     float spark = max(dot(r, vec3(-0.41, 0.76, -0.50)), 0.0);
     spark *= spark; spark *= spark; spark *= spark; spark *= spark; spark *= spark; // hoch 32: breites, weiches Glanzlicht
+    if (vSurf.x > 0.32) spark *= 0.25; // Glas spiegelt die Stadt, blendet aber nicht
     // Zeichnung: Fugen dunkel, Kratzer blank, Schrift hell auf dunklem und dunkel auf hellem Lack
     vec3 mark = texture2D(uDrawing, vMap).rgb;
     vec3 base = vColor.rgb; vec3 emit = vEmit;
@@ -939,18 +1065,21 @@ const HULL_FRAGMENT = /* glsl */ `
     base *= 0.22 + 0.78 * min(mark.r * 2.0, 1.0);
     base = mix(base, vec3(0.30, 0.29, 0.28), max(mark.r * 2.0 - 1.0, 0.0) * 0.8);
     base = mix(base, ink > 0.45 ? vec3(0.018, 0.028, 0.07) : vec3(0.74), max(mark.g, mark.b * uOwn));
-    vec3 c = base * light * vColor.a + (sky * gloss + vec3(1.0, 0.97, 0.90) * spark * vSurf.x * 9.0) * vColor.a + emit;
+    // Nur Lack und Metall altern, Glut und Glas nicht
+    base = mix(base, vec3(0.34, 0.33, 0.32), worn.g * 0.75);
+    base *= 1.0 - 0.55 * worn.b; gloss *= 1.0 - 0.6 * worn.b;
+    vec3 c = base * light * ao + (sky * gloss + vec3(1.0, 0.97, 0.90) * spark * min(vSurf.x, 0.28) * 9.0) * mix(ao, 1.0, 0.25) + emit;
     gl_FragColor = vec4(applyFog(c, vFog), 1.0);
   }`;
 
-function hullMaterial(schemes: readonly Scheme[], own: number, uniforms: Record<string, IUniform>): ShaderMaterial {
+function hullMaterial(schemes: readonly Scheme[], own: number, shade: IUniform<Texture> | null, uniforms: Record<string, IUniform>): ShaderMaterial {
   return new ShaderMaterial({
-    vertexShader: HULL_VERTEX, fragmentShader: HULL_FRAGMENT,
+    vertexShader: HULL_VERTEX, fragmentShader: HULL_FRAGMENT, defines: shade ? { BAKED: 1 } : {},
     uniforms: {
       uSky: { value: reflectionTexture() }, uDrawing: { value: drawingTexture() }, uOwn: { value: own },
       uPaint: { value: schemes.flatMap((s) => s.map((c) => new Vector3(...c))) },
       uGlow: { value: new Vector4(1, 1.5, 0, 0.8) },
-      ...uniforms,
+      ...(shade ? { uShade: shade } : {}), ...uniforms,
     },
   });
 }
@@ -1070,7 +1199,8 @@ export function createShipModel(): ShipModel {
   const finL = new Vector4(spanAxis[0], -spanAxis[1], 0, 0); const finR = new Vector4(...spanAxis, 0);
   const glow = new Vector4(1, 1.5, 0, 0.8);
   const power = { value: new Vector4() }; const time01 = { value: 0 };
-  const material = hullMaterial([LIMELIGHT], 1, {
+  const material = hullMaterial([LIMELIGHT], 1, baked(SHADE[0], plain(255, 0, 0)), {
+    uRelief: baked(RELIEF, plain(128, 128, 128)),
     uGlow: { value: glow },
     uFlap: { value: [flapL, flapR, finL, finR] },
     uHinge: { value: [new Vector3(-hinge[0], hinge[1], hinge[2]), new Vector3(...hinge), new Vector3(-FIN_ROOT[0], FIN_ROOT[1], FIN_ROOT[2]), new Vector3(...FIN_ROOT)] },
@@ -1129,7 +1259,7 @@ export function createShipFleet(capacity: number): ShipFleet {
   const depth = new Float32Array(capacity);
   const order = new Int32Array(capacity);
   const time01 = { value: 0 };
-  const hull = hullMaterial(SCHEMES, 0, {});
+  const hull = (level: 0 | 1 | 2 | 3): ShaderMaterial => hullMaterial(SCHEMES, 0, level < 3 ? baked(SHADE[level as 1 | 2], plain(255, 0, 0)) : null, {});
   const layer = (geometry: BufferGeometry, material: ShaderMaterial, max: number, name: string): InstancedMesh<BufferGeometry, ShaderMaterial> => {
     const g = geometry;
     const ship = new InstancedBufferAttribute(new Float32Array(max * 2), 2);
@@ -1143,9 +1273,9 @@ export function createShipFleet(capacity: number): ShipFleet {
     object.add(mesh);
     return mesh;
   };
-  const near = layer(buildShip(1), hull, Math.min(NEAR_MAX, capacity), 'near');
-  const middle = layer(buildShip(2), hull, Math.min(MID_MAX, capacity), 'middle');
-  const far = layer(buildShip(3), hull, capacity, 'far');
+  const near = layer(buildShip(1), hull(1), Math.min(NEAR_MAX, capacity), 'near');
+  const middle = layer(buildShip(2), hull(2), Math.min(MID_MAX, capacity), 'middle');
+  const far = layer(buildShip(3), hull(3), capacity, 'far');
   const plumes = layer(plumeGeometry(JETS.slice(0, 2), 8, 5, 2), plumeMaterial({ value: new Vector4() }, time01), capacity, 'plumes');
   plumes.renderOrder = 2;
   const layers = [near, middle, far, plumes];
