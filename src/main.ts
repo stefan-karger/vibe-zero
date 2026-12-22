@@ -1,17 +1,16 @@
-import {
-  NoToneMapping, BackSide, Color, Group, Matrix4, Mesh, type Object3D, PMREMGenerator, Quaternion, Scene,
-  ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer,
-} from 'three';
+import { Group, Matrix4, NoToneMapping, type Object3D, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import './style.css';
-import { Hud } from './game/hud';
+import { Hud, type HudState } from './game/hud';
 import { InputReader } from './game/input';
+import { Rivals } from './game/rivals';
 import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
 import { Sparks, SpeedStreaks } from './render/effects';
 import { createEnvironment } from './render/environment';
 import { Pipeline } from './render/pipeline';
 import { LEVELS, measureRefresh, QualityGovernor } from './render/quality';
-import { createShipModel } from './render/ship-model';
+import { createShipFleet, createShipModel } from './render/ship-model';
+import { shared } from './render/shading';
 import { createTrackVisual } from './render/track-mesh';
 import { Autopilot } from './sim/autopilot';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from './sim/ship-sim';
@@ -22,7 +21,9 @@ const BEST_KEY = 'keelburn.best.saltglass-barrage.v1';
 const query = new URLSearchParams(location.search);
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
-const renderer = new WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false });
+const renderer = new WebGLRenderer({
+  canvas, powerPreference: 'high-performance', antialias: false, alpha: false, depth: false, stencil: false,
+});
 // Tonemapping und Farbraum macht der letzte Durchgang der Pipeline
 renderer.toneMapping = NoToneMapping;
 renderer.autoClear = false;
@@ -32,30 +33,6 @@ const track = new Track(saltglassBarrage);
 const environment = createEnvironment(scene, track);
 const trackVisual = createTrackVisual(track);
 scene.add(trackVisual.object);
-
-/** Spiegelungen: ein kleiner Dämmerungshimmel statt eines HDRI. */
-function reflections(): void {
-  const sky = new Scene();
-  sky.add(new Mesh(new SphereGeometry(50, 32, 16), new ShaderMaterial({
-    side: BackSide,
-    uniforms: { uSun: { value: environment.sunDirection.clone().normalize() } },
-    vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `
-      uniform vec3 uSun; varying vec3 vD;
-      void main() {
-        vec3 d = normalize(vD);
-        vec3 c = mix(vec3(1.0, 0.5, 0.3), vec3(0.12, 0.3, 0.34), smoothstep(-0.02, 0.6, d.y));
-        c = mix(c, vec3(0.03, 0.09, 0.1), smoothstep(0.0, -0.2, d.y));
-        c += vec3(5.0, 2.7, 1.4) * pow(max(dot(d, uSun), 0.0), 60.0);
-        gl_FragColor = vec4(c, 1.0);
-      }`,
-  })));
-  const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(sky, 0.02).texture;
-  scene.environmentIntensity = 0.75;
-  pmrem.dispose();
-}
-reflections();
 
 const ship = createShipModel();
 const shipRoot = new Group();
@@ -73,6 +50,15 @@ sim.bestLap = Number(localStorage.getItem(BEST_KEY)) || 0;
 const reader = new InputReader();
 const pilot = query.has('auto') ? new Autopilot(sim, { boost: query.get('auto') !== 'calm' }) : null;
 const input: ShipInput = { ...NEUTRAL_INPUT };
+
+// Lasttest: ?rivals=19 lässt weitere Gleiter mit voller Physik um den Spieler herum fahren
+const rivalCount = Math.min(40, Number(query.get('rivals')) || 0);
+let rivals: Rivals | null = null;
+if (rivalCount > 0) {
+  const fleet = createShipFleet(rivalCount);
+  scene.add(fleet.object);
+  rivals = new Rivals(track, fleet, rivalCount);
+}
 
 // Darstellung zwischen zwei Physik-Ticks
 const prevPos = new Vector3();
@@ -111,6 +97,7 @@ function say(text: string, seconds: number): void {
 
 function restart(): void {
   sim.reset();
+  rivals?.reset();
   Object.assign(input, NEUTRAL_INPUT);
   accumulator = 0;
   lostFor = boostGlow = flash = wrongWayFor = roll = pitch = 0;
@@ -132,6 +119,7 @@ function tick(): void {
   prevQuat.copy(currQuat);
   if (pilot) pilot.read(input);
   sim.step(input);
+  rivals?.step(sim);
   input.boost = false;
   shipQuaternion(currQuat);
   for (const e of sim.events) {
@@ -157,6 +145,11 @@ function tick(): void {
 }
 
 const look = { blur: 0, flash: 0 };
+let hudIn = 0;
+const hudState: HudState = {
+  kmh: 0, energy: 0, maxEnergy: sim.params.maxEnergy, boosting: false, recharging: false, lap: 1,
+  lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', showHelp: false,
+};
 const DOWN = new Vector3(0, -0.6, 0);
 const sparkAt = new Vector3();
 
@@ -204,21 +197,35 @@ function draw(dt: number): void {
   chase.update(target, dt, time);
   streaks.update(chase.camera.position, sim.vel, speed);
   environment.update(chase.camera, dt, time);
-  trackVisual.update(time);
+  trackVisual.update(chase.camera);
+  rivals?.draw(alpha, dt, chase.camera, time);
+  shared.uTime.value = time;
   flash *= Math.exp(-5 * dt);
 
-  hud.update({
-    kmh: sim.speed * 3.6, energy: sim.energy, maxEnergy: sim.params.maxEnergy,
-    boosting: sim.boosting, recharging: sim.recharging,
-    lap: sim.lap, lapTime: sim.lapTime, lastLap: sim.lastLap, bestLap: sim.bestLap,
-    wrongWay: wrongWayFor > 0.8, message, showHelp: !reader.used && !pilot,
-  });
+  // Das HUD ist DOM. 30 Aktualisierungen pro Sekunde reichen dem Auge und entlasten das Layout.
+  hudIn -= dt;
+  if (hudIn <= 0) {
+    hudIn = 1 / 30;
+    hudState.kmh = sim.speed * 3.6;
+    hudState.energy = sim.energy;
+    hudState.boosting = sim.boosting;
+    hudState.recharging = sim.recharging;
+    hudState.lap = sim.lap;
+    hudState.lapTime = sim.lapTime;
+    hudState.lastLap = sim.lastLap;
+    hudState.bestLap = sim.bestLap;
+    hudState.wrongWay = wrongWayFor > 0.8;
+    hudState.message = message;
+    hudState.showHelp = !reader.used && !pilot;
+    hud.update(hudState);
+  }
   look.blur = Math.min(0.16, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.07);
   look.flash = flash;
   fx.render(look);
 }
 
-const quality = new QualityGovernor(window.devicePixelRatio > 1 ? 0 : 1, await measureRefresh());
+const forced = query.get('level');
+const quality = new QualityGovernor(forced === null ? 0 : Number(forced), await measureRefresh());
 
 function resize(): void {
   const w = window.innerWidth;
@@ -262,7 +269,7 @@ function warmUp(): void {
   });
   draw(0);
   for (const o of culled) o.frustumCulled = true;
-  while (quality.level < LEVELS.length - 1 && bench(quality.level, 3) > quality.goal * 0.92) quality.level++;
+  while (forced === null && quality.level < LEVELS.length - 1 && bench(quality.level, 3) > quality.budget) quality.level++;
   resize();
 }
 
@@ -299,7 +306,6 @@ for (let t = 0; t < skip; t += 1 / 60) {
   advance(1 / 60);
   if (t > skip - 1.5) draw(1 / 60);
 }
-renderer.setClearColor(new Color(0x10201f));
 
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
@@ -310,11 +316,11 @@ renderer.setAnimationLoop((now) => {
     draw(0);
     return;
   }
-  if (quality.push(now - before)) resize();
+  if (forced === null && quality.push(now - before)) resize();
   advance(dt);
   draw(dt);
 });
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { keelburn: { sim, renderer, chase, restart, quality, bench, levels: LEVELS.length } });
+  Object.assign(window, { keelburn: { sim, renderer, chase, restart, quality, bench, levels: LEVELS.length, fx, scene } });
 }

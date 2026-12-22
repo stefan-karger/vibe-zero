@@ -83,36 +83,44 @@ export class Pipeline {
       uniform sampler2D tSrc; uniform sampler2D tBloom;
       uniform vec2 uPx; uniform float uBloom; uniform float uBlur; uniform float uFlash;
       varying vec2 vUv;
-      // ACES-Näherung nach Narkowicz, danach Gamma
+      const vec3 LUMA = vec3(0.299, 0.587, 0.114);
+      // ACES-Näherung nach Narkowicz, danach Gamma. Nur einmal pro Pixel, das ist der teure Teil.
       vec3 grade(vec3 c) {
         c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
         return sqrt(c);
       }
-      vec3 at(vec2 uv) { return grade(texture2D(tSrc, uv).rgb); }
-      const vec3 LUMA = vec3(0.299, 0.587, 0.114);
+      // Gemittelt wird in einem gestauchten Raum, sonst fransen Kanten an hellen Lichtern aus.
+      vec3 squash(vec3 c) { return c / (1.0 + dot(c, LUMA)); }
+      vec3 expand(vec3 c) { return c / max(1.0 - dot(c, LUMA), 0.02); }
+      vec3 at(vec2 uv) { return squash(texture2D(tSrc, uv).rgb); }
+      float lum(vec2 uv) { float l = dot(texture2D(tSrc, uv).rgb, LUMA); return l / (l + 0.18); }
       void main() {
         vec2 d = vUv - vec2(0.5, 0.52);
         float r = smoothstep(0.18, 0.8, length(d));
-        vec3 c = at(vUv);
+        vec3 raw = texture2D(tSrc, vUv).rgb;
+        vec3 c = squash(raw);
         float amount = r * uBlur;
-        if (amount > 0.004) {
+        if (amount > 0.006) {
           float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-          for (int i = 0; i < 4; i++) c += at(vUv - d * amount * (float(i) + j + 0.35) * 0.25);
+          vec2 stepUv = d * amount * 0.25;
+          vec2 p = vUv - stepUv * (j + 0.35);
+          c += at(p); p -= stepUv; c += at(p); p -= stepUv; c += at(p); p -= stepUv; c += at(p);
           c *= 0.2;
         } else {
-          vec3 nw = at(vUv + vec2(-0.5, -0.5) * uPx); vec3 ne = at(vUv + vec2(0.5, -0.5) * uPx);
-          vec3 sw = at(vUv + vec2(-0.5, 0.5) * uPx); vec3 se = at(vUv + vec2(0.5, 0.5) * uPx);
-          float a = dot(nw, LUMA); float b = dot(ne, LUMA); float e = dot(sw, LUMA); float f = dot(se, LUMA); float m = dot(c, LUMA);
+          float m = dot(raw, LUMA); m = m / (m + 0.18);
+          float a = lum(vUv + vec2(-0.5, -0.5) * uPx); float b = lum(vUv + vec2(0.5, -0.5) * uPx);
+          float e = lum(vUv + vec2(-0.5, 0.5) * uPx); float f = lum(vUv + vec2(0.5, 0.5) * uPx);
           float lo = min(m, min(min(a, b), min(e, f))); float hi = max(m, max(max(a, b), max(e, f)));
-          if (hi - lo > max(0.045, hi * 0.11)) {
+          if (hi - lo > max(0.05, hi * 0.12)) {
             vec2 dir = vec2(-((a + b) - (e + f)), (a + e) - (b + f));
             dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + (a + b + e + f) * 0.03 + 0.008), -6.0, 6.0) * uPx;
             vec3 near = 0.5 * (at(vUv + dir * -0.16667) + at(vUv + dir * 0.16667));
             vec3 wide = near * 0.5 + 0.25 * (at(vUv + dir * -0.5) + at(vUv + dir * 0.5));
-            float w = dot(wide, LUMA);
+            float w = dot(expand(wide), LUMA); w = w / (w + 0.18);
             c = w < lo || w > hi ? near : wide;
           }
         }
+        c = grade(expand(c));
         vec3 glow = texture2D(tBloom, vUv).rgb * uBloom;
         c = 1.0 - (1.0 - c) * (1.0 - glow / (1.0 + glow));
         c *= 1.0 - 0.34 * r * r;

@@ -22,7 +22,7 @@ describe('Qualitätsregler', () => {
 
   it('kehrt zur Ausgangsstufe zurück, wenn der Bildschirm das Limit ist', () => {
     const q = new QualityGovernor(1);
-    expect(feed(q, 31.2, 5000)).toBeLessThanOrEqual(5);
+    expect(feed(q, 31.2, 5000)).toBeLessThanOrEqual(LEVELS.length);
     expect(q.level).toBe(1);
   });
 

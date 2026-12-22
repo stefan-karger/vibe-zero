@@ -5,14 +5,16 @@ import type { ShipInput, ShipSim } from './ship-sim';
 export interface AutopilotOptions {
   /** Boostet auf Geraden, solange Energie da ist. */
   boost?: boolean;
-  /** Obergrenze für das Tempo, null = Vollgas. */
+  /** Obergrenze für das Tempo, undefined = Vollgas. */
   speedLimit?: number;
+  /** Gewünschte Querlage als Anteil der halben Fahrbahnbreite, -1..1. */
+  lane?: number;
 }
 
 /** Einfacher Fahrer für Tests, Abstimmung und die Demo (?auto). Kennt nur die Mittellinie. */
 export class Autopilot {
   private readonly sim: ShipSim;
-  private readonly options: AutopilotOptions;
+  readonly options: AutopilotOptions;
   private readonly frame = createFrame();
   private readonly surf = createSurfacePoint();
   private readonly d = new Vector3();
@@ -28,7 +30,7 @@ export class Autopilot {
     const v = sim.speed;
     const look = 35 + v * 0.32;
     sim.track.frameAt(sim.local.s + look, this.frame);
-    sim.track.surface(this.frame, 0, 1, this.surf);
+    sim.track.surface(this.frame, ((options.lane ?? 0) * this.frame.width) / 2, 1, this.surf);
     this.d.subVectors(this.surf.pos, sim.pos);
     this.d.addScaledVector(sim.normal, -this.d.dot(sim.normal)).normalize();
     this.right.crossVectors(sim.forward, sim.normal);

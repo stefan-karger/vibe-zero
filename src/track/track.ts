@@ -214,7 +214,12 @@ export class Track {
   }
 
   zoneAt(kind: ZoneKind, s: number, uFrac = 0): Zone | undefined {
-    return this.zones.find((z) => z.kind === kind && this.inZone(z, s, uFrac));
+    // Schleife statt find(): läuft pro Gleiter mehrfach je Tick und soll keinen Müll erzeugen.
+    for (let i = 0; i < this.zones.length; i++) {
+      const z = this.zones[i]!;
+      if (z.kind === kind && this.inZone(z, s, uFrac)) return z;
+    }
+    return undefined;
   }
 
   /** Krümmung in 1/m: seitlich (positiv = Rechtskurve) und normal (positiv = Senke). */

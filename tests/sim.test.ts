@@ -190,17 +190,10 @@ describe('Ganze Runden', () => {
   });
 });
 
-/** Setzt den Gleiter mit Tempo an eine beliebige Stelle. */
+/** Neuer Gleiter mit Tempo an einer beliebigen Stelle, u in Metern. */
 function placed(s: number, u: number, speed: number): ShipSim {
   const sim = new ShipSim(track);
-  const f = track.frameAt(s);
-  const p = track.surface(f, u, DIAPASON.hoverHeight);
-  sim.pos.copy(p.pos);
-  sim.normal.copy(p.normal);
-  sim.local.s = s;
-  sim.local.u = u;
-  sim.forward.copy(f.tangent);
-  sim.vel.copy(f.tangent).multiplyScalar(speed);
+  sim.placeAt(s, (2 * u) / track.frameAt(s).width, speed);
   return sim;
 }
 

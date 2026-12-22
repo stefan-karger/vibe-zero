@@ -125,6 +125,20 @@ export class ShipSim {
     this.events.length = 0;
   }
 
+  /** Setzt den Gleiter mit Tempo an eine Stelle der Strecke. `lane` ist die Querlage -1..1. */
+  placeAt(s: number, lane: number, speed: number): void {
+    const f = this.track.frameAt(s, this.local.frame);
+    const u = (lane * f.width) / 2;
+    this.track.surface(f, u, this.params.hoverHeight, this.surf);
+    this.pos.copy(this.surf.pos);
+    this.normal.copy(this.surf.normal);
+    this.forward.copy(f.tangent);
+    this.vel.copy(f.tangent).multiplyScalar(speed);
+    this.local.s = f.s;
+    this.local.u = u;
+    this.odometer = this.track.delta(0, f.s);
+  }
+
   get speed(): number {
     return this.vel.length();
   }

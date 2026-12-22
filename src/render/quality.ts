@@ -1,18 +1,14 @@
 export interface QualityLevel {
   /** Renderauflösung relativ zu CSS-Pixeln, zusätzlich durch devicePixelRatio begrenzt. */
   scale: number;
-  msaa: number;
 }
 
 export const LEVELS: readonly QualityLevel[] = [
-  { scale: 1.5, msaa: 4 },
-  { scale: 1, msaa: 4 },
-  // MSAA ist auf integrierten GPUs der größte Posten, deshalb fällt es vor der Auflösung weg.
-  { scale: 1, msaa: 0 },
-  { scale: 0.85, msaa: 0 },
-  { scale: 0.7, msaa: 0 },
-  { scale: 0.55, msaa: 0 },
+  { scale: 1.5 }, { scale: 1.25 }, { scale: 1 }, { scale: 0.85 }, { scale: 0.7 }, { scale: 0.6 }, { scale: 0.5 },
 ];
+
+/** Renderzeit in ms, die beim Start höchstens anfallen darf. Lässt Luft für Gegner, Ton und Spitzen. */
+const START_BUDGET = 9;
 
 const WINDOW = 45;
 const RETRY_AFTER = 1200;
@@ -35,6 +31,7 @@ export class QualityGovernor {
 
   /** Angestrebte Bildzeit in ms. */
   readonly goal: number;
+  readonly budget: number;
   private readonly tooSlow: number;
   private readonly smooth: number;
 
@@ -42,6 +39,7 @@ export class QualityGovernor {
   constructor(start = 1, period = 1000 / 60) {
     this.level = start;
     this.goal = Math.max(1000 / 60, period);
+    this.budget = Math.min(START_BUDGET, this.goal * 0.9);
     this.tooSlow = this.goal * 1.17;
     this.smooth = this.goal * 1.06;
   }
