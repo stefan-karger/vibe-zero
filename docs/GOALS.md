@@ -7,18 +7,21 @@ Der Vergleichsmaßstab ist das Genre „futuristischer Hochgeschwindigkeits-Glei
 
 Prüfbilder: `node scripts/score-look.mjs` erzeugt immer dieselben Ansichten nach `.shots/score/`.
 
+Maßgeblich für den Look sind zwei Bilder, die der Nutzer am 22.12. geschickt hat: ein Gleiter von oben und eine Rennszene mit HUD. Sie geben Stimmung, Aufbau und Farben vor, werden aber nicht nachgezeichnet. Aus den Bildern übernehmen wir keine Startnummer und keine Schriftzüge.
+
 ## A. Gleiter
 
 | Nr. | Kriterium | Messung | Punkte |
 | --- | --- | --- | --- |
-| A1 | Ein geschlossener Rumpf, keine Triebwerke an Auslegern | Füllgrad der Silhouette in ihrem Rechteck: Heck ≥ 0,60, oben ≥ 0,58; keine Lücke, durch die man hindurchsieht | 20 |
-| A2 | Bullig und flach, sieht im Stand schnell aus | Breite zu Höhe 2,6 bis 3,6; Länge zu Breite 1,5 bis 2,1; Urteil | 15 |
-| A3 | Lack statt Technik: glänzend, kräftige Farben, klare Farbflächen | Mittlere Sättigung des Rumpfs ≥ 0,45; sichtbare Glanzlichter; Urteil | 15 |
-| A4 | Heckansicht mit Wucht: mehrere Düsen, in den Rumpf eingelassen, symmetrisch angeordnet und paarweise gleich groß (Vorgabe des Nutzers) | ≥ 3 Düsen im Rumpfumriss, links und rechts gespiegelt; Urteil bei Gas und Boost | 15 |
+| A1 | Ein zusammenhängender Rumpf mit fest angesetzten Triebwerksgondeln | Füllgrad der Silhouette in ihrem Rechteck: Heck ≥ 0,50, oben ≥ 0,45; keine losen Teile, zwischen Rumpf und Gondeln am Heck kein Durchblick, keine Triebwerke an Streben | 15 |
+| A2 | Breit und flach, sieht im Stand schnell aus | Breite zu Höhe 2,4 bis 3,6; Länge zu Breite 1,4 bis 2,1; Urteil | 15 |
+| A3 | Lackierung mit Charakter: große kantige Farbflächen in Orange, Navy und Weiß, Metall an Kanten und Triebwerken, Paneelfugen, Beschriftung | Mittlere Sättigung der Lackflächen ≥ 0,45; sichtbare Glanzlichter; Urteil | 15 |
+| A4 | Heckansicht mit Wucht | Zwei große runde Hauptdüsen, streng symmetrisch; kleine Zusatzdüsen nur paarweise gespiegelt; Urteil bei Gas und Boost | 15 |
 | A5 | Auf einen Blick lesbar | Bei 96 px Breite erkennt man vorn, hinten und Rolllage | 10 |
-| A6 | Blindtest: ein Prüfer ohne Vorwissen ordnet das Bild dem Genre zu | Nennt Hochgeschwindigkeits-Gleiter, nicht Podrennen, Raumjäger oder Wipeout | 15 |
+| A6 | Blindtest: ein Prüfer ohne Vorwissen ordnet das Bild dem Genre zu | Nennt futuristischen Hochgeschwindigkeits-Gleiter, nicht Podrennen oder Wipeout | 10 |
 | A7 | Handwerk | Keine Löcher, kein Flackern, saubere Kanten, bewegliche Teile | 10 |
-| K.-o. | Eigenständig | Form, Farben und Name sind mit keinem bekannten Fahrzeug zu verwechseln | – |
+| A8 | Nah an der Idee des Nutzers | Mittige Glaskanzel, zwei kräftige Gondeln, Bugflossen, dunkler Mechanikrücken: Urteil neben dem Bild des Nutzers | 10 |
+| K.-o. | Eigenständig | Form, Farben, Nummer und Name sind mit keinem bekannten Fahrzeug zu verwechseln, nichts aus dem Bild abgezeichnet | – |
 
 ## B. Welt
 
@@ -26,13 +29,14 @@ Gemessen als Mittel über 12 feste Kamerapunkte.
 
 | Nr. | Kriterium | Messung | Punkte |
 | --- | --- | --- | --- |
-| B1 | Nacht und Neon | Dunkle Pixel (Helligkeit < 0,25) 40 bis 75 %; leuchtend und gesättigt ≥ 8 % | 15 |
-| B2 | Farbwelt | Magenta/Violett, Cyan/Blau und Warm je ≥ 12 % der gesättigten Pixel | 15 |
+| B1 | Blaue Stunde und Neon | Dunkle Pixel (Helligkeit < 0,25) 30 bis 70 %; leuchtend und gesättigt ≥ 6 %; Himmel als Verlauf von Schieferblau zu warmem Horizont erkennbar | 10 |
+| B2 | Farbwelt | Magenta/Violett, Cyan/Blau und Warm je ≥ 12 % der gesättigten Pixel | 10 |
 | B3 | Man fährt durch die Stadt, nicht an ihr vorbei | Freier Himmel ≤ 45 % der oberen Bildhälfte; Bauten überragen die Fahrbahn an ≥ 9 von 12 Punkten | 15 |
-| B4 | Schichten und Bewegung | Hochstraßen, Verkehrsströme, Schildwände, Suchlichter; ≥ 4 Arten Bewegung | 15 |
+| B4 | Schichten und Bewegung | Massive Hochstraßen über und neben der Strecke an ≥ 6 von 12 Punkten; ≥ 4 Arten Bewegung | 15 |
 | B5 | Tempo | ≥ 8 nahe Objekte pro Sekunde bei 1000 km/h; Urteil | 10 |
 | B6 | Strecke bleibt lesbar | Fahrbahnrand gegen Umgebung: Kontrast ≥ 3:1; Kurven ≥ 1,2 s vorher erkennbar | 15 |
-| B7 | Geschlossener Eindruck | Urteil: Gleiter, Strecke, Stadt und HUD wirken aus einem Guss | 15 |
+| B7 | Geschlossener Eindruck | Urteil: Gleiter, Strecke, Stadt und HUD wirken aus einem Guss | 10 |
+| B8 | Nah an der Idee des Nutzers | Glasbanden mit Pfeilen, Lichtleisten am Bandenfuß, nasser Asphalt, Lichtbögen, HUD mit Rahmen, Energiesegmenten, Boost-Anzeige und Streckenkarte: Urteil neben dem Bild des Nutzers | 15 |
 | K.-o. | Eigenständig | Keine nachgebaute Strecke, Stadt oder Beschilderung, keine echten Marken | – |
 
 ## C. Leistung
