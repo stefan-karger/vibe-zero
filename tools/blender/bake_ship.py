@@ -67,16 +67,21 @@ bump = nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 1.0;
 links.new(plan_node.outputs[0], lines.inputs[0]); links.new(lines.outputs[0], split.inputs[0]); links.new(split.outputs[0], depth.inputs[0])
 links.new(depth.outputs[0], bump.inputs['Height']); links.new(bevel.outputs[0], bump.inputs['Normal'])
 
-# Rauschen für Kratzer und Schmutz, im Raum statt auf der Abwicklung: läuft über alle Nähte
+# Ruhiges Rauschen für Schmutz und Kanten, im Raum statt auf der Abwicklung: läuft über alle Nähte
 place = nodes.new('ShaderNodeTexCoord'); stretch = nodes.new('ShaderNodeMapping'); stretch.inputs['Scale'].default_value = (1, 1, 0.28)
-fine = nodes.new('ShaderNodeTexNoise'); fine.inputs['Scale'].default_value = 26; fine.inputs['Detail'].default_value = 6
 broad = nodes.new('ShaderNodeTexNoise'); broad.inputs['Scale'].default_value = 3.2; broad.inputs['Detail'].default_value = 5
 axes = nodes.new('ShaderNodeSeparateXYZ'); mixed = nodes.new('ShaderNodeCombineColor'); shift = nodes.new('ShaderNodeMapRange')
 shift.inputs['From Min'].default_value = -4; shift.inputs['From Max'].default_value = 4
-links.new(place.outputs['Object'], stretch.inputs[0]); links.new(stretch.outputs[0], fine.inputs['Vector']); links.new(stretch.outputs[0], broad.inputs['Vector'])
+links.new(place.outputs['Object'], stretch.inputs[0]); links.new(stretch.outputs[0], broad.inputs['Vector'])
 links.new(place.outputs['Object'], axes.inputs[0]); links.new(axes.outputs[2], shift.inputs[0])
-links.new(fine.outputs[0], mixed.inputs[0]); links.new(broad.outputs[0], mixed.inputs[1]); links.new(shift.outputs[0], mixed.inputs[2])
+links.new(broad.outputs[0], mixed.inputs[1]); links.new(shift.outputs[0], mixed.inputs[2])
 links.new(mixed.outputs[0], emit.inputs[0])
+# Zweites Bild: wo die Stelle liegt, für Ruß an den Düsen
+where = nodes.new('ShaderNodeEmission'); spot = nodes.new('ShaderNodeCombineColor')
+for i, axis in enumerate((0, 1)):
+    far = nodes.new('ShaderNodeMapRange'); far.inputs['From Min'].default_value = -4; far.inputs['From Max'].default_value = 16
+    links.new(axes.outputs[axis], far.inputs[0]); links.new(far.outputs[0], spot.inputs[i])
+links.new(spot.outputs[0], where.inputs[0])
 
 def bake(kind, samples, normal=None, surface=bsdf):
     for link in list(bsdf.inputs['Normal'].links): links.remove(link)
@@ -108,18 +113,34 @@ def save(name, rgb, q):
 
 ao = bake('AO', 96)[:, :, 0]
 noise = bake('EMIT', 1, surface=emit)
+place_ = bake('EMIT', 1, surface=where) * 20 - 4
 flat = bake('NORMAL', 1) * 2 - 1
-round_ = bake('NORMAL', 24, bevel) * 2 - 1
+round_ = bake('NORMAL', 40, bevel) * 2 - 1
+
+# Im Inneren anderer Körper ist es rabenschwarz. Schaut dort ein Hauch heraus, steht ein schwarzer Strich im Lack.
+# Deshalb läuft der Schatten vom sichtbaren Rand her nach innen weiter.
+solid = np.linalg.norm(flat, axis=2) < 1.3; known = solid & (ao > 0.04)
+for _ in range(80):
+    total = np.zeros_like(ao); count = np.zeros_like(ao)
+    for axis in (0, 1):
+        for way in (1, -1): k = np.roll(known, way, axis); total += np.roll(ao, way, axis) * k; count += k
+    fill = solid & ~known & (count > 0); ao[fill] = (total / np.maximum(count, 1))[fill]; known |= fill
 
 turn = np.linalg.norm(round_ - flat, axis=2)          # nahe jeder Kante weicht die gerundete Normale ab
-fine_, broad_, along = noise[:, :, 0], noise[:, :, 1], noise[:, :, 2] * 8 - 4
+broad_, along = noise[:, :, 1], noise[:, :, 2] * 8 - 4
 edge = step(0.10, 0.45, turn) * step(0.62, 0.85, ao)  # Kehlen liegen im Schatten, Außenkanten nicht
-wear = edge * (0.22 + 0.78 * step(0.47, 0.58, fine_ * 0.6 + broad_ * 0.4 + edge * 0.06))  # jede Außenkante etwas heller, stellenweise blank
-soot = step(2.2, 3.1, along) * step(0.36, 0.64, broad_) * 0.60
-grime = np.clip(step(0.80, 0.35, ao) * 0.55 * step(0.30, 0.62, broad_) + soot + step(0.56, 0.74, broad_) * 0.22, 0, 1)
+edge *= place_[:, :, 1] < 3                           # Klappenmechanik liegt geschützt, sie wird fürs Backen angehoben
+# Ruß nur um die Düsen, nach hinten dichter; Abnutzung nur an Kanten, dort stärker, wo es heiß wird. Beides ohne Streupunkte
+jet = np.hypot(np.abs(place_[:, :, 0]) - 1.40, place_[:, :, 1] + 0.02)
+soot = step(2.45, 3.40, along) * step(0.80, 0.50, jet)
+wear = edge * (0.24 + 0.22 * step(0.35, 0.65, broad_) + 0.30 * soot)
+grime = np.clip(step(0.75, 0.30, ao) * 0.42 + soot * (0.42 + 0.20 * step(0.35, 0.65, broad_)), 0, 1)
 save('shade', np.stack([blur(ao, 1), blur(wear, 1), blur(grime, 1)], axis=2), 86)
 if relief:
-    carved = bake('NORMAL', 24, bump) * 2 - 1
-    delta = blur(carved - flat, 1); delta[np.abs(delta).max(axis=2) < 0.012] = 0
+    carved = bake('NORMAL', 40, bump) * 2 - 1
+    # Die Kantenrundung ist ausgewürfelt: glätten und schwache Reste löschen, sonst schlieren Spiegelungen. Fugen bleiben scharf
+    soft = blur(round_ - flat, 4); soft *= step(0.03, 0.12, np.linalg.norm(soft, axis=2))[:, :, None]
+    lines_ = blur(carved - round_, 1); lines_ *= step(0.02, 0.06, np.linalg.norm(lines_, axis=2))[:, :, None]
+    delta = soft + lines_
     save('relief', (delta * 127 + 128) / 255, 88)
 print(f'fertig nach {time.time() - start:.0f} s', flush=True)

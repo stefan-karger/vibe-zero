@@ -40,27 +40,27 @@ interface Skin {
 }
 const skin = (rgb: P3, gloss: number, rough: number, slot = 0, glow = 0): Skin => ({ rgb, slot, gloss, rough, glow });
 
-/** Lack: scharfer Klarlack über matter Farbe. */
-const MAIN = skin([1, 1, 1], 0.16, 0.2, 1);
-const BASE = skin([1, 1, 1], 0.22, 0.2, 2);
-const TRIM = skin([1, 1, 1], 0.15, 0.4, 3);
+/** Lack: satiniert unter Klarlack. Die Spiegelung ist weich, die schmale Spitze kommt im Shader dazu. */
+const MAIN = skin([1, 1, 1], 0.19, 1.7, 1);
+const BASE = skin([1, 1, 1], 0.23, 1.6, 2);
+const TRIM = skin([1, 1, 1], 0.16, 1.9, 3);
 /** Gleicher Lack wie BASE und MAIN, nur zum Wiederfinden beim Lackieren. */
 const WING: Skin = { ...BASE };
 const NECK: Skin = { ...MAIN };
 const DECK: Skin = { ...MAIN };
 /** Heckflossen: gleicher Lack, matter, sonst spiegelt die steile Innenseite nur die Leuchtbanden. */
-const FIN_SKIN = skin([1, 1, 1], 0.05, 5, 1);
-const FIN_TRIM = skin([1, 1, 1], 0.04, 5, 3);
+const FIN_SKIN = skin([1, 1, 1], 0.13, 3.2, 1);
+const FIN_TRIM = skin([1, 1, 1], 0.11, 3.2, 3);
 /** Ruderblatt: das Orange von LIMELIGHT, ein Viertel dunkler. Eine Fläche statt einer Fuge, dünne Linien flimmern im Spiel. */
-const RUDDER = skin([0.722, 0.164, 0.017], 0.05, 5);
-/** Blankes Metall ab Glanz 0,3: spiegelt breit und in der eigenen Farbe. */
-const METAL = skin([0.250, 0.258, 0.280], 0.52, 3);
-const STEEL = skin([0.46, 0.465, 0.48], 0.75, 2);
-/** Gebürstetes Blech am Heck: hell und matt, damit es auch gegen den dunklen Schacht und die Bahn steht. */
-const BRUSHED = skin([0.56, 0.57, 0.60], 0.27, 5);
-const SHEET = skin([0.47, 0.48, 0.51], 0.20, 5);
-/** Maschinenrücken und Schächte: matt. */
-const DARK = skin([0.036, 0.039, 0.048], 0.045, 5);
+const RUDDER = skin([0.722, 0.164, 0.017], 0.13, 3.2);
+/** Blankes Metall ab Glanz 0,4: lebt fast nur von der Spiegelung und färbt sie in der eigenen Farbe. */
+const METAL = skin([0.250, 0.258, 0.280], 0.62, 2.5);
+const STEEL = skin([0.46, 0.465, 0.48], 0.80, 1.5);
+/** Gebürstetes Blech am Heck: heller, breiter Glanz, damit es auch gegen den dunklen Schacht und die Bahn steht. */
+const BRUSHED = skin([0.52, 0.53, 0.56], 0.66, 4);
+const SHEET = skin([0.31, 0.32, 0.345], 0.60, 4);
+/** Sichtcarbon: Unterseite, Maschinenrücken und Schächte. Dunkel und seidig, das Gewebe zeichnet der Shader. */
+const DARK = skin([0.030, 0.032, 0.037], 0.10, 4.5);
 /** Düsenlamellen: Metall, das nach hinten anläuft. Die Farbe je Punkt kommt aus `temper`. */
 const HOT: Skin = { ...METAL };
 /** Anlassfarben von kalt (Wurzel) nach heiß (Mündung): grau, strohgelb, purpur, blau. */
@@ -79,7 +79,8 @@ const HEAT_CORE = skin([0.06, 0.62, 0.95], 0, 0, 0, 1);
 const LAMP = skin([0.10, 0.80, 1.0], 0, 0, 0, 2);
 const BRAKE = skin([0.115, 0.002, 0.005], 0.02, 4, 0, 3);
 /** Innenseite der Bremsklappen. */
-const CARBON = skin([0.052, 0.055, 0.066], 0.22, 5);
+const CARBON = skin([0.044, 0.046, 0.052], 0.16, 4.5);
+const woven = (s: Skin): boolean => s === DARK || s === CARBON;
 const HOVER = skin([0.08, 0.62, 1.0], 0, 0, 0, 4);
 /** Kennlicht der Gegner: hält auch dunkle Lackierungen gegen die Bahn sichtbar. */
 const BAND = skin([1, 1, 1], 0, 0, 0, 6);
@@ -416,17 +417,17 @@ class Shell {
     for (const t of this.tris) {
       const [ka, kb, kc] = [key(t.v[0].p), key(t.v[1].p), key(t.v[2].p)];
       if (ka === kb || kb === kc || kc === ka || hide(t)) continue;
-      const s = t.skin; const at = mapping(t); const spot = place?.get(t.chart) ?? [0, 0, 0];
+      const s = t.skin; const cloth = woven(s) ? fold(t) : -1; const at = mapping(t); const spot = place?.get(t.chart) ?? [0, 0, 0];
       for (const v of t.v) {
         const n = unit(v.n).map((x) => Math.round(x * 127)); const rgb = s === HOT ? temper(v.p[2]) : s.rgb;
-        const k = `${key(v.p)}|${n.join()}|${rgb.join()}|${s.slot}|${s.gloss}|${s.rough}|${s.glow}|${t.flap}|${byte(v.ao)}|${at}|${place ? `${t.chart}|${v.t.map((x) => Math.round(x * 1e4)).join()}|${t.mirror}` : ''}`;
+        const k = `${key(v.p)}|${n.join()}|${rgb.join()}|${s.slot}|${s.gloss}|${s.rough}|${s.glow}|${t.flap}|${byte(v.ao)}|${at}|${cloth}|${place ? `${t.chart}|${v.t.map((x) => Math.round(x * 1e4)).join()}|${t.mirror}` : ''}`;
         let i = seen.get(k);
         if (i === undefined) {
           i = pos.length / 3; seen.set(k, i);
           pos.push(v.p[0], v.p[1] + lift(t), v.p[2]); nrm.push(n[0]!, n[1]!, n[2]!, 0);
           col.push(byte(Math.sqrt(rgb[0])), byte(Math.sqrt(rgb[1])), byte(Math.sqrt(rgb[2])), byte(v.ao));
-          surf.push(byte(s.gloss), byte(s.rough / 8));
-          const [mu, mv] = mapPoint(at, v.p); map.push(Math.round(clamp01(mu) * 65535), Math.round(clamp01(mv) * 65535));
+          surf.push(byte(s.gloss), byte(s.rough / 8), woven(s) ? 255 : 0, 0);
+          const [mu, mv] = cloth < 0 ? mapPoint(at, v.p) : clothPoint(cloth, v.p); map.push(Math.round(clamp01(mu) * 65535), Math.round(clamp01(mv) * 65535));
           bake.push(...[0, 1].map((q) => Math.round(clamp01((v.t[q]! * spot[0] + spot[q + 1]!) / (size || 1)) * 65535)));
           id.push(s.slot, t.flap, s.glow, t.flap ? 1 : t.mirror ? 0 : 2);
         }
@@ -437,7 +438,7 @@ class Shell {
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
     g.setAttribute('normal', new BufferAttribute(new Int8Array(nrm), 4, true));
     g.setAttribute('aColor', new BufferAttribute(new Uint8Array(col), 4, true));
-    g.setAttribute('aSurf', new BufferAttribute(new Uint8Array(surf.flatMap((x, i) => (i % 2 ? [x, 0, 0] : [x]))), 4, true));
+    g.setAttribute('aSurf', new BufferAttribute(new Uint8Array(surf), 4, true));
     g.setAttribute('aId', new BufferAttribute(new Uint8Array(id), 4));
     g.setAttribute('aMap', new BufferAttribute(new Uint16Array(map), 2, true));
     if (place) g.setAttribute('aBake', new BufferAttribute(new Uint16Array(bake), 2, true));
@@ -460,6 +461,12 @@ function mapping(t: Tri): Mapping {
   const x = t.v[0].n[0] + t.v[1].n[0] + t.v[2].n[0]; const y = t.v[0].n[1] + t.v[1].n[1] + t.v[2].n[1];
   return y > 1.2 ? 1 : t.skin === METAL ? 0 : x > 1.1 ? 2 : x < -1.1 ? 3 : 0;
 }
+/** Richtung, aus der das Carbongewebe auf ein Dreieck gelegt wird: die Achse, der es am meisten zugewandt ist. */
+function fold(t: Tri): number {
+  const n = [0, 1, 2].map((i) => Math.abs(t.v[0].n[i]! + t.v[1].n[i]! + t.v[2].n[i]!)); return n[1]! >= n[0]! && n[1]! >= n[2]! ? 1 : n[0]! > n[2]! ? 0 : 2;
+}
+/** Lage im Gewebe: Meter, verschoben und durch 8 geteilt, damit alles zwischen 0 und 1 liegt. */
+const clothPoint = (axis: number, p: P3): P2 => [((axis === 0 ? p[2] : p[0]) + 4) / 8, ((axis === 1 ? p[2] : p[1]) + 4) / 8];
 function mapPoint(at: Mapping, p: P3): P2 {
   if (at === 0) return [0.5, 1646 / MAP.h];
   if (at === 1) return [((p[0] + MAP.x) * MAP.top) / MAP.w, ((p[2] + MAP.z) * MAP.top) / MAP.h];
@@ -475,13 +482,13 @@ const GLYPHS: Record<string, string> = {
 
 let drawing: CanvasTexture | null = null;
 /** Rot: 0,5 neutral, darunter Fuge, darüber blankes Metall. Grün: Beschriftung für alle. Blau: nur für den Spieler. */
-function drawingTexture(): CanvasTexture {
-  if (drawing) return drawing;
+/** `grooves`: nur Fugen fürs Backen. Die gemalten Schatten würden dort als Rillen gelesen. */
+function drawingTexture(grooves = false): CanvasTexture {
+  if (drawing && !grooves) return drawing;
   const canvas = document.createElement('canvas'); canvas.width = MAP.w; canvas.height = MAP.h;
   const g = canvas.getContext('2d')!;
   g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, MAP.w, MAP.h);
   g.lineJoin = 'miter'; g.lineCap = 'butt';
-  let seed = 7; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const SEAM = 'rgb(34,0,0)'; const MARK = 'rgb(128,255,0)'; const OWN = 'rgb(128,0,255)';
   const path = (pts: readonly P2[], close = false): void => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); };
   /** Schrift, um die Mitte herum gesetzt. `turn` in Vierteldrehungen, `air` sperrt die Buchstaben. */
@@ -540,7 +547,7 @@ function drawingTexture(): CanvasTexture {
     for (let i = 0; i < 10; i++) { const [a, b] = at(s * (1.265 - i * 0.004), -1.70 + i * 0.2); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
   }
   // Schatten in den Kehlen zwischen den Körpern
-  for (const [w, a] of [[34, 0.16], [22, 0.18], [12, 0.22]] as const) {
+  if (!grooves) for (const [w, a] of [[34, 0.16], [22, 0.18], [12, 0.22]] as const) {
     const shade = `rgba(20,0,0,${a})`;
     both([[0.82, 0.5], [0.83, 0.9], [0.81, 2.2], [0.66, 3.2]], w, shade); both([[0.90, 0.2], [0.87, 1.0], [0.85, 1.7], [0.89, 3.1]], w, shade);
     both([[0.18, -1.9], [0.33, -1.4], [0.45, -0.6], [0.46, 0.2], [0.40, 0.9], [0.55, 1.3], [0.57, 2.6], [0.50, 3.2]], w * 0.7, shade);
@@ -548,21 +555,6 @@ function drawingTexture(): CanvasTexture {
   // Schrift: die Nummer und ein einziges Wort, sonst nichts
   label(RACE_NUMBER, 1.40, 2.17, 0.57, OWN, 0, 0.61, 0.13);
   label('KEELBURN', 1.895, 2.02, 0.105, MARK, 1, 1, 0.18, 1.3);
-  // Gebrauchsspuren: kurze Kratzer in Fahrtrichtung, dichter an den Vorderkanten
-  const scratch = (x: number, z: number, spread: number, n: number): void => {
-    for (let i = 0; i < n; i++) {
-      const [a, b] = at(x + (rnd() - 0.5) * spread, z + (rnd() - 0.5) * spread);
-      g.fillStyle = `rgba(${rnd() > 0.35 ? 225 : 78},0,0,${(0.25 + rnd() * 0.5).toFixed(2)})`;
-      g.fillRect(a, b, 1 + rnd() * 2.2, 3 + rnd() * rnd() * 26);
-    }
-  };
-  for (const s of [1, -1]) {
-    for (let i = 0; i < 12; i++) { const t = i / 11; scratch(s * mix(0.62, 1.74, t), mix(-1.70, -2.60, t * t) + 0.12, 0.18, 5); }
-    for (let i = 0; i < 10; i++) scratch(s * (0.92 + i * 0.115), 2.60, 0.16, 8);
-    for (let i = 0; i < 8; i++) scratch(s * (0.98 + i * 0.125), 0.36, 0.18, 6);
-    scratch(s * 1.4, 0.7, 0.8, 12);
-  }
-
   // Seitenansichten
   for (const [side, top] of [[1, MAP.right], [-1, MAP.left]] as const) {
     const to = (z: number, y: number): P2 => [(side > 0 ? MAP.z - z : z + MAP.z) * MAP.side, top + (MAP.y - y) * MAP.side];
@@ -1064,8 +1056,11 @@ function buildShip(level: Level, fins = true, apart = false): BufferGeometry {
 /** Alles, was tools/blender/bake-ship.mjs zum Backen braucht. Im Spiel ruft das niemand auf. */
 export function shipBakeSource(level: Level): { size: number; drawing: string; index: number[]; attributes: Record<string, number[]> } {
   const g = buildShip(level, true, true);
+  // Carbon hat keine Fugen: Fürs Backen zeigt es auf die leere Stelle der Zeichnung
+  const plan = g.attributes.aMap!; const surf = g.attributes.aSurf!; const [u, v] = mapPoint(0, [0, 0, 0]);
+  for (let i = 0; i < plan.count; i++) if (surf.getZ(i) > 0.5) plan.setXY(i, u, v);
   const attributes = Object.fromEntries(['position', 'normal', 'aBake', 'aMap', 'aId', 'aColor'].map((k) => [k, Array.from(g.attributes[k]!.array)]));
-  return { size: BAKE[level], drawing: (drawingTexture().image as HTMLCanvasElement).toDataURL(), index: Array.from(g.index!.array), attributes };
+  return { size: BAKE[level], drawing: (drawingTexture(true).image as HTMLCanvasElement).toDataURL(), index: Array.from(g.index!.array), attributes };
 }
 
 // ---------------------------------------------------------------- Spiegelwelt
@@ -1133,6 +1128,8 @@ function baked(url: string, rest: Texture): IUniform<Texture> {
 // ---------------------------------------------------------------- Material
 
 const FLAPS = 4;
+/** Breite eines Carbonbands in Metern. */
+const TOW = 0.022;
 
 /** Strahlfarben der Flotte, passend zu SCHEMES. Der Spieler fliegt immer eisblau. */
 const TINTS = [[0.05, 0.72, 1.25], [0.95, 0.10, 0.95], [0.08, 1.05, 0.32], [0.42, 0.16, 1.35], [0.05, 0.80, 1.10], [1.25, 0.42, 0.04], [1.10, 0.12, 0.62], [0.10, 0.60, 1.30]];
@@ -1146,7 +1143,7 @@ const HULL_VERTEX = /* glsl */ `
   #ifdef BAKED
     attribute vec2 aBake; varying vec3 vBake;
   #endif
-  varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec2 vSurf; varying vec3 vEmit; varying vec2 vMap;
+  varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec3 vSurf; varying vec3 vEmit; varying vec2 vMap;
   ${FOG_VERTEX}
   uniform vec4 uGlow; // Düse, Positionslicht, Bremslicht, Schwebefeld
   #ifdef USE_INSTANCING
@@ -1191,7 +1188,7 @@ const HULL_VERTEX = /* glsl */ `
     #endif
     vEmit = kind == 5 ? vec3(0.0) : kind == 3 ? vec3(1.0, 0.007, 0.004) * e : base * e * aColor.a;
     vColor = vec4(kind == 0 || kind == 3 || kind == 5 ? base : vec3(0.0), aColor.a);
-    vSurf = vec2(aSurf.x, aSurf.y * 8.0);
+    vSurf = vec3(aSurf.x, aSurf.y * 8.0, aSurf.z);
     vMap = aMap;
     #ifdef BAKED
       vBake = vec3(aBake, aId.w - 1.0); // rechte Hälfte 1, gespiegelte -1, Klappen 0
@@ -1209,10 +1206,10 @@ const HULL_FRAGMENT = /* glsl */ `
   #ifdef BAKED
     uniform sampler2D uShade; varying vec3 vBake;
     #ifndef FLEET
-      uniform sampler2D uRelief; uniform mat4 modelMatrix;
+      uniform sampler2D uRelief; uniform mat4 modelMatrix; uniform float uWeave;
     #endif
   #endif
-  varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec2 vSurf; varying vec3 vEmit; varying vec2 vMap;
+  varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec3 vSurf; varying vec3 vEmit; varying vec2 vMap;
   ${FOG_FRAGMENT}
   #ifndef FLEET
   /** Cockpit hinter dem Glas: Boden, Instrumente und Helm, vom Blickstrahl getroffen. */
@@ -1271,26 +1268,37 @@ const HULL_FRAGMENT = /* glsl */ `
       #endif
     #endif
     n = normalize(n);
-    float nv = dot(n, v);
-    vec3 r = 2.0 * nv * n - v;
-    vec3 sky = texture2D(uSky, r.xy * 0.495 + 0.5, vSurf.y).rgb;
+    bool glass = vSurf.x > 0.95; float shine = glass ? 0.35 : vSurf.x;
+    float metal = glass ? 0.0 : smoothstep(0.30, 0.38, shine);
+    float paint = glass ? 0.0 : (1.0 - metal) * (1.0 - vSurf.z) * step(0.03, shine);
+    // Klarlack verläuft über kleine Unebenheiten: Er spiegelt mit der ruhigeren Normale
+    vec3 top = normalize(mix(n, normalize(vN), 0.75 * paint + 0.5 * metal));
+    float nv = dot(top, v);
+    vec3 r = 2.0 * nv * top - v;
+    // Unschärfe fest nach Stoff, aber nie feiner als ein Bildpunkt: sonst flimmert es in der Ferne
+    vec2 at = r.xy * 0.495 + 0.5; vec2 sx = dFdx(at) * 256.0; vec2 sy = dFdy(at) * 256.0;
+    vec3 sky = textureLod(uSky, at, max(vSurf.y, 0.5 * log2(max(dot(sx, sx), dot(sy, sy)) + 1e-6))).rgb;
     sky *= sky * 4.0;
     float edge = 1.0 - clamp(nv, 0.0, 1.0);
     float fresnel = edge * edge; fresnel *= fresnel;
-    bool glass = vSurf.x > 0.95; float shine = glass ? 0.35 : vSurf.x;
-    float metal = glass ? 0.0 : smoothstep(0.30, 0.38, shine);
-    float gloss = shine + max(0.50 - shine, 0.0) * fresnel * smoothstep(0.03, 0.10, shine);
+    float gloss = shine + max(0.50 - shine, 0.0) * fresnel * smoothstep(0.03, 0.10, shine) * (1.0 - 0.6 * vSurf.z);
     // Kühles Licht von oben, warmer Widerschein von der Bahn
     vec3 light = mix(vec3(0.05, 0.035, 0.07), vec3(0.34, 0.37, 0.42), clamp(n.y * 0.85 + 0.15, 0.0, 1.0))
       + vec3(0.56, 0.55, 0.50) * pow(max(dot(n, vec3(-0.30, 0.90, 0.31)), 0.0), 2.6);
     // Das Schwebefeld leuchtet die Unterseite an und füllt die Schatten zwischen Flügel und Kiel
     float below = max(-n.y, 0.0); light += vec3(0.05, 0.17, 0.23) * below; ao = mix(ao, 1.0, 0.55 * below);
+    // Hauptlicht im Spiegel, von breit (hoch 8) bis spitz (hoch 128)
     float spark = max(dot(r, vec3(-0.41, 0.76, -0.50)), 0.0);
-    spark *= spark; spark *= spark; spark *= spark; float broad = spark; // hoch 8: Metall, breit verschmiert
-    spark *= spark; spark *= spark; float halo = spark * 0.16; spark *= spark; spark *= spark; spark = spark * 1.5 + halo; // hoch 128: Klarlack, kleiner harter Kern mit schwachem Saum
-    spark = glass ? spark * 0.25 : mix(spark, broad * 0.22, clamp(vSurf.y / 2.5, 0.0, 1.0));
+    spark *= spark; spark *= spark; spark *= spark; float broad = spark;
+    spark *= spark; spark *= spark; float halo = spark; spark *= spark; spark *= spark;
+    // Lack: breiter seidiger Schein, darin die schmale Spitze. Neon spiegelt sich gedämpft
+    float lobe = paint * (0.075 * broad + 0.24 * halo + 2.0 * spark) + (glass ? 0.25 * (1.5 * spark + 0.16 * halo) : 0.0) + vSurf.z * (0.05 * broad + 0.05 * halo) + metal * 0.40 * broad;
+    sky = mix(sky, sky / (1.0 + 0.9 * max(sky.r, max(sky.g, sky.b))), paint);
+    // Metall: offener Himmel über den Dächern hell, darunter dunkel. Das trennt jede Fläche hart von der nächsten
+    sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))) * vec3(0.94, 1.0, 1.05), 0.78 * metal);
+    sky += metal * (vec3(0.56, 0.62, 0.71) * smoothstep(0.18, 0.95, r.y) - 0.5 * sky * smoothstep(0.05, -0.25, r.y));
     // Zeichnung: Fugen dunkel, Kratzer blank, Schrift hell auf dunklem und dunkel auf hellem Lack
-    vec3 mark = texture2D(uDrawing, vMap).rgb;
+    vec3 mark = mix(texture2D(uDrawing, vMap).rgb, vec3(0.5, 0.0, 0.0), vSurf.z);
     vec3 base = vColor.rgb; vec3 emit = vEmit;
     #ifndef FLEET
       if (glass) { emit = cockpit(vEmit, vColor.rgb); base = vec3(0.004, 0.006, 0.008); }
@@ -1300,10 +1308,20 @@ const HULL_FRAGMENT = /* glsl */ `
     base = mix(base, vec3(0.30, 0.29, 0.28), max(mark.r * 2.0 - 1.0, 0.0) * 0.8);
     base = mix(base, ink > 0.30 ? vec3(0.018, 0.028, 0.07) : vec3(0.74), max(mark.g, mark.b * uOwn));
     // Nur Lack und Metall altern, Glut und Glas nicht
-    base = mix(base, vec3(0.34, 0.33, 0.32), worn.g * 0.75);
+    base = mix(base, vec3(0.36, 0.36, 0.37), worn.g * 0.75);
     base *= 1.0 - (0.55 - 0.25 * metal) * worn.b; gloss *= 1.0 - (0.6 - 0.35 * metal) * worn.b;
-    vec3 tint = mix(vec3(1.0), base * 2.8, metal); base *= 1.0 - 0.25 * metal; // Metall streut wenig und färbt, was es spiegelt
-    vec3 c = base * light * ao + (sky * gloss + vec3(1.0, 0.97, 0.90) * spark * min(shine, 0.34) * 9.0) * tint * mix(ao, 1.0, 0.25) + emit;
+    vec3 tint = mix(vec3(1.0), base * 2.6, metal); base *= 1.0 - 0.72 * metal; // Metall streut kaum und färbt, was es spiegelt
+    #if defined(BAKED) && !defined(FLEET)
+      if (vSurf.z > 0.5) {
+        // Köpergewebe: zwei Bänder drüber, zwei drunter. Unter drei Bildpunkten je Band blendet es in seinen Mittelwert aus
+        vec2 q = vMap * uWeave; vec2 w = fwidth(q); vec2 cell = floor(q);
+        float over = step(mod(cell.x + cell.y, 4.0), 1.5); vec2 f = fract(q) - 0.5; float across = mix(f.x, f.y, over);
+        float weave = (over - 0.5) * 0.9 + 0.35 - 4.2 * across * across;
+        weave *= 1.0 - smoothstep(0.16, 0.34, max(w.x, w.y));
+        base *= 1.0 + 0.55 * weave; gloss *= 1.0 + 0.75 * weave; lobe *= 1.0 + 0.9 * weave;
+      }
+    #endif
+    vec3 c = base * light * ao + (sky * gloss + vec3(1.0, 0.97, 0.90) * lobe) * tint * mix(ao, 1.0, 0.25) + emit;
     #ifdef FLEET
       c += (vec3(0.05, 0.07, 0.10) + vColor.rgb * 0.35) * edge * edge * ao * step(0.001, vSurf.x); // Saum: hebt dunkle Gegner von der Bahn ab
     #endif
@@ -1445,6 +1463,7 @@ export function createShipModel(fins = true): ShipModel {
   const power = { value: new Vector4() }; const time01 = { value: 0 };
   const material = hullMaterial([LIMELIGHT], 1, baked(SHADE[0], plain(255, 0, 0)), {
     uRelief: baked(RELIEF, plain(128, 128, 128)),
+    uWeave: { value: 8 / TOW },
     uGlow: { value: glow },
     uFlap: { value: flaps },
     uHinge: { value: [hinge, foot].flatMap((p) => [new Vector3(-p[0], p[1], p[2]), new Vector3(...p)]) },
