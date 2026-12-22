@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, InstancedInterleavedBuffer, InterleavedBufferAttribute,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Group, InstancedInterleavedBuffer, InterleavedBufferAttribute,
   InstancedMesh, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, ShaderMaterial, Sphere, TextureLoader, Vector3, Vector4,
   type InstancedBufferAttribute, type IUniform, type Texture, type Matrix4, type PerspectiveCamera,
 } from 'three';
@@ -66,8 +66,8 @@ const VOID = skin([0.006, 0.007, 0.010], 0, 0);
 const GLASS = skin([0.010, 0.016, 0.022], 1, 0, 0, 5);
 const HEAT_WALL = skin([0.02, 0.16, 0.55], 0, 0, 0, 1);
 const HEAT_EDGE = skin([0.03, 0.22, 1.0], 0, 0, 0, 1);
-const HEAT_MID = skin([0.05, 0.66, 1.1], 0, 0, 0, 1);
-const HEAT_CORE = skin([0.48, 0.97, 1.0], 0, 0, 0, 1);
+const HEAT_MID = skin([0.03, 0.42, 0.85], 0, 0, 0, 1);
+const HEAT_CORE = skin([0.06, 0.62, 0.95], 0, 0, 0, 1);
 const LAMP = skin([0.10, 0.80, 1.0], 0, 0, 0, 2);
 const BRAKE = skin([0.10, 0.02, 0.015], 0.05, 3, 0, 3);
 const HOVER = skin([0.08, 0.62, 1.0], 0, 0, 0, 4);
@@ -1026,7 +1026,7 @@ const HULL_VERTEX = /* glsl */ `
     #ifdef USE_INSTANCING
       ${INSTANCE_GLSL}
       if (slot > 0) base = uPaint[int(aShip.x + 0.5) * 3 + slot - 1];
-      glow.x = 0.55 + 0.85 * min(aShip.y, 1.0) + 1.3 * max(aShip.y - 1.0, 0.0);
+      glow.x = 0.55 + 0.85 * min(aShip.y, 1.0) + 0.7 * max(aShip.y - 1.0, 0.0);
       mat4 world = modelMatrix * place;
     #else
       if (slot > 0) base = uPaint[slot - 1];
@@ -1185,10 +1185,15 @@ function hullMaterial(schemes: readonly Scheme[], own: number, shade: IUniform<T
 const exitZ = (j: Jet): number => (j.r > 0.2 ? EXIT : 3.21);
 const hearthZ = (j: Jet): number => (j.r > 0.2 ? HEARTH + 0.01 : 3.14);
 
+/*
+ * Ein Strahl ist eine einzige Kegelhülle, je Pixel genau einmal gezeichnet. Der Shader sucht den Punkt der
+ * Düsenachse, dem der Blickstrahl am nächsten kommt, und färbt nach diesem Abstand. So bleibt der Kern aus
+ * jedem Winkel gleich schmal und brennt auch beim Blick längs der Achse nicht aus.
+ */
 const PLUME_VERTEX = /* glsl */ `
   attribute vec4 aJet; // Mitte x, Mitte y, Radius, Mündung
-  attribute vec2 aLayer; // Mantel oder Kern, Tiefe des Schlunds
-  varying vec3 vN; varying vec3 vV; varying vec3 vAxis; varying vec4 vJet; varying vec3 vTint;
+  attribute float aDepth; // Tiefe des Schlunds
+  varying vec3 vP; varying vec3 vD; varying vec4 vJet; varying vec2 vPower; varying vec3 vTint;
   ${FOG_VERTEX}
   uniform vec2 uPower; // Gas, Boost
   uniform float uTime;
@@ -1196,89 +1201,81 @@ const PLUME_VERTEX = /* glsl */ `
     ${TINT_GLSL}
   #endif
   void main() {
-    float t = position.z;
     #ifdef USE_INSTANCING
       ${INSTANCE_GLSL}
-      vec2 power = vec2(min(aShip.y, 1.0), max(aShip.y - 1.0, 0.0));
+      vec2 power = vec2(min(aShip.y, 1.0), clamp(aShip.y - 1.0, 0.0, 1.0));
       float phase = aShip.x * 1.7;
       mat4 world = modelMatrix * place;
       vTint = TINT[int(aShip.x + 0.5)];
     #else
       vec2 power = uPower; float phase = 0.0;
       mat4 world = modelMatrix;
-      vTint = vec3(0.05, 0.72, 1.25);
+      vTint = vec3(0.02, 0.50, 1.10);
     #endif
     float big = 0.04 + 2.72 * aJet.z; // große Düse, langer Strahl
-    float flicker = 1.0 + 0.05 * sin(uTime * 61.0 + abs(aJet.x) * 9.0 + phase) + 0.03 * sin(uTime * 97.0 + phase);
-    float len = (0.35 + 1.75 * power.x + 3.2 * power.y) * big * flicker * mix(1.0, 0.72, aLayer.x);
-    float s = max(t * (len + aLayer.y) - aLayer.y, 0.0) / len; // im Schlund voll, ab der Mündung schmaler
-    float knot = pow(s, 0.8) * mix(3.0, 6.0, power.y);
-    float taper = 0.985 * (1.0 + (0.025 + 0.015 * power.y) * (cos(knot * 6.2832) - 1.0) * (1.0 - s)) * mix(1.0, 0.20, pow(s, 0.85)) * mix(1.0 + 0.10 * sin(min(s * 9.0, 3.14)) * (1.0 - s), 0.60, aLayer.x);
-    vec3 p = vec3(aJet.xy + position.xy * aJet.z * taper, aJet.w - aLayer.y + t * (len + aLayer.y));
-    vec4 w = world * vec4(p, 1.0);
-    vN = mat3(world) * vec3(position.xy, 0.25);
-    vV = cameraPosition - w.xyz;
-    vAxis = mat3(world) * vec3(0.0, 0.0, 1.0);
-    vJet = vec4(s, aLayer.x, power);
+    // Beide Seiten flackern im Takt, sonst sind die Strahlen nie gleich lang
+    float flicker = 1.0 + 0.030 * sin(uTime * 61.0 + phase) + 0.018 * sin(uTime * 97.0 + phase);
+    float len = (0.28 + 1.17 * power.x + 2.10 * power.y) * big * flicker;
+    // Die Hülle umschließt den Mantel knapp: im Schlund ein Rohr, dahinter spitz zulaufend
+    float s = max(position.z, 0.0);
+    float hull = mix(0.93 * (1.0 - s), 1.05 * (1.0 - s * s), power.y) + 0.03;
+    vec3 p = vec3(position.xy * hull * aJet.z, position.z < 0.0 ? -aDepth : position.z * len);
+    vec4 w = world * vec4(aJet.xy + p.xy, aJet.w + p.z, 1.0);
+    vP = p; vD = transpose(mat3(world)) * (w.xyz - cameraPosition);
+    vJet = vec4(aJet.z, len, aDepth, uTime + phase); vPower = power;
     vFog = fogAt(w.xyz);
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 
 const PLUME_FRAGMENT = /* glsl */ `
-  varying vec3 vN; varying vec3 vV; varying vec3 vAxis; varying vec4 vJet; varying vec3 vTint;
-  uniform float uTime;
+  varying vec3 vP; varying vec3 vD; varying vec4 vJet; varying vec2 vPower; varying vec3 vTint;
   ${FOG_FRAGMENT}
   void main() {
-    float t = vJet.x; float inner = vJet.y; vec2 power = vJet.zw;
-    // Quer zur Achse gemessen: Die Mitte des Strahls ist dicht, der Rand dünn
-    vec3 axis = normalize(vAxis); vec3 v = normalize(vV);
-    float along = dot(v, axis);
-    vec3 side = v - axis * along;
-    vec3 n = normalize(vN - axis * dot(vN, axis));
-    float facing = abs(dot(n, side)) / max(length(side), 0.05);
-    // Schneller, unregelmäßiger Zug nach hinten; der Rand franst mit aus
-    float rush = 0.5 * sin(t * 47.0 - uTime * 83.0) + 0.3 * sin(t * 19.0 - uTime * 131.0 + 1.7) + 0.2 * sin(t * 90.0 - uTime * 57.0);
-    float body = facing * facing * smoothstep(0.0, 0.30, facing - (0.04 + 0.22 * power.y * t) * (0.6 + 0.4 * rush));
-    float fade = pow(1.0 - t, mix(1.8, mix(1.25, 0.85, inner), power.y));
-    float pulse = 1.0 + (0.05 + 0.13 * power.y) * rush;
-    // Stoßknoten: helle Rauten auf der Achse, dazwischen schnürt der Strahl ein. Abstand wird nach hinten kürzer
-    float cell = pow(t, 0.8) * mix(3.0, 6.0, power.y) + 0.03 * sin(uTime * 37.0);
-    float gap = abs(fract(cell) * 2.0 - 1.0); float off = sqrt(max(1.0 - facing * facing, 0.0));
-    float knot = smoothstep(0.0, 0.75, 1.0 - gap - off * 1.4) * smoothstep(0.35, 0.65, cell) * (1.0 - t);
-    vec3 cyan = vTint; vec3 violet = vTint * vec3(0.8, 0.30, 0.85) + vec3(0.06, 0.0, 0.08); vec3 white = vec3(0.95, 1.2, 1.4) + vTint * 0.15;
-    vec3 outer = mix(violet, cyan, smoothstep(0.15, 0.85, facing) * (1.0 - 0.75 * t));
-    vec3 c = mix(outer, mix(white * (1.0 + 0.25 * power.y), cyan, t * mix(0.9, 0.55, power.y)), inner);
-    c *= 1.0 - (0.10 + 0.25 * power.y) * (1.0 - 0.6 * inner) * smoothstep(0.10, 0.90, gap) * smoothstep(0.0, 0.05, t);
-    c *= 1.0 - 0.38 * power.y * inner; // Kern nicht ins Weiße laufen lassen, sonst sieht man die Knoten von hinten nicht
-    c += white * knot * (0.20 + 0.70 * power.y) * (1.0 - inner);
-    c *= body * fade * pulse * (0.05 + 0.69 * power.x + 0.36 * power.y);
-    // Blick in den Strahl hinein: zurücknehmen, sonst verschwindet das Heck im Weiß
-    c *= mix(1.0, 0.45, smoothstep(0.80, 0.99, along));
+    float len = vJet.y; float boost = vPower.y;
+    // Punkt der Achse, dem der Blickstrahl am nächsten kommt, und sein Abstand in Düsenradien
+    float across = dot(vD.xy, vD.xy); float full = across + vD.z * vD.z;
+    float z = clamp(vP.z - vD.z * dot(vP.xy, vD.xy) / max(across, 1e-4 * full), -vJet.z, len);
+    vec3 off = vP - vec3(0.0, 0.0, z); off -= vD * (dot(off, vD) / full);
+    float b = length(off) / vJet.x;
+    float s = max(z, 0.0) / len;
+    // Zug nach hinten: feine Schlieren, zu schwach und zu dicht für einzelne Knoten
+    float rush = 0.6 * sin(z * 11.0 - vJet.w * 71.0) + 0.4 * sin(z * 23.0 - vJet.w * 113.0 + 1.7);
+    float shell = mix(0.76 + 0.16 * exp(-s * 6.0), 1.0, boost) * (1.0 - pow(s, 1.0 + 0.65 * boost)) + 0.01;
+    float lance = 0.35 * (1.0 - pow(min(s / mix(0.78, 0.88, boost), 1.0), 1.3)) + 0.001;
+    float m = clamp(1.0 - b / shell, 0.0, 1.0);
+    float core = (1.0 - smoothstep(0.62, 1.0, b / lance)) * smoothstep(0.0, 0.30, vPower.x); // ohne Gas kein Kern
+    // Mantel in Strahlfarbe, Violett am Saum und zur Spitze hin
+    vec3 tint = vTint * mix(vec3(1.0), vec3(2.0, 1.10, 1.18), boost);
+    vec3 violet = tint * vec3(1.0, 0.16, 0.85) + vec3(0.09, 0.0, 0.06);
+    float body = smoothstep(0.0, mix(0.40, 0.26, boost), m);
+    vec3 c = mix(violet, tint, body * (1.0 - s * s * mix(1.0, s, boost))) * body * (0.42 + 0.42 * m + boost * (0.95 - 0.50 * s)) * (1.0 + 0.07 * rush);
+    // Kern kühlt nach hinten ab: Weiß, Eisblau, Strahlfarbe. Boost heizt ihn auf und schiebt das Weiß nach hinten
+    vec3 hot = mix(vec3(0.85, 1.05, 1.15), vec3(1.55, 1.75, 1.80), boost) + vTint * 0.12;
+    float cool = smoothstep(mix(0.05, 0.35, boost), mix(0.85, 1.0, boost), s);
+    c = mix(c, mix(hot, vTint * 1.15 + 0.10, cool) * (1.0 + 0.04 * rush), core);
+    c *= 1.0 - smoothstep(0.88, 1.0, s); // Spitze läuft aus, statt als Pixelfaden zu flimmern
+    c *= 0.05 + 0.95 * vPower.x;
     gl_FragColor = vec4(c * vFog.a, 1.0);
   }`;
 
-function plumeGeometry(jets: readonly Jet[], round: number, long: number, layers: number): BufferGeometry {
-  const pos: number[] = []; const jet: number[] = []; const layer: number[] = []; const index: number[] = [];
+function plumeGeometry(jets: readonly Jet[], round: number): BufferGeometry {
+  const pos: number[] = []; const jet: number[] = []; const depth: number[] = []; const index: number[] = [];
+  const wide = 1 / Math.cos(Math.PI / round); // Ecken so weit außen, dass die Kanten den Mantel nicht beschneiden
   for (const j of jets) {
-    const small = j.r < 0.2; const around = small ? Math.min(round, 10) : round; const along = small ? Math.min(long, 6) : long;
-    const outline = circle(0, 0, 0, 1, around);
-    for (let l = 0; l < layers; l++) {
-      const base = pos.length / 3;
-      for (let i = 0; i <= along; i++) {
-        for (let k = 0; k <= around; k++) {
-          pos.push(outline[k]![0], outline[k]![1], i / along);
-          jet.push(j.x, j.y, j.r, exitZ(j)); layer.push(l, exitZ(j) - hearthZ(j));
-          if (i === along || k === around) continue;
-          const a = base + i * (around + 1) + k; const b = a + around + 1;
-          index.push(a, a + 1, b + 1, a, b + 1, b);
-        }
-      }
+    const base = pos.length / 3;
+    for (const z of [-1, 0, 0.35, 0.7, 1]) for (let k = 0; k < round; k++) {
+      const a = (k / round) * Math.PI * 2;
+      pos.push(Math.cos(a) * wide, Math.sin(a) * wide, z); jet.push(j.x, j.y, j.r, exitZ(j)); depth.push(exitZ(j) - hearthZ(j));
+    }
+    for (let i = 0; i < 4; i++) for (let k = 0; k < round; k++) {
+      const a = base + i * round + k; const b = base + i * round + ((k + 1) % round);
+      index.push(a, b, b + round, a, b + round, a + round);
     }
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('aJet', new BufferAttribute(new Float32Array(jet), 4));
-  g.setAttribute('aLayer', new BufferAttribute(new Float32Array(layer), 2));
+  g.setAttribute('aDepth', new BufferAttribute(new Float32Array(depth), 1));
   g.setIndex(index);
   // Die Form entsteht im Shader, deshalb hier von Hand
   g.boundingSphere = new Sphere(new Vector3(0, 0, 5.5), 4);
@@ -1288,7 +1285,7 @@ function plumeGeometry(jets: readonly Jet[], round: number, long: number, layers
 function plumeMaterial(power: IUniform, time: IUniform<number>): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: PLUME_VERTEX, fragmentShader: PLUME_FRAGMENT, uniforms: { uPower: power, uTime: time },
-    blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide,
+    blending: AdditiveBlending, transparent: true, depthWrite: false,
   });
 }
 
@@ -1314,7 +1311,7 @@ export function createShipModel(): ShipModel {
   object.name = 'Limelight';
   const hull = new Mesh(buildShip(0), material);
   hull.name = 'hull';
-  const plumes = new Mesh(plumeGeometry(JETS, 16, 18, 2), plumeMaterial(power, time01));
+  const plumes = new Mesh(plumeGeometry(JETS, 16), plumeMaterial(power, time01));
   plumes.name = 'plumes';
   plumes.renderOrder = 2;
   object.add(hull, plumes);
@@ -1330,7 +1327,7 @@ export function createShipModel(): ShipModel {
     ground += ((state.airborne ? 0 : 1) - ground) * ease(8, dt);
 
     const flicker = 1 + 0.03 * Math.sin(time * 47) + 0.02 * Math.sin(time * 83 + 1.3);
-    glow.x = (1.05 + 0.65 * throttle + 1.3 * boost) * flicker;
+    glow.x = (1.05 + 0.65 * throttle + 0.7 * boost) * flicker;
     glow.z = 3.4 * brake;
     glow.w = (0.35 + 0.9 * Math.min(speed, 1.45)) * (0.3 + 0.7 * ground);
     power.value.set(throttle, Math.min(1, Math.max(0, boost)), 0, 0);
@@ -1378,7 +1375,7 @@ export function createShipFleet(capacity: number): ShipFleet {
   const near = layer(buildShip(1), hull(1), hulls, 0, 'near');
   const middle = layer(buildShip(2), hull(2), hulls, nearMax, 'middle');
   const far = layer(buildShip(3), hull(3), hulls, nearMax + midMax, 'far');
-  const plumes = layer(plumeGeometry(JETS.slice(0, 2), 8, 5, 2), plumeMaterial({ value: new Vector4() }, time01), jets, 0, 'plumes');
+  const plumes = layer(plumeGeometry(JETS.slice(0, 2), 8), plumeMaterial({ value: new Vector4() }, time01), jets, 0, 'plumes');
   plumes.renderOrder = 2;
   const layers = [near, middle, far, plumes];
 
