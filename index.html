@@ -4,24 +4,30 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Keelburn</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23173036'/%3E%3Cpath d='M10 5v10a6 6 0 0 0 12 0V5M16 21v7' fill='none' stroke='%23ff5a3c' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1430'/%3E%3Cpath d='M10 5v10a6 6 0 0 0 12 0V5M16 21v7' fill='none' stroke='%23ff8a24' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E" />
   </head>
   <body>
     <canvas id="view"></canvas>
     <div id="hud">
+      <svg class="frame" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M9 3.2H4.4L2.2 7.4V34M2.2 78V92.6L4.4 96.8H12M91 3.2H95.6L97.8 7.4V34M97.8 78V92.6L95.6 96.8H88" />
+        <path class="thick" d="M7.5 3.2H4.4L2.2 7.4V12M2.2 88V92.6L4.4 96.8H7.5M92.5 3.2H95.6L97.8 7.4V12M97.8 88V92.6L95.6 96.8H92.5" />
+      </svg>
       <section class="laps" aria-label="Rundenzeiten">
-        <div class="now"><span class="label">Runde <b data-hud="lap">1</b></span><span class="time" data-hud="time"></span></div>
+        <div class="now"><span class="label">Runde</span><b data-hud="lap">1</b></div>
+        <div class="now"><span class="label">Zeit</span><span class="time" data-hud="time"></span></div>
         <div class="row"><span class="label">Letzte</span><span data-hud="last"></span></div>
         <div class="row"><span class="label">Beste</span><span data-hud="best"></span></div>
       </section>
-      <button class="reset" type="button" data-hud="reset">Zum Start <kbd>R</kbd></button>
       <p class="message" data-hud="message" role="status"></p>
-      <section class="gauge" aria-label="Tempo und Energie">
-        <div class="speed"><span data-hud="kmh">0</span><small>km/h</small></div>
-        <div class="bar speedbar"><i data-hud="speedbar"></i></div>
+      <section class="gauge" aria-label="Energie und Tempo">
         <div class="energy"><span class="label">Energie</span><span data-hud="energy">100</span></div>
-        <div class="bar energybar"><i data-hud="energybar"></i></div>
+        <div class="energybar"><i data-hud="energybar"></i></div>
+        <div class="boost">Boost <b data-hud="boost">bereit</b></div>
+        <div class="speed"><span data-hud="kmh">0</span><small>km/h</small></div>
       </section>
+      <section class="map" data-hud="map" aria-label="Streckenkarte"></section>
+      <button class="reset" type="button" data-hud="reset">Zum Start <kbd>R</kbd></button>
       <section class="help">
         <dl>
           <div><dt><kbd>W</kbd></dt><dd>Gas</dd></div>

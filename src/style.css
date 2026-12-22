@@ -1,71 +1,100 @@
 :root {
-  --text: #f4f3ff;
-  --lime: #c6f432;
-  --cyan: #39e6ff;
-  --hot: #ff4a6b;
-  --panel: linear-gradient(100deg, rgb(8 6 26 / 0.78), rgb(26 12 58 / 0.55));
+  --text: #eefcff;
+  --cyan: #5cf2ff;
+  --green: #a4f04a;
+  --yellow: #ffe14a;
+  --amber: #ff9a34;
+  --hot: #ff4a5e;
   font-family: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', system-ui, sans-serif;
+  /* Das HUD wächst mit dem Fenster, damit es überall denselben Bildanteil hat */
+  font-size: clamp(10px, 0.86vw, 24px);
   color: var(--text);
-  background: #07061a;
+  background: #0a0d1c;
 }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #hud {
   position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; user-select: none;
-  contain: strict;
+  contain: strict; text-shadow: 0 0 0.35em rgb(4 10 24 / 0.85);
 }
-#hud > section, .reset {
-  position: absolute; background: var(--panel); contain: content;
-  clip-path: polygon(0.8rem 0, 100% 0, calc(100% - 0.8rem) 100%, 0 100%);
+#hud > section, .reset, .message { position: absolute; }
+.label { color: var(--cyan); text-transform: uppercase; letter-spacing: 0.06em; }
+
+.frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+.frame path { fill: none; stroke: rgb(92 242 255 / 0.42); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.frame .thick { stroke: rgb(120 246 255 / 0.85); stroke-width: 4px; }
+
+/* Die Anzeigen stehen leicht schräg zum Betrachter, wie auf die Scheibe projiziert */
+.laps, .map { transform: perspective(60rem) rotateY(16deg) rotateZ(0.6deg); transform-origin: left center; }
+.gauge { transform: perspective(60rem) rotateY(-16deg) rotateZ(-0.6deg); transform-origin: right center; }
+
+.laps { top: 3.4rem; left: 4.6rem; width: 18rem; }
+.now { display: flex; gap: 0.8rem; align-items: baseline; font-size: 1.5rem; line-height: 1.25; }
+.now .label { width: 5.2rem; }
+.now b { font-size: 2.9rem; line-height: 1.05; }
+.time { font-size: 2.2rem; font-weight: 700; }
+.row { display: flex; gap: 0.8rem; font-size: 1.1rem; line-height: 1.5; }
+.row .label { width: 7.1rem; }
+
+.gauge { top: 3.6rem; right: 4.6rem; width: 22rem; }
+.energy { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.5rem; }
+.energybar {
+  position: relative; height: 1.7rem; margin: 0.3rem 0 0.8rem; transform: skewX(-20deg); overflow: hidden;
+  border: 2px solid rgb(92 242 255 / 0.7);
+  background: linear-gradient(90deg, var(--cyan), var(--green) 55%, var(--yellow));
 }
-.label { opacity: 0.75; font-size: 0.82rem; }
-
-.laps { top: 1.25rem; left: 1.25rem; padding: 0.7rem 1.6rem 0.8rem; width: 15.5rem; }
-.now { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.3rem; }
-.now b { color: var(--lime); font-size: 1.05rem; }
-.time { font-size: 1.6rem; font-style: italic; }
-.row { display: flex; justify-content: space-between; font-size: 0.92rem; line-height: 1.5; }
-
-.reset {
-  top: 1.25rem; right: 1.25rem; padding: 0.7rem 1.6rem; pointer-events: auto; cursor: pointer;
-  font: inherit; font-size: 0.95rem; color: inherit; border: 0;
-}
-.reset:hover { background: rgb(60 28 120 / 0.9); }
-.reset:focus-visible { background: var(--lime); color: #0b0a1e; outline: 0; }
-kbd { font: inherit; font-size: 0.82em; padding: 0.08em 0.45em; background: rgb(244 243 255 / 0.18); }
-
-.gauge { right: 1.25rem; bottom: 1.25rem; width: 21rem; padding: 0.6rem 1.8rem 1.05rem 2rem; }
-.speed { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.45rem; font-style: italic; }
-.speed span { font-size: 4.4rem; line-height: 1; font-weight: 700; }
-.speed small { font-size: 1rem; opacity: 0.8; }
-.bar { height: 0.35rem; background: rgb(244 243 255 / 0.16); transform: skewX(-24deg); overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--text); transform-origin: left; }
-.speedbar { margin: 0.35rem 0 0.6rem; }
-.energy { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem; }
-.energybar { height: 0.95rem; }
-.energybar i { background: var(--lime); }
-/* Einteilung in Boost-Portionen: eine Zündung kostet 14 von 100 */
+.energybar i { position: absolute; inset: 0; background: rgb(16 26 44 / 0.94); transform-origin: right; }
+/* 20 Segmente zu je 5 Punkten */
 .energybar::after {
   content: ''; position: absolute; inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(14% - 3px), #0b0920 calc(14% - 3px) 14%);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 0.2rem), #101a2c calc(5% - 0.2rem) 5%);
 }
+.boost {
+  width: max-content; margin-left: auto; padding: 0.15rem 0.9rem; font-size: 1.35rem; text-transform: uppercase; letter-spacing: 0.05em;
+  color: #cbff8a; background: rgb(48 96 22 / 0.72); border: 1px solid rgb(164 240 74 / 0.7);
+}
+.boost b { font-weight: 700; }
+.speed { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.6rem; margin-top: 0.2rem; }
+.speed span { font-size: 5rem; line-height: 1.05; font-weight: 700; letter-spacing: 0.01em; }
+.speed small { font-size: 1.6rem; color: var(--cyan); text-transform: uppercase; }
 [data-boosting='true'] .speed span { color: var(--cyan); }
-[data-boosting='true'] .speedbar i { background: var(--cyan); }
-[data-recharging='true'] .energybar i { background: var(--cyan); }
-[data-low='true'] .energybar i { background: var(--hot); }
+[data-boosting='true'] .boost { color: #04121c; background: var(--cyan); border-color: var(--cyan); text-shadow: none; }
+[data-empty='true'] .boost { color: #ffd0d4; background: rgb(110 14 32 / 0.75); border-color: var(--hot); }
+[data-recharging='true'] .energybar { background: linear-gradient(90deg, #d8ffe0, var(--green)); }
+[data-low='true'] .energybar { background: var(--hot); border-color: var(--hot); }
+
+.map { left: 4.6rem; bottom: 4.2rem; width: 17rem; height: 17rem; display: flex; align-items: end; }
+.plan { position: relative; }
+.plan svg { display: block; width: 100%; height: 100%; }
+.plan path { fill: none; stroke-linejoin: round; }
+.casing { stroke: rgb(6 14 28 / 0.62); stroke-width: 5.4; }
+.road { stroke: rgb(190 240 250 / 0.72); stroke-width: 2.1; }
+.finish { stroke: var(--amber); stroke-width: 1.6; }
+.plan i { position: absolute; inset: 0; will-change: transform; }
+.plan i::before {
+  content: ''; position: absolute; width: 1.15rem; height: 1.15rem; margin: -0.575rem; rotate: 45deg;
+  background: var(--amber); border: 2px solid #fff;
+}
+
+.reset {
+  right: 4.6rem; bottom: 3.6rem; padding: 0.5rem 1.3rem; pointer-events: auto; cursor: pointer;
+  font: inherit; font-size: 1.2rem; color: inherit; background: rgb(10 22 42 / 0.6); border: 1px solid rgb(92 242 255 / 0.55);
+}
+.reset:hover { background: rgb(28 78 104 / 0.85); }
+.reset:focus-visible { background: var(--cyan); color: #04121c; outline: 0; text-shadow: none; }
+kbd { font: inherit; font-size: 0.86em; padding: 0.08em 0.45em; background: rgb(92 242 255 / 0.2); }
 
 .message {
-  position: absolute; top: 24%; left: 50%; translate: -50% 0; padding: 0.4rem 2.2rem; font-size: 1.9rem; font-style: italic;
-  background: var(--panel); clip-path: polygon(0.9rem 0, 100% 0, calc(100% - 0.9rem) 100%, 0 100%);
-  visibility: hidden;
+  top: 24%; left: 50%; translate: -50% 0; padding: 0.4rem 2.2rem; font-size: 2.2rem; font-weight: 700; white-space: nowrap;
+  background: rgb(10 22 42 / 0.72); border-block: 2px solid var(--cyan); visibility: hidden;
 }
 [data-alert='true'] .message { visibility: visible; }
 
-.help { left: 1.25rem; bottom: 1.25rem; padding: 0.85rem 1.8rem; visibility: hidden; }
+.help { right: 4.6rem; bottom: 7.4rem; padding: 0.9rem 1.4rem; visibility: hidden; background: rgb(10 22 42 / 0.66); border: 1px solid rgb(92 242 255 / 0.4); }
 [data-help='true'] .help { visibility: visible; }
 .help dl { display: grid; gap: 0.4rem; }
-.help dl div { display: grid; grid-template-columns: 6.2rem 1fr; font-size: 0.95rem; }
+.help dl div { display: grid; grid-template-columns: 7.4rem 1fr; font-size: 1.1rem; }
 
-.curtain { position: absolute; inset: 0; background: #05040f; opacity: 0; transition: opacity 0.45s; visibility: hidden; }
+.curtain { position: absolute; inset: 0; background: #070a18; opacity: 0; transition: opacity 0.45s; visibility: hidden; }
 [data-fade='true'] .curtain { opacity: 1; visibility: visible; }

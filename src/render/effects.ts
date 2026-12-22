@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, LineSegments, Points, ShaderMaterial, Vector3,
+  AdditiveBlending, BufferAttribute, BufferGeometry, LineSegments, ShaderMaterial, Vector3,
 } from 'three';
 
 /** Salzpartikel in der Luft, die mit dem Tempo zu Strichen werden. Läuft komplett im Shader. */
@@ -50,35 +50,36 @@ export class SpeedStreaks {
   }
 }
 
-/** Kurze Funken beim Schrammen an der Bande. */
+/** Funken beim Schrammen an der Bande: kurze Lichtstriche entlang ihrer Flugrichtung, teils glutorange, teils blauweiß. */
 export class Sparks {
-  readonly object: Points;
-  private readonly count = 160;
-  private readonly pos = new Float32Array(this.count * 3);
+  readonly object: LineSegments;
+  private readonly count = 220;
+  /** Je Funke zwei Eckpunkte: Kopf und Schweif. */
+  private readonly line = new Float32Array(this.count * 6);
+  private readonly glow = new Float32Array(this.count * 2);
   private readonly vel = new Float32Array(this.count * 3);
   private readonly life = new Float32Array(this.count);
   private next = 0;
+  /** Beginnt bei 1: So wird der Shader schon beim Aufwärmen übersetzt und nicht erst beim ersten Funken. */
+  private alive = 1;
 
   constructor() {
     const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(this.pos, 3));
-    g.setAttribute('aLife', new BufferAttribute(this.life, 1));
-    this.object = new Points(g, new ShaderMaterial({
-      uniforms: { uColor: { value: new Color(0xffb070) } },
+    const tint = new Float32Array(this.count * 2);
+    for (let i = 0; i < this.count; i++) tint[i * 2] = tint[i * 2 + 1] = i % 3 === 0 ? 1 : 0;
+    g.setAttribute('position', new BufferAttribute(this.line, 3));
+    g.setAttribute('aGlow', new BufferAttribute(this.glow, 1));
+    g.setAttribute('aTint', new BufferAttribute(tint, 1));
+    this.object = new LineSegments(g, new ShaderMaterial({
       vertexShader: /* glsl */ `
-        attribute float aLife; varying float vL;
+        attribute float aGlow; attribute float aTint; varying vec3 vC;
         void main() {
-          vL = aLife;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = aLife > 0.0 ? clamp(90.0 * aLife / -mv.z, 1.0, 9.0) : 0.0;
-          gl_Position = projectionMatrix * mv;
+          vC = mix(vec3(3.6, 1.5, 0.35), vec3(1.4, 2.6, 4.0), aTint) * aGlow;
+          gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uColor; varying float vL;
-        void main() {
-          if (vL <= 0.0 || length(gl_PointCoord - 0.5) > 0.5) discard;
-          gl_FragColor = vec4(uColor * 2.4 * vL, 1.0);
-        }`,
+        varying vec3 vC;
+        void main() { gl_FragColor = vec4(vC, 1.0); }`,
       blending: AdditiveBlending, transparent: true, depthWrite: false,
     }));
     this.object.frustumCulled = false;
@@ -88,23 +89,36 @@ export class Sparks {
     for (let n = 0; n < amount; n++) {
       const i = this.next;
       this.next = (i + 1) % this.count;
-      const j = i * 3;
-      const r = () => (Math.random() - 0.5) * 34;
-      this.pos[j] = at.x; this.pos[j + 1] = at.y; this.pos[j + 2] = at.z;
-      this.vel[j] = vel.x * 0.72 + normal.x * 14 + r();
-      this.vel[j + 1] = vel.y * 0.72 + normal.y * 14 + r();
-      this.vel[j + 2] = vel.z * 0.72 + normal.z * 14 + r();
+      const r = () => (Math.random() - 0.5) * 38;
+      this.vel[i * 3] = vel.x * 0.74 + normal.x * 15 + r();
+      this.vel[i * 3 + 1] = vel.y * 0.74 + normal.y * 15 + r();
+      this.vel[i * 3 + 2] = vel.z * 0.74 + normal.z * 15 + r();
+      at.toArray(this.line, i * 6);
+      at.toArray(this.line, i * 6 + 3);
       this.life[i] = 0.6 + Math.random() * 0.4;
     }
+    this.alive = 1;
   }
 
   update(dt: number): void {
+    // Ohne Funken gibt es nichts zu zeichnen und nichts zur Grafikkarte zu schicken
+    this.object.visible = this.alive > 0;
+    if (!this.alive) return;
+    this.alive = 0;
     for (let i = 0; i < this.count; i++) {
-      if (this.life[i]! <= 0) continue;
-      this.life[i] = this.life[i]! - dt * 2.6;
-      for (let k = 0; k < 3; k++) this.pos[i * 3 + k] = this.pos[i * 3 + k]! + this.vel[i * 3 + k]! * dt;
+      const left = Math.max(0, this.life[i]! - dt * 2.4);
+      this.life[i] = left;
+      this.glow[i * 2] = left;
+      if (left <= 0) continue;
+      this.alive++;
+      for (let k = 0; k < 3; k++) {
+        const v = this.vel[i * 3 + k]!;
+        const head = this.line[i * 6 + k]! + v * dt;
+        this.line[i * 6 + k] = head;
+        this.line[i * 6 + 3 + k] = head - v * 0.011;
+      }
     }
     this.object.geometry.getAttribute('position').needsUpdate = true;
-    this.object.geometry.getAttribute('aLife').needsUpdate = true;
+    this.object.geometry.getAttribute('aGlow').needsUpdate = true;
   }
 }

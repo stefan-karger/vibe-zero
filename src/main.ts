@@ -112,7 +112,7 @@ function restart(): void {
   hud.fade(false);
 }
 
-const hud = new Hud(document.querySelector<HTMLElement>('#hud')!, restart);
+const hud = new Hud(document.querySelector<HTMLElement>('#hud')!, track, restart);
 
 function tick(): void {
   prevPos.copy(sim.pos);
@@ -147,8 +147,8 @@ function tick(): void {
 const look = { blur: 0, flash: 0 };
 let hudIn = 0;
 const hudState: HudState = {
-  kmh: 0, energy: 0, maxEnergy: sim.params.maxEnergy, boosting: false, recharging: false, lap: 1,
-  lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', showHelp: false,
+  kmh: 0, energy: 0, maxEnergy: sim.params.maxEnergy, boosting: false, boostReady: true, recharging: false, lap: 1,
+  lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', showHelp: false, x: 0, z: 0,
 };
 const DOWN = new Vector3(0, -0.6, 0);
 const sparkAt = new Vector3();
@@ -190,7 +190,7 @@ function draw(dt: number): void {
     const side = Math.sign(sim.local.u);
     right.crossVectors(sim.forward, sim.normal);
     sparkAt.copy(target.pos).addScaledVector(right, side * 2.3).addScaledVector(sim.normal, DOWN.y);
-    sparks.emit(sparkAt, sim.vel, sim.normal, 5);
+    sparks.emit(sparkAt, sim.vel, sim.normal, 6);
   }
   sparks.update(dt);
 
@@ -209,6 +209,9 @@ function draw(dt: number): void {
     hudState.kmh = sim.speed * 3.6;
     hudState.energy = sim.energy;
     hudState.boosting = sim.boosting;
+    hudState.boostReady = sim.energy > sim.params.boostCost;
+    hudState.x = target.pos.x;
+    hudState.z = target.pos.z;
     hudState.recharging = sim.recharging;
     hudState.lap = sim.lap;
     hudState.lapTime = sim.lapTime;

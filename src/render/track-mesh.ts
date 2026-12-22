@@ -1,6 +1,6 @@
 import {
-  AdditiveBlending, BufferGeometry, Color, DataTexture, DoubleSide, Float32BufferAttribute, Group, LinearFilter,
-  LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGBAFormat, ShaderMaterial, Sphere, UnsignedByteType, Vector3,
+  AdditiveBlending, BufferGeometry, Color, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, Group, LinearFilter,
+  LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, RepeatWrapping, RGBAFormat, ShaderMaterial, Sphere, UnsignedByteType, Vector3,
   type PerspectiveCamera,
 } from 'three';
 import { createFrame, createSurfacePoint, type Track, type Zone } from '../track/track';
@@ -13,21 +13,23 @@ const TILE = 48;
 /** Weiter weg ist die Fahrbahn im Dunst verschwunden. */
 const FAR = 3200;
 
-/** Seefahrt: Backbord rot, Steuerbord grün. Hilft in der Rolle bei der Orientierung. */
-export const PORT = 0xff4a2c;
-export const STARBOARD = 0x1fe8b4;
+/** Leuchtfarben der Strecke: Glasbande und Spurlinien, Lichtleisten am Bandenfuß. */
+export const GLASS = 0x39e6e0;
+export const AMBER = 0xff8a24;
 
-/** Punkt eines Querschnitts. `tex` = 1 nimmt die Fahrbahntextur, sonst zählt nur die Farbe. */
+/** Punkt eines Querschnitts. `tex`: 0 = nur Farbe, 1 = Fahrbahntextur, 2 = Bandenfuß mit Lichtleisten. */
 interface ProfilePoint { u: number; h: number; x: number; color: readonly [number, number, number]; tex: number }
 
 const linear = (hex: number, gain = 1): [number, number, number] => {
   const c = new Color(hex);
   return [c.r * gain, c.g * gain, c.b * gain];
 };
-const RAIL_BODY = linear(0x3b3f5c);
-const RAIL_DARK = linear(0x0b0c18);
-const UNDER = linear(0x0d0e1c);
-const UNDER_EDGE = linear(0x23264a);
+const CONCRETE = linear(0x6b7080);
+const CONCRETE_TOP = linear(0x8a92a6);
+const CONCRETE_BACK = linear(0x33384a);
+const UNDER = linear(0x12141f);
+const UNDER_EDGE = linear(0x3a4056);
+const WARNING = linear(AMBER, 2.4);
 
 class Strip {
   readonly pos: number[] = [];
@@ -88,38 +90,52 @@ function roadTexture(): DataTexture {
     draw(c);
     return c.getImageData(0, 0, W, H).data;
   };
+  let seed = 73;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   // Leuchtelemente: [x, y, Breite, Höhe, Farbe, Kraft]
   const lights: [number, number, number, number, string, number][] = [
-    [30, 0, 6, H * 0.7, '#ff5230', 1], [W - 36, 0, 6, H * 0.7, '#24ecb8', 1],
-    [W / 2 - 3, 0, 6, H * 0.36, '#d8ecff', 0.8],
-    [W * 0.27, H * 0.5, 3, H * 0.18, '#7a8cff', 0.45], [W * 0.73 - 3, H * 0.5, 3, H * 0.18, '#7a8cff', 0.45],
+    [W * 0.3 - 4, 0, 7, H, '#4fe6ff', 1], [W * 0.7 - 3, 0, 7, H, '#4fe6ff', 1],
+    [W / 2 - 2, 0, 4, H * 0.2, '#cfe4ff', 0.4], [W / 2 - 2, H / 2, 4, H * 0.2, '#cfe4ff', 0.4],
+    [12, 0, 3, H, '#ff9a34', 0.35], [W - 15, 0, 3, H, '#ff9a34', 0.35],
   ];
   const color = layer((c) => {
-    c.fillStyle = '#1b1d30';
+    c.fillStyle = '#343741';
     c.fillRect(0, 0, W, H);
-    const tones = ['#1d2036', '#20243d', '#191b2d', '#23284a'];
-    for (let row = 0; row < 8; row++) {
-      for (let col = 0; col < 4; col++) {
-        const skew = col < 2 ? 1 : -1;
-        const y = row * 128;
-        c.fillStyle = tones[(row * 3 + col * 5) % 4]!;
-        for (const wrap of [0, H, -H]) {
-          c.beginPath();
-          c.moveTo(col * 128 + 2, y + wrap + 2);
-          c.lineTo(col * 128 + 126, y + wrap + 2 + skew * 40);
-          c.lineTo(col * 128 + 126, y + wrap + 124 + skew * 40);
-          c.lineTo(col * 128 + 2, y + wrap + 124);
-          c.fill();
-        }
-      }
+    // Zeichnet über die Naht hinweg, damit die Kachel nahtlos bleibt
+    const wrapped = (y: number, h: number, draw: (y: number) => void) => {
+      draw(y);
+      if (y + h > H) draw(y - H);
+    };
+    // Ausgebesserte Platten, dunkle sind feucht und spiegeln stärker
+    for (let i = 0; i < 26; i++) {
+      const w = 50 + rnd() * 130;
+      const h = 120 + rnd() * 330;
+      const x = rnd() * W - w / 2;
+      c.fillStyle = ['rgb(18 20 30 / 0.5)', 'rgb(74 78 92 / 0.28)', 'rgb(26 28 40 / 0.45)'][i % 3]!;
+      wrapped(rnd() * H, h, (y) => c.fillRect(x, y, w, h));
     }
-    // Randstreifen
-    for (const x of [0, W - 24]) {
-      for (let y = 0; y < H; y += 128) {
-        c.fillStyle = (y / 128) % 2 ? '#c9cee8' : '#262a48';
-        c.fillRect(x, y, 24, 128);
-      }
+    // Abrieb in Fahrtrichtung
+    for (let i = 0; i < 900; i++) {
+      const h = 40 + rnd() * 260;
+      const x = rnd() * W;
+      const w = 1 + rnd() * 2.5;
+      c.fillStyle = rnd() < 0.55 ? 'rgb(12 13 20 / 0.16)' : 'rgb(150 156 176 / 0.07)';
+      wrapped(rnd() * H, h, (y) => c.fillRect(x, y, w, h));
     }
+    // Verblasste Farbflächen quer zur Fahrt
+    for (const [x, y, w, h, a] of [[176, 90, 92, 150, 0.2], [262, 610, 80, 120, 0.15], [392, 380, 96, 190, 0.17], [28, 700, 88, 170, 0.16]] as const) {
+      c.fillStyle = `rgb(206 214 232 / ${a})`;
+      c.beginPath();
+      c.moveTo(x, y); c.lineTo(x + w, y + h * 0.35); c.lineTo(x + w, y + h); c.lineTo(x, y + h * 0.65);
+      c.fill();
+    }
+    // Dehnungsfugen
+    c.fillStyle = 'rgb(8 9 15 / 0.75)';
+    for (let y = 0; y < H; y += 256) c.fillRect(0, y, W, 5);
+    for (const x of [0.16, 0.5, 0.84]) c.fillRect(W * x - 1, 0, 2, H);
+    // Fahrbahnmarkierung neben den Leuchtlinien
+    c.fillStyle = 'rgb(168 176 196 / 0.6)';
+    for (const x of [0.3 * W - 17, 0.7 * W + 12]) c.fillRect(x, 0, 5, H);
     for (const [x, y, w, h, fill] of lights) {
       c.fillStyle = fill;
       c.fillRect(x - 1, y, w + 2, h);
@@ -135,7 +151,7 @@ function roadTexture(): DataTexture {
   });
   const data = new Uint8Array(W * H * 4);
   for (let i = 0; i < W * H; i++) {
-    for (let k = 0; k < 3; k++) data[i * 4 + k] = Math.pow(color[i * 4 + k]! / 255, 2.2) ** (1 / 2) * 255; // Wurzelkodiert, der Shader quadriert
+    for (let k = 0; k < 3; k++) data[i * 4 + k] = Math.pow(color[i * 4 + k]! / 255, 1.1) * 255; // Wurzelkodiert, der Shader quadriert
     data[i * 4 + 3] = glow[i * 4]!;
   }
   const t = new DataTexture(data, W, H, RGBAFormat, UnsignedByteType);
@@ -148,6 +164,9 @@ function roadTexture(): DataTexture {
   return t;
 }
 
+/** Lichtleisten am Bandenfuß: Wiederholungen je Kachel und Anteil, der leuchtet. */
+const BARS = 4;
+
 function trackMaterial(): ShaderMaterial {
   return new ShaderMaterial({
     name: 'fahrbahn',
@@ -156,45 +175,115 @@ function trackMaterial(): ShaderMaterial {
     vertexShader: /* glsl */ `
       ${FOG_VERTEX}
       attribute vec4 aCol;
-      varying vec2 vUv; varying vec4 vCol; varying vec3 vN; varying vec3 vView;
+      varying vec2 vUv; varying vec4 vCol; varying vec3 vN; varying vec3 vView; varying vec3 vSky;
       void main() {
         vUv = uv; vCol = aCol; vN = normal; vView = cameraPosition - position;
         vFog = fogAt(position);
+        vSky = fogColor(position + normal * 260.0);
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       ${FOG_FRAGMENT}
       uniform sampler2D uMap;
-      varying vec2 vUv; varying vec4 vCol; varying vec3 vN; varying vec3 vView;
+      varying vec2 vUv; varying vec4 vCol; varying vec3 vN; varying vec3 vView; varying vec3 vSky;
+      const vec3 AMBER = vec3(1.0, 0.30, 0.035);
+      const vec3 CYAN = vec3(0.05, 0.75, 0.85);
       void main() {
         vec3 col = vCol.rgb;
-        if (vCol.a > 0.5) {
+        if (vCol.a > 1.5) {
+          // Betonfuß der Bande mit Fugen und eingelassenen Lichtleisten
+          float along = fract(vUv.y * ${BARS}.0);
+          float seam = smoothstep(0.012, 0.0, abs(fract(vUv.y * ${BARS}.0 * 0.5 + 0.41) - 0.5));
+          float bar = smoothstep(0.08, 0.1, along) * smoothstep(0.62, 0.6, along);
+          float slot = smoothstep(0.30, 0.36, vUv.x) * smoothstep(0.76, 0.70, vUv.x);
+          col *= (0.55 + 0.45 * vUv.x) * (1.0 - 0.6 * seam);
+          col += AMBER * bar * 0.10 + CYAN * 0.05 * vUv.x;
+          col = mix(col, vec3(0.01), slot * smoothstep(0.05, 0.07, along) * smoothstep(0.65, 0.63, along));
+          col += vec3(2.9, 0.78, 0.06) * bar * slot;
+        } else if (vCol.a > 0.5) {
           vec4 t = texture2D(uMap, vUv);
+          float wet = smoothstep(0.23, 0.13, t.g);
           t.rgb *= t.rgb;
-          // Lichtschein der Banden, nasser Glanz des Himmels bei flachem Blick
+          vec3 v = normalize(vView); vec3 n = normalize(vN);
+          float face = abs(dot(v, n));
+          float graze = 1.0 - face; graze *= graze; graze *= graze;
+          float shine = graze * (0.28 + 0.72 * wet);
+          // Schein der Lichtleisten und der Glasbanden, auf nassen Stellen länger gezogen
           float l = vUv.x; float r = 1.0 - vUv.x;
-          vec3 spill = vec3(1.0, 0.16, 0.06) / (1.0 + 260.0 * l * l) + vec3(0.03, 0.95, 0.55) / (1.0 + 260.0 * r * r);
-          float graze = 1.0 - abs(dot(normalize(vView), normalize(vN)));
-          graze *= graze; graze *= graze;
-          col = t.rgb * (vec3(0.75, 0.72, 1.05) + spill * 5.0) + spill * 0.05;
-          col += vec3(0.20, 0.07, 0.34) * graze * graze * (0.55 + 6.0 * t.b);
-          col += t.rgb * t.a * 3.4;
+          float bars = 0.55 + 0.45 * cos((vUv.y * ${BARS}.0 - 0.35) * 6.2832);
+          float near = 1.0 / (1.0 + 420.0 * l * l) + 1.0 / (1.0 + 420.0 * r * r);
+          float wide = 1.0 / (1.0 + 60.0 * l * l) + 1.0 / (1.0 + 60.0 * r * r);
+          vec3 spill = AMBER * near * bars * 1.5 + CYAN * wide * 0.28;
+          col = t.rgb * (vSky * 1.3 + vec3(0.34, 0.37, 0.52) + spill * 2.2);
+          // Spiegelung: heller Himmel am Horizont, darin senkrechte Bahnen der Neonschilder
+          vec3 h = reflect(-v, n);
+          vec2 q = h.xz / (abs(h.x) + abs(h.z) + 0.001);
+          float a = sin(q.x * 31.0 + q.y * 13.0) * sin(q.x * 11.0 - q.y * 23.0 + 1.7);
+          float b = sin(q.x * 17.0 - q.y * 29.0 + 0.6) * sin(q.y * 19.0 + 2.1);
+          vec3 neon = vec3(0.95, 0.10, 0.62) * smoothstep(0.45, 0.95, a) + vec3(0.05, 0.62, 0.95) * smoothstep(0.45, 0.95, -a) + vec3(1.0, 0.42, 0.10) * smoothstep(0.55, 0.95, b);
+          col += (vSky * 0.75 + neon * (0.14 + 0.5 * wet) + spill * 0.5) * shine;
+          col += t.rgb * t.a * 3.6;
         }
         gl_FragColor = vec4(applyFog(col, vFog), 1.0);
       }`,
   });
 }
 
+/** Glasbande: ein einziges Band pro Seite, Pfosten, Pfeile und Handlauf entstehen im Shader. */
+function glassMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    name: 'glasbande',
+    uniforms: shared,
+    vertexShader: /* glsl */ `
+      ${FOG_VERTEX}
+      varying vec2 vUv;
+      void main() { vUv = uv; vFog = fogAt(position); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      ${FOG_FRAGMENT}
+      uniform float uTime; varying vec2 vUv;
+      /** Linie der halben Breite w um d = 0. Wird sie schmaler als ein Pixel, verblasst sie, statt zu flimmern. */
+      float line(float d, float w, float px) { return smoothstep(w + px, w - px * 0.5, abs(d)) * min(1.0, 2.5 * w / px); }
+      void main() {
+        float v = vUv.x;
+        float px = fwidth(vUv.y);
+        float pv = fwidth(v);
+        float post = line((fract(vUv.y / 20.0) - 0.5) * 20.0, 0.32, px);
+        float arrow = line((fract(vUv.y / 20.0 + abs(v - 0.5) * 0.17) - 0.5) * 20.0 + 6.0, 0.45, px)
+          + 0.5 * line((fract(vUv.y / 20.0 + abs(v - 0.5) * 0.17) - 0.5) * 20.0 + 4.2, 0.22, px);
+        arrow *= smoothstep(0.14, 0.18, v) * smoothstep(0.80, 0.76, v);
+        float rail = smoothstep(0.90 - pv, 0.93, v);
+        float foot = line(v - 0.03, 0.025, pv);
+        float sweep = fract(vUv.y / 160.0 - uTime * 1.1); sweep *= sweep; sweep *= sweep;
+        float lines = 0.5 + 0.5 * sin(v * 56.0);
+        vec3 glass = vec3(0.03, 0.42, 0.46) * (0.45 + 0.35 * v + 0.16 * lines * step(pv, 0.05) + 0.9 * sweep);
+        vec3 col = glass + vec3(0.22, 1.35, 1.35) * arrow + vec3(0.30, 2.1, 2.05) * rail + vec3(0.1, 0.9, 0.95) * foot;
+        float alpha = 0.34;
+        col = mix(col, vec3(0.035, 0.045, 0.065), post * (1.0 - rail));
+        alpha = mix(alpha, 1.0, max(post, rail * 0.8));
+        gl_FragColor = vec4(col * vFog.a + vFog.rgb * alpha, alpha);
+      }`,
+    blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    transparent: true, depthWrite: false, side: DoubleSide,
+  });
+}
+
 function zoneMaterial(kind: 'dash' | 'recharge'): ShaderMaterial {
+  // uv.x läuft quer von 0 bis 1, uv.y in Metern ab Beginn der Zone
   const body = kind === 'dash'
     ? /* glsl */ `
-      float c = fract(vUv.y / 9.0 - uTime * 3.0 + abs(vUv.x - 0.5) * 1.3);
-      float a = smoothstep(0.0, 0.08, c) * smoothstep(0.58, 0.5, c);
-      vec3 col = mix(vec3(1.0, 0.42, 0.04), vec3(1.0, 0.85, 0.3), c) * (0.3 + a * 2.6);`
+      float m = abs(vUv.x - 0.5) * 2.0;
+      float d = fract(vUv.y / 9.5 + m * 0.62 - uTime * 1.4);
+      float arrow = smoothstep(0.02, 0.06, d) * smoothstep(0.60, 0.56, d) * smoothstep(0.90, 0.86, m);
+      float frame = smoothstep(0.955, 0.965, m);
+      vec2 cell = abs(fract(vec2(vUv.x * 26.0, vUv.y * 2.4)) - 0.5);
+      float grid = 0.72 + 0.28 * smoothstep(0.46, 0.38, max(cell.x, cell.y));
+      vec3 col = vec3(1.0, 0.60, 0.05) * (0.10 + arrow * 1.55 * grid + frame * 1.8);`
     : /* glsl */ `
-      float w = abs(fract(vUv.y / 22.0 - uTime * 1.6) * 2.0 - 1.0);
-      float lane = smoothstep(0.40, 0.5, abs(fract(vUv.x * 4.0) - 0.5));
-      vec3 col = mix(vec3(0.02, 0.32, 0.5), vec3(0.45, 1.0, 1.2), w * w) * (0.35 + 0.9 * w * w + lane * 0.7);`;
+      float m = abs(vUv.x - 0.5) * 2.0;
+      float w = abs(fract(vUv.y / 26.0 - uTime * 1.5) * 2.0 - 1.0); w *= w;
+      float bars = smoothstep(0.30, 0.36, abs(fract(vUv.y / 3.0) - 0.5));
+      float frame = smoothstep(0.93, 0.95, m);
+      vec3 col = mix(vec3(0.03, 0.42, 0.16), vec3(0.55, 1.25, 0.35), w) * (0.16 + (0.22 + 0.75 * w) * bars * smoothstep(0.84, 0.80, m) + frame * 1.5);`;
   return new ShaderMaterial({
     name: `zone-${kind}`,
     uniforms: shared,
@@ -207,7 +296,6 @@ function zoneMaterial(kind: 'dash' | 'recharge'): ShaderMaterial {
       uniform float uTime; varying vec2 vUv;
       void main() {
         ${body}
-        col *= smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x);
         gl_FragColor = vec4(col * vFog.a, 1.0);
       }`,
     blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide,
@@ -230,6 +318,26 @@ function zoneMesh(track: Track, zones: readonly Zone[], kind: 'dash' | 'recharge
   return mesh;
 }
 
+/** Glas über dem Bandenfuß, überall dort, wo die Strecke Banden hat. */
+function glassMesh(track: Track, parts: readonly number[]): Mesh {
+  const strip = new Strip();
+  for (let k = 0; k + 1 < parts.length; k++) {
+    const a = parts[k]!;
+    const b = parts[k + 1]!;
+    if (track.zoneAt('gap', (a + b) / 2) || track.zoneAt('open', (a + b) / 2)) continue;
+    for (const side of [-1, 1]) {
+      strip.sweep(track, a, b, 1, (half) => [
+        { u: side * (half + 0.8), h: 1.0, x: 0, color: [0, 0, 0] as const, tex: 0 },
+        { u: side * (half + 1.05), h: 2.7, x: 1, color: [0, 0, 0] as const, tex: 0 },
+      ]);
+    }
+  }
+  const mesh = new Mesh(strip.geometry(), glassMaterial());
+  mesh.name = 'glasbande';
+  mesh.renderOrder = 4;
+  return mesh;
+}
+
 function split(from: number, to: number, cuts: readonly number[]): number[] {
   return [from, ...cuts.filter((c) => c > from + 0.01 && c < to - 0.01).sort((a, b) => a - b), to];
 }
@@ -245,8 +353,6 @@ export function createTrackVisual(track: Track): TrackVisual {
   object.name = 'strecke';
   const material = trackMaterial();
   const tile = track.length / Math.round(track.length / TILE);
-  const port = linear(PORT, 2.1);
-  const starboard = linear(STARBOARD, 1.7);
   const cuts = track.zones.filter((z) => z.kind === 'gap' || z.kind === 'open').flatMap((z) => [z.s0, z.s1]);
   const chunks: { mesh: Mesh; sphere: Sphere }[] = [];
   const count = Math.round(track.length / CHUNK);
@@ -266,34 +372,29 @@ export function createTrackVisual(track: Track): TrackVisual {
       })));
       const bottom = curl > 0.05 ? 8 : 1;
       strip.sweep(track, a, b, tile, (half) => [
-        { u: -half - 0.6, h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
+        { u: -half - 0.9, h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
         ...Array.from({ length: bottom + 1 }, (_, i) => ({ u: ((i / bottom) * 2 - 1) * 0.8 * half, h: -2.4, x: 0, color: UNDER, tex: 0 })),
-        { u: half + 0.6, h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
+        { u: half + 0.9, h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
       ]);
       const open = track.zoneAt('open', mid) !== undefined;
       for (const side of [-1, 1]) {
-        const light = side < 0 ? port : starboard;
         if (open) {
           // Keine Bande: nur eine flache Leuchtkante warnt vor dem Abgrund
           strip.sweep(track, a, b, tile, (half) => [
-            { u: side * (half - 0.7), h: 0.07, x: 0, color: [2.4, 1.3, 0.1] as const, tex: 0 },
-            { u: side * half, h: 0.07, x: 0, color: [2.4, 1.3, 0.1] as const, tex: 0 },
-            { u: side * (half + 0.6), h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
+            { u: side * (half - 0.7), h: 0.07, x: 0, color: WARNING, tex: 0 },
+            { u: side * half, h: 0.07, x: 0, color: WARNING, tex: 0 },
+            { u: side * (half + 0.9), h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
           ]);
           continue;
         }
         strip.sweep(track, a, b, tile, (half) => [
-          { u: side * half, h: 0, x: 0, color: RAIL_DARK, tex: 0 },
-          { u: side * (half + 0.25), h: 1.05, x: 0, color: RAIL_BODY, tex: 0 },
+          { u: side * half, h: 0, x: 0, color: CONCRETE, tex: 2 },
+          { u: side * (half + 0.5), h: 1.0, x: 1, color: CONCRETE, tex: 2 },
         ]);
         strip.sweep(track, a, b, tile, (half) => [
-          { u: side * (half + 0.25), h: 1.05, x: 0, color: light, tex: 0 },
-          { u: side * (half + 0.5), h: 1.7, x: 0, color: light, tex: 0 },
-          { u: side * (half + 0.95), h: 1.45, x: 0, color: light, tex: 0 },
-        ]);
-        strip.sweep(track, a, b, tile, (half) => [
-          { u: side * (half + 0.95), h: 1.45, x: 0, color: RAIL_BODY, tex: 0 },
-          { u: side * (half + 0.6), h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
+          { u: side * (half + 0.5), h: 1.0, x: 0, color: CONCRETE_TOP, tex: 0 },
+          { u: side * (half + 1.25), h: 1.0, x: 0, color: CONCRETE, tex: 0 },
+          { u: side * (half + 0.9), h: -0.9, x: 0, color: CONCRETE_BACK, tex: 0 },
         ]);
       }
     }
@@ -304,6 +405,7 @@ export function createTrackVisual(track: Track): TrackVisual {
     chunks.push({ mesh, sphere: mesh.geometry.boundingSphere! });
   }
 
+  object.add(glassMesh(track, split(0, track.length, cuts)));
   object.add(zoneMesh(track, track.zones, 'dash'), zoneMesh(track, track.zones, 'recharge'));
   object.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   object.updateMatrixWorld(true);

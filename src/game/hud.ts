@@ -1,8 +1,13 @@
+import type { Track } from '../track/track';
+import { Minimap } from './minimap';
+
 export interface HudState {
   kmh: number;
   energy: number;
   maxEnergy: number;
   boosting: boolean;
+  /** Genug Energie für den nächsten Boost. */
+  boostReady: boolean;
   recharging: boolean;
   lap: number;
   lapTime: number;
@@ -11,6 +16,9 @@ export interface HudState {
   wrongWay: boolean;
   message: string;
   showHelp: boolean;
+  /** Lage auf der Karte in Weltkoordinaten. */
+  x: number;
+  z: number;
 }
 
 export function formatTime(t: number): string {
@@ -25,9 +33,11 @@ export function formatTime(t: number): string {
 export class Hud {
   private readonly cache = new Map<string, string>();
   private readonly root: HTMLElement;
+  private readonly map: Minimap;
 
-  constructor(root: HTMLElement, onReset: () => void) {
+  constructor(root: HTMLElement, track: Track, onReset: () => void) {
     this.root = root;
+    this.map = new Minimap(this.el('map'), track);
     const button = this.el('reset') as HTMLButtonElement;
     button.addEventListener('click', () => {
       onReset();
@@ -63,9 +73,9 @@ export class Hud {
 
   update(s: HudState): void {
     this.text('kmh', String(Math.round(s.kmh)));
-    this.scale('speedbar', Math.min(1, s.kmh / 1420));
     const e = s.energy / s.maxEnergy;
-    this.scale('energybar', e);
+    this.scale('energybar', 1 - e); // deckt den verbrauchten Teil ab
+    this.text('boost', s.boosting ? 'aktiv' : s.boostReady ? 'bereit' : 'leer');
     this.text('energy', String(Math.ceil(s.energy)));
     this.text('lap', String(s.lap));
     this.text('time', formatTime(s.lapTime));
@@ -73,9 +83,11 @@ export class Hud {
     this.text('best', formatTime(s.bestLap));
     this.text('message', s.wrongWay && !s.message ? 'Falsche Richtung' : s.message);
     this.flag('boosting', s.boosting);
+    this.flag('empty', !s.boosting && !s.boostReady);
     this.flag('recharging', s.recharging);
     this.flag('low', e < 0.25);
     this.flag('help', s.showHelp);
+    this.map.update(s.x, s.z);
     this.flag('alert', s.wrongWay || s.message !== '');
   }
 
