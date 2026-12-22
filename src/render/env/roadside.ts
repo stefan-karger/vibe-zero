@@ -26,6 +26,22 @@ function rib(city: City, s: number, side: number, d: District, tall: number, off
   }), s);
 }
 
+/** Peilmast am Sprung: dunkler Schaft, darauf ein geschlossener Stahlkern mit vier schmalen Leuchtfeldern je Seite, durch Ringe getrennt, oben ein Kopf mit Lichtkrone. */
+function beacon(b: Batch, p: Vector3, y: number, c: RGB, top: RGB): void {
+  const steel = { layer: L.Tech, body: DARK.steel, a: N.amber, ai: 0.8 } as const; const high = 3.3; const gap = 0.7; const foot = y - 4 * (high + gap);
+  b.stand(p.x, 0, p.z).style(steel).prism(polygon(4, 2.6), [GROUND, -20, foot], { shape: (h) => (h > -20 ? [0.36, 0.36, 0, 0] : [1, 1, 0, 0]), cap: false });
+  b.style({ layer: L.Tech, body: DARK.soot }).box(0, (foot + y) / 2, 0, 0.62, (y - foot) / 2, 0.62, { cap: false, floor: false });
+  for (let i = 0; i < 4; i++) {
+    const y0 = foot + i * (high + gap) + gap; const y1 = y0 + high;
+    b.style(steel).box(0, y0 - gap / 2, 0, 0.84, gap / 2, 0.84);
+    // Die Felder lassen an den Kanten einen dunklen Rahmen stehen
+    b.style(solid(i === 3 ? top : c, 2.6));
+    for (const [n, m] of [[0, 1], [1, 0], [0, -1], [-1, 0]] as const) { const q = (w: number, h: number): Vector3 => v3(n * 0.66 + m * w, h, m * 0.66 - n * w); b.quad(q(-0.36, y0 + 0.15), q(0.36, y0 + 0.15), q(0.36, y1 - 0.15), q(-0.36, y1 - 0.15), 0, 0, 1, 1); }
+  }
+  b.style(steel).prism(polygon(6, 0.95), [y, y + 0.5, y + 2.2], { shape: (h) => (h > y + 1 ? [0.25, 0.25, 0, 0] : [1, 1, 0, 0]), floor: true });
+  b.style(solid(top, 2.4)).prism(polygon(8, 1.3), [y + 0.55, y + 0.8], { stretch: true, floor: true, capStyle: { layer: L.Tech, body: DARK.steel } });
+}
+
 /** Schildmast neben der Fahrbahn. */
 function signMast(city: City, s: number, side: number, d: District, i: number): boolean {
   const f = city.frame(s); if (f.up.y < 0.8) return rib(city, s, side, d, 20);
@@ -195,14 +211,11 @@ function moor(city: City, what: string, a: Vector3, e: Vector3, up: number): voi
 export function buildRoadside(city: City): void {
   const { track } = city; const S = city.S;
 
-  // Leuchtnadeln zu beiden Seiten des Sprungs: Takt über dem Abgrund und Peilung für die Landung
+  // Peilmasten zu beiden Seiten des Sprungs: Takt über dem Abgrund und Richtung für die Landung
   for (let s = S(25.9), k = 0; s < S(29.4); s += 27, k++) {
     const side = k & 1 ? 1 : -1; const f = city.frame(s); const d = city.district(s);
-    const p = f.pos.clone().addScaledVector(flatSide(f), side * (f.width / 2 + 10)); const b = city.massAt(p.x, p.z, d); const y = f.pos.y + 16 + 6 * (k % 3);
-    city.count(city.claim(b, 'mast', city.solids.owner(), 1, 0, () => {
-      b.stand(p.x, 0, p.z).style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 1, b: d.key, bi: 1.4 }).prism(polygon(4, 2.6), [GROUND, -20, y], { shape: (h) => (h > 0 ? [0.4, 0.4, 0, 0] : [1, 1, 0, 0]), cap: false });
-      b.style(solid(k % 4 < 2 ? N.blue : N.amber, 2.8)).prism(polygon(4, 1.25), [y - 13, y], { stretch: true, cap: false });
-    }), s);
+    const p = f.pos.clone().addScaledVector(flatSide(f), side * (f.width / 2 + 10)); const b = city.massAt(p.x, p.z, d); const y = f.pos.y + 16 + 6 * (k % 3); const cold = k % 4 < 2;
+    city.count(city.claim(b, 'mast', city.solids.owner(), 1, 0, () => beacon(b, p, y, cold ? N.blue : N.amber, cold ? N.amber : N.blue)), s);
   }
 
   // Pfeiler unter der Strecke
