@@ -3,6 +3,7 @@ import {
   ShaderMaterial, Vector2, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -119,6 +120,7 @@ export class Sparks {
 export class PostFx {
   private readonly composer: EffectComposer;
   private readonly blur: ShaderPass;
+  private readonly fxaa = new FXAAPass();
 
   constructor(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
     const size = renderer.getDrawingBufferSize(new Vector2());
@@ -149,6 +151,7 @@ export class PostFx {
     });
     this.composer.addPass(this.blur);
     this.composer.addPass(new OutputPass());
+    this.composer.addPass(this.fxaa);
   }
 
   resize(w: number, h: number, ratio: number, msaa: number): void {
@@ -158,6 +161,7 @@ export class PostFx {
         t.dispose();
       }
     }
+    this.fxaa.enabled = msaa === 0;
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(w, h);
   }
