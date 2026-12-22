@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Autopilot, type AutopilotOptions } from '../src/sim/autopilot';
-import { DIAPASON } from '../src/sim/params';
+import { LIMELIGHT } from '../src/sim/params';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput, type SimEvent } from '../src/sim/ship-sim';
 import { saltglassBarrage } from '../src/track/layout';
 import { Track } from '../src/track/track';
@@ -53,10 +53,10 @@ describe('Antrieb', () => {
   it('erreicht 90 % der Höchstgeschwindigkeit in 4 bis 8 Sekunden und bleibt darunter', () => {
     const sim = new ShipSim(track);
     let t = 0;
-    while (sim.speed < DIAPASON.maxSpeed * 0.9 && t < 20) { sim.step({ ...NEUTRAL_INPUT, throttle: 1 }); t += FIXED_DT; }
+    while (sim.speed < LIMELIGHT.maxSpeed * 0.9 && t < 20) { sim.step({ ...NEUTRAL_INPUT, throttle: 1 }); t += FIXED_DT; }
     expect(t).toBeGreaterThan(4);
     expect(t).toBeLessThan(8);
-    expect(sim.speed).toBeLessThanOrEqual(DIAPASON.maxSpeed);
+    expect(sim.speed).toBeLessThanOrEqual(LIMELIGHT.maxSpeed);
   });
 
   it('Boost kostet Energie, hebt das Limit und klingt langsam aus', () => {
@@ -66,23 +66,23 @@ describe('Antrieb', () => {
     const before = sim.speed;
     sim.energy = 60;
     sim.step({ ...NEUTRAL_INPUT, throttle: 1, boost: true });
-    expect(sim.energy).toBeCloseTo(60 - DIAPASON.boostCost, 0);
+    expect(sim.energy).toBeCloseTo(60 - LIMELIGHT.boostCost, 0);
     const pilot = new Autopilot(sim);
     const input = { ...NEUTRAL_INPUT };
-    for (let t = 0; t < DIAPASON.boostTime; t += FIXED_DT) sim.step(pilot.read(input));
+    for (let t = 0; t < LIMELIGHT.boostTime; t += FIXED_DT) sim.step(pilot.read(input));
     const peak = sim.speed;
     expect(peak).toBeGreaterThan(before * 1.2);
     for (let t = 0; t < 1; t += FIXED_DT) sim.step(pilot.read(input));
-    expect(sim.speed).toBeGreaterThan(DIAPASON.maxSpeed);
+    expect(sim.speed).toBeGreaterThan(LIMELIGHT.maxSpeed);
     expect(sim.speed).toBeLessThan(peak);
   });
 
   it('Boost zündet nur, wenn die Energie für die vollen Kosten reicht', () => {
     const sim = new ShipSim(track);
-    sim.energy = DIAPASON.boostCost;
+    sim.energy = LIMELIGHT.boostCost;
     sim.step({ ...NEUTRAL_INPUT, boost: true });
     expect(sim.boostLeft).toBe(0);
-    sim.energy = DIAPASON.boostCost + 1;
+    sim.energy = LIMELIGHT.boostCost + 1;
     sim.step({ ...NEUTRAL_INPUT, boost: true });
     expect(sim.boostLeft).toBeGreaterThan(0);
     expect(sim.energy).toBeCloseTo(1, 5);
@@ -199,14 +199,14 @@ function placed(s: number, u: number, speed: number): ShipSim {
 
 describe('Keine Tempo-Exploits', () => {
   it('Schrägfahren mit Seitenschub und Gegenlenken ist nicht schneller als geradeaus', () => {
-    const sim = placed(150, 0, DIAPASON.maxSpeed);
+    const sim = placed(150, 0, LIMELIGHT.maxSpeed);
     let top = 0;
     for (let t = 0; t < 2.2; t += FIXED_DT) {
       const heading = sim.forward.dot(sim.local.frame.right);
       sim.step({ ...NEUTRAL_INPUT, throttle: 1, leanRight: true, steer: heading > -0.08 ? -1 : 1 });
       top = Math.max(top, sim.speed);
     }
-    expect(top).toBeLessThanOrEqual(DIAPASON.maxSpeed * 1.002);
+    expect(top).toBeLessThanOrEqual(LIMELIGHT.maxSpeed * 1.002);
   });
 
   it('Boost in der Luft hält das Boost-Limit ein', () => {
@@ -219,7 +219,7 @@ describe('Keine Tempo-Exploits', () => {
       top = Math.max(top, sim.speed);
     }
     expect(sim.airTime).toBeGreaterThan(0.5);
-    expect(top).toBeLessThan(DIAPASON.maxSpeed * DIAPASON.boostTopFactor * 1.03);
+    expect(top).toBeLessThan(LIMELIGHT.maxSpeed * LIMELIGHT.boostTopFactor * 1.03);
   });
 
   it('eine Schubplatte löst pro Überfahrt nur einmal aus, auch an der Kante', () => {
@@ -228,14 +228,14 @@ describe('Keine Tempo-Exploits', () => {
       const sim = placed(dash.s0 - 12, (edge * track.frameAt(dash.s0).width) / 2, 278);
       for (let i = 0; i < 40; i++) sim.step({ ...NEUTRAL_INPUT, throttle: 1, leanLeft: i % 8 < 4, leanRight: i % 8 >= 4 });
       expect(sim.events.filter((e) => e.type === 'dash').length).toBeLessThanOrEqual(1);
-      expect(sim.speed).toBeLessThanOrEqual(DIAPASON.maxSpeed * DIAPASON.dashTopFactor);
+      expect(sim.speed).toBeLessThanOrEqual(LIMELIGHT.maxSpeed * LIMELIGHT.dashTopFactor);
     }
   });
 });
 
 describe('Banden, Kante und Rundenzählung', () => {
   it('ein Streifen schützt nicht vor dem Schaden des nächsten Einschlags', () => {
-    const half = track.frameAt(400).width / 2 - DIAPASON.halfWidth;
+    const half = track.frameAt(400).width / 2 - LIMELIGHT.halfWidth;
     const sim = placed(400, half + 0.1, 200);
     const right = track.frameAt(400).right;
     sim.vel.addScaledVector(right, 5);
@@ -252,7 +252,7 @@ describe('Banden, Kante und Rundenzählung', () => {
       const sim = placed(gap.s1 - 8, 0, 200);
       sim.step(NEUTRAL_INPUT); // über der Lücke, hebt regulär ab
       expect(sim.grounded).toBe(false);
-      sim.pos.addScaledVector(sim.normal, -DIAPASON.hoverHeight - below);
+      sim.pos.addScaledVector(sim.normal, -LIMELIGHT.hoverHeight - below);
       for (let i = 0; i < 60 && !sim.lost && !sim.grounded; i++) sim.step(NEUTRAL_INPUT);
       expect(sim.grounded).toBe(lands);
     }

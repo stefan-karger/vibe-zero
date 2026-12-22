@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { createFrame, createSurfacePoint, type Track, type TrackLocal } from '../track/track';
-import { DIAPASON, type ShipParams } from './params';
+import { LIMELIGHT, type ShipParams } from './params';
 
 export const FIXED_DT = 1 / 120;
 
@@ -88,7 +88,7 @@ export class ShipSim {
   private readonly q = new Quaternion();
   private readonly surf = createSurfacePoint();
 
-  constructor(track: Track, params: ShipParams = DIAPASON) {
+  constructor(track: Track, params: ShipParams = LIMELIGHT) {
     this.track = track;
     this.params = params;
     this.reset();

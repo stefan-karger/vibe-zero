@@ -1,5 +1,5 @@
 /** Fahrwerte des Gleiters. Einheiten: m, s, m/s. Alle Stellschrauben liegen hier. */
-export const DIAPASON = {
+export const LIMELIGHT = {
   // Antrieb
   maxSpeed: 278, // 1000 km/h
   thrust: 82,
@@ -82,4 +82,4 @@ export const DIAPASON = {
   wallScrape: 26,
 } as const;
 
-export type ShipParams = { readonly [K in keyof typeof DIAPASON]: number };
+export type ShipParams = { readonly [K in keyof typeof LIMELIGHT]: number };

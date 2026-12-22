@@ -18,7 +18,7 @@ try {
     await page.waitForFunction(() => window.keelburn, null, { timeout: 60000 });
     const r = await page.evaluate((ms) => new Promise((done) => {
       const k = window.keelburn; const dts = []; const at = []; let last = performance.now(); const from = last;
-      const heap0 = performance.memory?.usedJSHeapSize ?? 0;
+      window.gc?.(); const heap0 = performance.memory?.usedJSHeapSize ?? 0;
       const f = (now) => {
         dts.push(now - last); at.push(k.sim.local.s); last = now;
         if (now - from < ms) return void requestAnimationFrame(f);
@@ -26,6 +26,7 @@ try {
         const sorted = [...dts].sort((a, b) => a - b); const q = (p) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
         const L = k.sim.track.length; const secs = Array.from({ length: 12 }, () => [0, 0]);
         dts.forEach((d, i) => { const b = secs[Math.min(11, Math.floor((at[i] / L) * 12))]; b[0] += d; b[1]++; });
+        window.gc?.();
         done({
           frames: dts.length, avg: 1000 / (dts.reduce((a, b) => a + b, 0) / dts.length), p50: q(0.5), p95: q(0.95), p99: q(0.99), max: sorted.at(-1),
           under30: dts.filter((d) => d > 33.4).length, under100: dts.filter((d) => d > 10).length / dts.length,
@@ -38,6 +39,7 @@ try {
     console.log(`Gegner ${rivals}: Ø ${r.avg.toFixed(0)} fps | Median ${r.p50.toFixed(1)} p95 ${r.p95.toFixed(1)} p99 ${r.p99.toFixed(1)} max ${r.max.toFixed(1)} ms | unter 30 fps: ${r.under30} Bilder | unter 100 fps: ${(r.under100 * 100).toFixed(0)} % | Stufe ${r.level} ${r.size}`);
     console.log(`  fps je Zwölftel der Strecke: ${r.secs.join(' ')}`);
     console.log(`  Längste Bilder: ${r.worst.map(([d, i, s]) => `${d.toFixed(1)} ms (Bild ${i}, Meter ${s.toFixed(0)})`).join(', ')}`);
+    console.log(`  Speicher nach der Runde, bereinigt: ${r.heap >= 0 ? '+' : ''}${r.heap.toFixed(2)} MB`);
     await page.close();
   }
 } finally { await browser.close(); }
