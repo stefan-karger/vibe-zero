@@ -1,6 +1,6 @@
 # Keelburn
 
-![Der Gleiter Limelight im Boost unter den Hochstraßen von Saltglass](docs/keelburn.jpg)
+![Der Gleiter Limelight auf dem Boulevard von Saltglass, unter Hochstraßen und Lichtbögen](docs/keelburn.jpg)
 
 Anti-Grav-Racer im Browser: 1000 km/h Reisetempo, Wandfahrt, Rolle über Kopf, ein Sprung über ein Schleusenbecken, mitten durch eine Megacity zur blauen Stunde. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet.
 
