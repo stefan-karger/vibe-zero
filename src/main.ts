@@ -45,6 +45,7 @@ scene.add(streaks.object, sparks.object);
 
 const chase = new ChaseCamera();
 const fx = new Pipeline(renderer, scene, chase.camera);
+fx.corners = 1;
 const rear = new RearView();
 /** Im Spiegel nicht zu sehen: der eigene Gleiter und was nur um die Kamera herum schwebt. */
 const notInMirror = [shipRoot, streaks.object, sparks.object];

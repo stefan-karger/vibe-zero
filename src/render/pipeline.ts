@@ -36,6 +36,8 @@ export interface FrameLook {
  */
 export class Pipeline {
   bloom = 0.85;
+  /** Dunkle Bildecken als Grund für die Anzeige, 0 bis 1. Ansichtsseiten ohne Anzeige lassen sie aus. */
+  corners = 0;
   private readonly renderer: WebGLRenderer;
   private readonly scene: Scene;
   private readonly camera: PerspectiveCamera;
@@ -88,7 +90,7 @@ export class Pipeline {
       }`, src(), true);
     this.final = pass(/* glsl */ `
       uniform sampler2D tSrc; uniform sampler2D tBloom;
-      uniform vec2 uPx; uniform float uBloom; uniform float uBlur; uniform float uFlash;
+      uniform vec2 uPx; uniform float uBloom; uniform float uBlur; uniform float uFlash; uniform float uCorners;
       varying vec2 vUv;
       const vec3 LUMA = vec3(0.299, 0.587, 0.114);
       ${GRADE}
@@ -133,10 +135,10 @@ export class Pipeline {
         vec3 corner = vUv.y > 0.5 ? (vUv.x < 0.5 ? vec3(0.34, 0.44, 0.52) : vec3(0.28, 0.25, 0.26)) : (vUv.x < 0.5 ? vec3(0.28, 0.40, 0.44) : vec3(0.42, 0.56, 0.64));
         vec2 k = min(vUv, 1.0 - vUv) / corner.xy; k.x *= uPx.y / (uPx.x * 1.7778);
         float dark = 1.0 - smoothstep(0.1, 1.0, length(k));
-        c = mix(c, vec3(0.020, 0.040, 0.094), dark * corner.z);
+        c = mix(c, vec3(0.020, 0.040, 0.094), dark * corner.z * uCorners);
         c += vec3(0.75, 0.10, 0.05) * uFlash * r;
         gl_FragColor = vec4(c, 1.0);
-      }`, { ...src(), tBloom: { value: null }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFlash: { value: 0 } });
+      }`, { ...src(), tBloom: { value: null }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFlash: { value: 0 }, uCorners: { value: 0 } });
 
     this.quad = new Mesh(g, this.final);
     this.quad.frustumCulled = false;
@@ -176,6 +178,7 @@ export class Pipeline {
     u.uBloom!.value = this.bloom;
     u.uBlur!.value = look.blur;
     u.uFlash!.value = look.flash;
+    u.uCorners!.value = this.corners;
     this.draw(this.final, this.hdr, null, 1);
   }
 }
