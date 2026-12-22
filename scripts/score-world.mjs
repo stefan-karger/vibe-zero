@@ -1,5 +1,5 @@
 // Misst die Welt an 12 festen Streckenpunkten gegen docs/GOALS.md, Abschnitt B.
-// node scripts/score-world.mjs            Kennzahlen B1, B2, B3, B5 und Last
+// node scripts/score-world.mjs            Kennzahlen B1 bis B6 und Last
 // node scripts/score-world.mjs --shots    Bilder nach .shots/world/
 // node scripts/score-world.mjs --bench    Kosten je Abschnitt, allein laufen lassen
 // Zusatz: --size 1344x756, bei --shots auch --t 0,18.5 für andere Stellen und --view "&yaw=60"
@@ -60,13 +60,14 @@ try {
     }
     console.log('Bilder in .shots/world/');
   } else {
-    const meta = await page.evaluate(() => ({ violations: env.violations, total: env.total, size: env.size() }));
+    const meta = await page.evaluate(() => ({ violations: env.violations, open: env.openEnds, total: env.total, size: env.size() }));
     console.log(`${meta.total.triangles} Dreiecke in ${meta.total.meshes} Netzen, Korridorverletzungen: ${meta.violations}, Bild ${meta.size}`);
+    if (meta.open.length) console.log(`Hochstraßen mit offenem Ende: ${meta.open.join(' | ')}`);
     const rows = [];
     for (const [t, name] of POINTS) {
       const r = await page.evaluate((t) => { const s = env.sAtT(t); return { s, ...env.score(s), ...env.load(s) }; }, t);
       rows.push(r);
-      console.log(`${name.padEnd(15)} s ${r.s.toFixed(0).padStart(5)} | dunkel ${pct(r.dark)} leuchtend ${pct(r.vivid)} | Mag ${pct(r.magenta)} Cyan ${pct(r.cyan)} Warm ${pct(r.warm)} | Himmel ${pct(r.sky)} Bauten l ${pct(r.left)} r ${pct(r.right)} | ${String(r.calls).padStart(2)} Aufrufe ${(r.triangles / 1000).toFixed(0)}k`);
+      console.log(`${name.padEnd(15)} s ${r.s.toFixed(0).padStart(5)} | dunkel ${pct(r.dark)} leuchtend ${pct(r.vivid)} | Mag ${pct(r.magenta)} Cyan ${pct(r.cyan)} Warm ${pct(r.warm)} | Himmel ${pct(r.sky)} Hochstraße ${pct(r.road)} Rand ${r.edge.toFixed(1)} Bauten l ${pct(r.left)} r ${pct(r.right)} | ${String(r.calls).padStart(2)} Aufrufe ${(r.triangles / 1000).toFixed(0)}k`);
     }
     const mean = (k) => rows.reduce((a, r) => a + r[k], 0) / rows.length;
     const vivid = mean('vivid');
@@ -82,10 +83,18 @@ try {
       return { mean: env.passers.length / (L / V), sorted: [...c].sort((a, b) => a - b), counts: c, calls, tris, at };
     }, V);
     console.log('');
-    line(mean('dark') >= 0.4 && mean('dark') <= 0.75 && vivid >= 0.08, 'B1 Nacht und Neon', `dunkel ${pct(mean('dark'))} (40 bis 75), leuchtend ${pct(vivid)} (ab 8)`);
+    // Himmelsfarbe oben und am Horizont, über alle Punkte gemittelt
+    const tone = (k) => { const q = rows.reduce((a, r) => a.map((x, i) => x + r[k][i]), [0, 0, 0, 0]); return q.slice(0, 3).map((x) => Math.round(x / Math.max(1, q[3]))); };
+    const high = tone('high'); const low = tone('low');
+    line(mean('dark') >= 0.3 && mean('dark') <= 0.7 && vivid >= 0.06 && high[2] > high[0] * 1.25 && low[0] / low[2] > (high[0] / high[2]) * 1.25, 'B1 Blaue Stunde und Neon', `dunkel ${pct(mean('dark'))} (30 bis 70), leuchtend ${pct(vivid)} (ab 6), Himmel oben rgb ${high}, am Horizont rgb ${low}`);
+    const upper = [0, 1, 2].map((i) => Math.round(rows.reduce((a, r) => a + r.mean[i], 0) / rows.length));
+    console.log(`       Obere Bildhälfte im Mittel rgb ${upper}, im Bild des Nutzers 67,79,92`);
     line(['magenta', 'cyan', 'warm'].every((k) => share(k) >= 0.12), 'B2 Farbwelt', `Magenta/Violett ${pct(share('magenta'))}, Cyan/Blau ${pct(share('cyan'))}, Warm ${pct(share('warm'))} (je ab 12)`);
     line(mean('sky') <= 0.45 && towers >= 9, 'B3 In der Stadt', `Himmel ${pct(mean('sky'))} der oberen Hälfte (bis 45), Bauten beidseits an ${towers} von 12 (ab 9)`);
+    const roads = rows.filter((r) => r.road >= 0.03).length;
+    line(roads >= 6, 'B4 Hochstraßen', `an ${roads} von 12 Punkten mindestens 3 % der oberen Bildhälfte (ab 6), im Mittel ${pct(mean('road'))}. Bewegung: Verkehr, Züge, Bildtafeln, Suchlichter, Überläufe, Blinklichter`);
     line(all.sorted[0] >= 8, 'B5 Tempo', `${all.mean.toFixed(1)} nahe Objekte/s im Mittel, schwächste Sekunde ${all.sorted[0]} (ab 8). Je Sekunde: ${all.counts.join(' ')}`);
+    line(mean('edge') >= 3, 'B6 Fahrbahnrand', `Glasbande gegen Hintergrund: Kontrast im Mittel ${mean('edge').toFixed(1)}, schwächster Punkt ${Math.min(...rows.map((r) => r.edge)).toFixed(1)} (ab 3)`);
     line(all.calls <= 35 && all.tris <= 160000, 'Last der ganzen Runde', `höchstens ${all.calls} Aufrufe (bis 35), ${(all.tris / 1000).toFixed(0)}k Dreiecke (bis 160k) bei s=${all.at.toFixed(0)}`);
   }
 } finally { await browser.close(); }

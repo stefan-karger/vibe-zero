@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Sphere, Vector3 } from 'three';
 import { TILE, type LayerId } from './atlas';
 import type { RGB } from './palette';
+import { DUSK } from '../shading';
 
 /** Straßenniveau der Stadt. Die Strecke liegt 190 bis 320 m darüber. */
 export const GROUND = -180;
@@ -11,6 +12,8 @@ export type ModeId = (typeof Mode)[keyof typeof Mode];
 export const SUPPORT = 1;
 export const HORIZON = 2;
 export const FOCAL = 3;
+/** Hochstraßen, nur damit die Entwicklerseite sie im Bild zählen kann. */
+export const HIGHWAY = 4;
 
 const BLACK: RGB = [0, 0, 0];
 
@@ -101,11 +104,12 @@ export class Batch {
     }
     this.pos[k * 3] = x; this.pos[k * 3 + 1] = y; this.pos[k * 3 + 2] = z;
     this.uv[k * 2] = u; this.uv[k * 2 + 1] = v;
-    // Eingebackenes Licht: schwacher Himmel von oben, Himmelsrichtungen unterscheidbar, Straßenlicht von unten.
-    const sky = 0.30 + 0.34 * Math.max(0, ny) + 0.16 * nx + 0.10 * nz;
-    const g = Math.exp((GROUND - y) / 95) * (0.85 - 0.6 * ny) + 0.10 * Math.max(0, -ny);
+    // Eingebackenes Licht: blauer Himmel von oben, Nachglühen von der Seite, Straßenlicht von unten.
+    const sky = 0.40 + 0.25 * ny + 0.05 * nx;
+    const sun = 0.62 * Math.max(0, nx * DUSK.sun[0] + nz * DUSK.sun[1]);
+    const g = Math.exp((GROUND - y) / 95) * (0.85 - 0.6 * ny) + 0.05 * Math.max(0, -ny);
     const p = k * 4; const e = this.enc; const c = this.bodyColor; const s = this.street;
-    for (let i = 0; i < 3; i++) this.body[p + i] = byte(Math.sqrt(c[i]! * sky + (c[i]! + 0.05) * s[i]! * g * 2.4));
+    for (let i = 0; i < 3; i++) this.body[p + i] = byte(Math.sqrt(c[i]! * (SKY[i]! * sky + SUN[i]! * sun) + (c[i]! + 0.05) * s[i]! * g * 0.9));
     this.body[p + 3] = e[3]!;
     for (let i = 0; i < 3; i++) { this.a[p + i] = e[4 + i]!; this.b[p + i] = e[8 + i]!; }
     this.a[p + 3] = e[7]! * dim; this.b[p + 3] = e[11]! * dim;
@@ -250,6 +254,8 @@ export class Batch {
 }
 
 const ONE = [1, 1, 0, 0] as const;
+const SKY = [0.62, 1.0, 1.36] as const;
+const SUN = [0.92, 0.72, 0.60] as const;
 const T = new Vector3(); const S = new Vector3(); const U = new Vector3();
 
 /** Regelmäßiges Vieleck im richtigen Umlaufsinn, `turn` in Ecken. */
@@ -266,6 +272,14 @@ export const rect = (hx: number, hz: number, cx = 0, cz = 0): [number, number][]
 /** Rechteck mit abgeschrägten Ecken. */
 export const chamfer = (hx: number, hz: number, c: number): [number, number][] =>
   [[hx, hz - c], [hx, -hz + c], [hx - c, -hz], [-hx + c, -hz], [-hx, -hz + c], [-hx, hz - c], [-hx + c, hz], [hx - c, hz]];
+
+/** Rechteck mit runden Ecken, `n` Stücke je Ecke. */
+export function rounded(hx: number, hz: number, r: number, n = 3): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [sx, sz, a0] of [[1, -1, 0], [-1, -1, 1], [-1, 1, 2], [1, 1, 3]] as const)
+    for (let i = 0; i <= n; i++) { const a = -(a0 + i / n) * (Math.PI / 2); out.push([sx * (hx - r) + Math.cos(a) * r, sz * (hz - r) + Math.sin(a) * r]); }
+  return out;
+}
 
 /** Kleiner deterministischer Zufallsgenerator, damit die Stadt bei jedem Start gleich aussieht. */
 export function makeRandom(seed: number): () => number {

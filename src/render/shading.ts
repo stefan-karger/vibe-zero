@@ -12,12 +12,15 @@ import type { IUniform } from 'three';
 export const shared: { uTime: IUniform<number> } = { uTime: { value: 0 } };
 
 /**
- * Dunst, linear. `low` und `high` gelten für den violetten Grundton, die Viertel färben ihn
- * nach ihrer Lage (siehe HAZE). Ab `end` Metern ist nur noch Dunst übrig, dahinter wird nichts gezeichnet.
+ * Blaue Stunde, linear. `high` ist der Himmel oben, `low` die Tiefe der Straßen.
+ * Ab `end` Metern ist nur noch Dunst übrig, dahinter wird nichts gezeichnet.
  */
-export const FOG = { high: [0.012, 0.010, 0.040], low: [0.250, 0.085, 0.330], density: 0.00155, end: 1550 } as const;
+export const FOG = { high: [0.056, 0.100, 0.186], low: [0.060, 0.074, 0.118], density: 0.00112, end: 1550 } as const;
 
-/** Farbinseln des Dunsts: Mitte x, z, Radius in Metern, Farbe auf Straßenhöhe. */
+/** Himmel zwischen Horizont und Scheitel. `sun` ist die Richtung des Nachglühens in der Ebene. */
+export const DUSK = { mid: [0.114, 0.164, 0.258], cool: [0.160, 0.172, 0.232], warm: [0.560, 0.325, 0.215], sun: [0.40, 0.9165] } as const;
+
+/** Farbinseln des Dunsts: Mitte x, z, Radius in Metern, Farbe. Nur noch ein Hauch über dem Abendlicht. */
 export const HAZE = [
   { at: [1080, 1230, 560], color: [0.454, 0.165, 0.069] },
   { at: [1560, -2090, 520], color: [0.461, 0.158, 0.076] },
@@ -27,6 +30,8 @@ export const HAZE = [
   { at: [2060, -1600, 330], color: [0.055, 0.282, 0.378] },
   { at: [-260, -1640, 480], color: [0.055, 0.275, 0.398] },
 ] as const;
+/** Grundton zwischen den Farbinseln. */
+const TINT = [0.140, 0.125, 0.225] as const;
 
 const v3 = (c: readonly number[]) => `vec3(${c.map((x) => x.toFixed(4)).join(', ')})`;
 const f1 = (x: number) => x.toFixed(6);
@@ -34,23 +39,26 @@ const f1 = (x: number) => x.toFixed(6);
 export const FOG_VERTEX = /* glsl */ `
   varying vec4 vFog;
   vec3 hazeTint(vec2 p) {
-    vec4 sum = vec4(${v3(FOG.low)}, 1.0) * 0.30;
+    vec4 sum = vec4(${v3(TINT)}, 1.0) * 0.30;
     vec2 d; float w;
     ${HAZE.map((h) => `d = (p - vec2(${f1(h.at[0])}, ${f1(h.at[1])})) * ${f1(1 / h.at[2])}; w = exp(-dot(d, d)); sum += vec4(${v3(h.color)}, 1.0) * w;`).join('\n    ')}
     return sum.rgb / sum.a;
   }
-  /** Dunst bei voller Entfernung: glüht zwischen den Turmfüßen, bleibt bis in Turmhöhe hell und läuft darüber aus. */
+  /** Dunst bei voller Entfernung, zugleich der Himmel: warm am Horizont, zum Nachglühen hin stärker, oben schieferblau. */
   vec3 fogColor(vec3 world) {
-    float low = 1.0 - smoothstep(-175.0, 20.0, world.y);
-    float up = smoothstep(120.0, 980.0, world.y);
-    return hazeTint(world.xz) * (1.0 + 0.8 * low) * mix(1.0, 0.04, up) + ${v3(FOG.high)} * up;
+    vec2 to = world.xz - cameraPosition.xz;
+    float sun = 0.5 + 0.5 * dot(to, vec2(${DUSK.sun.map(f1).join(', ')})) / max(length(to), 1.0);
+    vec3 c = mix(${v3(FOG.low)}, mix(${v3(DUSK.cool)}, ${v3(DUSK.warm)}, sun * sun), smoothstep(-190.0, 110.0, world.y));
+    c = mix(c, ${v3(DUSK.mid)}, smoothstep(150.0, 560.0, world.y));
+    c = mix(c, ${v3(FOG.high)}, smoothstep(420.0, 1350.0, world.y));
+    return c + hazeTint(world.xz) * 0.14 * (1.0 - smoothstep(40.0, 420.0, world.y));
   }
   /** rgb = beigemischte Farbe, a = Anteil, der vom Objekt übrig bleibt. Jede fernere Reihe wird heller und flacher. */
   vec4 fogAt(vec3 world) {
     float d = distance(world, cameraPosition);
     float x = d * ${f1(FOG.density)} * mix(1.15, 0.80, smoothstep(-60.0, 520.0, world.y));
     float keep = exp(-x * x - 0.35 * x) * (1.0 - smoothstep(${f1(FOG.end * 0.72)}, ${f1(FOG.end)}, d));
-    return vec4(fogColor(world) * ((1.0 - keep) * mix(0.62, 1.0, smoothstep(0.1, 0.95, 1.0 - keep))), keep);
+    return vec4(fogColor(world) * ((1.0 - keep) * mix(0.55, 1.0, smoothstep(0.25, 0.98, 1.0 - keep))), keep);
   }`;
 
 export const FOG_FRAGMENT = /* glsl */ `

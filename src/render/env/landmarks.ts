@@ -27,20 +27,19 @@ export function buildDam(city: City): void {
     const span = Array.from({ length: i1 - i0 + 1 }, (_, k) => i0 + k);
     const sheet = (ys: readonly (readonly [number, number])[], v0: number): void => b.sheet(span.map((i) => ys.map(([y, o]) => at(i, o, y))), { flip: true, uPer: 64, vPer: 64, v0 });
     city.put(b, () => {
-      b.style({ layer: L.Wall, body: [0.20, 0.15, 0.13], a: N.amber, ai: 1.5, b: N.orange, bi: 2.0 });
+      b.style({ layer: L.Wall, body: [0.27, 0.25, 0.25], a: N.amber, ai: 1.3 });
       sheet([[GROUND, 34], [-90, 20], [-10, 3], [26, 0], [76, 0], [130, 0]], 0);
-      b.style({ layer: L.Module, body: [0.15, 0.11, 0.10], a: N.amber, ai: 1.2, b: N.red, bi: 2.2 });
+      b.style({ layer: L.Module, body: [0.22, 0.21, 0.22], a: N.warm, ai: 1.0 });
       sheet([[130, 0], [130.1, 7], [174, 7], [CREST, 7]], 0);
-      b.style({ layer: L.Tech, body: DARK.concrete, a: N.amber, ai: 1, b: N.cyan, bi: 1 });
+      b.style({ layer: L.Tech, body: DARK.concrete, a: N.amber, ai: 1 });
       sheet([[CREST, 7], [CREST, -40]], 0);
       // Auskragende Krone: Galerie hoch über der Strecke, von unten beleuchtet
-      b.style({ layer: L.Under, body: DARK.concrete, a: N.amber, ai: 1.3, b: N.orange, bi: 2.2 }); sheet([[CREST - 6, 7], [CREST + 2, 46], [CREST + 14, 72]], 0);
-      b.style({ layer: L.Ribbon, body: DARK.rust, a: N.warm, ai: 1.1, b: N.red, bi: 2 }); sheet([[CREST + 14, 72], [CREST + 32, 72]], 0.1);
+      b.style({ layer: L.Under, body: DARK.concrete, a: N.warm, ai: 1.1 }); sheet([[CREST - 6, 7], [CREST + 2, 46], [CREST + 14, 72]], 0);
+      b.style({ layer: L.Ribbon, body: DARK.concrete, a: N.office, ai: 1.2 }); sheet([[CREST + 14, 72], [CREST + 32, 72]], 0.1);
       b.style({ layer: L.Tech, body: DARK.concrete }).sheet(span.map((i) => [at(i, 72, CREST + 32), at(i, 7, CREST + 32)]), { flip: true });
-      b.style(solid(N.orange, 2.8)); sheet([[CREST + 13, 72.3], [CREST + 15.4, 72.3]], 0.3);
-      b.style(solid(N.amber, 2.2)); sheet([[129, 7.2], [130.4, 7.4]], 0.3);
+      b.style(solid(N.orange, 1.8)); sheet([[CREST + 13, 72.3], [CREST + 15.4, 72.3]], 0.3);
       // Außenseite, nur als Umriss von fern
-      b.style({ layer: L.Slit, body: DARK.concrete, a: N.amber, ai: 1, b: N.orange, bi: 1.6 }).sheet(span.map((i) => [at(i, -40, CREST), at(i, -70, GROUND)]), { flip: true });
+      b.style({ layer: L.Slit, body: DARK.concrete, a: N.amber, ai: 1 }).sheet(span.map((i) => [at(i, -40, CREST), at(i, -70, GROUND)]), { flip: true });
     });
   }
   for (let i = 2; i < n - 3; i += 5) {
@@ -55,8 +54,8 @@ export function buildDam(city: City): void {
     // Strebepfeiler mit Leuchtrohr über der Strecke
     const y0 = k.high + 5; const a = at(i + 3, 1, y0); const e = at(i + 3, 1, CREST - 4);
     if (y0 < CREST - 40) {
-      city.put(b, () => b.style({ layer: L.Tech, body: DARK.concrete, a: N.amber, ai: 1, b: N.red, bi: 1 }).beam(a, e, 9, 13, 40));
-      city.put(b, () => b.style(solid(i % 10 === 2 ? N.red : N.amber, 2.4)).beam(at(i + 3, 7.9, y0 + 4), at(i + 3, 7.9, CREST - 12), 0.8, 0.8, 1e6));
+      city.put(b, () => b.style({ layer: L.Tech, body: DARK.concrete, a: N.amber, ai: 1 }).beam(a, e, 9, 13, 40));
+      city.put(b, () => b.style(solid(N.amber, 1.7)).beam(at(i + 3, 7.9, y0 + 4), at(i + 3, 7.9, y0 + 26), 0.7, 0.7, 1e6));
       // Obere Überläufe zwischen den Pfeilern
       if (i % 10 === 2) { b.style({ layer: L.Spill, body: [0.05, 0.12, 0.16], a: N.cyan, ai: 1.9, mode: Mode.ScrollV, rate: 0.5, phase: 0.4 }); city.put(b, () => b.quad(at(i + 1, 0.9, y0 + 3), at(i, 0.9, y0 + 3), at(i, 0.9, 127), at(i + 1, 0.9, 127), 0, 0, 0.25, 0.6)); }
     }
@@ -68,7 +67,6 @@ export function buildDam(city: City): void {
   }
   // Der Damm samt Hinterland bleibt frei von Häusern
   for (let i = 0; i <= n; i += 2) { const p = at(i, -34, 0); city.plan.take(p.x, p.z, st[i]!.out.x, st[i]!.out.z, 72, 16); }
-  for (let i = 6; i < n; i += 18) { const p = at(i, 60, CREST + 34); city.streaks.beam(p, st[i]!.out.clone().multiplyScalar(-140).setY(420), N.warm, 0.22, 26, 150, 0.35, i * 0.3); }
 }
 
 /** Das Schleusenbecken: ein offener Platz tief unter dem Sprung, darüber Verkehr und ein Drachen aus Licht. */
@@ -77,8 +75,8 @@ export function buildBasin(city: City): void {
   const b = city.massAt(x, z, d); const disc = polygon(36, 1);
   // Ringterrassen am Grund
   for (const [r0, y, c] of [[250, GROUND + 3, N.blue], [190, GROUND + 9, N.amber], [128, GROUND + 15, N.blue], [66, GROUND + 21, N.magenta]] as const) {
-    b.stand(x, 0, z).style({ layer: L.Under, body: DARK.steel, a: c, ai: 1.1, b: N.cyan, bi: 2 }).prism(disc.map(([a, e]) => [a * r0, e * r0] as const), [y - 6, y], { capStyle: { layer: L.Under, body: DARK.steel, a: c, ai: 0.9, b: N.cyan, bi: 2 }, tile: 60 });
-    b.style(solid(c, 3)).prism(disc.map(([a, e]) => [a * r0 * 1.005, e * r0 * 1.005] as const), [y - 2.6, y + 0.4], { cap: false, stretch: true });
+    b.stand(x, 0, z).style({ layer: L.Under, body: DARK.steel, a: c, ai: 0.8 }).prism(disc.map(([a, e]) => [a * r0, e * r0] as const), [y - 6, y], { capStyle: { layer: L.Under, body: DARK.steel, a: c, ai: 0.7 }, tile: 60 });
+    b.style(solid(c, 1.8)).prism(disc.map(([a, e]) => [a * r0 * 1.005, e * r0 * 1.005] as const), [y - 2.6, y + 0.4], { cap: false, stretch: true });
     b.at(null);
   }
   for (let k = -8; k <= 8; k++) city.plan.take(x, z + k * 18, 1, 0, Math.sqrt(Math.max(1, 1 - (k / 8.4) ** 2)) * 150, 10);
@@ -90,7 +88,7 @@ export function buildBasin(city: City): void {
   for (let i = 0; i < 9; i++) {
     const a = v3(x - 900, -130 + i * 26, z - 230 + i * 58); const e = v3(x + 700, -110 + i * 24, z + 190 - i * 46);
     let free = true; for (let k = 0; k <= 400 && free; k++) { const q = a.clone().lerp(e, k / 400); free = city.corridor.hit(q.x, q.y, q.z, false, 4) < 0; }
-    if (free) city.streaks.flow(i & 1 ? [a, e] : [e, a], { gap: 30, speed: 80, color: i % 3 ? N.ice : N.amber, power: 3.4, width: 1.2, len: 14, seed: 60 + i, skip: 0.3 });
+    if (free) city.streaks.flow(i & 1 ? [a, e] : [e, a], { gap: 60, speed: 80, color: i % 3 ? N.ice : N.amber, power: 3.4, width: 1.2, len: 14, seed: 60 + i, skip: 0.3 });
   }
   // Papierdrachen: vier Flächen, die sich um den Mittelgrat falten. Steht hinter der Landung genau auf der Fahrlinie
   const c = v3(x, 262, z - 620); const w = 96; const h = 122;
@@ -124,16 +122,16 @@ export function buildArcology(city: City): void {
     const r0 = radius(y) * 0.94; const r1 = radius(y + band) + 5; const y1 = Math.min(top, y + band - 5);
     const at = (q: number): [number, number][] => base.map(([a, e]) => [a * q, e * q]);
     const layer = [L.Module, L.Ribbon, L.Hab, L.Fins, L.Ribbon][k % 5]!;
-    b.style({ ...facade(d, r, layer, 1.2), body: DARK.rust, a: k % 4 === 2 ? N.warm : N.amber, b: k % 3 ? N.orange : N.cyan }).prism(at(r1), [y, y1], { shape: (q) => (q === y ? [r0 / r1, r0 / r1, 0, 0] : [1, 1, 0, 0]), u0: k * 0.31, cap: false });
-    b.style(solid(k % 3 === 1 ? N.cyan : N.orange, 2.4)).prism(at(r1 + 0.6), [y1 - 2.2, y1], { cap: false, stretch: true });
-    b.style({ layer: L.Under, body: DARK.steel, a: N.amber, ai: 1.4, b: N.red, bi: 2 }).prism(at(r1), [y1, y + band], { shape: (q) => (q === y1 ? [1, 1, 0, 0] : [radius(y + band) * 0.94 / r1, radius(y + band) * 0.94 / r1, 0, 0]), cap: false });
+    b.style({ ...facade(d, r, layer, 1.2), body: DARK.rust, a: k % 4 === 2 ? N.warm : N.amber, bi: 0 }).prism(at(r1), [y, y1], { shape: (q) => (q === y ? [r0 / r1, r0 / r1, 0, 0] : [1, 1, 0, 0]), u0: k * 0.31, cap: false });
+    if (k % 4 === 1) b.style(solid(k % 8 === 1 ? N.cyan : N.orange, 1.8)).prism(at(r1 + 0.6), [y1 - 2.2, y1], { cap: false, stretch: true });
+    b.style({ layer: L.Under, body: DARK.steel, a: N.warm, ai: 1.2 }).prism(at(r1), [y1, y + band], { shape: (q) => (q === y1 ? [1, 1, 0, 0] : [radius(y + band) * 0.94 / r1, radius(y + band) * 0.94 / r1, 0, 0]), cap: false });
   }
   // Finnen wie Kielplanken, laufen über die ganze Höhe
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + 0.3; const c = Math.cos(a); const s = Math.sin(a);
     b.stand(cx, 0, cz, c, s);
     for (let y = GROUND; y < 640; y += 164) {
-      b.style({ layer: L.Slit, body: DARK.soot, a: N.amber, ai: 1.4, b: N.red, bi: 2.8 }).prism(rect(9, 7, radius(y + 82) + 4, 0), [y, y + 164], { cap: false });
+      b.style({ layer: L.Slit, body: DARK.concrete, a: N.amber, ai: 1, b: N.orange, bi: 1.4 }).prism(rect(9, 7, radius(y + 82) + 4, 0), [y, y + 164], { cap: false });
     }
   }
   b.stand(cx, 0, cz);
@@ -142,7 +140,6 @@ export function buildArcology(city: City): void {
   b.at(null);
   city.streaks.lamp(v3(cx, top + 212, cz), N.red, 5, 6, 0.42, 0);
   for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; city.streaks.lamp(v3(cx + Math.cos(a) * 84, top, cz + Math.sin(a) * 84), N.red, 4, 3.4, 0.42, i / 8); }
-  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.5; city.streaks.beam(v3(cx + Math.cos(a) * 100, 520, cz + Math.sin(a) * 100), v3(Math.cos(a) * 420, 190, Math.sin(a) * 420), N.warm, 0.2, 34, 160, 0.3, i / 4); }
   for (let q = -14; q <= 14; q++) { const h = Math.sqrt(1 - (q / 15) ** 2) * 228; city.plan.take(cx, cz + q * 16, 1, 0, h, 9); }
 }
 
@@ -157,10 +154,10 @@ export function buildLeaning(city: City): void {
       const x = f.pos.x + out.x * off; const z = f.pos.z + out.z * off; const lean = off * (0.95 + 0.3 * r());
       const shape = (y: number): readonly [number, number, number, number] => { const q = Math.max(0, (y - road + 60) / (top - road + 60)); return [1 - 0.25 * q, 1 - 0.3 * q, 0, -lean * q ** 1.15]; };
       if (city.plan.taken(x, z, out.z, -out.x, 16, 14)) continue;
-      const poly = rect(19, 17); const ys = [GROUND, road - 60, road, road + 50, road + 110, top]; const main = facade(d, r, [L.Fins, L.Glass, L.Ribbon][k % 3]!, 1.2);
+      const poly = rect(19, 17); const ys = [GROUND, road - 60, road, road + 50, road + 110, top]; const main = facade(d, r, [L.Fins, L.Office, L.Ribbon][k % 3]!, 1.1);
       const ok = city.pass(b, s, () => {
         b.stand(x, 0, z, out.z, -out.x).style(main).prism(poly, ys, { shape, capStyle: { layer: L.Tech, body: DARK.slate } });
-        for (const e of [-1, 1]) b.style(solid(k % 3 ? d.key : N.cyan, 2.6)).prism(rect(0.6, 0.6, e * 19.2, -17.3), ys.slice(1), { shape: (y) => { const q = shape(y); return [q[0], q[1], q[2], q[3]]; }, cap: false, stretch: true });
+        for (const e of k % 2 ? [-1] : [1]) b.style(solid(k % 3 ? d.key : N.cyan, 2.0)).prism(rect(0.6, 0.6, e * 19.2, -17.3), ys.slice(1), { shape: (y) => { const q = shape(y); return [q[0], q[1], q[2], q[3]]; }, cap: false, stretch: true });
       });
       if (ok) { city.plan.take(x, z, out.z, -out.x, 19, 17); break; }
     }
@@ -201,30 +198,29 @@ export function buildSignWall(city: City): void {
   }
 }
 
-/** Hologramme zwischen den Türmen: Tidenkurven, Gitter, Drachen. */
+/** Hologramme zwischen den Türmen: hohe Tafeln in Magenta und Cyan. */
 export function buildHolograms(city: City): void {
-  const kinds = [L.Tide, L.Lattice, L.Kite] as const;
-  for (const [i, [t, a, h, size]] of ([[1.4, 58, 52, 34], [4.4, -64, 60, 40], [8.8, 60, 50, 38], [22.8, -60, 48, 40], [25.2, 62, 60, 44], [29.7, 66, 58, 46], [33, -62, 50, 36], [41, -72, 56, 44], [45, -74, 60, 44], [49.2, -70, 54, 40], [54.8, -62, 48, 36], [58.6, 60, 48, 36], [61.8, -62, 52, 40], [64.6, 60, 52, 38], [69.8, -60, 56, 38]] as const).entries()) {
-    const s = city.S(t); const f = city.frame(s); const d = city.district(s); const side = flatSide(f); const c = f.pos.clone().addScaledVector(side, a).add(v3(0, h, 0));
+  for (const [i, [t, a, h, size]] of ([[2.6, 52, 62, 26], [5.8, -56, 66, 28], [10, 56, 58, 28], [22.8, -60, 56, 28], [25.6, 56, 60, 28], [30, -58, 60, 28], [34.4, -58, 60, 26], [42.3, -56, 58, 28], [46, -66, 66, 30], [53.6, 58, 60, 26], [58.6, 60, 60, 26], [63.6, -60, 62, 28], [70.2, -56, 62, 26]] as const).entries()) {
+    const s = city.S(t); const f = city.frame(s); const side = flatSide(f); const c = f.pos.clone().addScaledVector(side, a).add(v3(0, h, 0));
     // Leicht zur Fahrbahn gedreht, damit das Bild früh lesbar ist
-    const x = side.clone().multiplyScalar(size / 2).addScaledVector(f.tangent.clone().setY(0), (-Math.sign(a) * size) / 6); const y = v3(0, size / 2, 0);
+    const x = side.clone().multiplyScalar(size / 2).addScaledVector(f.tangent.clone().setY(0), (-Math.sign(a) * size) / 6); const y = v3(0, size, 0); const u = (i & 1) / 2;
     const p = [c.clone().sub(x).sub(y), c.clone().add(x).sub(y), c.clone().add(x).add(y), c.clone().sub(x).add(y)] as const;
     const m = v3(0, 4, 0);
-    city.holo.quad(p, kinds[i % 3]!, i % 2 ? d.second : d.key, 1.5, { uv: [0.01, 0.51, 0.49, 0.99], frames: 0.4, phase: (i * 0.37) % 1, move: [m, m, m, m], rate: 0.12 });
+    city.holo.quad(p, i & 2 ? L.BannerB : L.BannerA, i % 4 === 3 ? N.cyan : N.magenta, 1.9, { uv: [u + 0.004, 0.002, u + 0.496, 0.998], phase: (i * 0.37) % 1, move: [m, m, m, m], rate: 0.12 });
   }
 }
 
 /** Wenige riesige Umrisse hinter der Stadt. Sie verschwinden nur halb im Dunst. */
 export function buildHorizon(city: City): void {
-  const b = city.horizon; b.flags = HORIZON; b.street = [0.3, 0.08, 0.3];
-  const line = (a: Vector3, e: Vector3, c: RGB, w: number, p = 2.4): void => { b.style(solid(c, p)).beam(a, e, w, w, 1e6); };
+  const b = city.horizon; b.flags = HORIZON; b.street = [0.2, 0.12, 0.2];
+  const line = (a: Vector3, e: Vector3, c: RGB, w: number, p = 1.6): void => { b.style(solid(c, p)).beam(a, e, w, w, 1e6); };
   // Das Kielgerippe: Spanten eines umgedrehten Schiffs, 900 m hoch, im Norden
   for (let i = 0; i < 9; i++) {
     const x = -300 + i * 240; const H = 940 * Math.sin(((i + 1.4) / 11) * Math.PI); const z = 4300;
     for (const s of [-1, 1]) {
       const P = Array.from({ length: 7 }, (_, k) => { const q = k / 6; return v3(x, GROUND + H * Math.sin(q * 1.5), z + s * 430 * Math.cos(q * 1.5)); });
-      for (let k = 0; k < 6; k++) { b.style({ layer: L.Fins, body: DARK.wall, a: N.violet, ai: 1.4, b: N.magenta, bi: 2.4 }).beam(P[k]!, P[k + 1]!, 58 - k * 4, 66 - k * 5, 90); }
-      if (s < 0) for (let k = 1; k < 6; k++) line(P[k]!.clone().add(v3(0, 0, -36)), P[k + 1]!.clone().add(v3(0, 0, -36)), i % 3 ? N.magenta : N.cyan, 7);
+      for (let k = 0; k < 6; k++) { b.style({ layer: L.Fins, body: DARK.wall, a: N.office, ai: 1 }).beam(P[k]!, P[k + 1]!, 58 - k * 4, 66 - k * 5, 90); }
+      if (s < 0 && i % 2) for (let k = 1; k < 6; k++) line(P[k]!.clone().add(v3(0, 0, -36)), P[k + 1]!.clone().add(v3(0, 0, -36)), i % 3 ? N.magenta : N.cyan, 7);
     }
     city.streaks.lamp(v3(x, GROUND + H + 40, z), N.red, 4, 14, 0.3, i / 9);
   }
@@ -241,8 +237,8 @@ export function buildHorizon(city: City): void {
     let y = GROUND; let q = w;
     for (let k = 0; k < 4; k++) {
       const y1 = y + h * [0.44, 0.28, 0.18, 0.1][k]!;
-      b.stand(x + (k % 2 ? 0.16 : -0.1) * w, 0, z + (k % 2 ? -0.12 : 0.14) * w).style({ layer: [L.Ribbon, L.Fins, L.Hab, L.Module][(k + (w % 4)) % 4]!, body: DARK.wall, a: c, ai: 1.5, b: c, bi: 2.2 }).prism(rect(q, q), rows(y, y1), { tile: 120 });
-      b.style(solid(c, 2.4)).prism(rect(q + 3, q + 3), [y1 - 9, y1], { cap: false, stretch: true });
+      b.stand(x + (k % 2 ? 0.16 : -0.1) * w, 0, z + (k % 2 ? -0.12 : 0.14) * w).style({ layer: [L.Ribbon, L.Fins, L.Hab, L.Module][(k + (w % 4)) % 4]!, body: DARK.wall, a: k % 2 ? c : N.office, ai: 1.2 }).prism(rect(q, q), rows(y, y1), { tile: 120 });
+      if (k === 0) b.style(solid(c, 1.6)).prism(rect(q + 3, q + 3), [y1 - 9, y1], { cap: false, stretch: true });
       y = y1; q *= 0.7;
     }
     b.at(null); city.streaks.lamp(v3(x, y + 12, z), N.red, 4, 12, 0.3, (x + 5000) % 1);
@@ -324,7 +320,7 @@ export function buildFocals(city: City): void {
 
 /** Suchscheinwerfer auf den Dächern abseits der Strecke. */
 export function buildBeams(city: City): void {
-  for (const [i, [x, z, y]] of ([[-260, 300, 90], [420, 520, 120], [900, 160, 150], [1700, -300, 130], [2560, -900, 120], [2500, 260, 100], [620, -1150, 140], [-700, -900, 90], [180, -2150, 110], [1000, -2300, 140]] as const).entries())
+  for (const [i, [x, z, y]] of ([[420, 520, 120], [2560, -900, 120], [-700, -900, 90]] as const).entries())
     city.streaks.beam(v3(x, y, z), v3((i % 3 - 1) * 120, 520, (i % 2 ? 1 : -1) * 90), i % 3 === 0 ? N.ice : i % 3 === 1 ? N.pink : N.warm, 0.24, 30, 190, 0.32 + 0.05 * (i % 4), i * 0.17);
 }
 

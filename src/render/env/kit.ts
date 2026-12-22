@@ -44,8 +44,8 @@ export class Streaks {
   train(path: readonly Vector3[], c: RGB, o: { speed: number; every: number; width: number; power: number }): void {
     let run = 0;
     for (let i = 0; i + 1 < path.length; i++) {
-      const a = path[i]!; const d = path[i + 1]!.clone().sub(a); const len = d.length(); const n = Math.round(len / 6);
-      for (let k = 0; k < n; k++) this.push(a, d, (k + 1) / n, 0, c, o.power, o.width, 4.2, o.speed / o.every, 0, -(run + ((k + 1) / n) * len) / o.every);
+      const a = path[i]!; const d = path[i + 1]!.clone().sub(a); const len = d.length(); const n = Math.round(len / 9);
+      for (let k = 0; k < n; k++) this.push(a, d, (k + 1) / n, 0, c, o.power, o.width, 6.6, o.speed / o.every, 0, -(run + ((k + 1) / n) * len) / o.every);
       run += len;
     }
   }
@@ -138,7 +138,7 @@ class Occupancy {
 const MASS = 760;
 const FINE = 460;
 /** Ab hier entfallen Einzelheiten. */
-const FINE_RANGE = 480;
+const FINE_RANGE = 430;
 
 interface Piece { mesh: Mesh; x: number; z: number; r: number; range: number }
 
@@ -154,6 +154,10 @@ export class City {
   readonly S: (t: number) => number;
   /** Sichtachsen auf die Blickfänge: im Umkreis `half` der Strecke a-b bleiben Dächer unter y. */
   readonly sights: { ax: number; az: number; bx: number; bz: number; half: number; y: number }[] = [];
+  /** Gebaute Türme, damit Stege nur dort ansetzen, wo eine Wand steht. */
+  private readonly walls: { x: number; z: number; rx: number; rz: number; hx: number; hz: number; top: number }[] = [];
+  /** Hochstraßen, die ohne Turm im Freien enden, für die Entwicklerseite. */
+  readonly openEnds: string[] = [];
   readonly horizon = new Batch();
   private readonly mass = new Map<string, Batch>();
   private readonly fine = new Map<string, Batch>();
@@ -182,6 +186,12 @@ export class City {
     let best = Infinity; let hit = this.spots[0]!;
     for (const p of this.spots) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; hit = p; } }
     return { d: Math.sqrt(best), s: hit.s, y: hit.y };
+  }
+
+  wall(w: { x: number; z: number; rx: number; rz: number; hx: number; hz: number; top: number }): void { this.walls.push(w); }
+  /** Steht an dieser Stelle eine Wand, die bis y reicht? */
+  walled(x: number, z: number, y: number): boolean {
+    return this.walls.some((w) => { const dx = x - w.x; const dz = z - w.z; return w.top > y && Math.abs(dx * w.rx + dz * w.rz) < w.hx * 0.8 && Math.abs(dz * w.rx - dx * w.rz) < w.hz * 0.7; });
   }
 
   /** Höchste erlaubte Dachhöhe an einer Stelle. */

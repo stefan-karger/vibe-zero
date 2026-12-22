@@ -10,7 +10,7 @@ export function cityMaterial(atlas: DataArrayTexture): ShaderMaterial {
     vertexShader: /* glsl */ `
       uniform float uTime;
       attribute vec4 aBody; attribute vec4 aA; attribute vec4 aB; attribute vec4 aFx;
-      varying vec3 vUv; varying vec3 vBody; varying vec3 vA; varying vec3 vB;
+      varying vec4 vUv; varying vec3 vBody; varying vec3 vA; varying vec3 vB; varying vec3 vHaze;
       ${FOG_VERTEX}
       void main() {
         vec3 w = position;
@@ -24,24 +24,24 @@ export function cityMaterial(atlas: DataArrayTexture): ShaderMaterial {
           else if (aFx.x < 4.5) { float f = floor(fract(t) * 4.0); at += 0.5 * vec2(mod(f, 2.0), floor(f * 0.5)); }
           else power = 0.72 + 0.28 * sin(t * 6.2832) * sin(t * 17.1);
         }
-        vUv = vec3(at, floor(aBody.a * 255.0 + 0.5));
         // Horizontbauten liegen für den Dunst näher, sonst wären sie unsichtbar.
         // Blickfänge auf der Fahrlinie ebenso, aber weniger stark.
-        float near = aFx.w > 2.5 ? 0.30 : aFx.w > 1.5 ? 0.20 : 1.0;
-        vFog = fogAt(cameraPosition + (w - cameraPosition) * near);
-        vBody = aBody.rgb * aBody.rgb;
-        vA = aA.rgb * aA.rgb * (aA.a * 8.0 * power);
-        vB = aB.rgb * aB.rgb * (aB.a * 8.0 * power);
+        float near = aFx.w < 1.5 || aFx.w > 3.5 ? 1.0 : aFx.w > 2.5 ? 0.30 : 0.20;
+        vec4 fog = fogAt(cameraPosition + (w - cameraPosition) * near);
+        // Der Dunst steckt schon in den Farben: das spart Rechnung je Pixel
+        vHaze = fog.rgb;
+        vUv = vec4(at, floor(aBody.a * 255.0 + 0.5), fog.a);
+        vBody = aBody.rgb * aBody.rgb * fog.a;
+        vA = aA.rgb * aA.rgb * (aA.a * 8.0 * power * fog.a);
+        vB = aB.rgb * aB.rgb * (aB.a * 8.0 * power * fog.a);
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2DArray uAtlas;
-      varying vec3 vUv; varying vec3 vBody; varying vec3 vA; varying vec3 vB;
-      ${FOG_FRAGMENT}
+      varying vec4 vUv; varying vec3 vBody; varying vec3 vA; varying vec3 vB; varying vec3 vHaze;
       void main() {
-        vec4 t = texture(uAtlas, vUv);
-        vec3 c = vBody * t.b + vA * t.r + vB * t.g + vec3(1.15, 0.78, 0.46) * t.a;
-        gl_FragColor = vec4(applyFog(c, vFog), 1.0);
+        vec4 t = texture(uAtlas, vUv.xyz);
+        gl_FragColor = vec4(vBody * t.b + vA * t.r + vB * t.g + vec3(1.15, 0.78, 0.46) * (t.a * vUv.w) + vHaze, 1.0);
       }`,
   });
 }
@@ -68,32 +68,41 @@ export function groundMaterial(atlas: DataArrayTexture, block: number): ShaderMa
         float s = uTime * 0.11;
         vec4 a = texture(uAtlas, vec3(vUv.x + s, vUv.y, ${L.Streets}.0));
         vec4 b = texture(uAtlas, vec3(vUv.x, vUv.y - s, ${L.Streets}.0));
-        vec3 c = vec3(1.0, 0.42, 0.12) * (a.r * a.r * 3.2) + (vTint * 9.0 + 0.1) * (b.g * b.g * 2.6) + vTint * (b.b * 0.35 + 0.05) + vec3(0.9, 0.7, 0.5) * b.a;
+        vec3 c = vec3(1.0, 0.46, 0.16) * (a.r * a.r * 2.0) + (vTint * 5.0 + 0.2) * (b.g * b.g * 1.5) + vec3(0.075, 0.085, 0.115) * (b.b + 0.25) + vec3(0.9, 0.7, 0.5) * b.a;
         gl_FragColor = vec4(applyFog(c, vFog), 1.0);
       }`,
   });
 }
 
-/** Himmel: Verlauf je Eckpunkt, geht am Horizont nahtlos in den Dunst über. */
-export function skyMaterial(): ShaderMaterial {
+/** Himmel: Verlauf je Eckpunkt, geht am Horizont nahtlos in den Dunst über. Darauf dünne Schichtwolken aus einem Zugriff. */
+export function skyMaterial(atlas: DataArrayTexture): ShaderMaterial {
   return new ShaderMaterial({
     name: 'himmel',
+    uniforms: { uAtlas: { value: atlas } },
     side: BackSide,
     depthWrite: false,
     vertexShader: /* glsl */ `
-      varying vec3 vCol;
+      varying vec3 vCol; varying vec3 vCloud; varying vec2 vUv;
       ${FOG_VERTEX}
       void main() {
         vec3 d = normalize(position);
         vec3 w = cameraPosition + d * ${FOG.end.toFixed(1)};
         vFog = vec4(0.0);
-        vCol = mix(fogColor(w), vec3(0.0035, 0.0035, 0.014), smoothstep(0.10, 0.75, d.y));
+        vCol = fogColor(w);
+        vUv = vec2(uv.x * 4.0, d.y * 1.9);
+        // Wolken fangen unten noch Abendlicht, oben sind sie nur etwas dunkler als der Himmel
+        vCloud = (fogColor(vec3(w.x, 90.0, w.z)) * vec3(0.72, 0.60, 0.72) - vCol * 0.62) * smoothstep(0.03, 0.14, d.y) * (1.0 - smoothstep(0.30, 0.75, d.y));
         vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * d * 100.0, 1.0);
         gl_Position = p.xyww;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vCol;
-      void main() { gl_FragColor = vec4(vCol, 1.0); }`,
+      uniform sampler2DArray uAtlas;
+      varying vec3 vCol; varying vec3 vCloud; varying vec2 vUv;
+      void main() {
+        // Das Ziel hat nur 5 bis 6 Bit je Farbe: ein Hauch Streuung verhindert Stufen im Verlauf
+        float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        gl_FragColor = vec4((vCol + vCloud * texture(uAtlas, vec3(vUv, ${L.Cloud}.0)).r) * (0.985 + 0.03 * j), 1.0);
+      }`,
   });
 }
 
@@ -143,8 +152,8 @@ export function streakMaterial(): ShaderMaterial {
       uniform float uTime;
       attribute vec4 aFrom; attribute vec4 aSpan; attribute vec4 aTint; attribute vec4 aLook;
       varying vec2 vAt; varying vec3 vCol;
-      ${FOG_VERTEX}
       void main() {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vAt = vec2(0.0); vCol = vec3(0.0);
         bool beam = aTint.w < 0.0;
         float len = length(aSpan.xyz);
         vec3 dir = aSpan.xyz / max(len, 0.001);
@@ -157,11 +166,13 @@ export function streakMaterial(): ShaderMaterial {
           a = aFrom.xyz + aSpan.xyz * fract(aFrom.w + uTime * aSpan.w);
           b = a - dir * aLook.x;
         }
-        vec4 fog = fogAt(a); vFog = fog;
-        vec4 ca = projectionMatrix * viewMatrix * vec4(a, 1.0);
-        vec4 cb = projectionMatrix * viewMatrix * vec4(b, 1.0);
-        gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vAt = vec2(0.0); vCol = vec3(0.0);
-        if (fog.a < 0.02 || (ca.w < 1.0 && cb.w < 1.0)) return;
+        // Zu weit weg oder hinter der Kamera: gleich verwerfen. Dunst dämpft nur, deshalb reicht sein Anteil
+        float dist = distance(a, cameraPosition) * ${FOG.density.toFixed(6)};
+        float keep = exp(-dist * dist - 0.35 * dist);
+        if (keep < 0.06) return;
+        vec4 ca = projectionMatrix * (viewMatrix * vec4(a, 1.0));
+        vec4 cb = projectionMatrix * (viewMatrix * vec4(b, 1.0));
+        if ((ca.w < 1.0 && cb.w < 1.0) || (ca.x > ca.w && cb.x > cb.w) || (ca.x < -ca.w && cb.x < -cb.w)) return;
         if (ca.w < 1.0) ca = mix(ca, cb, (1.0 - ca.w) / (cb.w - ca.w));
         if (cb.w < 1.0) cb = mix(cb, ca, (1.0 - cb.w) / (ca.w - cb.w));
         float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
@@ -175,7 +186,7 @@ export function streakMaterial(): ShaderMaterial {
         // Unter anderthalb Pixeln bleibt die Spur gleich breit und wird dafür schwächer.
         float rr = max(r, 0.0030);
         float blink = aLook.y > 0.0 ? smoothstep(0.62, 0.9, abs(fract(uTime * aLook.y + aLook.w) * 2.0 - 1.0)) : 1.0;
-        vCol = aTint.rgb * fog.a * blink * (beam ? 1.0 : sqrt(r / rr));
+        vCol = aTint.rgb * keep * blink * (beam ? 1.0 : sqrt(r / rr));
         vec2 off = vec2(-d.y, d.x) * position.y * rr + (beam ? vec2(0.0) : d * position.x * rr);
         p.xy += off / vec2(aspect, 1.0) * p.w;
         vAt = beam ? vec2(position.x * 0.5 + 0.5, position.y) : position.xy;

@@ -1,15 +1,17 @@
 import type { Vector3 } from 'three';
-import { L, type LayerId } from './atlas';
-import { GROUND, Mode, chamfer, makeRandom, polygon, rect, type Batch, type Style } from './batch';
+import { L, TILE, type LayerId } from './atlas';
+import { GROUND, Mode, chamfer, makeRandom, polygon, rect, rounded, type Batch, type Style } from './batch';
 import { City, flatSide, solid, v3 } from './kit';
 import { DARK, N, type District, type RGB } from './palette';
 
 type Rng = () => number;
 const pick = <T,>(r: Rng, a: readonly T[]): T => a[Math.min(a.length - 1, Math.floor(r() * a.length))]!;
 const BODIES = [DARK.wall, DARK.slate, DARK.soot, DARK.rust, DARK.steel] as const;
-const FACADES: readonly LayerId[] = [L.Hab, L.Hab, L.Ribbon, L.Fins, L.Glass, L.Slit, L.Slit, L.Tech, L.Module];
-/** Direkt an der Strecke bleiben die Wände dunkel, dort leuchten die Schilder. */
-const STREET: readonly LayerId[] = [L.Hab, L.Hab, L.Ribbon, L.Fins, L.Glass, L.Slit, L.Slit, L.Slit, L.Tech, L.Tech];
+const FACADES: readonly LayerId[] = [L.Hab, L.Hab, L.Ribbon, L.Ribbon, L.Fins, L.Fins, L.Glass, L.Slit, L.Module];
+/** Direkt an der Strecke: Bürogeschosse mit tiefen Fensterbändern und viel Beton. */
+const STREET: readonly LayerId[] = [L.Office, L.Office, L.Office, L.Office, L.Ribbon, L.Fins, L.Slit, L.Tech];
+/** Meter je Kachel: die Büros haben höhere Geschosse. */
+const tileOf = (s: Style): number => (s.layer === L.Office ? 40 : TILE);
 
 export interface Site {
   x: number; z: number;
@@ -26,18 +28,20 @@ export interface Site {
 /** Fassadenstil passend zum Viertel. */
 export function facade(d: District, r: Rng, layer: LayerId = pick(r, FACADES), power = 1): Style {
   const q = r();
-  // Jeder vierte Turm ist beinahe schwarz und steht als Umriss im Dunst
-  if (r() < 0.26) power *= 0.14;
+  // Jeder fünfte Turm ist fast unbeleuchtet und steht als reine Masse im Dunst
+  if (r() < 0.20) power *= 0.14;
+  // Neon ist Akzent: nur wenige Fassaden tragen Leuchtrohre
+  const neon = r() < 0.12;
   return {
-    layer, body: pick(r, BODIES), a: d.win[q < 0.62 ? 0 : q < 0.86 ? 1 : 2]!, ai: power * (0.50 + 0.45 * r()),
-    b: r() < 0.62 ? d.key : d.second, bi: 1.5 + 1.1 * r(),
+    layer, body: pick(r, BODIES), a: d.win[q < 0.62 ? 0 : q < 0.86 ? 1 : 2]!, ai: power * (0.70 + 0.45 * r()),
+    b: layer === L.Office ? N.cyan : r() < 0.62 ? d.key : d.second, bi: layer === L.Office ? 0.8 * power : neon ? 1.5 : 0,
   };
 }
-const ROOF: Style = { layer: L.Tech, body: DARK.slate, a: N.amber, ai: 0.5, b: N.cyan, bi: 0.7 };
+const ROOF: Style = { layer: L.Tech, body: DARK.slate, a: N.amber, ai: 0.5 };
 
 /** Höhenreihen: genug Stützpunkte für Dunst und Straßenlicht, sonst so wenige wie möglich. */
 export function rows(y0: number, y1: number): number[] {
-  return [y0, ...[-125, -40, 90, 260].filter((y) => y > y0 + 12 && y < y1 - 12), y1];
+  return [y0, ...[-95, 40, 250].filter((y) => y > y0 + 12 && y < y1 - 12), y1];
 }
 
 /** Leuchtende Kante um einen Grundriss. */
@@ -74,6 +78,15 @@ export function panel(b: Batch, p: readonly [Vector3, Vector3, Vector3, Vector3]
   }
 }
 
+/** Hohe Bildtafel im Verhältnis 1:2, `i` wählt eines von vier Motiven. */
+export function banner(b: Batch, x: number, y: number, z: number, w: number, i: number, c: RGB, c2: RGB): void {
+  const u = (i & 1) / 2; const h = w * 2;
+  b.style({ layer: i < 2 ? L.BannerA : L.BannerB, body: DARK.steel, a: c, ai: 2.1, b: c2, bi: 2 });
+  b.quad(v3(x + w / 2, y, z), v3(x - w / 2, y, z), v3(x - w / 2, y + h, z), v3(x + w / 2, y + h, z), u + 0.004, 0.002, u + 0.496, 0.998);
+  // Kasten dahinter, damit die Tafel Dicke hat
+  b.style({ layer: L.Tech, body: DARK.steel }).box(x, y + h / 2, z + 0.7, w / 2 + 0.3, h / 2 + 0.3, 0.6, {});
+}
+
 /** Antennengruppe und Aufbauten auf einem Dach. */
 function crown(city: City, site: Site, y: number, hx: number, hz: number, r: Rng): void {
   const { d } = site; const f = city.fineAt(site.x, site.z, d);
@@ -98,6 +111,7 @@ function crown(city: City, site: Site, y: number, hx: number, hz: number, r: Rng
 export function tower(city: City, site: Site, r: Rng, street: boolean): void {
   site.top = Math.min(site.top, city.roofLimit(site.x, site.z));
   const { x, z, rx, rz, hx, hz, d } = site;
+  if (street) city.wall({ x, z, rx, rz, hx, hz, top: site.top });
   const b = city.massAt(x, z, d); const at = (q: Batch): Batch => q.stand(x, 0, z, rx, rz);
   const top = site.top; const h = top - GROUND;
   const key = r() < 0.6 ? d.key : d.second; const main = facade(d, r, pick(r, street ? STREET : FACADES), street ? 0.8 : 1); const u0 = Math.floor(r() * 16) / 16;
@@ -105,15 +119,29 @@ export function tower(city: City, site: Site, r: Rng, street: boolean): void {
   at(b);
   let faceZ = hz; let roofX = hx; let roofZ = hz; let roof = top;
 
-  if (kind < 0.30 || !tall) {
+  if (street && r() < 0.42) {
+    // Rundbau: runde Ecken, umlaufende Betonbrüstungen, oben ein zurückgesetztes Geschoss
+    const round = (q: number): [number, number][] => rounded(hx * q, hz * q, Math.min(hx, hz) * 0.62 * q, 3);
+    const st: Style = { ...main, layer: L.Office, body: DARK.concrete, a: r() < 0.75 ? N.office : N.ice, ai: 0.85 + 0.35 * r(), b: N.cyan, bi: 0.9 };
+    const y1 = Math.max(site.road + 12, top - 16 - 20 * r());
+    b.style(st).prism(round(1), rows(GROUND, Math.min(y1, top - 4)), { u0, capStyle: ROOF, tile: 40 });
+    b.style(facade(d, r, L.Ribbon, 1.2)).prism(round(0.72), [Math.min(y1, top - 4), top], { capStyle: ROOF });
+    roofX = hx * 0.5; roofZ = hz * 0.5;
+    const f = city.fineAt(x, z, d); const step = 10;
+    for (let y = Math.ceil((site.road - 22) / step) * step; y < Math.min(y1 - 3, site.road + 62); y += step) {
+      f.stand(x, 0, z, rx, rz);
+      city.put(f, () => f.style({ layer: L.Girder, body: DARK.concrete }).prism(round(1.055), [y - 0.6, y + 1.7], { floor: true, stretch: true, capStyle: { layer: L.Tech, body: DARK.concrete } }));
+    }
+    at(b);
+  } else if (kind < 0.30 || !tall) {
     // Gestufter Block: jede Stufe springt zurück, Kanten leuchten
     const steps = tall ? 2 + Math.floor(r() * 2) : 1 + Math.floor(r() * 2);
     let y = GROUND; let ax = hx; let az = hz;
     for (let i = 0; i < steps; i++) {
       const y1 = i === steps - 1 ? top : y + (top - y) * (0.55 + 0.2 * r());
       const poly = i === 0 && r() < 0.4 ? chamfer(ax, az, Math.min(ax, az) * 0.28) : rect(ax, az);
-      b.style(i === 0 ? main : facade(d, r)).prism(poly, rows(y, y1), { u0, capStyle: ROOF });
-      if (i === steps - 1 ? r() < 0.6 : street) rim(b, poly, y1, key, 1.8);
+      const st = i === 0 ? main : facade(d, r); b.style(st).prism(poly, rows(y, y1), { u0, capStyle: ROOF, tile: tileOf(st) });
+      if (i === steps - 1 && r() < 0.10) rim(b, poly, y1, key, 1.6);
       y = y1; roofX = ax; roofZ = az; ax *= 0.62 + 0.2 * r(); az *= 0.62 + 0.2 * r();
     }
   } else if (kind < 0.50) {
@@ -124,8 +152,8 @@ export function tower(city: City, site: Site, r: Rng, street: boolean): void {
       const ax = hx * (i === 0 ? 0.62 : 0.5); const az = hz * (i === 0 ? 0.62 : 0.5);
       const poly = rect(ax, az, sx * (hx - ax), sz * (hz - az));
       const y1 = GROUND + (h - 22) * k;
-      b.style(i === 0 ? main : facade(d, r)).prism(poly, rows(GROUND, y1), { u0: u0 + i * 0.25, capStyle: ROOF });
-      b.style(solid(i & 1 ? d.second : d.key, 1.8)).prism(rect(ax + 0.5, az + 0.5, sx * (hx - ax), sz * (hz - az)), [y1 - 1.1, y1], { cap: false, stretch: true });
+      const st = i === 0 ? main : facade(d, r); b.style(st).prism(poly, rows(GROUND, y1), { u0: u0 + i * 0.25, capStyle: ROOF, tile: tileOf(st) });
+      if (i === 1 && r() < 0.18) b.style(solid(d.second, 1.6)).prism(rect(ax + 0.5, az + 0.5, sx * (hx - ax), sz * (hz - az)), [y1 - 1.1, y1], { cap: false, stretch: true });
       const q = 0.62; const y2 = y1 + 7 + 14 * r();
       b.style(facade(d, r, L.Ribbon, 1.3)).prism(rect(ax * q, az * q, sx * (hx - ax), sz * (hz - az)), [y1, y2], { capStyle: ROOF });
       if (i === 0) { roof = y2; roofX = ax * q; roofZ = az * q; }
@@ -135,25 +163,23 @@ export function tower(city: City, site: Site, r: Rng, street: boolean): void {
     const poly = polygon(12, hx, hz); const ys = [GROUND, GROUND + h * 0.25, GROUND + h * 0.5, GROUND + h * 0.76, top];
     const w = (y: number): number => 0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, ((y - GROUND) / h) * 0.86 + 0.14));
     b.style({ ...main, layer: pick(r, [L.Fins, L.Ribbon, L.Glass]) }).prism(poly, ys, { shape: (y) => [w(y), w(y), 0, 0], u0, capStyle: ROOF });
-    for (const q of [0.5, 0.76]) { const y = GROUND + h * q; const k = w(y); b.style(solid(key, 2)).prism(poly.map(([a, c]) => [a * k * 1.03, c * k * 1.03] as const), [y, y + 2], { cap: false, stretch: true }); }
+    if (r() < 0.4) for (const q of [0.76]) { const y = GROUND + h * q; const k = w(y); b.style(solid(key, 2)).prism(poly.map(([a, c]) => [a * k * 1.03, c * k * 1.03] as const), [y, y + 2], { cap: false, stretch: true }); }
     roofX = hx * 0.5; roofZ = hz * 0.5; faceZ = hz * 0.98;
   } else if (kind < 0.80) {
     // Überhang: schmaler Schaft, breiter Kopf mit erleuchteter Unterseite
     const neck = Math.max(site.road + 34, GROUND + h * 0.6); const q = 0.68;
     const y1 = Math.min(neck, top - 30);
-    b.style(main).prism(rect(hx * q, hz * q), rows(GROUND, y1), { u0, cap: false });
-    b.style({ layer: L.Under, body: DARK.steel, a: d.key, ai: 1.1, b: d.second, bi: 1.5 }).prism(rect(hx, hz), [y1, y1 + 2], { floor: true, cap: false });
+    b.style(main).prism(rect(hx * q, hz * q), rows(GROUND, y1), { u0, cap: false, tile: tileOf(main) });
+    b.style({ layer: L.Under, body: DARK.steel, a: N.office, ai: 0.5 }).prism(rect(hx, hz), [y1, y1 + 2], { floor: true, cap: false });
     b.style(facade(d, r)).prism(rect(hx, hz), rows(y1 + 2, top), { u0, capStyle: ROOF });
-    rim(b, rect(hx, hz), y1 + 2.4, key, 2.1, 1.4); rim(b, rect(hx, hz), top, d.second, 1.7);
+    if (r() < 0.25) rim(b, rect(hx, hz), y1 + 2.4, key, 1.7, 1.2);
     faceZ = hz * q;
   } else {
     // Zwillinge mit Verbindungsstegen
     const poly = (s: number): [number, number][] => rect(hx * 0.4, hz, s * hx * 0.6, 0);
     const y1 = top - 20 - 50 * r();
-    b.style(main).prism(poly(-1), rows(GROUND, top), { u0, capStyle: ROOF });
-    b.style(r() < 0.5 ? main : facade(d, r)).prism(poly(1), rows(GROUND, y1), { u0: u0 + 0.5, capStyle: ROOF });
-    b.style(solid(key, 2)).prism(rect(hx * 0.42, hz * 1.02, -hx * 0.6, 0), [top - 1.2, top], { cap: false, stretch: true });
-    b.style(solid(d.second, 2)).prism(rect(hx * 0.42, hz * 1.02, hx * 0.6, 0), [y1 - 1.2, y1], { cap: false, stretch: true });
+    b.style(main).prism(poly(-1), rows(GROUND, top), { u0, capStyle: ROOF, tile: tileOf(main) });
+    b.style(main).prism(poly(1), rows(GROUND, y1), { u0: u0 + 0.5, capStyle: ROOF, tile: tileOf(main) });
     for (let y = site.road + 20 + 20 * r(); y < y1 - 10; y += 44) b.style(facade(d, r, L.Ribbon, 1.5)).box(0, y, 0, hx * 0.25, 3, hz * 0.4, {});
     roofX = hx * 0.38; roofZ = hz * 0.8;
   }
@@ -170,7 +196,7 @@ function dress(city: City, site: Site, faceZ: number, r: Rng): void {
   const neon = (i: number): RGB => d.neon[i % d.neon.length]!;
   const seed = Math.floor(r() * 97); const wall = -faceZ;
   // Senkrechte Schildsäulen, mehrere je Turm, in der Tiefe gestaffelt
-  const n = 3 + Math.floor(r() * 3);
+  const n = 2 + Math.floor(r() * 2);
   let shown = 0;
   for (let i = 0; i < n; i++) {
     const px = -hx * 0.92 + ((i + 0.3 * r()) / Math.max(1, n - 1)) * hx * 1.8;
@@ -181,31 +207,34 @@ function dress(city: City, site: Site, faceZ: number, r: Rng): void {
     const make = (k: number) => () => blade(m, px, y, wall, w * k, h, c, c2, col, v0, r() < 0.2 ? 0.06 : 0);
     if (put(m, make(1)) || put(m, make(0.6))) { if (shown++ < 3) city.passers.push(city.track.wrap(site.s + px)); }
     // Ein zweites, tieferes Schild unter Fahrbahnhöhe füllt den Blick nach unten
-    if (i % 3 === 0) put(m, () => blade(m, px + 2, road - 60 - 30 * r(), wall, 6 + 3 * r(), 40, neon(seed + i + 1), c, (col + 3) % 8, 0));
+    if (i % 3 === 0) if (r() < 0.5) put(m, () => blade(m, px + 2, road - 60 - 30 * r(), wall, 6 + 3 * r(), 40, neon(seed + i + 1), c, (col + 3) % 8, 0));
   }
-  // Schildwand
-  if (r() < 0.42 && hx > 14) {
+  // Hohe Bildtafel in Cyan oder Magenta, dann Schildwand oder Laufschrift
+  if (r() < 0.52) {
+    const w = 13 + 10 * r(); const i = Math.floor(r() * 4); const px = (r() - 0.5) * (hx * 2 - w);
+    for (const k of [1, 0.75]) if (put(m, () => banner(m, px, road + 22 + 26 * r(), wall - 1.2, w * k, i, seed % 3 === 0 ? N.cyan : N.magenta, seed % 3 === 0 ? N.pink : N.ice))) break;
+  } else if (r() < 0.34 && hx > 14) {
     const w = Math.min(hx * 1.5, 18 + 22 * r());
     put(m, () => board(m, (r() - 0.5) * (hx * 2 - w), road + 26 + 40 * r(), wall - 0.8, w, w, neon(seed + 3), neon(seed + 5), Math.floor(r() * 7), r()));
-  } else if (r() < 0.5) {
+  } else if (r() < 0.3) {
     // Laufschrift über die ganze Front
     const y = road + 14 + 30 * r(); const row = Math.floor(r() * 4) / 4; const w = hx * 1.8;
     put(m, () => { m.style({ layer: L.Ticker, body: DARK.steel, a: neon(seed + 1), ai: 2.4, b: neon(seed + 2), bi: 2.4, mode: Mode.ScrollU, rate: 0.05 + 0.05 * r() }); m.quad(v3(w / 2, y, wall - 0.7), v3(-w / 2, y, wall - 0.7), v3(-w / 2, y + 5.5, wall - 0.7), v3(w / 2, y + 5.5, wall - 0.7), 0, row, w / 22, row + 0.25); });
   }
   // Nasser Glanz am Turmfuß und auf Fahrbahnhöhe
   m.stand(x, 0, z, rx, rz);
-  put(m, () => { m.style({ layer: L.Wet, body: DARK.soot, a: neon(seed), ai: 0.9, b: neon(seed + 1), bi: 0.9 }); const y = road - 30; m.quad(v3(hx * 0.98, y - 60, wall - 0.4), v3(-hx * 0.98, y - 60, wall - 0.4), v3(-hx * 0.98, y, wall - 0.4), v3(hx * 0.98, y, wall - 0.4), r(), 0.02, r() + hx / 26, 0.98); });
-  // Einzelheiten nur für die Nähe: Lichtgesimse, Rohrbündel, Vorbauten
+  put(m, () => { m.style({ layer: L.Wet, body: DARK.soot, a: neon(seed), ai: 0.4, b: neon(seed + 1), bi: 0.4 }); const y = road - 30; m.quad(v3(hx * 0.98, y - 60, wall - 0.4), v3(-hx * 0.98, y - 60, wall - 0.4), v3(-hx * 0.98, y, wall - 0.4), v3(hx * 0.98, y, wall - 0.4), r(), 0.02, r() + hx / 26, 0.98); });
+  // Einzelheiten nur für die Nähe: Betongesimse, Rohrbündel, Vorbauten
   for (let y = road + 8 + 12 * r(); y < Math.min(site.top - 6, road + 95); y += 17 + 16 * r()) {
-    put(f, () => { f.style({ layer: L.Tech, body: DARK.steel, a: d.key, ai: 1.2, b: d.second, bi: 1.2 }).box(0, y, wall - 0.9, hx * 0.96, 0.9, 0.9); f.style(solid(r() < 0.5 ? d.key : d.second, 1.7)).box(0, y - 1.1, wall - 0.9, hx * 0.9, 0.18, 0.5, { stretch: true }); });
+    put(f, () => { f.style({ layer: L.Tech, body: DARK.concrete, a: N.amber, ai: 1.4 }).box(0, y, wall - 0.9, hx * 0.96, 0.9, 0.9); });
   }
   for (let i = 0; i < 3; i++) {
     const px = (r() * 1.7 - 0.85) * hx; const w = 1.2 + 2.4 * r(); const y = road - 40 + 30 * r(); const h = 60 + 70 * r();
-    put(f, () => f.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 1, b: d.second, bi: 1 }).box(px, Math.min(site.top, y + h) - h / 2, wall - w * 0.6, w, h / 2, w * 0.6, {}));
+    put(f, () => f.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 1 }).box(px, Math.min(site.top, y + h) - h / 2, wall - w * 0.6, w, h / 2, w * 0.6, {}));
   }
   for (let i = 0; i < 4; i++) {
     const px = (r() * 1.6 - 0.8) * hx; const y = road + 5 + 70 * r(); const w = 3 + 3 * r();
-    if (y < site.top - 8) put(f, () => f.style(facade(d, r, L.Ribbon, 1.7)).box(px, y, wall - 1.8, w, 2.6, 1.8, { floor: true }));
+    if (y < site.top - 8) put(f, () => f.style(facade(d, r, L.Office, 1.2)).box(px, y, wall - 1.8, w, 2.6, 1.8, { floor: true }));
   }
 }
 

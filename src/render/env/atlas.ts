@@ -10,9 +10,10 @@ export const L = {
   Hab: 0, Ribbon: 1, Fins: 2, Tech: 3, Glass: 4, Slit: 5, Module: 6, Wall: 7,
   Wet: 8, Deck: 9, Spill: 10, Solid: 11, Under: 12, Streets: 13,
   ColumnA: 14, ColumnB: 15, Ticker: 16, Words: 17, Tide: 18, Kite: 19, Lattice: 20, Posters: 21, Glow: 22,
+  Office: 23, Girder: 24, Arch: 25, BannerA: 26, BannerB: 27, Cloud: 28,
 } as const;
 export type LayerId = (typeof L)[keyof typeof L];
-const LAYERS = 23;
+const LAYERS = 29;
 const N = 512;
 /** Meter je Kachel: 16 Geschosse zu 3 m. */
 export const TILE = 48;
@@ -121,11 +122,12 @@ function facades(all: Uint8Array): void {
   }
   l.rect(1, 0, 254, N, 3, 255);
 
-  // Glasfront: fast schwarz, mit wenigen weichen Lichtinseln und feinem Sprossenraster
+  // Glasfront: dunkles Glas mit feinem Sprossenraster, einzelne Geschosse brennen abschnittsweise
   l = new Layer(all, L.Glass); r = makeRandom(53); isle = field(r, 3, 4);
   l.rect(2, 0, 0, N, N, 42);
+  const lit = Array.from({ length: 32 }, () => (r() < 0.24 ? 1 : 0));
   for (let f = 0; f < 32; f++) for (let c = 0; c < 32; c++) {
-    const v = Math.max(0, isle(c / 32, f / 32) - 0.60) * 380 * (0.75 + 0.5 * r());
+    const v = lit[f]! * Math.max(0, isle(c / 32, ((f * 7) % 32) / 32) - 0.42) * 330 * (0.75 + 0.5 * r());
     for (let y = 0; y < 16; y += 2) l.rect(0, c * 16, f * 16 + y, 16, 2, v * (0.5 + 0.5 * (y / 16)));
     if (r() < 0.012) l.rect(3, c * 16, f * 16, 16, 16, 70);
   }
@@ -165,6 +167,76 @@ function facades(all: Uint8Array): void {
     l.spot(0, x, y - 60, 46, 92, 175); l.rect(0, x - 12, y, 24, 6, 255);
   }
   l.rect(1, 0, 252, N, 4, 255);
+}
+
+/** Nahe Bauten: Betonbrüstungen, tiefe Fensterbänder, dahinter erleuchtete Büros. */
+function structures(all: Uint8Array): void {
+  let l = new Layer(all, L.Office); let r = makeRandom(131); const isle = field(r, 4, 8);
+  l.rect(2, 0, 0, N, N, 190);
+  for (let f = 0; f < 8; f++) {
+    const y = f * 64;
+    // Brüstung: Platten mit Fugen und Tropfnasen, unten Schatten
+    for (let c = 0; c < 8; c++) { l.rect(2, c * 64, y, 63, 26, 165 + 60 * r()); for (let k = 0; k < 3; k++) l.rect(2, c * 64 + ((r() * 58) | 0), y, 3, 8 + ((r() * 16) | 0), 120); }
+    l.rect(2, 0, y + 24, N, 3, 235); l.rect(2, 0, y, N, 3, 90);
+    l.rect(2, 0, y + 27, N, 37, 26);
+    const on = r() < 0.55;
+    for (let c = 0; c < 16; c++) {
+      const x = c * 32;
+      if (on ? isle(c / 16, f / 8) > 0.42 : r() < 0.06) {
+        const v = 95 + 80 * r(); const ch = r() < 0.12 ? 1 : 0;
+        for (let k = 0; k < 32; k += 2) l.rect(ch, x + 2, y + 29 + k, 28, 2, v * (0.35 + 0.5 * (k / 32) ** 1.5));
+        // Deckenleuchten, davor Möbel und Stützen als Schatten
+        l.rect(ch, x + 4, y + 54, 10, 3, 235); l.rect(ch, x + 18, y + 55, 9, 2, 200);
+        l.rect(ch, x + 3 + ((r() * 12) | 0), y + 28, 7 + ((r() * 9) | 0), 6 + ((r() * 8) | 0), 14);
+        if (r() < 0.3) for (let k = 0; k < 24; k += 3) l.rect(ch, x + 2, y + 60 - k, 28, 1, 30);
+      } else if (r() < 0.25) l.rect(2, x + 2, y + 29, 28, 32, 44);
+      for (const q of [0, 1, 3]) l.rect(q, x + 30, y + 27, 3, 37, 0);
+      l.rect(2, x + 30, y + 27, 3, 37, 95);
+    }
+  }
+
+  // Hochstraße. v: 0 Bordwand mit Leuchten, 1/8 Glasbrüstung, 1/4 Stegblech, 1/2 bis 1 Unterseite. Eine Kachel = 32 m
+  l = new Layer(all, L.Girder); r = makeRandom(137);
+  l.rect(2, 0, 0, N, 64, 200); l.rect(2, 0, 58, N, 6, 245); l.rect(2, 0, 0, N, 5, 110);
+  for (let i = 0; i < 8; i++) l.rect(2, i * 64, 0, 2, 64, 90);
+  for (const x of [40, 296]) { l.rect(2, x - 6, 18, 60, 20, 60); l.rect(1, x, 23, 48, 9, 255); l.spot(1, x + 24, 14, 46, 14, 70); }
+  l.rect(2, 0, 64, N, 64, 40); l.rect(0, 0, 66, N, 60, 78);
+  for (let x = 0; x < N; x += 128) for (let y = 0; y < 44; y++) for (const o of [34, 46]) l.rect(0, x + o + Math.round(22 - Math.abs(y - 22)), 74 + y, 7, 1, 118);
+  l.rect(0, 0, 66, N, 4, 170); l.rect(0, 0, 120, N, 6, 255);
+  for (let x = 0; x < N; x += 128) { l.rect(0, x, 64, 6, 64, 0); l.rect(2, x, 64, 6, 64, 130); }
+  for (let y = 0; y < 128; y++) l.rect(2, 0, 128 + y, N, 1, 90 + 95 * (y / 128));
+  for (let i = 0; i < 16; i++) l.rect(2, i * 32, 128, i % 4 ? 2 : 6, 128, i % 4 ? 70 : 60);
+  for (let i = 0; i < 26; i++) { const x = (r() * N) | 0; const h = 20 + ((r() * 70) | 0); for (let k = 0; k < h; k++) l.rect(2, x, 255 - k, 5, 1, 105 + 60 * (k / h)); }
+  l.rect(2, 0, 250, N, 6, 220);
+  l.rect(2, 0, 256, N, 256, 60);
+  for (let i = 0; i < 8; i++) { l.rect(2, i * 64, 256, 14, 256, 150); l.rect(2, i * 64 + 14, 256, 5, 256, 26); }
+  for (const y of [256, 336, 416, 496]) l.rect(2, 0, y, N, 14, 170);
+  for (const [x, y] of [[96, 376], [352, 376]] as const) { l.spot(3, x, y, 40, 30, 60); l.rect(3, x - 14, y - 3, 28, 6, 190); }
+
+  // Lichtbogen. v: 0 bis 1/2 Stirnseite, 1/2 bis 3/4 Innenseite, darüber Rücken. Jede Kachel trägt zwei Leuchten
+  l = new Layer(all, L.Arch); r = makeRandom(139);
+  l.rect(2, 0, 0, N, N, 95);
+  for (let i = 0; i < 4; i++) { l.rect(2, i * 128, 0, 5, N, 30); l.rect(2, i * 128 + 5, 0, 3, N, 170); }
+  l.rect(2, 0, 150, N, 5, 200); l.rect(2, 0, 236, N, 20, 150); l.rect(2, 0, 0, N, 14, 170);
+  for (let i = 0; i < 9; i++) l.rect(2, (r() * 480) | 0, 168 + ((r() * 40) | 0), 34, 16, 45 + 90 * r());
+  // Eine helle Röhre, daneben ein schwächeres Lamellenfeld. Jede zweite Leuchte ist länger
+  const bar = (y: number, h: number): void => {
+    l.rect(2, 0, y - 12, N, h + 24, 34);
+    for (const [x, w] of [[14, 150], [184, 58], [270, 150], [440, 58]] as const) {
+      for (let k = -24; k < h; k++) l.rect(0, x, y + k, w, 1, k < 0 ? 80 * (1 + k / 25) ** 2 : k < 15 ? 255 : k < 19 ? 30 : 74 - (k % 6 < 2 ? 40 : 0));
+      l.rect(0, x, y + h - 3, w, 3, 190);
+    }
+  };
+  bar(44, 58); bar(296, 52);
+  for (const x of [250, 506]) l.rect(1, x, 190, 8, 26, 255);
+  for (let i = 0; i < 8; i++) l.rect(2, i * 64 + 8, 392, 50, 112, 80 + 70 * r());
+
+  // Schichtwolken: lange weiche Bänke, berechnet auf 1/4 der Größe
+  l = new Layer(all, L.Cloud); r = makeRandom(149);
+  const a = field(r, 3, 9); const b = field(r, 7, 26); const c = field(r, 19, 60); const M = N / 4;
+  const low = new Float32Array(M * M);
+  for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) { const u = x / M; const v = y / M; const q = 0.52 * a(u, v) + 0.32 * b(u, v) + 0.16 * c(u, v); low[y * M + x] = 255 * Math.max(0, Math.min(1, (q - 0.44) * 3.2)); }
+  l.each(0, (x, y) => { const X = x / 4; const Y = y / 4; const i = X | 0; const j = Y | 0; const p = X - i; const q = Y - j; const at = (m: number, n: number): number => low[(n & (M - 1)) * M + (m & (M - 1))]!; return (at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) + (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q; });
 }
 
 function surfaces(all: Uint8Array): void {
@@ -210,10 +282,10 @@ function surfaces(all: Uint8Array): void {
 
   // Unterseiten: Trägerrost mit Lichtfeldern
   l = new Layer(all, L.Under); r = makeRandom(107);
-  l.rect(2, 0, 0, N, N, 60);
-  for (let i = 0; i < 8; i++) { l.rect(2, i * 64, 0, 10, N, 200); l.rect(2, 0, i * 64, N, 6, 160); }
+  l.rect(2, 0, 0, N, N, 95);
+  for (let i = 0; i < 8; i++) { l.rect(2, i * 64, 0, 10, N, 220); l.rect(2, 0, i * 64, N, 6, 160); }
   for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) if ((i + j * 3) % 4 === 0) {
-    l.rect(0, i * 64 + 16, j * 64 + 14, 42, 42, 90); l.rect(0, i * 64 + 22, j * 64 + 20, 30, 30, 255);
+    l.spot(0, i * 64 + 37, j * 64 + 35, 24, 18, 90); l.rect(0, i * 64 + 18, j * 64 + 32, 38, 6, 255);
   } else if (r() < 0.2) l.rect(3, i * 64 + 32, j * 64 + 30, 10, 10, 255);
   l.rect(1, 254, 0, 4, N, 255);
 
@@ -307,19 +379,19 @@ class Painter {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = '#000'; c.fillRect(0, 0, N, N); c.fillStyle = c.strokeStyle = '#fff';
     draw(c);
-    const px = c.getImageData(0, 0, N, N).data;
     // Der Hof ist eine stark verkleinerte und wieder vergrößerte Kopie, das ersetzt einen teuren Weichzeichner.
-    let glow: Uint8ClampedArray | null = null;
     if (halo > 0) {
       s.imageSmoothingEnabled = c.imageSmoothingEnabled = true; s.imageSmoothingQuality = 'high';
       s.drawImage(this.core.canvas, 0, 0, N / 8, N / 8);
+      c.globalCompositeOperation = 'lighten'; c.globalAlpha = halo;
       c.drawImage(this.soft.canvas, 0, 0, N, N);
-      glow = c.getImageData(0, 0, N, N).data;
+      c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     }
+    const px = c.getImageData(0, 0, N, N).data;
     const d = l.d;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const p = (y * N + x) * 4; const q = ((N - 1 - y) * N + x) * 4 + ch;
-      const v = Math.max(px[p]!, glow ? glow[p]! * halo : 0);
+      const v = px[p]!;
       if (v > d[q]!) d[q] = v;
     }
   }
@@ -383,14 +455,47 @@ function signs(all: Uint8Array): void {
   });
 }
 
+/** Hohe Bildtafeln, zwei je Lage: Lichtgrund in Farbe a, Motiv hell, Akzente in Farbe b. Eigene, abstrakte Motive. */
+function banners(all: Uint8Array): void {
+  const P = new Painter();
+  for (const [id, k0] of [[L.BannerA, 0], [L.BannerB, 2]] as const) {
+    const l = new Layer(all, id);
+    l.each(2, (x, y) => ((x & 255) < 6 || (x & 255) > 249 || y < 6 || y > 505 ? 200 : 30));
+    l.each(0, (x, y) => ((x & 255) < 8 || (x & 255) > 247 || y < 8 || y > 503 ? 0 : (34 + 62 * (0.5 + 0.5 * Math.sin(y * 0.0123 + (x >> 8) * 2 + k0)) ** 2) * (y % 6 < 2 ? 0.72 : 1)));
+    const side = (c: Ctx, i: number, f: (c: Ctx) => void): void => { c.save(); c.beginPath(); c.rect(i * 256 + 8, 8, 240, 496); c.clip(); c.translate(i * 256 + 128, 256); f(c); c.restore(); };
+    P.paint(l, 0, 0.45, (c) => {
+      if (k0 === 0) {
+        // Drachen mit Schweif
+        side(c, 0, (k) => { k.beginPath(); k.moveTo(0, -190); k.lineTo(78, -96); k.lineTo(0, 40); k.lineTo(0, -190); k.fill(); k.lineWidth = 7; k.beginPath(); k.moveTo(0, -190); k.lineTo(-78, -96); k.lineTo(0, 40); k.stroke(); k.beginPath(); k.moveTo(0, 40); for (let i = 0; i <= 30; i++) k.lineTo(26 * Math.sin(i * 0.42), 40 + i * 5); k.stroke(); });
+        // Kiel von vorn: Spanten, die nach unten zusammenlaufen
+        side(c, 1, (k) => { k.lineWidth = 9; for (let i = 0; i < 9; i++) { const w = 92 * Math.cos((i / 9) * 1.35); k.globalAlpha = 1 - i * 0.05; k.beginPath(); k.moveTo(-w, -196 + i * 30); k.quadraticCurveTo(-w * 0.7, -120 + i * 30, 0, -96 + i * 30); k.quadraticCurveTo(w * 0.7, -120 + i * 30, w, -196 + i * 30); k.stroke(); } });
+      } else {
+        // Tidenuhr: offene Reife um einen Kern
+        side(c, 0, (k) => { for (let i = 0; i < 4; i++) { k.lineWidth = 15 - i * 3; k.beginPath(); k.arc(0, -90, 98 - i * 25, 0.5 + i * 1.1, 5.4 + i * 1.1); k.stroke(); } for (let i = 0; i < 5; i++) { k.lineWidth = 6; k.beginPath(); for (let x = -120; x <= 120; x += 8) k.lineTo(x, 70 + i * 24 + 12 * Math.sin(x * 0.045 + i * 0.9)); k.stroke(); } });
+        // Drei große Flaggenzeichen
+        side(c, 1, (k) => { for (let i = 0; i < 3; i++) glyph(k, 930 + i * 7, 0, -160 + i * 142, 150); });
+      }
+    });
+    P.paint(l, 1, 0.45, (c) => {
+      if (k0 === 0) {
+        side(c, 0, (k) => { for (let i = 0; i < 3; i++) glyph(k, 960 + i * 3, -70 + i * 70, 214, 52); });
+        side(c, 1, (k) => { k.fillRect(-100, 116, 200, 9); for (let i = 0; i < 6; i++) glyph(k, 975 + i * 3, -70 + (i % 3) * 70, 160 + ((i / 3) | 0) * 56, 46); });
+      } else {
+        side(c, 0, (k) => { k.beginPath(); k.moveTo(0, -116); k.lineTo(17, -90); k.lineTo(0, -64); k.lineTo(-17, -90); k.fill(); glyph(k, 991, -76, -206, 44); glyph(k, 994, 76, 210, 44); });
+        side(c, 1, (k) => { k.fillRect(-108, -240, 8, 480); k.fillRect(100, -240, 8, 480); });
+      }
+    });
+  }
+}
+
 export function createAtlas(): DataArrayTexture {
   const data = new Uint8Array(N * N * 4 * LAYERS);
-  facades(data); surfaces(data); signs(data);
+  facades(data); structures(data); surfaces(data); signs(data); banners(data);
   const t = new DataArrayTexture(data, N, N, LAYERS);
   t.format = RGBAFormat; t.type = UnsignedByteType; t.colorSpace = NoColorSpace;
   t.wrapS = t.wrapT = RepeatWrapping;
   t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 4;
+  t.generateMipmaps = true; t.anisotropy = 2;
   t.needsUpdate = true;
   return t;
 }

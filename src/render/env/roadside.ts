@@ -6,20 +6,19 @@ import { City, flatSide, frameMatrix, local, solid, v3 } from './kit';
 import { DARK, N, type District, type RGB } from './palette';
 import { blade, facade } from './towers';
 
-const frameStyle = (d: District, power = 1): Parameters<Batch['style']>[0] => ({ layer: L.Tech, body: DARK.steel, a: d.key, ai: 0.8 * power, b: d.second, bi: 0.8 * power });
+const frameStyle = (d: District, power = 1): Parameters<Batch['style']>[0] => ({ layer: L.Tech, body: DARK.steel, a: d.key, ai: 0.5 * power });
 
 /** Punkt in der Fläche der Fahrbahn, folgt auch der Wölbung der Halbröhre. */
 function skin(city: City, f: TrackFrame, u: number, h: number): Vector3 { return city.track.surface(f, u, h).pos; }
 
-/** Kielspant: fasst die Fahrbahn wie eine Schiffsrippe von unten, trägt innen ein Leuchtrohr. */
-function rib(city: City, s: number, side: number, d: District, tall: number): boolean {
+/** Kielspant: fasst die Fahrbahn wie eine Schiffsrippe von unten. Beton und Stahl, nur die Spitze leuchtet. */
+function rib(city: City, s: number, side: number, d: District, tall: number, off = 0): boolean {
   const f = city.frame(s); const w = f.width / 2; const b = city.fineAt(f.pos.x, f.pos.z, d);
-  const p = [[w * 0.55, -5.6], [w + 5.2, -5.0], [w + 7.2, 1.5], [w + 6.8, 9], [w + 5.4 + tall * 0.12, tall]].map(([u, h]) => skin(city, f, side * u!, h!));
+  const p = [[w * 0.55, -7.2], [w + 5.0, -6.6], [w + 7.4, 1.0], [w + 7.2, 9], [w + 5.6 + tall * 0.1, tall]].map(([u, h]) => skin(city, f, side * (u! + off), h!));
   return city.pass(b, s, () => {
-    for (let i = 0; i < 4; i++) { const k = [1.9, 1.7, 1.4, 1.0][i]!; b.style(frameStyle(d)).beam(p[i]!, p[i + 1]!, k, k * 1.5, 14); }
-    const q = [p[2]!, p[3]!, p[4]!].map((v, i) => v.clone().lerp(skin(city, f, 0, i * 8 + 3), 0.035).addScaledVector(f.tangent, -0.8));
-    b.style(solid(side < 0 ? d.key : d.second, 2.3));
-    for (let i = 0; i < 2; i++) b.beam(q[i]!, q[i + 1]!, 0.34, 0.34, 1e6);
+    for (let i = 0; i < 4; i++) { const k = [1.9, 1.7, 1.4, 1.0][i]!; b.style({ layer: L.Tech, body: i < 2 ? DARK.concrete : DARK.steel }).beam(p[i]!, p[i + 1]!, k, k * 1.5, 14); }
+    const q = [p[4]!.clone().lerp(p[3]!, 0.36), p[4]!].map((v) => v.lerp(skin(city, f, 0, 16), 0.03).addScaledVector(f.tangent, -0.8));
+    b.style(solid(tall > 18 ? N.amber : N.glass, 2.2)).beam(q[0]!, q[1]!, 0.42, 0.42, 1e6);
   });
 }
 
@@ -45,7 +44,7 @@ export function portal(city: City, s: number, d: District, c: RGB, o: { sign?: n
       const a = P[i]!; const e = P[(i + 1) % P.length]!;
       b.style(frameStyle(d, 1.4)).beam(a, e, 2.6, 4.2, 14);
       if (i === P.length - 1) continue;
-      b.style(solid(c, 2.6)).beam(a.clone().addScaledVector(f.tangent, -1.9), e.clone().addScaledVector(f.tangent, -1.9), 0.7, 0.7, 1e6);
+      b.style(solid(c, 2.0)).beam(a.clone().addScaledVector(f.tangent, -1.9), e.clone().addScaledVector(f.tangent, -1.9), 0.7, 0.7, 1e6);
     }
     if (o.sign !== undefined) {
       const y = 24 + g; const hw = w * 0.86; const v = 0.75 - o.sign * 0.25;
@@ -70,16 +69,32 @@ export function ring(city: City, s: number, d: District, c: RGB, o: { r: number;
       const row = (r: number, z: number): Vector3[] => Array.from({ length: segs + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / segs; return v3(Math.cos(a) * r, o.h + Math.sin(a) * r, z); });
       const I0 = row(R, W); const I1 = row(R, -W); const O0 = row(R + T, W); const O1 = row(R + T, -W);
       const strip = (p: Vector3[], q: Vector3[], flip: boolean): Vector3[][] => p.map((v, i) => (flip ? [q[i]!, v] : [v, q[i]!]));
-      b.style({ layer: L.Under, body: DARK.steel, a: c, ai: o.lit ?? 1.3, b: d.second, bi: 1.8 }).sheet(strip(I0, I1, true), { flip: true, uPer: 40, vPer: 40 });
-      b.style({ layer: L.Ribbon, body: DARK.slate, a: d.win[0]!, ai: 1.1, b: d.second, bi: 1.6 }).sheet(strip(I0, O0, false), { flip: true, uPer: 56, vPer: 56 });
-      b.sheet(strip(I1, O1, true), { flip: true, uPer: 56, vPer: 56 });
-      b.style({ layer: L.Tech, body: DARK.wall, a: c, ai: 0.8, b: c, bi: 1 }).sheet(strip(O0, O1, false), { flip: true, uPer: 56, vPer: 56 });
-      const E0 = row(R - 0.2, W + 0.3); const E1 = row(R + (o.focal ? 3.2 : 0.9), W + 0.3);
-      b.style(solid(c, o.focal ? 4.2 : 2.4)).sheet(strip(E0, E1, false), { flip: true, uPer: 1e6, vPer: 1e6, v0: 0.25 });
+      // Lichtbogen: dunkler Metallkörper, vorn und innen ein Leuchtband aus Segmenten
+      const uPer = Math.max(16, R * 0.62); const eps = 0.004;
+      b.style({ layer: L.Arch, body: DARK.steel, a: c, ai: o.lit ?? 2.0, b: N.amber, bi: 2 });
+      b.sheet(strip(I0, O0, false), { flip: true, uPer, vPer: T / (0.5 - 2 * eps), v0: eps });
+      b.sheet(strip(I1, O1, true), { flip: true, uPer, vPer: T / (0.5 - 2 * eps), v0: eps });
+      b.sheet(strip(I0, I1, true), { flip: true, uPer, vPer: o.wide / (0.25 - 2 * eps), v0: 0.5 + eps });
+      b.style({ layer: L.Arch, body: DARK.steel }).sheet(strip(O0, O1, false), { flip: true, uPer, vPer: o.wide / (0.25 - 2 * eps), v0: 0.75 + eps });
+      if (o.focal) { const E0 = row(R - 0.2, W + 0.3); const E1 = row(R + 2.2, W + 0.3); b.style(solid(c, 3)).sheet(strip(E0, E1, false), { flip: true, uPer: 1e6, vPer: 1e6, v0: 0.25 }); }
     };
     if (o.near ? city.pass(b, s, build) : city.put(b, build)) return true;
   }
   return false;
+}
+
+/** Rundes Lichttor: ein Bogen aus dunklem Metall, der die Fahrbahn von unten fasst. */
+export function arch(city: City, s: number, d: District, c: RGB, sign = -1): boolean {
+  const f = city.frame(s); const w = f.width / 2; const r = w + 13;
+  if (!ring(city, s, d, c, { r, h: 1, wide: 4.6, thick: 3.8, segs: 26, from: -0.34, to: Math.PI + 0.34, near: true, lit: 2.3 })) { console.warn(`Bogen bei s=${s.toFixed(0)} passt nicht`); return false; }
+  if (sign >= 0) {
+    const b = city.massAt(f.pos.x, f.pos.z, d); const hw = 17; const y = r - 8.5; const v = 0.75 - sign * 0.25;
+    city.put(b, () => { for (const dir of [-1, 1]) {
+      const q = (a: number, h: number): Vector3 => local(f, a * -dir, h, dir * 1.2);
+      b.style({ layer: L.Words, body: DARK.steel, a: c, ai: 2.8, b: N.amber, bi: 1.2 }).quad(q(-hw, y), q(hw, y), q(hw, y + 7), q(-hw, y + 7), 0, v + 0.004, 1, v + 0.246);
+    } });
+  }
+  return true;
 }
 
 /** Bodenplatte einer Hochstraße mit Verkehr in beide Richtungen. */
@@ -89,29 +104,29 @@ export function deck(city: City, path: readonly Vector3[], width: number, d: Dis
     const t = path[Math.min(path.length - 1, i + 1)]!.clone().sub(path[Math.max(0, i - 1)]!); const side = v3(-t.z, 0, t.x).normalize();
     L0.push(p.clone().addScaledVector(side, -hw)); R0.push(p.clone().addScaledVector(side, hw));
   });
-  const down = v3(0, -2.4, 0); const color = d.key; let run = 0;
+  const down = v3(0, -2.4, 0); let run = 0;
   for (let i = 0; i + 1 < path.length; i++) {
     const a = L0[i]!; const b0 = R0[i]!; const c = R0[i + 1]!; const e = L0[i + 1]!; const m = path[i]!; const len = m.distanceTo(path[i + 1]!);
     const b = city.massAt((m.x + path[i + 1]!.x) / 2, (m.z + path[i + 1]!.z) / 2, d);
     const A = a.clone().add(down); const B = b0.clone().add(down); const C = c.clone().add(down); const E = e.clone().add(down);
     const u1 = run + len / 60;
     const ok = city.put(b, () => {
-      b.style({ layer: L.Deck, body: DARK.concrete, a: color, ai: 2.2, b: d.second, bi: 1.6 });
+      b.style({ layer: L.Deck, body: DARK.slate, a: N.amber, ai: 0.8, b: N.office, bi: 0.4 });
       // u läuft längs: Ecken so gedreht, dass v quer liegt
       const k = b.vertex(b0.x, b0.y, b0.z, 0, 1, 0, run, 0); b.vertex(c.x, c.y, c.z, 0, 1, 0, u1, 0); b.vertex(e.x, e.y, e.z, 0, 1, 0, u1, 1); b.vertex(a.x, a.y, a.z, 0, 1, 0, run, 1);
       b.tri(k, k + 1, k + 2); b.tri(k, k + 2, k + 3);
-      b.style({ layer: L.Ribbon, body: DARK.steel, a: color, ai: 1.5, b: d.second, bi: 1.5 });
-      b.quad(B, C, c, b0, run, 0.27, u1, 0.33); b.quad(E, A, a, e, run, 0.27, u1, 0.33);
-      b.style({ layer: L.Under, body: DARK.steel, a: N.amber, ai: 1, b: d.second, bi: 1 }).quad(A, E, C, B, run, 0, u1, 0.5);
+      b.style({ layer: L.Girder, body: DARK.concrete, b: N.amber, bi: 2.2 });
+      b.quad(B, C, c, b0, run * 2, 0.008, u1 * 2, 0.117); b.quad(E, A, a, e, run * 2, 0.008, u1 * 2, 0.117);
+      b.quad(A, E, C, B, run * 2, 0.508, u1 * 2, 0.992);
     });
     if (o.reserve) { const t = path[i + 1]!.clone().sub(m).normalize(); city.plan.take((m.x + path[i + 1]!.x) / 2, (m.z + path[i + 1]!.z) / 2, t.x, t.z, len / 2, hw + 6); }
-    if (ok && o.piers && i % 2 === 0) { const h = m.y - 2.4 - GROUND; b.stand(m.x, GROUND, m.z).style({ layer: L.Tech, body: DARK.concrete, a: color, ai: 0.8, b: color, bi: 1 }).prism(polygon(6, 3.4), [0, h * 0.4, h], { cap: false }); b.at(null); }
+    if (ok && o.piers && i % 2 === 0) { const h = m.y - 2.4 - GROUND; b.stand(m.x, GROUND, m.z).style({ layer: L.Wall, body: DARK.concrete }).prism(polygon(6, 3.4), [0, h * 0.4, h], { cap: false }); b.at(null); }
     run = u1;
   }
   const ends = o.straight ? [0, path.length - 1] : path.map((_, i) => i);
   const lane = (q: number, y = 1.1): Vector3[] => ends.map((i) => [path[i]!, i] as const).map(([p, i]) => v3(p.x + (R0[i]!.x - L0[i]!.x) * q, p.y + y, p.z + (R0[i]!.z - L0[i]!.z) * q));
-  const gap = o.gap ?? 34; const speed = o.speed ?? 62; const seed = o.seed ?? 1;
-  for (const q of [0.14, 0.34]) {
+  const gap = (o.gap ?? 34) * 1.5; const speed = o.speed ?? 62; const seed = o.seed ?? 1;
+  for (const q of [0.24]) {
     city.streaks.flow(lane(q), { gap: gap * (1 + q), speed: speed * (1.1 - q), color: N.orange, power: 3.2, width: 0.75, len: 11, seed, skip: 0.25 });
     city.streaks.flow(lane(-q).reverse(), { gap: gap * (1 + q), speed: speed * (1.05 - q), color: [1, 0.86, 0.66], power: 2.6, width: 0.8, len: 10, seed: seed + 9, skip: 0.25 });
   }
@@ -137,9 +152,9 @@ export function buildRoadside(city: City): void {
 
   // Spanten und Schildmasten, links und rechts versetzt
   let i = 0;
-  for (let s = 18; s < track.length - 20; s += 29, i++) {
+  for (let s = 18; s < track.length - 20; s += 36, i++) {
     const side = i & 1 ? 1 : -1; const d = city.district(s);
-    if (i % 5 === 3 && !inside(s, 57, 66)) signMast(city, s, side, d, i); else rib(city, s, side, d, 13 + (i % 3) * 4);
+    if (i % 5 === 3 && !inside(s, 57, 66)) signMast(city, s, side, d, i); else for (const [k, tall, off] of [[side, 13 + (i % 3) * 4, 0], [-side, 13, 0], [side, 9, 2], [-side, 9, 2], [-side, 9, 5]] as const) if (rib(city, s, k, d, tall, off)) break;
   }
 
   // Leuchtnadeln zu beiden Seiten des Sprungs: Takt über dem Abgrund und Peilung für die Landung
@@ -157,94 +172,56 @@ export function buildRoadside(city: City): void {
     const f = city.frame(s); if (f.up.y < 0.8 || inside(s, 26, 28)) continue;
     const d = city.district(s); const b = city.massAt(f.pos.x, f.pos.z, d); b.flags = SUPPORT;
     const h = f.pos.y - 5 - GROUND;
-    city.put(b, () => { b.stand(f.pos.x, GROUND, f.pos.z, f.right.x, f.right.z).style({ layer: L.Slit, body: DARK.concrete, a: d.key, ai: 1.1, b: d.key, bi: 2 }).prism(polygon(6, 6.5, 4), [0, h * 0.35, h], { cap: false }); });
+    city.put(b, () => { b.stand(f.pos.x, GROUND, f.pos.z, f.right.x, f.right.z).style({ layer: L.Wall, body: DARK.concrete, a: N.amber, ai: 1 }).prism(polygon(6, 6.5, 4), [0, h * 0.35, h], { cap: false }); });
     b.flags = 0;
   }
 
-  // Tore am Startboulevard, alle 100 m
-  for (let k = 0; k <= 10; k++) portal(city, k * 100, city.district(0), k % 2 ? N.cyan : N.magenta, k === 0 ? { sign: 2, grow: 3 } : k === 5 ? { sign: 0, grow: 3 } : {});
-  portal(city, S(11.1), city.district(S(12)), N.amber, { sign: 1, grow: 3 });
-  portal(city, S(37.3), city.district(S(38)), N.orange, { sign: 0, grow: 3 });
+  // Runde Lichtbögen: auf dem Startboulevard alle 200 m, danach vor und in jeder Kurve
+  for (let k = 0; k <= 5; k++) arch(city, k * 200, city.district(0), N.glass, k === 0 ? 2 : k === 2 ? 0 : -1);
+  for (const [t, sign] of [[6.9, -1], [8.1, -1], [9.3, -1], [11.1, 1], [28.9, -1], [30.2, -1], [32.9, -1], [34.3, -1], [35.9, -1], [37.3, 0], [39.2, -1], [41.6, -1], [44.0, -1], [46.6, -1], [49.4, -1], [51.3, -1], [54.3, -1], [56.9, -1]] as const) arch(city, S(t), city.district(S(t)), N.glass, sign);
+  // Sechseckige Rahmen nur am Schleusenbecken und an der Schilderwand
+  for (const t of [24.4, 25.6]) portal(city, S(t), city.district(S(t)), N.ice);
   portal(city, S(66.2), city.district(S(67)), N.red, { sign: 2, grow: 3 });
-  for (const t of [24.4, 25.6, 31.2, 36.2, 51.2, 56.8]) portal(city, S(t), city.district(S(t)), city.district(S(t)).key);
-
-  // Stege, Rohrbündel und Kabel quer über der Schlucht
-  let next = 60;
-  for (let k = 0; next < track.length - 40; k++) {
-    const s = next; next += 62 + 40 * r();
-    if (inside(s, 25.6, 30) || inside(s, 11.2, 23.2)) continue;
-    // Über dem Boulevard hängen die Stege hoch: der Blick auf die Zwillingskiele bleibt frei
-    const lift = inside(s, 1.2, 6.8) ? 50 : 0; if (lift && k % 5 === 1) continue;
-    const f = city.frame(s); if (f.up.y < 0.84) continue;
-    const d = city.district(s); const side = flatSide(f); const y = f.pos.y;
-    const reach = f.width / 2 + d.back[1] + 16; const kind = k % 5;
-    if (kind === 0 || kind === 3) {
-      const h = 27 + lift + 30 * r(); const tilt = (r() - 0.5) * 14; const w = 6 + 5 * r();
-      const A = f.pos.clone().addScaledVector(side, -reach); const B = f.pos.clone().addScaledVector(side, reach);
-      A.y = y + h - tilt; B.y = y + h + tilt; A.addScaledVector(f.tangent, (r() - 0.5) * 30);
-      const b = city.massAt(f.pos.x, f.pos.z, d);
-      city.pass(b, s, () => {
-        b.style({ layer: L.Ribbon, body: DARK.slate, a: d.win[k % 3]!, ai: 1.6, b: d.key, bi: 2 }).beam(A, B, w, 6.5);
-        const o = v3(0, -3.6, 0);
-        b.style(solid(k & 1 ? d.key : d.second, 2.2)).beam(A.clone().add(o), B.clone().add(o), w * 0.5, 0.5, 1e6);
-      });
-    } else if (kind === 1) {
-      const h = 24 + 22 * r();
-      for (let q = 0; q < 3; q++) {
-        const A = f.pos.clone().addScaledVector(side, -reach).addScaledVector(f.tangent, q * 2.6); const B = f.pos.clone().addScaledVector(side, reach).addScaledVector(f.tangent, q * 2.6 + 6);
-        A.y = B.y = y + h + q * 0.8; const b = city.fineAt(f.pos.x, f.pos.z, d);
-        const build = (): void => { b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 0.9, b: d.second, bi: 1.2 }).beam(A, B, 1.7, 1.7, 18); };
-        if (q === 0) city.pass(b, s, build); else city.put(b, build);
-      }
-    } else {
-      for (let q = 0; q < 3; q++) {
-        const A = f.pos.clone().addScaledVector(side, -reach).addScaledVector(f.tangent, (r() - 0.5) * 40); const B = f.pos.clone().addScaledVector(side, reach).addScaledVector(f.tangent, (r() - 0.5) * 40);
-        A.y = y + 44 + 34 * r(); B.y = y + 44 + 34 * r();
-        cable(city, A, B, 9 + 8 * r(), 0.55, d, s + q * 12);
-      }
-    }
-  }
+  portal(city, S(69.0), city.district(S(69)), N.amber);
 
   // Überbauungen: breite Decks über der Strecke, von unten hell
-  for (const [t, len] of [[8.3, 80], [23.9, 60], [32.6, 76], [35.2, 56], [42.5, 70], [47.2, 60], [54.2, 70], [68.4, 80]] as const) {
+  for (const [t, len] of [[23.9, 60], [47.2, 60], [68.4, 70]] as const) {
     const s = S(t); const f = city.frame(s); const d = city.district(s); const side = flatSide(f); const b = city.massAt(f.pos.x, f.pos.z, d);
     for (let h = 31; h < 60; h += 5) {
       const ok = city.pass(b, s, () => {
         b.stand(f.pos.x, f.pos.y + h, f.pos.z, side.x, side.z);
-        b.style({ layer: L.Under, body: DARK.steel, a: d.key, ai: 1.25, b: d.second, bi: 2 }).box(0, 1, 0, 62, 1, len / 2, { capStyle: { layer: L.Tech, body: DARK.slate } });
+        b.style({ layer: L.Under, body: DARK.concrete, a: N.office, ai: 0.6 }).box(0, 1, 0, 62, 1, len / 2, { capStyle: { layer: L.Tech, body: DARK.slate } });
         b.style(facade(d, r, L.Module, 1.3)).box(0, 12, 0, 60, 10, len / 2 - 3, { floor: false, capStyle: { layer: L.Tech, body: DARK.slate } });
         b.style(facade(d, r, L.Hab, 1.2)).box(-14, 34, 0, 30, 12, len / 3, { floor: false });
-        b.style(solid(d.key, 2.3)).box(0, 2.6, 0, 62.4, 0.5, len / 2 + 0.4, { stretch: true, cap: false, floor: false });
       });
       if (ok) break;
     }
   }
 
   // Große Ringe, durch die die Strecke läuft
-  for (const [t, R, c] of [[7.4, 62, N.cyan], [10.4, 74, N.teal], [31.8, 66, N.teal], [36.8, 74, N.amber], [50.4, 70, N.violet], [53.2, 60, N.magenta], [55.6, 66, N.pink], [70.3, 64, N.red]] as const)
+  for (const [t, R, c] of [[10.4, 74, N.glass], [36.8, 74, N.amber], [50.4, 70, N.magenta], [70.3, 64, N.red]] as const)
     ring(city, S(t), city.district(S(t)), c, { r: R, h: 6, wide: 13, thick: 9, segs: 28, near: true });
   // Schleusenrad: Blickfang am Ende des Damms, die Strecke fährt mitten hindurch
   ring(city, S(20.4), city.district(S(20.4)), N.violet, { r: 128, h: 0, wide: 22, thick: 20, segs: 40, near: true, lit: 1.8, focal: true });
   ring(city, S(20.6), city.district(S(20.4)), N.cyan, { r: 100, h: 0, wide: 5, thick: 4, segs: 36, near: true, lit: 2, focal: true });
   // Rolle über der Schleuse: Ringe wie Spanten eines Rumpfs
-  for (let s = S(19.2), k = 0; s < S(23.6); s += 52, k++) ring(city, s, city.district(s), [N.violet, N.blue, N.cyan][k % 3]!, { r: 27, h: 4, wide: 4, thick: 3.2, segs: 14, near: true, lit: 1.6 });
+  for (let s = S(19.2), k = 0; s < S(23.6); s += 52, k++) ring(city, s, city.district(s), k % 2 ? N.magenta : N.glass, { r: 27, h: 4, wide: 4, thick: 3.6, segs: 20, near: true, lit: 2 });
   // Überlaufrinne: Leuchtbögen von Lippe zu Lippe
   for (let s = S(57.9), k = 0; s < S(65.6); s += 43, k++) {
     const f = city.frame(s); const q = Math.min(1, f.curl / 2.6);
-    ring(city, s, city.district(s), k % 4 === 0 ? N.violet : N.cyan, { r: 27, h: 14 * q, wide: 4.5, thick: 3, segs: 14, from: -0.25, to: Math.PI + 0.25, near: true, lit: 1.7 });
+    ring(city, s, city.district(s), k % 2 ? N.magenta : N.glass, { r: 27, h: 14 * q, wide: 4.5, thick: 3.6, segs: 20, from: -0.25, to: Math.PI + 0.25, near: true, lit: 1.7 });
   }
 
   // Schwebende Scheiben zwischen den Türmen, von unten warm beleuchtet
-  for (const [t, a, h, R] of [[2.2, -78, 96, 34], [5.6, 70, 120, 42], [9.6, -90, 100, 40], [24.8, 84, 110, 38], [30.6, -86, 96, 44], [33.8, 80, 104, 36], [39.5, -96, 112, 40], [46, -100, 100, 44], [52.3, 74, 88, 34], [59.8, -80, 96, 40], [63.2, 84, 104, 42], [67.4, 70, 100, 34]] as const) {
+  for (const [t, a, h, R] of [[5.6, 82, 120, 42], [9.6, -90, 100, 40], [24.8, 84, 110, 38], [33.8, 84, 108, 36], [46, -100, 104, 44], [59.8, -84, 104, 40]] as const) {
     const s = S(t); const f = city.frame(s); const d = city.district(s); const p = f.pos.clone().addScaledVector(flatSide(f), a); const b = city.massAt(p.x, p.z, d);
     const poly = polygon(18, R);
     city.put(b, () => {
       b.stand(p.x, f.pos.y + h, p.z);
-      b.style({ layer: L.Under, body: DARK.steel, a: N.amber, ai: 1.5, b: N.orange, bi: 1.6 }).prism(poly, [-5, 0], { shape: (y) => (y < 0 ? [0.72, 0.72, 0, 0] : [1, 1, 0, 0]), floor: true, cap: false });
+      b.style({ layer: L.Under, body: DARK.steel, a: N.warm, ai: 1.1 }).prism(poly, [-5, 0], { shape: (y) => (y < 0 ? [0.72, 0.72, 0, 0] : [1, 1, 0, 0]), floor: true, cap: false });
       b.style(facade(d, r, L.Ribbon, 1.6)).prism(poly, [0, 6], { capStyle: { layer: L.Tech, body: DARK.slate } });
       b.style(facade(d, r, L.Glass, 1.2)).prism(polygon(10, R * 0.4), [6, 24], {});
-      b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 1, b: d.second, bi: 1 }).prism(polygon(5, 2.4), [-70, -5], { cap: false });
-      b.style(solid(N.amber, 1.9)).prism(polygon(18, R * 1.01), [-0.6, 0.6], { cap: false, stretch: true });
+      b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 1 }).prism(polygon(5, 2.4), [-70, -5], { cap: false });
     });
   }
 
@@ -260,7 +237,7 @@ export function buildRoadside(city: City): void {
       last = p;
     }
     city.streaks.train(path, N.warm, { speed: 92, every: 420, width: 0.75, power: 2.4 });
-    city.streaks.train(path.map((p) => p.clone().setY(p.y - 1.6)), N.magenta, { speed: 92, every: 420, width: 0.28, power: 2.6 });
+    
   }
 
   // Tiefer gelegte Hochstraßen neben der Strecke
@@ -268,6 +245,50 @@ export function buildRoadside(city: City): void {
     const n = Math.round((S(t1) - S(t0)) / 60); const path: Vector3[] = [];
     for (let k = 0; k <= n; k++) { const f = city.frame(S(t0) + ((S(t1) - S(t0)) * k) / n); const p = f.pos.clone().addScaledVector(flatSide(f), a * (f.width / 2 + 30)); p.y -= drop; path.push(p); }
     deck(city, path, 20, city.district(S((t0 + t1) / 2)), { seed: Math.round(t0 * 10), piers: true, reserve: true, gap: 40 });
+  }
+}
+
+/** Stege, Rohrbündel und Kabel quer über der Schlucht. Kommt nach den Türmen: jeder Steg endet in einer Wand. */
+export function buildBridges(city: City): void {
+  const { track } = city; const S = city.S; const r = makeRandom(2025);
+  const inside = (s: number, a: number, b: number): boolean => s > S(a) && s < S(b);
+  /** Erste Wand quer zur Strecke, als Abstand zur Mitte, oder 0. */
+  const wallAt = (p: Vector3, side: Vector3, from: number, y: number): number => { for (let o = from; o < from + 74; o += 4) if (city.walled(p.x + side.x * o, p.z + side.z * o, y)) return o; return 0; };
+  let next = 60;
+  for (let k = 0; next < track.length - 40; k++) {
+    const s = next; next += 62 + 40 * r();
+    if (inside(s, 25.6, 30) || inside(s, 11.2, 23.2)) continue;
+    // Über dem Boulevard hängen die Stege hoch: der Blick auf die Zwillingskiele bleibt frei
+    const lift = inside(s, 1.2, 6.8) ? 50 : 0; if (lift && k % 5 === 1) continue;
+    const f = city.frame(s); if (f.up.y < 0.84) continue;
+    const d = city.district(s); const side = flatSide(f); const y = f.pos.y;
+    const reach = f.width / 2 + d.back[1] + 16; const kind = k % 5; if (kind === 3 && k % 2) continue;
+    if (kind === 0 || kind === 3) {
+      const h = 27 + lift + 30 * r(); const tilt = (r() - 0.5) * 14; const w = 6 + 5 * r();
+      const l = wallAt(f.pos, side.clone().negate(), f.width / 2 + 8, y + h + 12); const e = wallAt(f.pos, side, f.width / 2 + 8, y + h + 12); if (!l || !e) continue;
+      const A = f.pos.clone().addScaledVector(side, -l); const B = f.pos.clone().addScaledVector(side, e); A.y = y + h - tilt; B.y = y + h + tilt;
+      const b = city.massAt(f.pos.x, f.pos.z, d);
+      city.pass(b, s, () => {
+        b.style({ layer: L.Office, body: DARK.concrete, a: d.win[k % 3]!, ai: 1.1 }).beam(A, B, w, 6.5, 40);
+        const o = v3(0, -3.6, 0);
+        b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 1.4 }).beam(A.clone().add(o), B.clone().add(o), w * 0.6, 0.8, 24);
+      });
+    } else if (kind === 1) {
+      const h = 24 + 22 * r();
+      const l = wallAt(f.pos, side.clone().negate(), f.width / 2 + 8, y + h + 4); const e = wallAt(f.pos, side, f.width / 2 + 8, y + h + 4); if (!l || !e) continue;
+      for (let q = 0; q < 3; q++) {
+        const A = f.pos.clone().addScaledVector(side, -l).addScaledVector(f.tangent, q * 2.6); const B = f.pos.clone().addScaledVector(side, e).addScaledVector(f.tangent, q * 2.6 + 3);
+        A.y = B.y = y + h + q * 0.8; const b = city.fineAt(f.pos.x, f.pos.z, d);
+        const build = (): void => { b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 0.9 }).beam(A, B, 1.7, 1.7, 18); };
+        if (q === 0) city.pass(b, s, build); else city.put(b, build);
+      }
+    } else {
+      for (let q = 0; q < 3; q++) {
+        const A = f.pos.clone().addScaledVector(side, -reach).addScaledVector(f.tangent, (r() - 0.5) * 40); const B = f.pos.clone().addScaledVector(side, reach).addScaledVector(f.tangent, (r() - 0.5) * 40);
+        A.y = y + 44 + 34 * r(); B.y = y + 44 + 34 * r();
+        cable(city, A, B, 9 + 8 * r(), 0.55, d, s + q * 12);
+      }
+    }
   }
 }
 
@@ -284,9 +305,16 @@ export function buildAvenues(city: City): void {
       const p = path.map((q) => q.clone().setY(y).addScaledVector(side, off));
       let free = true;
       for (let i = 0; i + 1 < p.length && free; i++) for (let k = 0; k < 30 && free; k++) { const q = p[i]!.clone().lerp(p[i + 1]!, k / 30); free = city.corridor.hit(q.x, q.y, q.z, false, 6) < 0; }
-      if (free) city.streaks.flow(off > 0 ? [p[p.length - 1]!, p[0]!] : [p[0]!, p[p.length - 1]!], { gap: 46, speed: 58 + y * 0.1, color: c, power: 3.4, width: 1.15, len: 12, seed: seed + y, skip: 0.3 });
+      if (free) city.streaks.flow(off > 0 ? [p[p.length - 1]!, p[0]!] : [p[0]!, p[p.length - 1]!], { gap: 110, speed: 58 + y * 0.1, color: c, power: 2.6, width: 0.9, len: 14, seed: seed + y, skip: 0.3 });
     }
   };
   for (const [z, x0, x1, y] of [[720, -700, 2900, -72], [-240, -900, 2900, -96], [-960, -1000, 2900, -60], [-1440, -900, 1200, -110], [-1920, -900, 2700, -84]] as const) line(v3(x0, y, z), v3(x1, y, z));
+  // Dünne Lichtspuren hoch am Himmel, lang und blass
+  const r = makeRandom(505);
+  for (let i = 0; i < 26; i++) {
+    const a = r() * 6.2832; const x = 900 + (r() - 0.5) * 3200; const z = -450 + (r() - 0.5) * 4200; const y = 380 + 420 * r(); const len = 2600;
+    const d = v3(Math.cos(a) * len / 2, (r() - 0.5) * 260, Math.sin(a) * len / 2); const m = v3(x, y, z);
+    city.streaks.flow([m.clone().sub(d), m.clone().add(d)], { gap: 1300, speed: 150 + 120 * r(), color: i % 4 ? [0.72, 0.84, 1] : [1, 0.76, 0.6], power: 0.85, width: 0.8, len: 340, seed: 900 + i });
+  }
   for (const [x, z0, z1, y] of [[480, -2500, 1500, -120], [960, -2500, 1100, -48], [1920, -2700, 620, -128]] as const) line(v3(x, y, z0), v3(x, y, z1));
 }

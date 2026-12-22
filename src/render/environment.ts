@@ -7,7 +7,8 @@ import { Corridor } from './env/clearance';
 import { City } from './env/kit';
 import { buildArcology, buildBasin, buildBeams, buildDam, buildFocals, buildHolograms, buildHorizon, buildLeaning, buildSignWall } from './env/landmarks';
 import { cityMaterial, groundMaterial, hologramMaterial, skyMaterial, streakMaterial } from './env/materials';
-import { buildAvenues, buildRoadside } from './env/roadside';
+import { buildHighways } from './env/highways';
+import { buildAvenues, buildBridges, buildRoadside } from './env/roadside';
 import { buildBlocks, buildCanyon } from './env/towers';
 import { FOG } from './shading';
 
@@ -30,6 +31,7 @@ export function createEnvironment(scene: Scene, track: Track): Environment {
   buildSignWall(city);
   buildRoadside(city);
   buildLeaning(city);
+  buildHighways(city);
   buildAvenues(city);
   buildCanyon(city, (s, side) => {
     if (s > S(11.2) && s < S(19.6) && side > 0) return null;
@@ -37,6 +39,7 @@ export function createEnvironment(scene: Scene, track: Track): Environment {
     const d = city.district(s);
     return { back: d.back[0] + (d.back[1] - d.back[0]) * (0.5 + 0.5 * Math.sin(s * 0.021 + side)), tall: 1 };
   });
+  buildBridges(city);
   buildBlocks(city, BLOCK, 1150);
   buildHolograms(city);
   buildBeams(city);
@@ -47,7 +50,7 @@ export function createEnvironment(scene: Scene, track: Track): Environment {
 
   const ground = new Mesh(groundGrid(), groundMaterial(atlas, BLOCK));
   ground.name = 'grund'; ground.renderOrder = 3; ground.frustumCulled = false;
-  const sky = new Mesh(new SphereGeometry(1, 32, 40), skyMaterial());
+  const sky = new Mesh(new SphereGeometry(1, 32, 40), skyMaterial(atlas));
   sky.name = 'himmel'; sky.renderOrder = 4; sky.frustumCulled = false;
   root.add(ground, sky);
 
