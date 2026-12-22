@@ -153,6 +153,8 @@ export class City {
   readonly plan = new Occupancy();
   /** s-Lagen naher Objekte neben und über der Fahrbahn, für die Tempomessung. */
   readonly passers: number[] = [];
+  /** Standorte der Schilderwand. Türme gleich daneben bleiben dunkel, damit jedes Gerüst für sich steht. */
+  readonly scaffolds: { x: number; z: number }[] = [];
   readonly track: Track;
   readonly corridor: Corridor;
   readonly S: (t: number) => number;

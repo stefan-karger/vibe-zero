@@ -338,7 +338,7 @@ export function buildRibs(city: City): void {
     // Im Sprung gibt es keine Fahrbahn, an der ein Spant hängen könnte
     if (city.corridor.inGap(s, 10)) continue;
     const side = i & 1 ? 1 : -1; const d = city.district(s);
-    if (i % 5 === 3 && !inside(s, 57, 66) && !inside(s, 25.4, 29.4) && (signMast(city, s, side, d, i) || signMast(city, s, -side, d, i))) continue;
+    if (i % 5 === 3 && !inside(s, 57, 66) && !inside(s, 66.4, 71.3) && !inside(s, 25.4, 29.4) && (signMast(city, s, side, d, i) || signMast(city, s, -side, d, i))) continue;
     for (const [k, tall, off] of [[side, 13 + (i % 3) * 4, 0], [-side, 13, 0], [side, 9, 2], [-side, 9, 2], [-side, 9, 5]] as const) if (rib(city, s, k, d, tall, off)) break;
   }
 }

@@ -55,10 +55,11 @@ function rim(b: Batch, poly: readonly (readonly [number, number])[], y: number, 
 export function blade(b: Batch, x: number, y: number, z: number, w: number, h: number, c: RGB, c2: RGB, col: number, v0: number, scroll = 0): void {
   const z0 = z - w; const y1 = y + h; const kind = col % 4; const lit = kind === 0;
   b.style({ layer: (L.Fine0 + kind) as LayerId, body: DARK.steel, a: c, ai: lit ? 1.25 : 2.6, b: c2, bi: 2.2, mode: scroll ? Mode.ScrollV : Mode.None, rate: scroll });
-  // Stücke zu zwei Zeichen, abwechselnd aus beiden Spalten. Laufende Schilder bleiben in einer Spalte
-  const piece = scroll ? h : 2 * w; const start = v0 < 0.5 ? 0 : 1;
+  // Stücke zu zwei Feldern, abwechselnd aus beiden Spalten. Laufende Schilder bleiben in einer Spalte.
+  // Die Feldhöhe wird leicht angepasst, damit kein Feld am Ende angeschnitten ist
+  const cell = h / Math.max(1, Math.round(h / w)); const piece = scroll ? h : 2 * cell; const start = v0 < 0.5 ? 0 : 1;
   for (let y0 = y, i = start; y0 < y1 - 0.3; y0 += piece, i++) {
-    const e = Math.min(y1, y0 + piece); const u0 = (i & 1) / 2 + 0.004; const u1 = u0 + 0.492; const v1 = (e - y0) / (2 * w);
+    const e = Math.min(y1, y0 + piece); const u0 = (i & 1) / 2 + 0.004; const u1 = u0 + 0.492; const v1 = (e - y0) / (2 * cell);
     b.quad(v3(x + 0.35, y0, z), v3(x + 0.35, y0, z0), v3(x + 0.35, e, z0), v3(x + 0.35, e, z), u0, 0, u1, v1);
     b.quad(v3(x - 0.35, y0, z0), v3(x - 0.35, y0, z), v3(x - 0.35, e, z), v3(x - 0.35, e, z0), u0, 0, u1, v1);
   }
@@ -241,7 +242,8 @@ function dress(city: City, site: Site, bodies: readonly Body[], owner: number, r
   const hold = (px: number, y: number, z0: number, z1: number): void => { const p = (q: number): Vector3 => v3(x + rx * px - rz * q, y, z + rz * px + rx * q); city.anchors.push({ what: 'Schild', a: p(z0), b: p(z1) }); };
   const seed = Math.floor(r() * 97);
   // Senkrechte Schildsäulen, mehrere je Turm, in der Tiefe gestaffelt
-  const n = 2 + Math.floor(r() * 2);
+  const quiet = city.scaffolds.some((q) => Math.hypot(q.x - x, q.z - z) < 62);
+  const n = quiet ? 0 : 2 + Math.floor(r() * 2);
   let shown = 0;
   for (let i = 0; i < n; i++) {
     const col = Math.floor(r() * 8); const c = neon(seed + i); const c2 = neon(seed + i + 2); const v0 = Math.floor(r() * 4) / 4; const roll = r() < 0.2 ? 0.06 : 0;
@@ -273,7 +275,7 @@ function dress(city: City, site: Site, bodies: readonly Body[], owner: number, r
     }
     return false;
   };
-  if (r() < 0.52) {
+  if (quiet) { /* dunkle Fassade hinter der Schilderwand */ } else if (r() < 0.52) {
     const w = 11 + 8 * r(); const i = Math.floor(r() * 4); const cool = seed % 3 === 0;
     flat(w, w * 2, road + 22, road + 48, (px, y, z, k) => banner(m, px, y, z, w * k, i, cool ? N.cyan : N.magenta, cool ? N.pink : N.ice));
   } else if (r() < 0.34 && hx > 14) {

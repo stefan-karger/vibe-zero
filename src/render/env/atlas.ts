@@ -1,5 +1,6 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
 import { makeRandom } from './batch';
+import { corners, dashes, frame, glyph, minis, signet, type Ctx } from './glyphs';
 
 /**
  * Ein Texturfeld für die ganze Stadt. Die Kanäle sind Masken, keine Farben:
@@ -9,9 +10,13 @@ import { makeRandom } from './batch';
 export const L = {
   Hab: 0, Ribbon: 1, Fins: 2, Tech: 3, Glass: 4, Slit: 5, Module: 6, Wall: 7,
   Wet: 8, Deck: 9, Spill: 10, Solid: 11, Under: 12, Streets: 13,
-  ColumnA: 14, ColumnB: 15, Ticker: 16, Words: 17, Tide: 18, Kite: 19, Lattice: 20, Posters: 21, Glow: 22,
-  Office: 23, Girder: 24, Arch: 25, BannerA: 26, BannerB: 27, Cloud: 28,
-  /** Vier Schildarten mit doppelt so feinen Zeichen, je zwei Spalten mit zwei Zeichen. */
+  Tide: 14, Kite: 15, Lattice: 16, Posters: 17, Glow: 18,
+  Office: 19, Girder: 20, Arch: 21, BannerA: 22, BannerB: 23, Cloud: 24,
+  /** Ab hier Schrift: der Shader schärft die Zeichenkanten dieser Lagen aus der Nähe. */
+  Ticker: 25, Words: 26,
+  /** Tafeln der Schilderwand. WallA: oben zwei hohe (2:3), unten zwei Bänder (2:1). WallB: vier quadratische. */
+  WallA: 27, WallB: 28,
+  /** Vier Farbarten für Auslegerschilder, je zwei Spalten mit zwei quadratischen Feldern in eigener Aufteilung. */
   Fine0: 29, Fine1: 30, Fine2: 31, Fine3: 32,
 } as const;
 export type LayerId = (typeof L)[keyof typeof L];
@@ -315,33 +320,6 @@ function surfaces(all: Uint8Array): void {
 
 /* ---------- Schrift ---------- */
 
-type Ctx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
-
-/**
- * Flaggenschrift: jedes Zeichen ist ein Feld aus 2 x 3 Kacheln wie eine kleine Signalflagge.
- * Eine Kachel ist leer, Dreieck, Viertelkreis, Halbkreis, Raute oder voll. Reine Flächen statt Striche,
- * erfunden und ohne Lautwert, damit nichts an Buchstaben oder an eine echte Schrift erinnert.
- */
-function glyph(c: Ctx, id: number, x: number, y: number, s: number): void {
-  const r = makeRandom(id * 7919 + 5);
-  c.save(); c.translate(x, y); c.scale(s * 0.31, s * 0.31);
-  let last = -1; let empty = 0;
-  for (let k = 0; k < 6; k++) {
-    let kind = Math.floor(r() * 6); if (kind === last) kind = (kind + 1) % 6;
-    if (kind === 0 && ++empty > 1) kind = 1;
-    last = kind;
-    c.save(); c.translate((k % 2) - 0.5, Math.floor(k / 2) - 1); c.rotate(Math.floor(r() * 4) * (Math.PI / 2));
-    const q = 0.44; c.beginPath();
-    if (kind === 1) { c.moveTo(-q, -q); c.lineTo(q, q); c.lineTo(-q, q); }
-    if (kind === 2) { c.moveTo(-q, -q); c.arc(-q, -q, 2 * q, 0, Math.PI / 2); }
-    if (kind === 3) { c.moveTo(-q, -q * 0.3); c.arc(0, -q * 0.3, q, 0, Math.PI); }
-    if (kind === 4) { c.moveTo(0, -q); c.lineTo(q, 0); c.lineTo(0, q); c.lineTo(-q, 0); }
-    if (kind === 5) c.rect(-q, -q, 2 * q, 2 * q);
-    c.fill(); c.restore();
-  }
-  c.restore();
-}
-
 /** Eigene Blockbuchstaben für die drei erlaubten Wörter, Raster 4 x 6 mit gekappten Ecken. */
 const LETTERS: Record<string, readonly (readonly number[])[]> = {
   S: [[4, 0, 1, 0, 0, 1, 0, 2, 1, 3, 3, 3, 4, 4, 4, 5, 3, 6, 0, 6]],
@@ -359,7 +337,7 @@ const LETTERS: Record<string, readonly (readonly number[])[]> = {
 
 function word(c: Ctx, text: string, cx: number, cy: number, w: number, h: number): void {
   const n = text.length; const pitch = w / n;
-  c.save(); c.lineCap = 'butt'; c.lineJoin = 'miter';
+  c.save(); c.lineCap = 'butt'; c.lineJoin = 'miter'; c.miterLimit = 2;
   for (let i = 0; i < n; i++) {
     c.save(); c.translate(cx - w / 2 + pitch * (i + 0.14), cy - h / 2); c.scale((pitch * 0.72) / 4, h / 6); c.lineWidth = 0.95;
     for (const p of LETTERS[text[i]!]!) { c.beginPath(); c.moveTo(p[0]!, p[1]!); for (let k = 2; k < p.length; k += 2) c.lineTo(p[k]!, p[k + 1]!); c.stroke(); }
@@ -370,6 +348,11 @@ function word(c: Ctx, text: string, cx: number, cy: number, w: number, h: number
 
 /** Zeichnet Graustufen auf eine Leinwand und legt sie mit weichem Hof in einen Kanal. */
 class Painter {
+  /** Mehrere Kanäle in einem Zug beschreiben: `draw` sammelt je Kanal, was zu zeichnen ist. */
+  sheet(l: Layer, halo: number, draw: (ink: (ch: number, f: (c: Ctx) => void) => void) => void): void {
+    const jobs: ((c: Ctx) => void)[][] = [[], [], [], []]; draw((ch, f) => jobs[ch]!.push(f));
+    jobs.forEach((list, ch) => { if (list.length) this.paint(l, ch, ch === 3 ? 0 : halo, (c) => { for (const f of list) { c.save(); f(c); c.restore(); } }); });
+  }
   private readonly core: OffscreenCanvasRenderingContext2D;
   private readonly soft: OffscreenCanvasRenderingContext2D;
   constructor() {
@@ -401,38 +384,90 @@ class Painter {
 
 function signs(all: Uint8Array): void {
   const P = new Painter();
-  // Senkrechte Schilder: vier Spalten je Lage, kacheln nach oben
-  for (const [id, seed] of [[L.ColumnA, 3], [L.ColumnB, 61]] as const) {
-    const l = new Layer(all, id);
-    const g = (c: Ctx, col: number, n: number, off: number, size: number): void => { for (let i = 0; i < n; i++) glyph(c, seed + col * 13 + i * 5 + off, col * 128 + 64, (i + 0.5) * (512 / n), size); };
-    for (let col = 0; col < 4; col++) { l.rect(2, col * 128 + 4, 0, 120, N, 70); }
-    // Spalte 0: dunkle Zeichen auf Leuchtfläche; 1: Zeichen a im Rahmen b; 2: Zeichen b mit Kante a; 3: breite Zeichen mit weißem Kern
-    P.paint(l, 0, 0, (c) => { c.fillRect(10, 0, 108, 512); c.fillStyle = c.strokeStyle = '#000'; for (let i = 0; i < 4; i++) { glyph(c, seed + i * 11, 64, i * 128 + 64, 92); } c.fillRect(0, 0, 128, 5); c.fillRect(0, 256, 128, 5); });
-    P.paint(l, 0, 0.5, (c) => { g(c, 1, 4, 0, 96); c.fillRect(262, 0, 7, 512); c.fillRect(371, 0, 7, 512); });
-    P.paint(l, 1, 0.5, (c) => { c.fillRect(134, 0, 5, 512); c.fillRect(245, 0, 5, 512); for (let y = 0; y < 512; y += 256) c.fillRect(134, y, 116, 5); g(c, 2, 5, 3, 84); });
-    P.paint(l, 0, 0.7, (c) => { g(c, 3, 4, 7, 104); });
-    P.paint(l, 3, 0, (c) => { c.globalAlpha = 0.55; g(c, 3, 4, 7, 104); c.globalAlpha = 1; });
-    P.paint(l, 1, 0.3, (c) => { c.fillRect(386, 0, 3, 512); c.fillRect(507, 0, 3, 512); });
-  }
-  // Dieselben vier Arten für Schilder nah an der Strecke: 256 Punkte je Schildbreite
-  for (let k = 0; k < 4; k++) {
-    const l = new Layer(all, L.Fine0 + k); const each = (c: Ctx, size: number, off: number): void => { for (let i = 0; i < 4; i++) glyph(c, 700 + k * 17 + i * 5 + off, (i & 1) * 256 + 128, (i >> 1) * 256 + 128, size); }; const bars = (c: Ctx, a: number, w: number): void => { for (const x of [0, 256]) { c.fillRect(x + a, 0, w, 512); c.fillRect(x + 256 - a - w, 0, w, 512); } };
-    for (const x of [8, 264]) l.rect(2, x, 0, 240, N, 70);
-    if (k === 0) P.paint(l, 0, 0, (c) => { c.fillRect(20, 0, 216, 512); c.fillRect(276, 0, 216, 512); c.fillStyle = c.strokeStyle = '#000'; each(c, 186, 0); c.fillRect(0, 0, 512, 8); c.fillRect(0, 256, 512, 8); });
-    if (k === 1) { P.paint(l, 0, 0.5, (c) => { each(c, 186, 0); bars(c, 13, 13); }); }
-    if (k === 2) { P.paint(l, 1, 0.5, (c) => { bars(c, 12, 10); c.fillRect(12, 0, 232, 9); c.fillRect(268, 0, 232, 9); each(c, 170, 0); }); P.paint(l, 0, 0.5, (c) => bars(c, 0, 5)); }
-    if (k === 3) { P.paint(l, 0, 0.6, (c) => each(c, 200, 0)); P.paint(l, 3, 0, (c) => { c.globalAlpha = 0.5; each(c, 200, 0); c.globalAlpha = 1; }); P.paint(l, 1, 0.3, (c) => bars(c, 4, 6)); }
-  }
-  // Laufschriften, vier Zeilen
+  const dark = (c: Ctx): void => { c.fillStyle = c.strokeStyle = '#000'; };
+  // Auslegerschilder: 256 Punkte je Schildbreite, Felder zu 256 x 256. Jedes Feld hat eine eigene Aufteilung
+  const fine = (id: number): Layer => { const l = new Layer(all, id); for (const x of [8, 264]) l.rect(2, x, 0, 240, N, 70); return l; };
+  // Leuchtkasten: dunkle Zeichen auf Licht. Links Zeichen mit Nebenzeile und eingelassenes Feld, rechts großes Zeichen und Signet
+  P.sheet(fine(L.Fine0), 0, (ink) => {
+    ink(0, (c) => {
+      c.fillRect(18, 0, 220, 512); c.fillRect(274, 0, 220, 512); dark(c);
+      for (const y of [0, 256]) c.fillRect(0, y - 4, 512, 10);
+      glyph(c, 2, 128, 94, 150, 0.72, 0.46); c.fillRect(38, 178, 180, 7); minis(c, 3, 4, 128, 217, 48, 46, false, 0.78);
+      c.fillRect(34, 274, 188, 160); minis(c, 8, 4, 128, 473, 48, 46, false, 0.78);
+      glyph(c, 5, 384, 128, 196, 0.72);
+      signet(c, 1, 384, 358, 70); c.fillRect(294, 446, 180, 7); dashes(c, 2, 294, 476, 180, 16);
+    });
+    ink(0, (c) => glyph(c, 9, 128, 354, 134));
+  });
+  // Rahmenschild: Zeichen in a, Rahmen und Nebenzeilen in b
+  P.sheet(fine(L.Fine1), 0.36, (ink) => {
+    ink(0, (c) => { glyph(c, 0, 128, 104, 134); glyph(c, 12, 128, 384, 176); signet(c, 0, 384, 100, 80); glyph(c, 17, 384, 384, 186); c.fillRect(270, 256, 9, 256); c.fillRect(489, 256, 9, 256); });
+    ink(1, (c) => {
+      frame(c, 16, 12, 224, 232, 8, 24); minis(c, 1, 4, 128, 206, 42, 38);
+      corners(c, 18, 268, 220, 232, 44, 9);
+      c.fillRect(292, 186, 184, 6); minis(c, 11, 5, 384, 220, 38, 36); c.fillRect(270, 250, 228, 6);
+    });
+  });
+  // Spaltenschild: Zeichen in b, schmale Nebenspalte in a. Rechts ein Datenfeld
+  P.sheet(fine(L.Fine2), 0.36, (ink) => {
+    ink(1, (c) => { glyph(c, 6, 104, 128, 168); glyph(c, 14, 104, 384, 168); for (let i = 0; i < 4; i++) glyph(c, 4 + i * 5, 308, 44 + i * 56, 46, 0.7, 0.5); glyph(c, 18, 384, 366, 172); c.fillRect(272, 474, 224, 9); });
+    ink(0, (c) => {
+      for (const y of [0, 256]) { c.fillRect(194, y + 14, 6, 228); minis(c, 5 + y / 32, 5, 222, y + 128, 46, 38, true); }
+      for (let i = 0; i < 4; i++) { dashes(c, i * 2 + 1, 346, 34 + i * 56, 148, 12); dashes(c, i + 3, 346, 56 + i * 56, 96, 8); }
+      c.fillRect(272, 250, 224, 6); dashes(c, 0, 272, 496, 224, 8);
+    });
+  });
+  // Große Zeichen mit weißem Kern. Rechts ein Viererfeld mit Trennkreuz
+  P.sheet(fine(L.Fine3), 0.45, (ink) => {
+    const big = (c: Ctx): void => { glyph(c, 8, 128, 128, 206); glyph(c, 11, 128, 384, 206); glyph(c, 15, 384, 108, 162); for (let i = 0; i < 4; i++) glyph(c, 1 + i * 6, 326 + (i & 1) * 116, 326 + (i >> 1) * 116, 92, 0.7, 0.44); };
+    ink(0, big); ink(3, (c) => { c.globalAlpha = 0.42; big(c); });
+    ink(1, (c) => { for (const x of [6, 242]) c.fillRect(x, 0, 8, 512); minis(c, 9, 5, 384, 222, 40, 38); frame(c, 268, 268, 232, 232, 7, 20); c.fillRect(381, 284, 6, 200); c.fillRect(284, 381, 200, 6); });
+  });
+  // Tafeln der Schilderwand: 16 m breit, deshalb mit mehr Inhalt als die Ausleger
+  const wallA = new Layer(all, L.WallA); const wallB = new Layer(all, L.WallB);
+  for (const l of [wallA, wallB]) l.rect(2, 0, 0, N, N, 60);
+  P.sheet(wallA, 0.34, (ink) => {
+    ink(0, (c) => {
+      frame(c, 12, 12, 232, 360, 8, 26); signet(c, 3, 128, 112, 68); for (let i = 0; i < 3; i++) glyph(c, 3 + i * 5, 66 + i * 62, 248, 54, 0.72, 0.5); dashes(c, 1, 38, 346, 180, 9);
+      glyph(c, 13, 358, 92, 150); glyph(c, 7, 358, 246, 150); 
+      for (let i = 0; i < 3; i++) glyph(c, 4 + i * 6, 52 + i * 76, 436, 70, 0.7, 0.44);
+    });
+    ink(1, (c) => {
+      c.fillRect(36, 200, 184, 6); minis(c, 2, 5, 128, 306, 38, 34);
+      corners(c, 266, 12, 236, 306, 40, 8); c.fillRect(442, 34, 6, 262); minis(c, 9, 6, 472, 165, 44, 34, true);
+      c.fillRect(10, 390, 236, 6); c.fillRect(10, 500, 236, 6); dashes(c, 4, 14, 486, 228, 8);
+      for (let i = 0; i < 2; i++) minis(c, 12 + i * 4, 3, 440, 416 + i * 44, 40, 34); dashes(c, 2, 386, 494, 112, 9);
+    });
+  });
+  // Leuchtfelder ohne Hof, sonst hellt er die dunklen Striche auf
+  P.sheet(wallA, 0, (ink) => ink(0, (c) => { c.fillRect(268, 330, 232, 44); c.fillRect(268, 396, 104, 104); dark(c); minis(c, 6, 5, 384, 352, 44, 40, false, 0.78); glyph(c, 16, 320, 448, 86, 0.74, 0.5); }));
+  P.sheet(wallB, 0, (ink) => ink(0, (c) => { c.fillRect(10, 266, 236, 236); dark(c); frame(c, 24, 280, 208, 208, 7, 20); glyph(c, 8, 128, 356, 128, 0.72, 0.48); minis(c, 13, 4, 128, 454, 46, 44, false, 0.78); }));
+  P.sheet(wallB, 0.34, (ink) => {
+    ink(0, (c) => {
+      glyph(c, 0, 128, 104, 160); for (let i = 0; i < 9; i++) glyph(c, 2 + i * 4, 312 + (i % 3) * 72, 56 + ((i / 3) | 0) * 72, 56, 0.72, 0.48);
+      signet(c, 2, 336, 366, 78); minis(c, 1, 5, 470, 384, 44, 36, true);
+    });
+    ink(1, (c) => {
+      corners(c, 14, 14, 228, 178, 36, 8); minis(c, 5, 6, 128, 224, 38, 34);
+      frame(c, 266, 12, 236, 232, 7, 18); for (const q of [92, 164]) { c.fillRect(280, q, 208, 5); c.fillRect(256 + q, 26, 5, 204); }
+      c.fillRect(440, 272, 6, 224); dashes(c, 3, 268, 470, 160, 10); dashes(c, 0, 268, 490, 120, 8);
+    });
+  });
+  // Laufschriften, vier Zeilen: 0 und 2 nur große Zeichen, 1 und 3 Datenband mit Doppelzeilen
   const t = new Layer(all, L.Ticker);
   for (let k = 0; k < 4; k++) t.rect(2, 0, k * 128 + 6, N, 116, 50);
-  P.paint(t, 0, 0.45, (c) => { for (const k of [0, 2]) for (let i = 0; i < 6; i++) glyph(c, 200 + k * 9 + i * 3, i * 85.33 + 42, k * 128 + 64, 74); c.fillRect(0, 128 + 8, 512, 4); c.fillRect(0, 256 - 12, 512, 4); });
-  P.paint(t, 1, 0.45, (c) => { for (const k of [1, 3]) for (let i = 0; i < 6; i++) glyph(c, 300 + k * 7 + i * 5, i * 85.33 + 42, k * 128 + 64, 74); c.fillRect(0, 8, 512, 4); c.fillRect(0, 116, 512, 4); });
+  P.sheet(t, 0.36, (ink) => {
+    for (const k of [0, 2]) { ink(0, (c) => { for (let i = 0; i < 6; i++) glyph(c, k * 4 + i * 3, i * 85.33 + 42, k * 128 + 64, 72); }); ink(1, (c) => { c.fillRect(0, k * 128 + 10, 512, 6); c.fillRect(0, k * 128 + 112, 512, 6); }); }
+    for (const k of [1, 3]) {
+      ink(1, (c) => { for (let i = 0; i < 3; i++) glyph(c, k * 5 + i * 7, i * 170.67 + 42, k * 128 + 64, 82); });
+      ink(0, (c) => { c.fillRect(0, k * 128 + 10, 512, 5); c.fillRect(0, k * 128 + 113, 512, 5); for (let i = 0; i < 3; i++) { minis(c, k + i * 4, 2, i * 170.67 + 126, k * 128 + 46, 36, 34); dashes(c, i * 2 + k, i * 170.67 + 92, k * 128 + 86, 68, 11); } });
+    }
+  });
   // Wörter, vier Zeilen von oben: SALTGLASS, BARRAGE, KEELBURN, Zeichenband
   const w = new Layer(all, L.Words);
   for (let k = 0; k < 4; k++) w.rect(2, 0, k * 128 + 6, N, 116, 60);
-  P.paint(w, 0, 0.6, (c) => { word(c, 'SALTGLASS', 256, 64, 480, 74); word(c, 'BARRAGE', 256, 192, 470, 74); word(c, 'KEELBURN', 256, 320, 480, 74); for (let i = 0; i < 6; i++) glyph(c, 400 + i * 4, i * 80 + 56, 448, 78); });
-  P.paint(w, 1, 0.4, (c) => { for (let k = 0; k < 4; k++) { c.fillRect(8, k * 128 + 10, 496, 4); c.fillRect(8, k * 128 + 114, 496, 4); } });
+  P.paint(w, 0, 0.5, (c) => { word(c, 'SALTGLASS', 256, 64, 480, 74); word(c, 'BARRAGE', 256, 192, 470, 74); word(c, 'KEELBURN', 256, 320, 480, 74); for (let i = 0; i < 6; i++) glyph(c, 1 + i * 4, i * 80 + 56, 448, 76); });
+  P.paint(w, 1, 0.4, (c) => { for (let k = 0; k < 4; k++) { c.fillRect(8, k * 128 + 10, 496, 5); c.fillRect(8, k * 128 + 113, 496, 5); } });
 
   // Schildwände: 2 x 2 Bilder einer kurzen Bewegung
   const cell = (c: Ctx, f: number, draw: (c: Ctx) => void): void => {

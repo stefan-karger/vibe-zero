@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { L } from './atlas';
+import { L, type LayerId } from './atlas';
 import { FOCAL, GROUND, HORIZON, Mode, makeRandom, polygon, rect } from './batch';
 import { City, flatSide, local, solid, v3 } from './kit';
 import { DARK, N, type RGB } from './palette';
@@ -201,36 +201,41 @@ export function buildLeaning(city: City): void {
   }
 }
 
-/** Die Schilderwand an der Schikane: Sägezahn aus Schildern, Stockwerk über Stockwerk. */
+/** Farbpaare der Schilderwand: je Gerüst eines, Nachbarn unterscheiden sich in beiden Farben. */
+const WALL_COLORS: readonly (readonly [RGB, RGB])[] = [[N.magenta, N.cyan], [N.amber, N.red], [N.cyan, N.violet], [N.red, N.amber], [N.violet, N.pink]];
+
+/**
+ * Die Schilderwand an der Schikane: offene Traggerüste in weitem Takt, schräg zur Fahrt.
+ * Jedes trägt eine große Tafel, die man im Vorbeiflug erfasst, und ein bis zwei kleine, ruhigere.
+ * Höchstens die Hälfte der Höhe leuchtet, unter der Fahrbahn nichts. Dazwischen sieht man Himmel, Fassaden und Tiefe.
+ */
 export function buildSignWall(city: City): void {
-  const r = makeRandom(66); const colors: readonly RGB[] = [N.red, N.magenta, N.amber, N.cyan, N.orange, N.red, N.pink, N.violet];
-  for (const [t0, t1, side] of [[66.6, 69.2, -1], [68.9, 71.1, 1]] as const) {
-    let k = 0; const owner = city.solids.owner();
-    for (let s = city.S(t0); s < city.S(t1); s += 21, k++) {
-      const f = city.frame(s); const d = city.district(s); const out = flatSide(f).multiplyScalar(side); const t = f.tangent.clone().setY(0).normalize();
-      const b = city.massAt(f.pos.x, f.pos.z, d);
-      place: for (const high of [84, 56, 34]) for (let off = f.width / 2 + 9; off < 60; off += 5) {
-        const p = f.pos.clone().addScaledVector(out, off); const q = p.clone().addScaledVector(t, 9).addScaledVector(out, 13);
-        // Von der Straße gesehen läuft die Tafel von p (nah) nach q (fern), die Vorderseite zeigt dem Fahrer entgegen
-        const [a, e] = side < 0 ? [q, p] : [p, q];
+  for (const [t0, t1, side] of [[66.6, 69.2, -1], [68.95, 71.1, 1]] as const) {
+    let k = side < 0 ? 0 : 2; const owner = city.solids.owner();
+    for (let s = city.S(t0); s < city.S(t1); s += 52, k++) {
+      const f = city.frame(s); const out = flatSide(f).multiplyScalar(side); const t = f.tangent.clone().setY(0).normalize(); const b = city.massAt(f.pos.x, f.pos.z, city.district(s));
+      const [c, c2] = WALL_COLORS[k % WALL_COLORS.length]!; const kind = k % 4; const high = [60, 52, 56, 58][kind]!;
+      for (let off = f.width / 2 + 9; off < 60; off += 5) {
+        // Von der Straße gesehen läuft das Gerüst von p (nah) nach q (fern), die Vorderseite zeigt dem Fahrer entgegen
+        const p = f.pos.clone().addScaledVector(out, off); const q = p.clone().addScaledVector(t, 9).addScaledVector(out, 13); const dir = p.clone().sub(q).setY(0).normalize().multiplyScalar(side); const mid = p.clone().add(q).multiplyScalar(0.5);
         const mark = b.mark(); const ok = city.put(b, () => {
-          for (let j = 0, y = -46; y < high; j++) {
-            const h = [13, 22, 9, 16, 26][(j + k) % 5]!; const c = colors[(k * 3 + j * 5) % colors.length]!; const c2 = colors[(k + j * 3 + 2) % colors.length]!; const y0 = f.pos.y + y; const y1 = y0 + h - 1.2;
-            const P = [v3(a.x, y0, a.z), v3(e.x, y0, e.z), v3(e.x, y1, e.z), v3(a.x, y1, a.z)] as const;
-            const kind = (k + j * 2) % 4;
-            if (h < 12) { b.style({ layer: L.Ticker, body: DARK.steel, a: c, ai: 2.6, b: c2, bi: 2.6, mode: Mode.ScrollU, rate: 0.08 }).quad(...P, 0, 0.5, 0.45, 0.75); }
-            else if (kind === 0 && h > 15) panel(b, P, c, c2, k + j, r());
-            else if (kind === 3) { const v = 0.75 - ((k + j) % 3) * 0.25; b.style({ layer: L.Words, body: DARK.steel, a: c, ai: 2.8, b: c2, bi: 2.2 }).quad(...P, 0, v + 0.004, 1, v + 0.246); }
-            else { const col = (k + j) % 4; b.style({ layer: kind === 1 ? L.ColumnA : L.ColumnB, body: DARK.steel, a: c, ai: col === 0 ? 1.2 : 2.5, b: c2, bi: 2.2 }).quad(...P, col / 4 + 0.004, 0, col / 4 + 0.246, h / 64); }
-            y += h;
-          }
-          b.style({ layer: L.Tech, body: DARK.soot, a: d.key, ai: 0.8, b: d.second, bi: 1 });
-          const lo = v3(0, GROUND - f.pos.y, 0); const hi = v3(0, high, 0); const o = out.clone().multiplyScalar(4).addScaledVector(t, 2);
-          b.quad(a.clone().add(lo), e.clone().add(lo), e.clone().setY(f.pos.y - 46), a.clone().setY(f.pos.y - 46), 0, 0, 0.3, 2.4);
-          b.quad(e.clone().add(o).add(lo), a.clone().add(o).add(lo), a.clone().add(o).add(hi), e.clone().add(o).add(hi), 0, 0, 0.3, 4.6);
+          b.stand(mid.x, f.pos.y, mid.z, dir.x, dir.z); const steel = { layer: L.Tech, body: DARK.steel } as const; const foot = GROUND - f.pos.y;
+          const board = (x: number, y: number, w: number, h: number): Parameters<typeof panel>[1] => {
+            b.style(steel).box(x, y + h / 2, 0, w / 2 + 0.35, h / 2 + 0.35, 0.45, { floor: true });
+            return [v3(x + w / 2, y, -0.5), v3(x - w / 2, y, -0.5), v3(x - w / 2, y + h, -0.5), v3(x + w / 2, y + h, -0.5)];
+          };
+          const sign = (layer: LayerId, x: number, y: number, w: number, h: number, u: number, v: number, du: number, dv: number, ai: number): void => { const P = board(x, y, w, h); b.style({ layer, body: DARK.steel, a: c, ai, b: c2, bi: Math.min(2, ai) }).quad(...P, u + 0.004, v + 0.004, u + du - 0.004, v + dv - 0.004); };
+          const calm = 1.5; const left = ((k >> 2) & 1) / 2;
+          for (const x of [-7.2, 7.2]) b.style(steel).box(x, (foot + high) / 2, 1.3, 0.55, (high - foot) / 2, 0.55, { floor: false });
+          for (const y of [-14, 6, high - 1]) b.style(steel).box(0, y, 1.3, 7.2, 0.45, 0.4, {});
+          for (const [y0, y1] of [[-14, 6], [-34, -14]] as const) b.style(steel).beam(v3(-7.2, y0, 1.3), v3(7.2, y1, 1.3), 0.6, 0.6, 24);
+          if (kind === 0) { sign(L.WallA, 0, 12, 14.4, 21.6, 0, 0.25, 0.5, 0.75, 2.4); sign(L.Words, 0, 41, 14.4, 3.6, 0, 0.75 - (k % 3) * 0.25, 1, 0.25, calm); }
+          if (kind === 1) { sign(L.WallB, 0, 21, 15, 15, 0.5 - left, 0.5, 0.5, 0.5, 2.4); sign(L.WallA, 2.2, 10.5, 10, 5, left, 0, 0.5, 0.25, calm); }
+          if (kind === 2) { panel(b, board(0, 13, 15, 17), c, c2, [2, 5, 1][(k >> 2) % 3]!, 0.2); sign(L.Ticker, -2.2, 38, 10, 5, left, 0.75, 0.5, 0.25, calm); }
+          if (kind === 3) { sign(L.WallA, 0, 22, 14, 21, 0.5, 0.25, 0.5, 0.75, 2.4); sign(L.WallB, 4, 11, 6, 6, left, 0, 0.5, 0.5, left ? calm : 0.9); }
         });
-        if (!ok) continue; const slab = e.clone().sub(a).normalize(); const box = boxSince('schild', owner, slab.x, slab.z, b, mark.v); if (city.solids.tight(box)) { b.rollback(mark); continue; }
-        city.solids.add(box); city.count(true, s); city.plan.take(p.x, p.z, t.x, t.z, 11, 14); break place;
+        if (!ok) continue; const box = boxSince('schild', owner, dir.x, dir.z, b, mark.v); if (city.solids.tight(box)) { b.rollback(mark); continue; }
+        city.solids.add(box); city.count(true, s); city.scaffolds.push({ x: mid.x, z: mid.z }); city.plan.take(p.x, p.z, t.x, t.z, 11, 14); break;
       }
     }
   }
