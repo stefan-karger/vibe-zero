@@ -29,6 +29,14 @@ html, body { height: 100%; overflow: hidden; }
 .laps, .map { transform: perspective(60rem) rotateY(16deg) rotateZ(0.6deg); transform-origin: left center; }
 .gauge { transform: perspective(60rem) rotateY(-16deg) rotateZ(-0.6deg); transform-origin: right center; }
 
+/* Weicher dunkler Grund, damit die Werte auch vor hellen Schildern lesbar bleiben */
+.laps::before, .gauge::before {
+  content: ''; position: absolute; z-index: -1; inset: -2.4rem -4rem -2.4rem -3rem;
+  background: linear-gradient(90deg, rgb(6 12 26 / 0.66) 45%, transparent);
+  mask: linear-gradient(transparent, #000 22% 78%, transparent);
+}
+.gauge::before { inset: -2.4rem -3rem -1.6rem -5rem; background: linear-gradient(270deg, rgb(6 12 26 / 0.7) 55%, transparent); }
+
 .laps { top: 3.4rem; left: 4.6rem; width: 18rem; }
 .now { display: flex; gap: 0.8rem; align-items: baseline; font-size: 1.5rem; line-height: 1.25; }
 .now .label { width: 5.2rem; }
