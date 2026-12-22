@@ -13,8 +13,8 @@ Maßgeblich für den Look sind zwei Bilder, die der Nutzer am 22.12. geschickt h
 
 | Nr. | Kriterium | Messung | Punkte |
 | --- | --- | --- | --- |
-| A1 | Ein zusammenhängender Rumpf mit fest angesetzten Triebwerksgondeln | Füllgrad der Silhouette in ihrem Rechteck: Heck ≥ 0,50, oben ≥ 0,45; keine losen Teile, zwischen Rumpf und Gondeln am Heck kein Durchblick, keine Triebwerke an Streben | 15 |
-| A2 | Breit und flach, sieht im Stand schnell aus | Breite zu Höhe 2,4 bis 3,6; Länge zu Breite 1,4 bis 2,1; Urteil | 15 |
+| A1 | Ein zusammenhängender Rumpf mit fest angesetzten Triebwerksgondeln | Füllgrad der Silhouette in ihrem Rechteck: Heck ≥ 0,50 (gemessen ohne Heckflossen, Nutzerwunsch), oben ≥ 0,45; keine losen Teile, zwischen Rumpf und Gondeln am Heck kein Durchblick, keine Triebwerke an Streben | 15 |
+| A2 | Breit und flach, sieht im Stand schnell aus | Breite zu Höhe 2,4 bis 3,6 (gemessen ohne Heckflossen, Nutzerwunsch); Länge zu Breite 1,4 bis 2,1; Urteil | 15 |
 | A3 | Lackierung mit Charakter: große kantige Farbflächen in Orange, Navy und Weiß, Metall an Kanten und Triebwerken, Paneelfugen, Beschriftung | Mittlere Sättigung der Lackflächen ≥ 0,45; sichtbare Glanzlichter; Urteil | 15 |
 | A4 | Heckansicht mit Wucht | Zwei große runde Hauptdüsen, streng symmetrisch; kleine Zusatzdüsen nur paarweise gespiegelt; Urteil bei Gas und Boost | 15 |
 | A5 | Auf einen Blick lesbar | Bei 96 px Breite erkennt man vorn, hinten und Rolllage | 10 |

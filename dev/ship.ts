@@ -2,6 +2,7 @@
 // ?angle=<Grad> 0 = von vorn, 90 = rechte Seite, 180 = von hinten. Ohne angle dreht sich die Kamera.
 // ?pitch=<Grad>&dist=<m>&fov=<Grad>, dazu throttle, boost, brake, steer, lean, speed, roll=<Grad>, air=1
 // ?fleet=<n> zeigt ein Feld aus n Gleitern, ?bg=neon|grey|black|white
+// ?flossen=0 blendet beim einzelnen Gleiter die Heckflossen aus
 // ?bloom=0&plumes=0&info=0 für Messbilder (scripts/score-ship.mjs)
 import { BackSide, Box3, Color, Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer } from 'three';
 import type { ShipVisualState } from '../src/render/contracts';
@@ -80,7 +81,7 @@ const state: ShipVisualState = {
 const fleetSize = Math.max(0, Math.round(num('fleet', 0)));
 const root = new Group();
 scene.add(root);
-const ship = createShipModel();
+const ship = createShipModel(num('flossen', 1) !== 0);
 const fleet = createShipFleet(Math.max(1, fleetSize));
 if (fleetSize) root.add(fleet.object); else root.add(ship.object);
 if (num('plumes', 1) === 0) root.traverse((o) => { if (o.name === 'plumes') o.scale.setScalar(1e-6); });

@@ -5,8 +5,9 @@ import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
 const W = 1200; const H = 700; const DIST = 120; const FOV = 2.4; // fast parallele Projektion
-const VIEWS = { heck: [180, 0], oben: [90, 89.9], front: [0, 0], seite: [90, 0] };
-const url = (angle, pitch, bg) => `${base}/dev/ship.html?angle=${angle}&pitch=${pitch}&dist=${DIST}&fov=${FOV}&bg=${bg}&bloom=0&plumes=0&info=0&throttle=0.85`;
+// `glatt` ist das Heck ohne Heckflossen: Füllgrad und Breite zu Höhe beschreiben den Rumpf, nicht die dünnen Klingen darüber
+const VIEWS = { heck: [180, 0], oben: [90, 89.9], front: [0, 0], seite: [90, 0], glatt: [180, 0, 0] };
+const url = (angle, pitch, fins, bg) => `${base}/dev/ship.html?angle=${angle}&pitch=${pitch}&dist=${DIST}&fov=${FOV}&bg=${bg}&bloom=0&plumes=0&info=0&throttle=0.85&flossen=${fins}`;
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const result = {};
@@ -16,11 +17,11 @@ try {
     const page = await browser.newPage({ viewport: { width: W, height: H } });
     page.on('pageerror', (e) => { console.log(`[pageerror] ${e.message}`); process.exitCode = 1; });
     for (let job; (job = jobs.shift());) {
-      const [name, [angle, pitch]] = job;
+      const [name, [angle, pitch, fins = 1]] = job;
       const shots = [];
       for (const bg of ['white', 'black']) {
         const open = async () => {
-          await page.goto(url(angle, pitch, bg), { waitUntil: 'load', timeout: 15000 });
+          await page.goto(url(angle, pitch, fins, bg), { waitUntil: 'load', timeout: 15000 });
           await page.waitForFunction(() => Number(document.body.dataset.ready) > 8, null, { timeout: 12000 });
         };
         await open().catch(open); // Speichert nebenan jemand, lädt der Dev-Server die Seite mitten im Aufruf neu
@@ -82,17 +83,18 @@ try {
   }));
 } finally { await browser.close(); }
 
-const { heck, oben, front, seite } = result;
-const all = Object.values(result);
+const { glatt, ...finned } = result;
+const { heck, oben, front, seite } = finned;
+const all = Object.values(finned);
 const total = all.reduce((s, v) => s + v.area, 0);
 const mean = (k) => all.reduce((s, v) => s + v[k] * v.area, 0) / total;
 let ok = true;
 const row = (id, text, value, pass, goal) => { ok &&= pass; console.log(`${pass ? 'ok  ' : 'FEHL'} ${id} ${text.padEnd(34)} ${String(value).padStart(8)}   Ziel ${goal}`); };
-row('A1', 'Füllgrad Heck', heck.fill.toFixed(3), heck.fill >= 0.5, '>= 0,50');
+row('A1', 'Füllgrad Heck ohne Heckflossen', glatt.fill.toFixed(3), glatt.fill >= 0.5, '>= 0,50');
 row('A1', 'Füllgrad oben', oben.fill.toFixed(3), oben.fill >= 0.45, '>= 0,45');
 row('A1', 'Durchblicke, alle vier Ansichten', all.reduce((s, v) => s + v.holes.length, 0), all.every((v) => v.holes.length === 0), '0');
 row('A1', 'Getrennte Teile im Umriss', all.reduce((s, v) => s + v.bodies.length - 1, 0), all.every((v) => v.bodies.length === 1), '0');
-row('A2', 'Breite zu Höhe (Heck)', (heck.bw / heck.bh).toFixed(2), heck.bw / heck.bh >= 2.4 && heck.bw / heck.bh <= 3.6, '2,4 bis 3,6');
+row('A2', 'Breite zu Höhe ohne Heckflossen', (glatt.bw / glatt.bh).toFixed(2), glatt.bw / glatt.bh >= 2.4 && glatt.bw / glatt.bh <= 3.6, '2,4 bis 3,6');
 row('A2', 'Länge zu Breite (oben)', (oben.bw / oben.bh).toFixed(2), oben.bw / oben.bh >= 1.4 && oben.bw / oben.bh <= 2.1, '1,4 bis 2,1');
 const paintSat = all.reduce((s, v) => s + v.paintSat, 0) / all.reduce((s, v) => s + v.paint, 0);
 row('A3', 'Mittlere Sättigung der Lackflächen', paintSat.toFixed(3), paintSat >= 0.45, '>= 0,45');
@@ -106,9 +108,10 @@ row('A4', 'Große runde Hauptdüsen', big.length, big.length === 2, '2');
 row('A4', 'Düsen ohne Spiegelbild', round.length - pairs.length, round.length === pairs.length, '0');
 row('A4', 'Umriss gespiegelt gleich (Heck)', heck.twin.toFixed(3), heck.twin >= 0.98, '>= 0,98');
 row('A4', 'Umriss gespiegelt gleich (Front)', front.twin.toFixed(3), front.twin >= 0.98, '>= 0,98');
-console.log(`Füllgrad front ${front.fill.toFixed(3)}, Seite ${seite.fill.toFixed(3)}. Sättigung ${Object.entries(result).map(([k, v]) => `${k} ${v.sat.toFixed(2)}`).join(', ')}.`);
+console.log(`Mit Heckflossen: Füllgrad Heck ${heck.fill.toFixed(3)}, Breite zu Höhe ${(heck.bw / heck.bh).toFixed(2)}.`);
+console.log(`Füllgrad front ${front.fill.toFixed(3)}, Seite ${seite.fill.toFixed(3)}. Sättigung ${Object.entries(finned).map(([k, v]) => `${k} ${v.sat.toFixed(2)}`).join(', ')}.`);
 if (big.length !== 2 || pairs.length !== round.length) console.log('  Leuchtende Flächen:', heck.jets.map((j) => `${j.size} px bei (${(j.x - heck.mid).toFixed(0)}, ${j.y.toFixed(0)})`).join(', '));
-for (const [k, v] of Object.entries(result)) {
+for (const [k, v] of Object.entries(finned)) {
   for (const h of v.holes) console.log(`  Durchblick ${k}: ${h.size} px ab (${h.at})`);
   if (v.bodies.length > 1) console.log(`  Teile ${k}: ${v.bodies.map((b) => `${b.size} px ab (${b.at})`).join(', ')}`);
 }

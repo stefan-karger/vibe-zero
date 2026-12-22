@@ -48,6 +48,11 @@ const TRIM = skin([1, 1, 1], 0.15, 0.4, 3);
 const WING: Skin = { ...BASE };
 const NECK: Skin = { ...MAIN };
 const DECK: Skin = { ...MAIN };
+/** Heckflossen: gleicher Lack, matter, sonst spiegelt die steile Innenseite nur die Leuchtbanden. */
+const FIN_SKIN = skin([1, 1, 1], 0.05, 5, 1);
+const FIN_TRIM = skin([1, 1, 1], 0.04, 5, 3);
+/** Ruderblatt: das Orange von LIMELIGHT, ein Viertel dunkler. Eine Fläche statt einer Fuge, dünne Linien flimmern im Spiel. */
+const RUDDER = skin([0.722, 0.164, 0.017], 0.05, 5);
 /** Blankes Metall ab Glanz 0,3: spiegelt breit und in der eigenen Farbe. */
 const METAL = skin([0.250, 0.258, 0.280], 0.52, 3);
 const STEEL = skin([0.46, 0.465, 0.48], 0.75, 2);
@@ -384,8 +389,8 @@ class Shell {
     }
   }
 
-  /** `size` ist die Kantenlänge der gebackenen Textur, 0 ohne. */
-  geometry(size: number): BufferGeometry {
+  /** `size` ist die Kantenlänge der gebackenen Textur, 0 ohne. `hide` lässt Flächen weg, ohne die Packung zu ändern. */
+  geometry(size: number, hide: (t: Tri) => boolean): BufferGeometry {
     const place = size ? this.pack(size, size > 1024 ? 4 : size > 512 ? 3 : 2) : null; const bake: number[] = [];
     const index: number[] = []; const seen = new Map<string, number>();
     const pos: number[] = []; const nrm: number[] = []; const col: number[] = []; const surf: number[] = []; const id: number[] = []; const map: number[] = [];
@@ -393,7 +398,7 @@ class Shell {
     const byte = (x: number): number => Math.round(clamp01(x) * 255);
     for (const t of this.tris) {
       const [ka, kb, kc] = [key(t.v[0].p), key(t.v[1].p), key(t.v[2].p)];
-      if (ka === kb || kb === kc || kc === ka) continue;
+      if (ka === kb || kb === kc || kc === ka || hide(t)) continue;
       const s = t.skin; const at = mapping(t); const spot = place?.get(t.chart) ?? [0, 0, 0];
       for (const v of t.v) {
         const n = unit(v.n).map((x) => Math.round(x * 127)); const rgb = s === HOT ? temper(v.p[2]) : s.rgb;
@@ -434,7 +439,7 @@ const MAP = { w: 1024, h: 2048, top: 222, side: 138, right: 1650, left: 1850, x:
 type Mapping = 0 | 1 | 2 | 3;
 /** 0 keine Zeichnung, 1 Draufsicht, 2 rechte Seite, 3 linke Seite. */
 function mapping(t: Tri): Mapping {
-  if (t.skin.glow || t.skin === VOID || t.skin === STEEL || t.skin === DARK || t.skin === HOT) return 0;
+  if (t.skin.glow || t.skin === VOID || t.skin === STEEL || t.skin === DARK || t.skin === HOT || t.skin === FIN_SKIN || t.skin === FIN_TRIM || t.skin === RUDDER) return 0;
   const x = t.v[0].n[0] + t.v[1].n[0] + t.v[2].n[0]; const y = t.v[0].n[1] + t.v[1].n[1] + t.v[2].n[1];
   return y > 1.2 ? 1 : t.skin === METAL ? 0 : x > 1.1 ? 2 : x < -1.1 ? 3 : 0;
 }
@@ -524,7 +529,7 @@ function drawingTexture(): CanvasTexture {
     both([[0.18, -1.9], [0.33, -1.4], [0.45, -0.6], [0.46, 0.2], [0.40, 0.9], [0.55, 1.3], [0.57, 2.6], [0.50, 3.2]], w * 0.7, shade);
   }
   // Schrift: die Nummer und ein einziges Wort, sonst nichts
-  label(RACE_NUMBER, 1.455, 2.17, 0.60, OWN, 0, 0.61, 0.13);
+  label(RACE_NUMBER, 1.40, 2.17, 0.57, OWN, 0, 0.61, 0.13);
   label('KEELBURN', 1.895, 2.02, 0.105, MARK, 1, 1, 0.18, 1.3);
   // Gebrauchsspuren: kurze Kratzer in Fahrtrichtung, dichter an den Vorderkanten
   const scratch = (x: number, z: number, spread: number, n: number): void => {
@@ -809,6 +814,42 @@ function buildWing(s: Shell, level: Level): void {
   s.cap(e.last, METAL);
 }
 
+/**
+ * Aufrechte Heckflosse, eine hohe schlanke Klinge knapp außen neben der Startnummer. Sie wiederholt die Bugflosse: lange
+ * schräge Vorderkante, gepfeilte Hinterkante, gekappte Spitze. Höhen zählen ab der Oberkante der Gondel.
+ */
+const FIN = { h: 1.14, chop: 0.07, root: 2.82, back: 3.08, inset: 0.02 } as const;
+const FIN_LEAN = Math.tan((12.5 * Math.PI) / 180);
+const finLead = curve([[0, 1.54], [0.05, 1.68], [0.15, 1.84], [FIN.h - FIN.chop, 2.65], [FIN.h, 2.76]]);
+const finBack = (h: number): number => mix(FIN.root, FIN.back, h / FIN.h) - Math.max(0, h - FIN.h + FIN.chop) * 0.8;
+function buildFin(s: Shell, level: Level): void {
+  // Fuß aus dunklem Metall, folgt der Gondelkante und steckt mit der Unterseite in ihr
+  if (level < 2) {
+    const zs = pick(level, [1.50, 1.66, 2.1, 2.5, FIN.root + 0.05], [1.50, 1.66, 2.3, FIN.root + 0.05]);
+    const foot = s.loft(zs.map((z, i): P3[] => {
+      const [px, y] = pod(4, z); const x = px - FIN.inset; const w = i ? 1 : 0.15; const up = i ? 0.016 : -0.10;
+      return [[x - 0.054 * w, y - 0.16, z], [x - 0.010 * w, y - 0.20, z], [x + 0.050 * w, y - (i ? 0.045 : 0.13), z], [x + 0.036 * w, y + up, z], [x - 0.036 * w, y + up + 0.006, z], [x - 0.050 * w, y - (i ? 0.010 : 0.12), z]];
+    }), () => METAL, { bevel: pick(level, 0.010, 0) });
+    s.cap(foot.last, METAL);
+  }
+  const hs = pick<number[]>(level, [0, 0.05, 0.15, 0.50, FIN.h - FIN.chop, FIN.h], [0, 0.05, 0.15, FIN.h - FIN.chop, FIN.h], [0, 0.15, FIN.h - FIN.chop, FIN.h], [0.05, FIN.h]);
+  const first = s.tris.length;
+  const e = s.loft(hs.map((h): P3[] => {
+    const t = h / FIN.h; const a = finLead(h); const b = finBack(h); const w = mix(0.042, 0.020, t);
+    const at = (z: number, side: number): P3 => {
+      const [x, y] = pod(4, mix(z, 2.35, 0.6)); const rise = h + 0.12 * t * (z - b); // Spitze fällt nach vorn ab
+      return [x - FIN.inset + rise * FIN_LEAN + side * w, y + rise, z];
+    };
+    const c = b - a; const lip = Math.min(0.08, c * 0.25); const tail = Math.min(0.06, c * 0.2);
+    return level < 2
+      ? [at(a, 0), at(a + lip, -1), at(b - tail, -1), at(b, -0.6), at(b, 0.6), at(b - tail, 1), at(a + lip, 1)]
+      : [at(a, 0), at(b - c * 0.3, -1), at(b, 0), at(b - c * 0.3, 1)];
+  }), (k) => (level < 2 ? (k === 3 ? DARK : FIN_SKIN) : k === 1 || k === 2 ? (level < 3 ? DARK : FIN_SKIN) : FIN_SKIN), { bevel: pick(level, 0.010, 0) });
+  // Die fast senkrechten Flanken bekämen kaum Himmelslicht: Normalen aufrichten, damit das Orange von hinten leuchtet
+  for (const t of s.tris.slice(first)) for (const v of t.v) if (Math.abs(v.n[0]) > 0.5) v.n = unit([v.n[0], v.n[0] > 0 ? 0.35 : 0.6, v.n[2]]);
+  s.cap(e.last, level < 2 ? METAL : FIN_SKIN);
+}
+
 /** Kante außen an der Gondel: beginnt flach in der Flanke, wird nach hinten breiter und endet vor der Düse. */
 function buildChine(s: Shell, level: Level): void {
   const reach = curve([[0.95, -0.03], [1.5, 0.030], [2.35, 0.075], [2.72, 0.085], [2.92, 0.02]]);
@@ -870,6 +911,16 @@ function paintHull(s: Shell, level: Level): void {
     const c = (z: number, t: number): P2 => { const p = podDeck(z, t, 0); return [p[0], p[2]]; };
     both([c(BRAKE_Z[0] - 0.03, 0.17), c(BRAKE_Z[0] - 0.03, 0.83), c(BRAKE_Z[1] + 0.03, 0.83), c(BRAKE_Z[1] + 0.03, 0.17)], BRAKE, (t) => pods(t) && t.flap === 0);
   }
+  // Heckflossen: weiße Schräge gleichlaufend mit der Vorderkante, ein dunkleres Ruderblatt, oben ein kleines Positionslicht
+  if (level < 3) {
+    const foot = pod(4, 2.3)[1]; const top = foot + FIN.h; const slope = (finLead(0.9) - finLead(0.2)) / 0.7;
+    const at = (h: number, off: number): P2 => [finLead(0.2) + (h - 0.2) * slope + off, foot + h];
+    const rear = (h: number, off: number): P2 => [mix(FIN.root, FIN.back, h / FIN.h) - off, foot + h];
+    const sides = (poly: readonly P2[], paint: Skin): void => { for (const k of [1, -1]) for (const side of [1, -1]) s.stamp(0, k, poly, paint, (t) => t.skin === FIN_SKIN && t.v.every((v) => v.p[0] * side > 0)); };
+    sides([at(-0.1, 0.10), at(1.4, 0.10), at(1.4, 0.24), at(-0.1, 0.24)], FIN_TRIM);
+    if (level === 0) sides([rear(0.14, 0.19), rear(0.14, -0.1), rear(0.72, -0.1), rear(0.72, 0.19)], RUDDER);
+    if (level < 2) for (const k of [1, -1]) s.stamp(2, 1, [[k * 1.6, top - 0.27], [k * 2.4, top - 0.27], [k * 2.4, top - 0.09], [k * 1.6, top - 0.09]], LAMP, (t) => t.skin === DARK && t.v[0].n[2] > 0.6 && t.v.every((v) => v.p[1] > 0.3 && Math.abs(v.p[0]) > 1.6));
+  }
   // Schwebefeld: leuchtende Bahnen unter Rumpf und Gondeln
   if (level < 3) {
     const under = (t: Tri): boolean => t.skin === DARK && t.v.every((v) => v.p[1] < -0.35);
@@ -899,8 +950,8 @@ function buildTail(s: Shell): void {
 /** Kantenlänge der gebackenen Texturen je Stufe; die fernste kommt ohne aus. */
 const BAKE = [2048, 1024, 512, 0] as const;
 
-/** Stufe 0 = Spieler, 1 bis 3 = Flotte nah, mittel, fern. */
-function buildShip(level: Level): BufferGeometry {
+/** Stufe 0 = Spieler, 1 bis 3 = Flotte nah, mittel, fern. Ohne `fins` fehlen nur die Heckflossen, die Texturen passen weiter. */
+function buildShip(level: Level, fins = true): BufferGeometry {
   charts = 0;
   const hull = new Shell(); const right = new Shell();
   buildFuselage(hull, level);
@@ -909,13 +960,14 @@ function buildShip(level: Level): BufferGeometry {
   buildPod(right, level);
   buildWing(right, level);
   buildChine(right, level);
+  const from = charts; buildFin(right, level); const to = charts;
   if (level === 0) buildBrakeFlap(right);
   if (level < 2) buildTail(hull);
   // Klappe 1 links, 2 rechts
   hull.mirrored(right, (f) => (f ? f - 1 : 0));
   paintHull(hull, level);
   if (level < 2) hull.seal();
-  return hull.geometry(BAKE[level]);
+  return hull.geometry(BAKE[level], (t) => !fins && t.chart >= from && t.chart < to);
 }
 
 /** Alles, was tools/blender/bake-ship.mjs zum Backen braucht. Im Spiel ruft das niemand auf. */
@@ -1294,7 +1346,8 @@ function plumeMaterial(power: IUniform, time: IUniform<number>): ShaderMaterial 
 /** Anteil, um den sich ein Wert in dt seinem Ziel nähert, unabhängig von der Bildrate. */
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 
-export function createShipModel(): ShipModel {
+/** `fins: false` ist nur zum Messen da (dev/ship.html?flossen=0). */
+export function createShipModel(fins = true): ShipModel {
   // Bremsklappen 1 links, 2 rechts auf den Gondeln
   const hinge = podDeck(BRAKE_Z[0], 0.5, 0.03);
   const across = unit(sub(podDeck(BRAKE_Z[0], 1, 0), podDeck(BRAKE_Z[0], 0, 0)));
@@ -1309,7 +1362,7 @@ export function createShipModel(): ShipModel {
   });
   const object = new Group();
   object.name = 'Limelight';
-  const hull = new Mesh(buildShip(0), material);
+  const hull = new Mesh(buildShip(0, fins), material);
   hull.name = 'hull';
   const plumes = new Mesh(plumeGeometry(JETS, 16), plumeMaterial(power, time01));
   plumes.name = 'plumes';
