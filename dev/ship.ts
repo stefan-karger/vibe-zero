@@ -1,123 +1,143 @@
-// Drehteller für den Gleiter.
+// Drehteller für den Gleiter, mit der echten Render-Pipeline.
 // ?angle=<Grad> 0 = von vorn, 90 = rechte Seite, 180 = von hinten. Ohne angle dreht sich die Kamera.
-// ?pitch=<Grad>&dist=<m>&boost=<0..1>, dazu throttle, brake, steer, lean, speed, air=1, bloom=0, fov
-import {
-  ACESFilmicToneMapping,
-  Box3,
-  Color,
-  DirectionalLight,
-  HemisphereLight,
-  Mesh,
-  MeshStandardMaterial,
-  PCFShadowMap,
-  PerspectiveCamera,
-  PlaneGeometry,
-  PMREMGenerator,
-  Scene,
-  Vector2,
-  Vector3,
-  WebGLRenderer,
-} from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+// ?pitch=<Grad>&dist=<m>&fov=<Grad>, dazu throttle, boost, brake, steer, lean, speed, roll=<Grad>, air=1
+// ?fleet=<n> zeigt ein Feld aus n Gleitern, ?bg=neon|grey|black|white
+// ?bloom=0&plumes=0&info=0 für Messbilder (scripts/score-ship.mjs)
+import { BackSide, Box3, Color, Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer } from 'three';
 import type { ShipVisualState } from '../src/render/contracts';
-import { createShipModel } from '../src/render/ship-model';
+import { Pipeline } from '../src/render/pipeline';
+import { createShipFleet, createShipModel } from '../src/render/ship-model';
 
 const query = new URLSearchParams(location.search);
 const num = (key: string, fallback: number): number => {
   const v = Number.parseFloat(query.get(key) ?? '');
   return Number.isFinite(v) ? v : fallback;
 };
+const rad = Math.PI / 180;
 
-const renderer = new WebGLRenderer({ antialias: true });
-renderer.toneMapping = ACESFilmicToneMapping;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = PCFShadowMap;
+const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 document.body.appendChild(renderer.domElement);
-
 const scene = new Scene();
-scene.background = new Color(0x4b5a60);
-scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.45;
+const camera = new PerspectiveCamera(num('fov', 45), 1, 0.3, 4000);
+const pipeline = new Pipeline(renderer, scene, camera);
+pipeline.bloom = num('bloom', pipeline.bloom);
 
-const sun = new DirectionalLight(0xffc793, 2.6);
-sun.position.set(-7, 5, 3.5);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = sun.shadow.camera.bottom = -6;
-sun.shadow.camera.right = sun.shadow.camera.top = 6;
-sun.shadow.normalBias = 0.02;
-const fill = new DirectionalLight(0x6fc3c6, 0.7);
-fill.position.set(6, 3, 2);
-scene.add(sun, fill, new HemisphereLight(0x8fb3bb, 0x3a302a, 0.5));
+const bg = query.get('bg') ?? 'neon';
+if (bg === 'neon') {
+  const vertexShader = 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  const sky = new ShaderMaterial({
+    side: BackSide, depthWrite: false, vertexShader,
+    fragmentShader: /* glsl */ `
+      varying vec3 vP;
+      float hash(float n) { return fract(sin(n) * 43758.5453); }
+      void main() {
+        vec3 d = normalize(vP);
+        float h = d.y; float a = atan(d.x, d.z) * 12.0;
+        vec3 c = mix(vec3(0.10, 0.02, 0.14), vec3(0.004, 0.005, 0.022), smoothstep(-0.02, 0.45, h));
+        c += vec3(0.35, 0.05, 0.28) * exp(-abs(h) * 22.0);
+        float id = floor(a); float top = 0.05 + 0.24 * hash(id) * hash(id + 7.0);
+        float x = fract(a);
+        if (h < top && x > 0.08 && x < 0.92) {
+          c = vec3(0.010, 0.010, 0.030);
+          vec3 neon = hash(id + 3.0) > 0.5 ? vec3(0.95, 0.06, 0.55) : vec3(0.04, 0.55, 0.95);
+          c += neon * step(abs(x - 0.5 - 0.3 * (hash(id + 5.0) - 0.5)), 0.035) * step(0.45, hash(id + 1.0)) * 0.8;
+          c += vec3(0.5, 0.35, 0.2) * step(0.86, hash(floor(h * 160.0) + id * 31.0 + floor(x * 8.0) * 7.0)) * 0.35;
+        }
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+  scene.add(new Mesh(new SphereGeometry(1500, 32, 24), sky));
+  const floor = new Mesh(new PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new ShaderMaterial({
+    vertexShader,
+    fragmentShader: /* glsl */ `
+      varying vec3 vP;
+      void main() {
+        float d = length(vP.xz);
+        vec2 g = abs(fract(vP.xz * vec2(0.125, 0.0625)) - 0.5);
+        vec3 c = vec3(0.012, 0.011, 0.030);
+        c += vec3(0.05, 0.10, 0.22) * (1.0 - smoothstep(0.0, 0.012, 0.5 - max(g.x, g.y)));
+        ${query.has('fleet') ? '' : `
+        // Schatten und Schwebefeld unter dem Gleiter
+        vec2 q = vP.xz / vec2(2.3, 3.9); float s = dot(q, q);
+        c *= 1.0 - 0.85 * exp(-s * 1.6);
+        c += vec3(0.02, 0.13, 0.22) * exp(-s * 2.2);`}
+        c = mix(c, vec3(0.10, 0.02, 0.14), smoothstep(20.0, 420.0, d));
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  }));
+  floor.position.y = -1.0;
+  scene.add(floor);
+} else {
+  scene.background = new Color(bg === 'white' ? 0xffffff : bg === 'black' ? 0x000000 : 0x565c66);
+}
 
-const floor = new Mesh(new PlaneGeometry(200, 200), new MeshStandardMaterial({ color: 0x3b4144, roughness: 0.9 }));
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -1.05;
-floor.receiveShadow = true;
-scene.add(floor);
+const boost = num('boost', 0);
+const state: ShipVisualState = {
+  throttle: num('throttle', 0.85), boost, brake: num('brake', 0), steer: num('steer', 0), lean: num('lean', 0),
+  speed: num('speed', 0.85 + boost * 0.55), airborne: num('air', 0) > 0,
+};
 
+const fleetSize = Math.max(0, Math.round(num('fleet', 0)));
+const root = new Group();
+scene.add(root);
 const ship = createShipModel();
-scene.add(ship.object);
-
-const camera = new PerspectiveCamera(num('fov', 45), 1, 0.1, 300);
-const composer = new EffectComposer(renderer);
-composer.renderTarget1.samples = composer.renderTarget2.samples = 4;
-composer.addPass(new RenderPass(scene, camera));
-if (num('bloom', 1) > 0) composer.addPass(new UnrealBloomPass(new Vector2(1, 1), 0.45, 0.5, 0.85));
-composer.addPass(new OutputPass());
+const fleet = createShipFleet(Math.max(1, fleetSize));
+if (fleetSize) root.add(fleet.object); else root.add(ship.object);
+if (num('plumes', 1) === 0) root.traverse((o) => { if (o.name === 'plumes') o.scale.setScalar(1e-6); });
+// Wie im Spiel: Lenken und Seitenschub legen den Gleiter in die Kurve
+ship.object.rotation.z = num('roll', -(state.steer * 0.3 + state.lean * 0.34) / rad) * rad;
 
 const resize = (): void => {
-  renderer.setPixelRatio(devicePixelRatio);
-  renderer.setSize(innerWidth, innerHeight);
-  composer.setPixelRatio(devicePixelRatio);
-  composer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  pipeline.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio) * num('scale', 1));
 };
 addEventListener('resize', resize);
 resize();
 
-let triangles = 0;
-let meshes = 0;
-ship.object.traverse((o) => {
-  if (!(o instanceof Mesh)) return;
-  meshes++;
-  triangles += (o.geometry.index?.count ?? o.geometry.attributes['position']!.count) / 3;
-});
-const bounds = new Box3();
-for (const o of ship.object.children) if (o.name !== 'plumes') bounds.expandByObject(o);
-const size = bounds.getSize(new Vector3());
-document.getElementById('info')!.textContent =
-  `${triangles} Dreiecke, ${meshes} Draw Calls, ${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)} m, y ab ${bounds.min.y.toFixed(2)}`;
+const hull = ship.object.getObjectByName('hull') as Mesh;
+const size = new Box3().setFromBufferAttribute(hull.geometry.attributes['position'] as never);
+const extent = size.getSize(new Vector3());
+const info = document.getElementById('info')!;
+info.hidden = num('info', 1) === 0;
 
-const boost = num('boost', 0);
-const state: ShipVisualState = {
-  throttle: num('throttle', 0.85),
-  boost,
-  brake: num('brake', 0),
-  steer: num('steer', 0),
-  lean: num('lean', 0),
-  speed: num('speed', 0.85 + boost * 0.55),
-  airborne: num('air', 0) > 0,
-};
-const pitch = (num('pitch', 14) * Math.PI) / 180;
-const dist = num('dist', 11);
-const target = new Vector3(0, 0.15, -0.3);
+const place = new Matrix4();
+const pitch = num('pitch', 14) * rad;
+const dist = num('dist', 9);
+const target = new Vector3(0, 0.1, fleetSize ? 0 : 0.1);
+renderer.info.autoReset = false;
 
+ship.update(state, 10, 0); // Übergänge überspringen, damit schon das erste Bild stimmt
 let last = performance.now();
+let frames = 0;
 renderer.setAnimationLoop((now: number) => {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
-  ship.update(state, dt, now / 1000);
-  const angle = ((query.has('angle') ? num('angle', 200) : (now / 1000) * 24) * Math.PI) / 180;
-  camera.position
-    .set(Math.sin(angle) * Math.cos(pitch), Math.sin(pitch), -Math.cos(angle) * Math.cos(pitch))
-    .multiplyScalar(dist)
-    .add(target);
+  const time = now / 1000;
+  const angle = query.has('angle') ? num('angle', 200) * rad : time * 24 * rad;
+  camera.position.set(Math.sin(angle) * Math.cos(pitch), Math.sin(pitch), -Math.cos(angle) * Math.cos(pitch)).multiplyScalar(dist).add(target);
   camera.lookAt(target);
-  composer.render();
+  camera.updateMatrixWorld();
+  if (fleetSize) {
+    for (let i = 0; i < fleetSize; i++) {
+      const row = Math.floor(i / 4);
+      place.makeRotationZ(0.12 * Math.sin(time * 1.3 + i * 2.1));
+      place.setPosition((i % 4 - 1.5) * 6.2 + (row % 2) * 2.4, 0.15 * Math.sin(time * 2 + i), 4 - row * 11 - (i % 3) * 2.5);
+      fleet.set(i, place, i % 5 === 0 ? 1 + Math.max(boost, 0.8) : state.throttle);
+    }
+    fleet.commit(fleetSize, camera, time);
+  } else ship.update(state, dt, time);
+  renderer.info.reset();
+  pipeline.render({ blur: num('blur', 0), flash: 0 });
+  if (frames++ % 20 === 0) {
+    // Himmel und Boden (2) und die acht Durchgänge der Pipeline abziehen
+    const extra = bg === 'neon' ? 2 : 0;
+    const post = bg === 'neon' ? 32 * 23 * 2 + 2 : 0;
+    const calls = renderer.info.render.calls - extra - 8;
+    const triangles = renderer.info.render.triangles - post - 8;
+    info.textContent = fleetSize
+      ? `${fleetSize} Gleiter, ${triangles} Dreiecke, ${calls} Draw Calls, ${fleet.object.children.map((m) => `${m.name} ${(m as unknown as { count: number }).count} x ${((m as Mesh).geometry.index?.count ?? 0) / 3}`).join(', ')}`
+      : `${triangles} Dreiecke, ${calls} Draw Calls, ${extent.x.toFixed(2)} x ${extent.y.toFixed(2)} x ${extent.z.toFixed(2)} m, y ab ${size.min.y.toFixed(2)}`;
+  }
+  document.body.dataset['ready'] = String(frames);
 });
