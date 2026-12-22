@@ -151,7 +151,13 @@ export class PostFx {
     this.composer.addPass(new OutputPass());
   }
 
-  resize(w: number, h: number, ratio: number): void {
+  resize(w: number, h: number, ratio: number, msaa: number): void {
+    for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (t.samples !== msaa) {
+        t.samples = msaa;
+        t.dispose();
+      }
+    }
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(w, h);
   }

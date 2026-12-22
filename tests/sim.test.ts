@@ -44,6 +44,12 @@ describe('Antrieb', () => {
     expect(sim.pos.distanceTo(start)).toBeLessThan(0.5);
   });
 
+  it('läuft vom Start weg mit bloßem Vollgas geradeaus', () => {
+    const sim = new ShipSim(track);
+    drive(sim, { throttle: 1 }, 5);
+    expect(Math.abs(sim.local.u)).toBeLessThan(2);
+  });
+
   it('erreicht 90 % der Höchstgeschwindigkeit in 4 bis 8 Sekunden und bleibt darunter', () => {
     const sim = new ShipSim(track);
     let t = 0;

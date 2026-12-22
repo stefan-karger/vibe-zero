@@ -109,13 +109,14 @@ pt(200, 22, -1775, -372, 70);
 pt(15, 16, -1775, -372, 150);
 arc(-160, -1385, 385, -90, -180, 4, 15, 18, -372, 160);
 pt(-548, 22, -1210, -364, 90);
-// 67-71: Hafenschikane zurück auf die Gerade
+// 66-71: Hafenschikane, die letzten beiden Punkte liegen schon auf der Startgeraden
 width = 40;
 pt(-520, 26, -1035, -378, 20);
 pt(-400, 28, -890, -376);
-pt(-225, 28, -780, -354);
-pt(-75, 27, -650, -336);
-pt(-5, 26, -480, -350);
+pt(-225, 28, -795, -356);
+pt(-75, 27, -695, -336);
+pt(0, 26, -560, -346);
+pt(0, 26, -430, -360);
 
 export const saltglassBarrage: TrackLayout = {
   name: 'Saltglass Barrage',

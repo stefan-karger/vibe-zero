@@ -9,6 +9,7 @@ import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
 import { PostFx, Sparks, SpeedStreaks } from './render/effects';
 import { createEnvironment } from './render/environment';
+import { QualityGovernor } from './render/quality';
 import { createShipModel } from './render/ship-model';
 import { createTrackVisual } from './render/track-mesh';
 import { Autopilot } from './sim/autopilot';
@@ -211,13 +212,16 @@ function draw(dt: number): void {
   fx.render(Math.min(0.16, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.07), flash);
 }
 
+const quality = new QualityGovernor(window.devicePixelRatio > 1 ? 0 : 1);
+
 function resize(): void {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const ratio = Math.min(window.devicePixelRatio, 1.5);
+  const { scale, msaa } = quality.current;
+  const ratio = Math.min(window.devicePixelRatio, scale);
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
-  fx.resize(w, h, ratio);
+  fx.resize(w, h, ratio, msaa);
   chase.camera.aspect = w / h;
   chase.camera.updateProjectionMatrix();
 }
@@ -260,9 +264,15 @@ renderer.setClearColor(new Color(0x10201f));
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  const before = last;
   last = now;
-  if (!query.has('freeze')) advance(dt);
-  draw(query.has('freeze') ? 0 : dt);
+  if (query.has('freeze')) {
+    draw(0);
+    return;
+  }
+  if (quality.push(now - before)) resize();
+  advance(dt);
+  draw(dt);
 });
 
-if (import.meta.env.DEV) Object.assign(window, { keelburn: { sim, renderer, chase, restart } });
+if (import.meta.env.DEV) Object.assign(window, { keelburn: { sim, renderer, chase, restart, quality } });

@@ -1,0 +1,74 @@
+// Spielt mit echten Tastendrücken gegen den laufenden Dev-Server und misst die Bildrate.
+// node scripts/e2e.mjs   (BASE_URL überschreibt die Adresse)
+import { chromium } from 'playwright-core';
+
+const base = process.env.BASE_URL ?? 'http://localhost:5188';
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+let failed = 0;
+const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FEHL'} ${name} ${detail}`); };
+try {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  const t0 = Date.now();
+  await page.goto(base, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.keelburn?.renderer.info.render.frame > 3, null, { timeout: 30000 });
+  console.log(`     erstes Bild nach ${Date.now() - t0} ms`);
+  const read = () => page.evaluate(() => {
+    const { sim } = window.keelburn;
+    return { v: sim.speed * 3.6, e: sim.energy, u: sim.local.u, s: sim.local.s, boost: sim.boostLeft, lap: sim.lapTime, start: sim.track.startS };
+  });
+
+  const a = await read();
+  check('steht am Start', a.v < 1 && Math.abs(a.s - a.start) < 1, `s=${a.s.toFixed(0)}`);
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(2500);
+  const b = await read();
+  check('W beschleunigt', b.v > 400, `${b.v.toFixed(0)} km/h`);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(300);
+  const c = await read();
+  check('Leertaste boostet und kostet Energie', c.boost > 0 && c.e < b.e, `Energie ${c.e.toFixed(0)}`);
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(350);
+  await page.keyboard.up('KeyD');
+  const d = await read();
+  check('D lenkt nach rechts', d.u > c.u, `u ${c.u.toFixed(1)} -> ${d.u.toFixed(1)}`);
+
+  const fps = await page.evaluate(() => new Promise((done) => {
+    const { renderer } = window.keelburn;
+    const times = []; let last = performance.now(); const from = last;
+    renderer.info.autoReset = false; renderer.info.reset();
+    let calls = 0; let tris = 0;
+    const loop = (now) => {
+      times.push(now - last); last = now;
+      calls = renderer.info.render.calls; tris = renderer.info.render.triangles; renderer.info.reset();
+      if (now - from < 3000) requestAnimationFrame(loop);
+      else { renderer.info.autoReset = true; times.sort((x, y) => x - y); done({ level: window.keelburn.quality.level, median: times[times.length >> 1], p95: times[Math.floor(times.length * 0.95)], calls, tris }); }
+    };
+    requestAnimationFrame(loop);
+  }));
+  console.log(`     Bildzeit 1080p: Median ${fps.median.toFixed(1)} ms, p95 ${fps.p95.toFixed(1)} ms, ${fps.calls} Draw Calls, ${(fps.tris / 1000).toFixed(0)}k Dreiecke, Qualitätsstufe ${fps.level}`);
+
+  await page.keyboard.up('KeyW');
+  await page.click('[data-hud="reset"]');
+  await page.waitForTimeout(150);
+  const e = await read();
+  check('Knopf setzt an den Startpunkt', e.v < 1 && Math.abs(e.s - a.s) < 0.5 && e.e === 100);
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(200);
+  const f = await read();
+  check('Leertaste nach Knopfdruck boostet statt zurückzusetzen', f.v > 100 && f.boost > 0, `${f.v.toFixed(0)} km/h`);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('KeyR');
+  await page.waitForTimeout(150);
+  const g = await read();
+  check('R setzt zurück', g.v < 1 && Math.abs(g.s - a.s) < 0.5);
+  check('keine Fehler in der Konsole', errors.length === 0, errors.join(' | '));
+} finally {
+  await browser.close();
+}
+process.exitCode = failed ? 1 : 0;
