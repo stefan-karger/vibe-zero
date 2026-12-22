@@ -89,7 +89,7 @@ function crown(city: City, site: House, roof: Roof, r: Rng): void {
 }
 
 /** Straßenseite des Turms an der Stelle (px, y) als z-Wert, oder NaN, wenn dort keine Wand steht. */
-function front(bodies: readonly Body[], px: number, y: number): number {
+export function front(bodies: readonly Body[], px: number, y: number): number {
   let best = Infinity;
   for (const { poly, y0, y1, scale, open } of bodies) {
     if (open || y < y0 || y > y1) continue; const k = scale?.(y) ?? 1; const x = px / k;
@@ -108,13 +108,13 @@ function backing(bodies: readonly Body[], x0: number, x1: number, y0: number, y1
 }
 
 /** Baut ein Haus nach Plan. Alles Zufällige daran kommt aus seinem eigenen Platz. */
-export function tower(city: City, h: House, owner = city.solids.owner()): void {
+export function tower(city: City, h: House, owner = city.solids.owner()): readonly Body[] {
   const { x, z, rx, rz, hx, hz, d, top, road, body } = h; const r = makeRandom(h.seed); const b = city.massAt(x, z, d).stand(x, 0, z, rx, rz); const near = h.dist < 130 && top > road;
   // Einzelne Türme sind fast unbeleuchtet und stehen als reine Masse zwischen den hellen
-  const power = (r() < 0.14 ? 0.18 : 0.72 + 0.4 * r()) * (h.street ? 0.9 : 1); const main = skinOf(d, r, h.layer, body, power); const others = TYPES[h.type].layers[h.variant]!; const second = skinOf(d, r, others[(others.indexOf(h.layer) + 1) % others.length]!, body, power * 1.05);
+  const power = (r() < 0.14 && !h.lit ? 0.18 : 0.72 + 0.4 * r()) * (h.street ? 0.9 : 1); const main = skinOf(d, r, h.layer, body, power); const others = TYPES[h.type].layers[h.variant]!; const second = skinOf(d, r, others[(others.indexOf(h.layer) + 1) % others.length]!, body, power * 1.05);
   // Helles Tragwerk vor dunklem Körper und umgekehrt
   const pale = body[0] + body[1] + body[2] > 0.55; const trim: RGB = pale ? [0.105, 0.112, 0.135] : [0.250, 0.258, 0.275];
-  const { bodies, roof } = TYPES[h.type].build({ b, hx, hz, top, road: waist(h), r, variant: h.variant, near, main, second, trim, glow: h.glow ?? (r() < 0.65 ? d.key : d.second), u0: Math.floor(r() * 16) / 16, fine: (build) => { if (!near) return; const f = city.fineAt(x, z, d).stand(x, 0, z, rx, rz); city.put(f, () => build(f)); } });
+  const { bodies, roof } = TYPES[h.type].build({ b, hx, hz, top, road: waist(h), r, variant: h.variant, slot: h.slot, near, main, second, trim, glow: h.glow ?? (r() < 0.65 ? d.key : d.second), u0: Math.floor(r() * 16) / 16, fine: (build) => { if (!near) return; const f = city.fineAt(x, z, d).stand(x, 0, z, rx, rz); city.put(f, () => build(f)); } });
   b.at(null);
   for (const q of bodies) {
     // Eingetragen wird der volle Umriss, als Wand für Stege zählt bei runden Grundrissen nur der Kern
@@ -126,6 +126,7 @@ export function tower(city: City, h: House, owner = city.solids.owner()): void {
   if (top - GROUND > 150 && top > road + 30) crown(city, h, roof, r);
   // Schilder und Vorbauten kommen erst, wenn alle Stege an ihren Wänden sitzen
   if (h.street) { const own = makeRandom(seedOf(x, z, 9)); city.later.push(() => dress(city, h, bodies, owner, own)); }
+  return bodies;
 }
 
 /** Schilder, Leuchtbänder, Rohre und nasser Glanz an der Straßenseite. Schilder hängen nur, wo hinter ihnen Wand steht. */

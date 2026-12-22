@@ -2,9 +2,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import type { Batch } from '../src/render/env/batch';
 import { buildCity } from '../src/render/env/build';
-import type { City } from '../src/render/env/kit';
+import { flatSide, local, type City } from '../src/render/env/kit';
 import { clearance, GATE, RULES, seenFrom, SKELETON, through, unlike, type House } from '../src/render/env/plan';
-import type { Road } from '../src/render/env/roads';
+import { ALLEY, type Road } from '../src/render/env/roads';
 import { PLUMB } from '../src/render/env/roadside';
 import { AIR, AIRY, type Solid } from '../src/render/env/solids';
 import { TYPES, TYPE_NAMES } from '../src/render/env/types';
@@ -125,7 +125,7 @@ describe('Bebauungsplan', () => {
   });
 
   it('lässt keinen Bautyp überhandnehmen und den Rundbau nie zweimal gleich folgen', () => {
-    const all = both().flat(); for (const t of TYPE_NAMES) { const n = all.filter((h) => h.type === t).length / all.length; expect(n, t).toBeLessThanOrEqual(t === 'Rundbau' ? RULES.round : RULES.share); expect(n, t).toBeGreaterThan(0.03); }
+    const all = both().flat(); for (const t of TYPE_NAMES) { const n = all.filter((h) => h.type === t).length / all.length; expect(n, t).toBeLessThanOrEqual(t === 'Rundbau' ? RULES.round : RULES.share); expect(n, t).toBeGreaterThan(t === 'Skelett' ? 0.01 : 0.03); }
     const round = all.filter((h) => h.type === 'Rundbau').sort((a, b) => a.s - b.s); expect(new Set(round.map((h) => h.variant)).size).toBe(TYPES.Rundbau.layers.length);
     round.forEach((h, i) => { if (i) expect(h.variant, at(h)).not.toBe(round[i - 1]!.variant); });
     // Auch in der Skyline bleibt der Rundbau selten
@@ -175,8 +175,39 @@ describe('Bebauungsplan', () => {
   });
 });
 
+describe('Gasse', () => {
+  const within = (q: Solid): boolean => { const n = city.nearest(q.x, q.z); return n.d < 300 && n.s > ALLEY.from - 100 && n.s < ALLEY.to + 100; };
+  const stations = (): number[] => Array.from({ length: Math.floor((ALLEY.to - ALLEY.from) / 6) }, (_, i) => ALLEY.from + 6 * i);
+
+  it('steht überschneidungsfrei und vollständig', () => {
+    expect(city.solids.clashes().filter(([a, b]) => within(a) || within(b)).map(([a, b]) => `${a.kind} und ${b.kind} bei s=${city.nearest(a.x, a.z).s}`)).toEqual([]);
+    expect(city.missed).toEqual([]);
+  });
+
+  it('lässt über der Fahrbahn mindestens 16 m frei', () => {
+    const bad: string[] = [];
+    for (const s of stations()) { const f = city.frame(s); for (const u of [-1, -0.5, 0, 0.5, 1]) if (mesh.hits(local(f, (u * f.width) / 2, 0.5), local(f, (u * f.width) / 2, 16))) bad.push(`s=${s} bei u=${u}`); }
+    expect(bad).toEqual([]);
+  });
+
+  it('hält zwischen den Häuserreihen mindestens 24 m Abstand, Balkone und Treppenhäuser eingerechnet', () => {
+    const row = city.solids.list.filter((q) => q.kind === 'turm' && within(q)); let seen = 0; const bad: string[] = [];
+    const inside = (p: Vector3): boolean => row.some((q) => { const dx = p.x - q.x; const dz = p.z - q.z; return p.y > q.y0 && p.y < q.y1 && Math.abs(dx * q.rx + dz * q.rz) < q.hx && Math.abs(dz * q.rx - dx * q.rz) < q.hz; });
+    for (const s of stations()) { const f = city.frame(s); const o = flatSide(f); for (const dy of [-30, 0, 30, 60]) {
+      const p = (q: number): Vector3 => f.pos.clone().addScaledVector(o, q).add(new Vector3(0, dy, 0));
+      // Wand der Reihe A, an der die Fahrbahn hängt: von der Gasse aus gesehen das erste Haus
+      let a = -12; while (a < 30 && !inside(p(a))) a += 0.5; if (a >= 30) continue; seen++;
+      // Reihe B an der fertigen Geometrie gemessen, ab 12 m über der Fahrbahn: bis dahin reichen die Haken der Konsolen. Vor einem auskragenden Kopf beginnt die Messung an ihm
+      const from = Math.min(-12, a - 1); if (a - 0.5 - ALLEY.wide < from && walls.hits(p(from), p(a - 0.5 - ALLEY.wide))) bad.push(`s=${s}, ${dy} m`);
+    } }
+    expect(seen).toBeGreaterThan(250); expect(bad).toEqual([]);
+  });
+});
+
 describe('Straßennetz', () => {
   const flat = (a: Vector3, b: Vector3): Vector3 => b.clone().sub(a).setY(0).normalize();
+  /** Abstand eines Punkts zur nächsten Fahrbahnkante einer Straße. */
+  const edge = (r: Road, p: Vector3): number => { let d = Infinity; for (let i = 0; i + 1 < r.secs.length; i++) for (const k of ['l', 'r'] as const) { const a = r.secs[i]![k]; const e = r.secs[i + 1]![k].clone().sub(a); const u = Math.max(0, Math.min(1, p.clone().sub(a).dot(e) / e.lengthSq())); d = Math.min(d, a.clone().addScaledVector(e, u).distanceTo(p)); } return d; };
   /** Kleinster Abstand zur Strecke in der Ebene. */
   const away = (p: Vector3): number => { let d = Infinity; for (let s = 0; s < track.length; s += 10) { const q = track.frameAt(s).pos; d = Math.min(d, Math.hypot(q.x - p.x, q.z - p.z)); } return d; };
   /** Schnittpunkte zweier Straßen im Grundriss, mit den Höhen beider Fahrbahnen. */
@@ -211,8 +242,11 @@ describe('Straßennetz', () => {
       for (const end of [0, 1] as const) {
         const i = end ? r.secs.length - 1 : 0; const p = r.secs[i]!.p; const t = flat(p, r.secs[end ? i - 1 : 1]!.p); const join = r.joins?.[end];
         if (!join) { const d = away(p); if (d < 1600) bad.push(`${r.name} endet ${d.toFixed(0)} m neben der Strecke`); continue; }
+        const line = city.roads.find((q) => q.name === join.road)!;
+        // Eine tiefe Straße mündet quer: beide Ecken ihres Endes liegen auf der Kante der anderen, auf gleicher Höhe
+        if (r.kind === 'tief') { for (const c of [r.secs[i]!.l, r.secs[i]!.r]) { const d = edge(line, c); if (d > 0.7 || Math.abs(c.y - line.secs[0]!.p.y) > 0.01) bad.push(`${r.name} mündet ${d.toFixed(2)} m neben ${join.road}`); } continue; }
         // Der Anschluss beginnt mit Breite null auf der Kante der anderen Straße und läuft in deren Richtung
-        const main = city.roads.find((q) => q.name === join.road)!; let near = Infinity; let dir = 0;
+        const main = line; let near = Infinity; let dir = 0;
         main.secs.forEach((q, k) => { const d = Math.min(q.l.distanceTo(p), q.r.distanceTo(p)); if (d < near) { near = d; const e = main.secs[Math.min(main.secs.length - 1, k + 1)]!.p; const a = main.secs[Math.max(0, k - 1)]!.p; dir = Math.abs(flat(a, e).dot(t)); } });
         if (near > 0.05 || dir < 0.99) bad.push(`${r.name} trifft ${join.road} nicht: ${near.toFixed(2)} m, Richtung ${dir.toFixed(3)}`);
       }

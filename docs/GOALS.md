@@ -31,7 +31,7 @@ Gemessen als Mittel über 12 feste Kamerapunkte.
 | --- | --- | --- | --- |
 | B1 | Blaue Stunde und Neon | Dunkle Pixel (Helligkeit < 0,25) 30 bis 70 %; leuchtend und gesättigt ≥ 6 %; Himmel als Verlauf von Schieferblau zu warmem Horizont erkennbar | 10 |
 | B2 | Farbwelt | Magenta/Violett, Cyan/Blau und Warm je ≥ 12 % der gesättigten Pixel | 10 |
-| B3 | Man fährt durch die Stadt, nicht an ihr vorbei | Freier Himmel ≤ 45 % der oberen Bildhälfte; Bauten überragen die Fahrbahn an ≥ 9 von 12 Punkten | 15 |
+| B3 | Man fährt durch die Stadt, nicht an ihr vorbei | Freier Himmel ≤ 45 % der oberen Bildhälfte; Bauten auf beiden Seiten der Fahrbahn an ≥ 9 von 12 Punkten. Liegt die Fahrbahn auf der Seite, zählt statt der Himmelsseite, was über ihr steht | 15 |
 | B4 | Schichten und Bewegung | Hochstraßen in der oberen Bildhälfte (≥ 3 %) an 2 bis 5 von 12 Punkten, nie mehr als zwei Straßen zugleich (Nutzerwunsch: weniger Straßen); ≥ 4 Arten Bewegung | 15 |
 | B5 | Tempo | ≥ 8 nahe Objekte pro Sekunde bei 1000 km/h; Urteil | 10 |
 | B6 | Strecke bleibt lesbar | Fahrbahnrand gegen Umgebung: Kontrast ≥ 3:1; Kurven ≥ 1,2 s vorher erkennbar | 15 |

@@ -2,6 +2,7 @@ import type { LayerId } from './atlas';
 import { GROUND, makeRandom } from './batch';
 import { City, flatSide } from './kit';
 import { N, type District, type RGB } from './palette';
+import { ALLEY } from './roads';
 import { Solids, type Solid } from './solids';
 import { gateLegs, gateSpan, TYPES, TYPE_NAMES, type TypeName } from './types';
 
@@ -31,6 +32,12 @@ export interface House {
   screen?: boolean;
   /** Schon gebaut, zählt nur noch als Nachbar. */
   fixed?: boolean;
+  /** Höhe, aus der sich die Form ergibt, wenn sie nicht die Fahrbahn ist. */
+  base?: number;
+  /** Gestufter Block: Anteil einer Fuge an der Länge, siehe Draft. */
+  slot?: number;
+  /** Nie unbeleuchtet: das Haus steht direkt über dem Fahrer. */
+  lit?: boolean;
 }
 
 /** Zufallsfolge aus einem Platz in der Ebene. */
@@ -39,7 +46,7 @@ export const seedOf = (x: number, z: number, salt = 0): number => (Math.imul(Mat
 export const plot = (x: number, z: number, rx: number, rz: number, hx: number, hz: number, top: number): Solid => ({ kind: 'turm', owner: 0, x, z, rx, rz, hx, hz, y0: GROUND, y1: top });
 
 /** Höhe, ab der ein Haus seine Form zeigt: in der ersten Reihe die Fahrbahn, dahinter knapp die halbe Höhe, damit auch tiefe Dächer und die Skyline Gestalt haben. */
-export const waist = (h: House): number => (h.row === 1 || h.fixed ? h.road : Math.min(h.road, GROUND + (h.top - GROUND) * 0.45));
+export const waist = (h: House): number => h.base ?? (h.row === 1 || h.fixed ? h.road : Math.min(h.road, GROUND + (h.top - GROUND) * 0.45));
 
 /** Aus diesen Abständen sieht der Fahrer durch ein Torhaus, und so weit dahinter muss es frei sein. */
 export const GATE = { from: [60, 90, 130, 180], beyond: 260, back: 0.12, clear: 0.45 } as const;
@@ -84,6 +91,17 @@ export const unlike = (a: RGB, b: RGB): boolean => (a[0] * b[0] + a[1] * b[1] + 
 export const RULES = { window: 8, kinds: 5, share: 0.22, round: 0.12, across: 42 } as const;
 /** Abfolge der Höhen: niedrig, mittel, ein Hochpunkt, dann wieder herunter. Nie im selben Takt. */
 const RHYTHM = [0, 1, 2, 1, 0, 1, 1, 2, 1, 0, 2, 1] as const;
+/** Hinter der Gasse setzt der Takt neu ein, je Seite: so ändert ein Haus mehr oder weniger darin nicht die ganze Stadt. Die zwei freien Plätze vor dem Ring zählen links mit. */
+const AFTER = [11, 3] as const;
+/**
+ * Bestand: die abgenommenen Häuser der ersten Reihe außerhalb der Gasse, links und rechts, je Haus Streckenmeter, Bautyp (a = erster in TYPE_NAMES), Variante, Fassadenlage und Körperfarbe.
+ * Der Löser rührt sie nur an, wenn sie gegen eine Regel verstoßen. So ändert ein Umbau an einer Stelle nicht die ganze Stadt.
+ */
+const STOCK = [
+  '4f000 56a002 121e010 152j101 250b110 263a103 470j100 561f111 655e010 795b101 821d020 1099f113 1110b100 1314h010 1408j021 1492d010 1645c122 1671h011 1705i120 1919e010 1923b011 3323i100 3638c100 3738e021 3756f120 3967j101 3994a210 4026c112 4236b011 4309f110 4507h020 4510a002 4616e010 4642d113 4668h010 4742e011 5152a200 5287b011 5380d010 5383a001 5463e100 5905b120 5992f001 6201h120 6221d013 6322e121 6352f010 6446b120 6489h021 6724g100 7003c111 7017b000 7136h022 7265a100 7368c101 7511e120 7604h022 7697a200 7895b021 8067e010 8367c011 8377g100 8454j120 8629b021 8736f120 8754h011 8901e120 8994b111 9091j120 9406f012 9498h111 9521j020 9723d120 9744a101 9944j100 10038h021 10277d120 10509c011 10710d023 10802h020 11054b020 11079f121 11364b110 11387j111 11457e000 11489d101 11506b000 11579a111 11603e120 11619f111 11647b020 11675e011 11677f010 11699d001 11709b100 11783a212 11886e011 11914j020',
+  '32g120 169b012 329e110 350a201 438g120 650f001 670b010 883e122 907j121 1015b000 1222d100 1469c011 1525i020 1549h101 1659j120 1674d111 1685b000 1729h102 1774c000 1876b120 3631j120 3730a111 3744c020 3972f021 4049e120 4182b111 4333j110 4475d010 4564h111 4608b110 4652a111 4678e100 5407h111 5434d120 5979h000 6007b011 6144e002 6247f120 6673h120 6850c011 7079e010 7290b111 7318c000 7344h121 7590g020 7925c012 7946b110 8160e101 8186a000 8224h111 8282c100 8727j020 8750e002 8785f020 8880h121 9006e020 9036f101 9071b000 9279h021 9355g100 9812a210 9827c121 9939d000 10473h101 10674j120 10773c112 10969b100 11250f010 11271e101 11362a000 11566b111 11654j020 11795e121 11890a002 11903f110',
+].map((q) => new Map(q.split(' ').map((e) => { const [, s, t, v, layer, body] = /^(\d+)([a-j])(\d)(\d)(\d)$/.exec(e)!; return [Number(s), { type: TYPE_NAMES[t!.charCodeAt(0) - 97]!, variant: Number(v), layer: Number(layer), body: Number(body) }] as const; })));
+const stock = (h: House): { type: TypeName; variant: number; layer: number; body: number } | undefined => (h.fixed ? undefined : STOCK[h.side < 0 ? 0 : 1]!.get(Math.round(h.s)));
 const levelOf = (rise: number): 0 | 1 | 2 => (rise < 80 ? 0 : rise < 165 ? 1 : 2);
 
 /** Seitliche Abstände für besondere Abschnitte, null = keine Türme an dieser Seite. */
@@ -180,7 +198,7 @@ export class Plan {
     // Höhen im Rhythmus, die Seiten gegeneinander versetzt: gegenüber einem Hochpunkt steht selten ein zweiter
     rows.forEach((row, side) => row.forEach((h, i) => {
       if (h.fixed) { h.level = levelOf(h.top - h.road); return; }
-      const [low, high] = h.d.rise; const q = makeRandom(h.seed)(); const want = RHYTHM[(i + side * 3) % RHYTHM.length]!;
+      const [low, high] = h.d.rise; const q = makeRandom(h.seed)(); const want = RHYTHM[(i + side * 3 + (h.s > ALLEY.to ? AFTER[side]! : 0) + (side === 0 && h.s > ALLEY.ring[0] ? 2 : 0)) % RHYTHM.length]!;
       h.top = Math.min(h.limit, h.road + (want === 0 ? 46 + 26 * q : want === 1 ? 96 + 50 * q : Math.max(178, low + 80) + (high - Math.max(178, low + 80)) * q)); h.level = levelOf(h.top - h.road);
     }));
     // Durch ein Torhaus soll man Himmel sehen. Ein Platz taugt nur, wenn aus der Anfahrt kein Haus der ersten Reihe hinter der Öffnung steht und sie wenigstens einmal fast ganz frei ist. Niedrigere Häuser dahinter weichen später
@@ -197,6 +215,7 @@ export class Plan {
     // Ein Merkbau je Viertel: der größte Platz nahe der Mitte
     const marks = new Set<House>(); const names = [...new Set(all.map((h) => h.d))];
     for (const d of names) {
+      if (all.some((h) => h.fixed && h.d === d && h.type === d.mark)) continue;
       const own = all.filter((h) => h.d === d && !h.fixed && h.hx >= TYPES[d.mark].hx && h.hz >= TYPES[d.mark].hz && h.limit - h.road > 150 && (d.mark !== 'Torhaus' || gates.has(h))); if (!own.length) continue;
       const mid = own.reduce((a, h) => a + h.s, 0) / own.length; const best = own.reduce((a, h) => (h.hx * h.hz - Math.abs(h.s - mid) * 1.2 > a.hx * a.hz - Math.abs(a.s - mid) * 1.2 ? h : a));
       best.top = Math.min(best.limit, best.road + d.rise[1]); best.level = 2; best.type = d.mark; marks.add(best);
@@ -206,7 +225,7 @@ export class Plan {
 
     // Bautypen: jeder Turm nimmt den Typ mit den wenigsten Verstößen, bis sich nichts mehr ändert
     const count = Object.fromEntries(TYPE_NAMES.map((n) => [n, 0])) as Record<TypeName, number>;
-    for (const h of all) { if (!h.fixed && !marks.has(h)) h.type = TYPE_NAMES[Math.floor(makeRandom(h.seed + 5)() * TYPE_NAMES.length)]!; count[h.type]++; }
+    for (const h of all) { if (!h.fixed && !marks.has(h)) h.type = stock(h)?.type ?? TYPE_NAMES[Math.floor(makeRandom(h.seed + 5)() * TYPE_NAMES.length)]!; count[h.type]++; }
     // Wo steht schon ein Lichtschlitz im Bild? Gezählt je Streckenstelle
     const seen = new Uint8Array(Math.ceil(len / SOLO.step) + 1); const views = new Map<House, number[]>(); const viewed = (h: House): number[] => { let l = views.get(h); if (!l) views.set(h, (l = seenFrom(this.city, h))); return l; };
     const alone = (h: House): boolean => { const own = h.type === 'Lichtschlitz' && h.row === 1 ? 1 : 0; return viewed(h).every((i) => seen[i]! <= own); };
@@ -229,7 +248,7 @@ export class Plan {
     for (let turn = 0; turn < 40; turn++) {
       let moved = 0;
       for (const row of rows) row.forEach((h, i) => {
-        if (h.fixed || marks.has(h)) return; let best = h.type; let low = cost(row, i, h.type) - 1;
+        if (h.fixed || marks.has(h)) return; let best = h.type; let low = cost(row, i, h.type) - 1; if (stock(h)?.type === h.type && low < 1000) return;
         for (const t of TYPE_NAMES) { const c = cost(row, i, t); if (c < low) { low = c; best = t; } }
         if (best !== h.type) { lit(h, -1); count[h.type]--; count[best]++; h.type = best; lit(h, 1); moved++; }
       });
@@ -245,8 +264,8 @@ export class Plan {
     const near = (h: House, reach: number): House[] => { const out: House[] = []; for (const i of [-200, 0, 200]) for (const k of [-200, 0, 200]) for (const o of cells.get(key(h.x + i, h.z + k)) ?? []) if (o !== h && Math.hypot(o.x - h.x, o.z - h.z) < reach) out.push(o); return out; };
     for (const h of this.houses) if (h.fixed || h.row === 1) put(h);
     // Varianten der ersten Reihe wechseln sich je Typ ab, dahinter entscheidet der Platz
-    const turns = new Map<TypeName, number>(); for (const h of [...all].sort((a, b) => a.s - b.s)) { const n = turns.get(h.type) ?? 0; turns.set(h.type, n + 1); h.variant = n % TYPES[h.type].layers.length; if (h.type === 'Torhaus' && !fits(h, firm, h.variant)) h.variant = 1; }
-    for (const row of rows) for (let turn = 0; turn < 4; turn++) row.forEach((h, i) => { if (!h.fixed) this.skin(h, [ring(row, i - 1), ring(row, i + 1)], across.get(h)!); });
+    const turns = new Map<TypeName, number>(); for (const h of [...all].sort((a, b) => a.s - b.s)) { if (h.fixed) { turns.set(h.type, h.variant + 1); continue; } const old = stock(h); const n = old?.type === h.type ? old.variant : turns.get(h.type) ?? 0; turns.set(h.type, n + 1); h.variant = n % TYPES[h.type].layers.length; if (old?.type === h.type) { h.layer = TYPES[h.type].layers[h.variant]![old.layer]!; h.body = h.d.bodies[old.body]!; } if (h.type === 'Torhaus' && !fits(h, firm, h.variant)) h.variant = 1; }
+    for (const row of rows) for (let turn = 0; turn < 4; turn++) row.forEach((h, i) => { const beside = [ring(row, i - 1), ring(row, i + 1)]; if (!h.fixed && !(stock(h)?.type === h.type && beside.every((o) => o.layer !== h.layer || o.body !== h.body))) this.skin(h, beside, across.get(h)!); });
     let rounds = count.Rundbau; let n = all.length;
     for (const h of this.houses) {
       if (h.fixed || h.row === 1) continue;
@@ -270,7 +289,8 @@ export class Plan {
     // Aufeinanderfolgende Lichtschlitze wechseln Bauart und Farbe. Die Zählung beginnt hinter der größten Lücke, dort fällt eine Wiederholung nicht auf
     const slits = this.houses.filter((h) => h.type === 'Lichtschlitz' && h.row !== 3 && viewed(h).length).sort((a, b) => a.s - b.s); const m = slits.length; const gap = (i: number): number => (slits[i]!.s - slits[(i + m - 1) % m]!.s + len) % len;
     let first = 0; for (let i = 1; i < m; i++) if (gap(i) > gap(first)) first = i;
-    for (let i = 0; i < m; i++) { const h = slits[(first + i) % m]!; const last = i ? slits[(first + i - 1) % m]!.glow! : null; h.variant = i % 2; h.glow = [h.d.key, h.d.second, N.warm, N.ice].find((c) => !last || unlike(c, last))!; }
+    // In der Gasse steht keiner: hinter ihr fängt der Wechsel mit der zweiten Bauart und Farbe neu an
+    for (let i = 0, k = 0; i < m; i++, k++) { const h = slits[(first + i) % m]!; const before = slits[(first + i + m - 1) % m]!; const fresh = before.s < ALLEY.from && h.s > ALLEY.to; if (fresh) k = 1; const last = fresh ? h.d.key : i ? before.glow! : null; h.variant = k % 2; h.glow = [h.d.key, h.d.second, N.warm, N.ice].find((c) => !last || unlike(c, last))!; }
   }
 
   /** Fassadenlage und Körperfarbe: beide anders als bei den Nachbarn, sonst möglichst die Leitfarbe des Viertels. */

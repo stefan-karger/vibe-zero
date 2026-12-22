@@ -5,6 +5,7 @@ import { Batch, FOCAL, GROUND, makeRandom, polygon, SUPPORT } from './batch';
 import { City, flatSide, frameMatrix, local, solid, v3 } from './kit';
 import { DARK, N, type District, type RGB } from './palette';
 import { boxAlong, boxOf, type Solid } from './solids';
+import { ALLEY, type Road } from './roads';
 import { blade, endTower, facade, seat, type Seat } from './towers';
 
 const frameStyle = (d: District, power = 1): Parameters<Batch['style']>[0] => ({ layer: L.Tech, body: DARK.steel, a: d.key, ai: 0.5 * power });
@@ -170,13 +171,23 @@ export function arch(city: City, s: number, d: District, c: RGB, sign = -1): boo
   return true;
 }
 
-/** Tiefe Straße am Grund der Stadt, mit Verkehr in beide Richtungen. Sie läuft in ganzer Länge durch, von Dunst zu Dunst. */
-export function deck(city: City, name: string, path: readonly Vector3[], width: number, d: District, o: { gap?: number; speed?: number; seed?: number } = {}): void {
-  const hw = width / 2; const owner = city.solids.owner(); const slab = (a: Vector3, e: Vector3): Solid => boxAlong('bahn', owner, a, e, hw, 2.4, 1.6); const seed = o.seed ?? 1;
+/** Tiefe Straße am Grund der Stadt, mit Verkehr in beide Richtungen. Sie läuft von Dunst zu Dunst oder mündet in eine andere (`joins`). */
+export function deck(city: City, name: string, path: readonly Vector3[], width: number, d: District, o: { gap?: number; speed?: number; seed?: number; owner?: number; glow?: number; bend?: boolean; joins?: Road['joins'] } = {}): void {
+  const hw = width / 2; const owner = o.owner ?? city.solids.owner(); const slab = (a: Vector3, e: Vector3): Solid => boxAlong('bahn', owner, a, e, hw, 2.4, 1.6); const seed = o.seed ?? 1;
   const L0: Vector3[] = []; const R0: Vector3[] = [];
   path.forEach((p, i) => {
     const t = path[Math.min(path.length - 1, i + 1)]!.clone().sub(path[Math.max(0, i - 1)]!); const side = v3(-t.z, 0, t.x).normalize();
     L0.push(p.clone().addScaledVector(side, -hw)); R0.push(p.clone().addScaledVector(side, hw));
+  });
+  // Mündet das Ende in eine andere Straße, enden beide Ecken genau auf deren Kante
+  (o.joins ?? []).forEach(({ road }, e) => {
+    const i = e ? path.length - 1 : 0; const main = city.roads.find((r) => r.name === road)!; const t = path[i]!.clone().sub(path[e ? i - 1 : 1]!).setY(0).normalize();
+    for (const c of [L0[i]!, R0[i]!]) {
+      let far = Infinity;
+      for (const side of ['l', 'r'] as const) for (let k = 0; k + 1 < main.secs.length; k++) { const a = main.secs[k]![side]; const q = main.secs[k + 1]![side].clone().sub(a); const det = q.x * t.z - q.z * t.x; if (Math.abs(det) < 1e-6) continue; const dx = a.x - c.x; const dz = a.z - c.z; const u = (dz * t.x - dx * t.z) / det; const m = (q.x * dz - q.z * dx) / det; if (u >= 0 && u <= 1 && Math.abs(m) < Math.abs(far)) far = m; }
+      if (Math.abs(far) < 40) c.addScaledVector(t, far);
+    }
+    path[i]!.copy(L0[i]!).lerp(R0[i]!, 0.5);
   });
   const down = v3(0, -2.4, 0); let run = 0;
   for (let i = 0; i + 1 < path.length; i++) {
@@ -184,7 +195,7 @@ export function deck(city: City, name: string, path: readonly Vector3[], width: 
     const b = city.massAt((m.x + path[i + 1]!.x) / 2, (m.z + path[i + 1]!.z) / 2, d);
     const A = a.clone().add(down); const B = b0.clone().add(down); const C = c.clone().add(down); const E = e.clone().add(down);
     const u1 = run + len / 60; const box = slab(m, path[i + 1]!); const hit = city.solids.hit(box); if (hit) city.missed.push(`${name} bei ${m.x.toFixed(0)}, ${m.z.toFixed(0)} trifft ${hit.kind}`);
-    b.style({ layer: L.Deck, body: DARK.slate, a: N.amber, ai: 0.8, b: N.office, bi: 0.4 });
+    b.style({ layer: L.Deck, body: DARK.slate, a: N.amber, ai: o.glow ?? 0.8, b: N.office, bi: (o.glow ?? 0.8) / 2 });
     // u läuft längs: Ecken so gedreht, dass v quer liegt
     const k = b.vertex(b0.x, b0.y, b0.z, 0, 1, 0, run, 0); b.vertex(c.x, c.y, c.z, 0, 1, 0, u1, 0); b.vertex(e.x, e.y, e.z, 0, 1, 0, u1, 1); b.vertex(a.x, a.y, a.z, 0, 1, 0, run, 1);
     b.tri(k, k + 1, k + 2); b.tri(k, k + 2, k + 3);
@@ -202,8 +213,9 @@ export function deck(city: City, name: string, path: readonly Vector3[], width: 
     }
   });
   const none = path.slice(1).map(() => false);
-  city.roads.push({ name, kind: 'tief', closed: false, openL: none, openR: none, secs: path.map((p, i) => ({ p, l: L0[i]!, r: R0[i]! })) });
-  const ends = [0, path.length - 1];
+  city.roads.push({ name, kind: 'tief', closed: false, openL: none, openR: none, secs: path.map((p, i) => ({ p, l: L0[i]!, r: R0[i]! })), ...(o.joins ? { joins: o.joins } : {}) });
+  // Auf gerader Straße genügen die Enden, in der Kurve folgt der Verkehr jedem Abschnitt
+  const ends = o.bend ? path.map((_, i) => i) : [0, path.length - 1];
   const lane = (q: number, y = 1.1): Vector3[] => ends.map((i) => [path[i]!, i] as const).map(([p, i]) => v3(p.x + (R0[i]!.x - L0[i]!.x) * q, p.y + y, p.z + (R0[i]!.z - L0[i]!.z) * q));
   const gap = (o.gap ?? 34) * 1.5; const speed = o.speed ?? 62;
   for (const q of [0.24]) {
@@ -248,7 +260,7 @@ export function buildRoadside(city: City): void {
   for (const t of [50.8, 50.9, 50.7, 51.0, 50.6]) { const s = S(t); const w = city.frame(s).width / 2; const owner = city.solids.owner(); if (!ring(city, s, city.district(s), N.amber, { owner, r: w + 24, h: 0, wide: 5, thick: 5, segs: 28, from: -0.1, to: Math.PI + 0.1, near: true, lit: 2.4 })) continue; if (!chevrons(city, s, 0, w + 8, -1, 1.5, 9, owner)) console.warn('Pfeiltafel am Kuppentor passt nicht'); break; }
   for (const t of [51.25, 51.6, 51.95, 52.3]) chevrons(city, S(t), 1, 13, -1, 1);
 
-  // Schleusenrad: Blickfang am Ende des Damms, die Strecke fährt mitten hindurch
+  // Schleusenrad: Blickfang hinter der Gasse, die Strecke fährt mitten hindurch
   ring(city, S(20.4), city.district(S(20.4)), N.violet, { r: 128, h: 0, wide: 22, thick: 20, segs: 40, near: true, lit: 1.8, focal: true });
   ring(city, S(20.6), city.district(S(20.4)), N.cyan, { r: 100, h: 0, wide: 5, thick: 4, segs: 36, near: true, lit: 2, focal: true });
   // Rolle über der Schleuse: Ringe wie Spanten eines Rumpfs
@@ -336,6 +348,8 @@ export function buildRibs(city: City): void {
     if (city.corridor.inGap(s, 10)) continue;
     // Über einem tieferen Stück der Strecke sähe man die Ausleger von unten als lose Stücke
     if (city.above(s)) continue;
+    // In der Gasse hängt die Fahrbahn an Wandkonsolen
+    if (s > ALLEY.from && s < ALLEY.to) continue;
     const side = i & 1 ? 1 : -1; const d = city.district(s);
     if (i % 10 === 3 && !inside(s, 57, 66) && !inside(s, 66.4, 71.3) && !inside(s, 25.4, 29.4) && (signMast(city, s, side, d, i) || signMast(city, s, -side, d, i))) continue;
     for (const [k, tall, off] of [[side, 13 + (i % 3) * 4, 0], [-side, 13, 0], [side, 9, 2], [-side, 9, 2], [-side, 9, 5]] as const) if (rib(city, s, k, d, tall, off)) break;

@@ -11,7 +11,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ?
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
 const [w, h] = arg('size', '1344x756').split('x').map(Number);
 /** Kontrollpunkt-Parameter t, je Abschnitt mindestens einer. */
-const FIXED = [[1.5, 'Boulevard'], [5.5, 'Boulevard Ende'], [9, 'Mole'], [13.5, 'Damm'], [17, 'Damm Ende'], [21.5, 'Rolle'], [25.4, 'Sprung'], [33, 'Kai'], [41, 'Arkologie'], [53, 'Schiefe Türme'], [61, 'Halbröhre'], [68.5, 'Schilderwand']];
+const FIXED = [[1.5, 'Boulevard'], [5.5, 'Boulevard Ende'], [9, 'Mole'], [13.5, 'Gasse'], [17, 'Gasse Ende'], [21.5, 'Rolle'], [25.4, 'Sprung'], [33, 'Kai'], [41, 'Arkologie'], [53, 'Schiefe Türme'], [61, 'Halbröhre'], [68.5, 'Schilderwand']];
 /** --t 0,18.5 ersetzt die festen Punkte, nur für Bilder. */
 const POINTS = arg('t', '') ? arg('t', '').split(',').map((t) => [Number(t), '']) : FIXED;
 const V = 1000 / 3.6;
@@ -80,13 +80,14 @@ try {
     for (const [t, name] of POINTS) {
       const r = await page.evaluate((t) => { const s = env.sAtT(t); return { s, ...env.score(s), ...env.load(s) }; }, t);
       rows.push(r);
-      console.log(`${name.padEnd(15)} s ${r.s.toFixed(0).padStart(5)} | dunkel ${pct(r.dark)} leuchtend ${pct(r.vivid)} | Mag ${pct(r.magenta)} Cyan ${pct(r.cyan)} Warm ${pct(r.warm)} | Himmel ${pct(r.sky)} Hochstraße ${pct(r.road)} Rand ${r.edge.toFixed(1)} Bauten l ${pct(r.left)} r ${pct(r.right)} | ${String(r.calls).padStart(2)} Aufrufe ${(r.triangles / 1000).toFixed(0)}k`);
+      console.log(`${name.padEnd(15)} s ${r.s.toFixed(0).padStart(5)} | dunkel ${pct(r.dark)} leuchtend ${pct(r.vivid)} | Mag ${pct(r.magenta)} Cyan ${pct(r.cyan)} Warm ${pct(r.warm)} | Himmel ${pct(r.sky)} Hochstraße ${pct(r.road)} Rand ${r.edge.toFixed(1)} Bauten l ${pct(r.left)} r ${pct(r.right)} über ${pct(r.over)}${r.onSide ? " quer" : ""} | ${String(r.calls).padStart(2)} Aufrufe ${(r.triangles / 1000).toFixed(0)}k`);
     }
     const mean = (k) => rows.reduce((a, r) => a + r[k], 0) / rows.length;
     const vivid = mean('vivid');
     // Anteile an allen gesättigten Pixeln zusammen, nicht das Mittel der Anteile
     const share = (k) => rows.reduce((a, r) => a + r[k] * r.vivid, 0) / rows.length / vivid;
-    const towers = rows.filter((r) => Math.min(r.left, r.right) >= 0.5).length;
+    // In der Querfahrt ist eine Bildseite Boden und die andere Himmel. Dort zählt statt der Himmelsseite, was über der Fahrbahn steht
+    const towers = rows.filter((r) => (r.onSide ? Math.min(Math.max(r.left, r.right), r.over) : Math.min(r.left, r.right)) >= 0.5).length;
     // Nahe Objekte je Sekunde bei 1000 km/h, und die höchste Last an 120 Stellen der ganzen Runde
     const all = await page.evaluate((V) => {
       const L = env.track.length; const n = Math.floor(L / V); const c = Array(n).fill(0);
@@ -103,11 +104,11 @@ try {
     const upper = [0, 1, 2].map((i) => Math.round(rows.reduce((a, r) => a + r.mean[i], 0) / rows.length));
     console.log(`       Obere Bildhälfte im Mittel rgb ${upper}, im Bild des Nutzers 67,79,92`);
     line(['magenta', 'cyan', 'warm'].every((k) => share(k) >= 0.12), 'B2 Farbwelt', `Magenta/Violett ${pct(share('magenta'))}, Cyan/Blau ${pct(share('cyan'))}, Warm ${pct(share('warm'))} (je ab 12)`);
-    line(mean('sky') <= 0.45 && towers >= 9, 'B3 In der Stadt', `Himmel ${pct(mean('sky'))} der oberen Hälfte (bis 45), Bauten beidseits an ${towers} von 12 (ab 9)`);
+    line(mean('sky') <= 0.45 && towers >= 9, 'B3 In der Stadt', `Himmel ${pct(mean('sky'))} der oberen Hälfte (bis 45), Bauten beidseits, quer unten und über der Fahrbahn, an ${towers} von 12 (ab 9)`);
     const roads = rows.filter((r) => r.road >= 0.03).length;
     // Nutzerwunsch: weniger Straßen. Deshalb eine Spanne statt einer Mindestzahl, und nie mehr als zwei Straßen zugleich
     const most = await roadsAtOnce(page, rows.map((r) => r.s));
-    line(roads >= 2 && roads <= 5 && most <= 2, 'B4 Hochstraßen', `an ${roads} von 12 Punkten mindestens 3 % der oberen Bildhälfte (2 bis 5), höchstens ${most} Straßen zugleich (bis 2), im Mittel ${pct(mean('road'))}. Bewegung: Verkehr, Züge, Bildtafeln, Suchlichter, Überläufe, Blinklichter`);
+    line(roads >= 2 && roads <= 5 && most <= 2, 'B4 Hochstraßen', `an ${roads} von 12 Punkten mindestens 3 % der oberen Bildhälfte (2 bis 5), höchstens ${most} Straßen zugleich (bis 2), im Mittel ${pct(mean('road'))}. Bewegung: Verkehr, Züge, Bildtafeln, Suchlichter, Blinklichter`);
     line(all.sorted[0] >= 8, 'B5 Tempo', `${all.mean.toFixed(1)} nahe Objekte/s im Mittel, schwächste Sekunde ${all.sorted[0]} (ab 8). Je Sekunde: ${all.counts.join(' ')}`);
     line(mean('edge') >= 3, 'B6 Fahrbahnrand', `Glasbande gegen Hintergrund: Kontrast im Mittel ${mean('edge').toFixed(1)}, schwächster Punkt ${Math.min(...rows.map((r) => r.edge)).toFixed(1)} (ab 3)`);
     line(all.calls <= 35 && all.tris <= 160000, 'Last der ganzen Runde', `höchstens ${all.calls} Aufrufe (bis 35), ${(all.tris / 1000).toFixed(0)}k Dreiecke (bis 160k) bei s=${all.at.toFixed(0)}`);

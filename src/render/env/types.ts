@@ -29,6 +29,8 @@ export interface Draft {
   road: number;
   r: Rng;
   variant: number;
+  /** Gestufter Block: Breite einer Fuge als Anteil der Länge. Er besteht dann aus zwei verschieden hohen Scheiben vor einer gemeinsamen Rückwand. */
+  slot?: number | undefined;
   /** Nah an der Strecke: volle Einzelheiten. Sonst nur die große Form. */
   near: boolean;
   /** Hauptfassade und eine zweite in derselben Körperfarbe. */
@@ -105,6 +107,11 @@ function round(t: Draft): Shape {
 function steps(t: Draft): Shape {
   const { hx, hz, top, road, r } = t; const bodies: Body[] = []; const rise = top - road; let y = GROUND; let roof: Roof = { y: top, cx: 0, cz: 0, hx, hz };
   const cuts = rise > 150 ? [0.28, 0.6, 1] : rise > 80 ? [0.42, 1] : [0.6, 1]; const dir = r() < 0.5 ? -1 : 1;
+  if (t.slot) {
+    const w = (hx * (1 - t.slot)) / 2; const low = road + rise * 0.74;
+    block(t, bodies, t.main, rect(w, hz, dir * (hx - w), 0), GROUND, top); block(t, bodies, t.main, rect(w, hz, -dir * (hx - w), 0), GROUND, low, { u: 0.5 }); block(t, bodies, t.second, rect(hx * t.slot, hz * 0.5, 0, hz * 0.5), GROUND, low - 8);
+    return { bodies, roof: { y: top, cx: dir * (hx - w), cz: 0, hx: w * 0.9, hz: hz * 0.94 } };
+  }
   cuts.forEach((q, i) => {
     const y1 = road + rise * q; const k = t.variant ? 1 - (0.78 * i) / cuts.length : 1 - (0.52 * i) / cuts.length; const ax = hx * k; const az = hz * (1 - (0.36 * i) / cuts.length);
     const poly = t.variant ? rect(ax, az, dir * (hx - ax), 0) : i === 0 ? chamfer(ax, az, Math.min(ax, az) * 0.3) : rect(ax, az);

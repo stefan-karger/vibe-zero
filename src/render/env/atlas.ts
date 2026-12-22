@@ -9,19 +9,18 @@ import { corners, dashes, frame, glyph, minis, signet, type Ctx } from './glyphs
  */
 export const L = {
   Hab: 0, Ribbon: 1, Fins: 2, Tech: 3, Glass: 4, Slit: 5, Module: 6, Wall: 7,
-  Wet: 8, Deck: 9, Spill: 10, Solid: 11, Under: 12, Streets: 13,
+  Wet: 8, Deck: 9, Block: 10, Solid: 11, Under: 12, Streets: 13,
   Tide: 14, Kite: 15, Lattice: 16, Posters: 17, Glow: 18,
   Office: 19, Girder: 20, Arch: 21, BannerA: 22, BannerB: 23, Cloud: 24,
-  Block: 25,
   /** Ab hier Schrift: der Shader schärft die Zeichenkanten dieser Lagen aus der Nähe. */
-  Ticker: 26, Words: 27,
+  Ticker: 25, Words: 26,
   /** Tafeln der Schilderwand. WallA: oben zwei hohe (2:3), unten zwei Bänder (2:1). WallB: vier quadratische. */
-  WallA: 28, WallB: 29,
+  WallA: 27, WallB: 28,
   /** Vier Farbarten für Auslegerschilder, je zwei Spalten mit zwei quadratischen Feldern in eigener Aufteilung. */
-  Fine0: 30, Fine1: 31, Fine2: 32, Fine3: 33,
+  Fine0: 29, Fine1: 30, Fine2: 31, Fine3: 32,
 } as const;
 export type LayerId = (typeof L)[keyof typeof L];
-const LAYERS = 34;
+const LAYERS = 33;
 const N = 512;
 /** Meter je Kachel: 16 Geschosse zu 3 m. */
 export const TILE = 48;
@@ -187,7 +186,7 @@ function facades(all: Uint8Array): void {
   }
   l.rect(1, 0, 0, N, 5, 255);
 
-  // Staumauer: Blockfugen, Rinnspuren, Wandleuchten mit Lichtkegel nach unten
+  // Betonwand: Blockfugen, Rinnspuren, Wandleuchten mit Lichtkegel nach unten
   l = new Layer(all, L.Wall); r = makeRandom(83);
   l.each(2, (x, y) => 128 + 26 * Math.sin(x * 0.0491) + 18 * Math.sin(x * 0.123 + 2) + 14 * Math.sin(y * 0.0245));
   for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) {
@@ -291,17 +290,6 @@ function surfaces(all: Uint8Array): void {
   l.rect(1, 0, 252, N, 8, 210);
   for (const y of [130, 382]) for (let i = 0; i < 4; i++) l.rect(3, i * 128, y, 60, 5, 170);
   for (let i = 0; i < 14; i++) l.spot(i & 1 ? 0 : 1, (r() * N) | 0, 40 + ((r() * 430) | 0), 60, 7, 60);
-
-  // Überlauf: fallendes Leuchtwasser, kachelt in beide Richtungen
-  l = new Layer(all, L.Spill); r = makeRandom(103);
-  l.rect(2, 0, 0, N, N, 70); l.rect(0, 0, 0, N, N, 34);
-  for (let i = 0; i < 240; i++) {
-    const x = (r() * N) | 0; const y = (r() * N) | 0; const len = 60 + ((r() * 190) | 0); const v = 60 + 150 * r(); const w = 2 + ((r() * 5) | 0);
-    for (let k = 0; k < len; k++) {
-      const q = Math.sin((k / len) * Math.PI) * v;
-      for (let m = 0; m < w; m++) { const p = ((((y + k) & 511) * N) + ((x + m) & 511)) * 4; l.d[p] = Math.max(l.d[p]!, q); if (i % 6 === 0) l.d[p + 3] = Math.max(l.d[p + 3]!, q * 0.8); }
-    }
-  }
 
   // Einfarbige Viertel: links unten Grundfläche, rechts unten Farbe a, links oben Farbe b, rechts oben Pfeilband
   l = new Layer(all, L.Solid);

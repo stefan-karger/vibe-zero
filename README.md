@@ -1,8 +1,8 @@
 # Keelburn
 
-![Der Gleiter Limelight in der Rolle über der Schleuse von Saltglass, unter Leuchtbögen](docs/keelburn.jpg)
+![Der Gleiter Limelight in der Rolle über Saltglass, unter Leuchtbögen](docs/keelburn.jpg)
 
-Anti-Grav-Racer im Browser: 1000 km/h Reisetempo, Wandfahrt, Rolle über Kopf, ein Sprung über ein Schleusenbecken, mitten durch eine Megacity zur blauen Stunde. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet.
+Anti-Grav-Racer im Browser: 1000 km/h Reisetempo, Wandfahrt, Rolle über Kopf, ein weiter Sprung über einen tiefen Platz, mitten durch eine Megacity zur blauen Stunde. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet.
 
 Prototyp mit einer Strecke, einem Gleiter und freiem Fahren. Kein Menü, keine Gegner, keine Musik.
 
@@ -44,7 +44,7 @@ Wer von der Strecke fällt oder keine Energie mehr hat, steht nach einer Sekunde
 
 ## Strecke und Gleiter
 
-**Saltglass Barrage** ist ein Rundkurs von rund 12 km durch Saltglass, eine Stadt auf einem Gezeitenkraftwerk: Boulevard unter Hochstraßen, Fahrt an der senkrechten Staumauer, Rolle über der Schleuse, Sprung über das Becken, ein Vollkreis um die Arkologie, Abfahrt zwischen Hochhäusern, Halbröhre und die Schilderwand vor dem Ziel. Eine Runde dauert gut 40 Sekunden.
+**Saltglass Barrage** ist ein Rundkurs von rund 12 km durch die Megacity Saltglass: Boulevard zwischen Hochhäusern, Querfahrt an der Hauswand einer engen Häuserschlucht, Rolle durch Lichtringe, Sprung über einen tiefen Platz, ein Vollkreis um die Arkologie, Abfahrt zwischen Hochhäusern, Halbröhre und die Schilderwand vor dem Ziel. Eine Runde dauert gut 40 Sekunden.
 
 **Limelight**, Startnummer 73, ist ein ausgewogener Allrounder in Orange, Navy und Weiß: Glaskanzel in der Mitte, zwei runde Haupttriebwerke, Bugflossen und Bremsklappen, die sich beim Fahren bewegen.
 

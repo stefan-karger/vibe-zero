@@ -1,11 +1,13 @@
 import type { Track } from '../../track/track';
+import { buildAlley } from './alley';
 import { Corridor } from './clearance';
 import { makeRandom } from './batch';
 import { buildHighways } from './highways';
 import { City } from './kit';
-import { buildArcology, buildBasin, buildBeams, buildDam, buildFocals, buildHolograms, buildHorizon, buildSignWall } from './landmarks';
+import { buildArcology, buildBasin, buildBeams, buildFocals, buildHolograms, buildHorizon, buildSignWall } from './landmarks';
 import { buildAvenues, buildMegas, buildRibs, buildRoadside } from './roadside';
 import { Plan } from './plan';
+import { ALLEY } from './roads';
 import { buildHouses } from './towers';
 
 /** Kantenlänge eines Häuserblocks im Straßenraster. */
@@ -15,7 +17,7 @@ export const BLOCK = 120;
 export function buildCity(track: Track): City {
   const city = new City(track, new Corridor(track)); const { S } = city;
   // Reihenfolge = Vorrang: was später kommt, weicht aus. Innerhalb eines Stadtstücks ist es auch die Zeichenreihenfolge
-  buildDam(city);
+  buildAlley(city);
   buildArcology(city);
   buildFocals(city);
   // Erst alle Straßen, dann ihre Pfeiler, dann die Stadt: Türme weichen den Straßen aus, nicht umgekehrt
@@ -28,7 +30,7 @@ export function buildCity(track: Track): City {
   buildSignWall(city);
   buildRibs(city);
   // Häusergruppen und Ausblicke wechseln sich ab, links und rechts versetzt. Feste Lücken liegen dort, wo früher eine Straße den Blick frei hielt.
-  // Links am Damm steht ohnehin nur eine Seite, hinter dem Sprung und vor dem Ziel liefe durch eine Lücke der Ring im Bild mit: dort bleibt die Reihe zu
+  // Die Gasse hat eigene Lücken, hinter dem Sprung und vor dem Ziel liefe durch eine Lücke der Ring im Bild mit: dort bleibt die Reihe zu
   city.windows.push([S(39.6), S(40.9), -1], [S(54.6), S(56.1), -1], [S(56.3), S(57.3), 1]);
   const r = makeRandom(377);
   const shut = (s: number, side: number, len: number): boolean => side < 0 && [[13, 18], [27.4, 31], [68, 72.1]].some(([a, b]) => s + len > S(a!) && s < S(b!));
@@ -37,7 +39,10 @@ export function buildCity(track: Track): City {
   const plan = new Plan(city);
   plan.canyon((s, side) => {
     if (city.window(s, side)) return null;
-    if (s > S(11.2) && s < S(19.6) && side > 0) return null;
+    // Die Gasse steht schon. Rechts hinter ihr bleibt es frei, damit der erste Ring für sich steht
+    if (s > ALLEY.from - 110 && s < (side > 0 ? S(19.6) : S(18.4))) return null;
+    // Häuser auf diesen Plätzen stünden vom Ausgang der Gasse gesehen quer vor dem ersten Ring
+    if (side < 0 && s > ALLEY.ring[0] && s < ALLEY.ring[1]) return null;
     if (s > S(25.9) && s < S(29.3)) return null;
     const d = city.district(s);
     return { back: d.back[0] + (d.back[1] - d.back[0]) * (0.5 + 0.5 * Math.sin(s * 0.021 + side)) };

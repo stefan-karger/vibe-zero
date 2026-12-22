@@ -1,104 +1,12 @@
 import { Vector3 } from 'three';
 import { L, type LayerId } from './atlas';
-import { FOCAL, GROUND, HORIZON, Mode, makeRandom, polygon, rect } from './batch';
-import { City, flatSide, local, solid, v3 } from './kit';
+import { FOCAL, GROUND, HORIZON, makeRandom, polygon, rect } from './batch';
+import { City, flatSide, solid, v3 } from './kit';
 import { DARK, N, type RGB } from './palette';
 import { deck } from './roadside';
-import { boxOf, boxSince, type Solid } from './solids';
+import { boxSince, type Solid } from './solids';
 import { facade, panel } from './towers';
 import { rows } from './types';
-
-const CREST = 215;
-
-/** Der Damm: 1300 m Mauer, die Strecke hängt an ihrer Innenseite. Leuchtende Überläufe stürzen in die Tiefe. */
-export function buildDam(city: City): void {
-  const s0 = city.S(11.7); const s1 = city.S(18.9); const n = Math.round((s1 - s0) / 13); const d = city.district(city.S(14));
-  const raw = Array.from({ length: n + 1 }, (_, i) => {
-    const f = city.frame(s0 + ((s1 - s0) * i) / n); const out = flatSide(f); let off = 0; let low = Infinity; let high = -Infinity;
-    for (const u of [-1, 1]) for (const h of [-4, 16]) { const p = local(f, u * (f.width / 2 + 4), h); low = Math.min(low, p.y); high = Math.max(high, p.y); off = Math.max(off, p.sub(f.pos).dot(out)); }
-    return { p: f.pos.clone(), out, off: off + 1.6, low, high };
-  });
-  // Erst das Maximum im Fenster, dann glätten: die Mauer bleibt ruhig und nie zu nah
-  const wide = raw.map((_, i) => Math.max(...raw.slice(Math.max(0, i - 3), i + 4).map((q) => q.off)));
-  const st = raw.map((q, i) => { const w = wide.slice(Math.max(0, i - 3), i + 4); return { ...q, off: w.reduce((a, b) => a + b, 0) / w.length }; });
-  /** o = Meter von der Wandfläche nach innen, zur Stadt hin. */
-  const at = (i: number, o: number, y: number): Vector3 => { const k = st[i]!; return v3(k.p.x + k.out.x * (k.off - o), y, k.p.z + k.out.z * (k.off - o)); };
-
-  // Felder verschiedener Länge: glatte Mauer, Lamellen, Mauerwerk mit Fenstern. So wiederholt sich nichts im Takt
-  const parts = [13, 9, 17, 11, 15, 8, 14, 10]; const cuts = [0]; while (cuts[cuts.length - 1]! < n) cuts.push(Math.min(n, cuts[cuts.length - 1]! + parts[(cuts.length - 1) % parts.length]!));
-  for (let q = 0; q + 1 < cuts.length; q++) {
-    const i0 = cuts[q]!; const i1 = cuts[q + 1]!; const look = q % 4; const mid = at((i0 + i1) >> 1, 0, 0); const b = city.massAt(mid.x, mid.z, d);
-    const span = Array.from({ length: i1 - i0 + 1 }, (_, k) => i0 + k);
-    const sheet = (ys: readonly (readonly [number, number])[], v0: number): void => b.sheet(span.map((i) => ys.map(([y, o]) => at(i, o, y))), { flip: true, uPer, vPer: uPer, v0 }); const uPer = [84, 64, 110, 72][look]!;
-    city.put(b, () => {
-      b.style({ layer: L.Wall, body: [0.27, 0.25, 0.25], a: N.amber, ai: [1.3, 0.5, 1.0, 0][look]! });
-      sheet([[GROUND, 34], [-90, 20], [-10, 3], [26, 0]], q * 0.37);
-      b.style({ layer: [L.Wall, L.Slit, L.Wall, L.Tech][look]!, body: [[0.27, 0.25, 0.25], [0.24, 0.23, 0.24], [0.23, 0.23, 0.25], [0.29, 0.27, 0.26]][look] as unknown as RGB, a: N.amber, ai: [0.9, 1.2, 0, 0.8][look]!, b: N.orange, bi: look === 1 ? 0.9 : 0 }); sheet([[26, 0], [76, 0], [130, 0]], q * 0.61);
-      b.style({ layer: [L.Module, L.Ribbon, L.Slit, L.Office][look]!, body: [0.22, 0.21, 0.22], a: look === 1 ? N.office : N.warm, ai: [1.0, 1.2, 0.8, 0.9][look]! });
-      sheet([[130, 0], [130.1, 7], [174, 7], [CREST, 7]], q * 0.29);
-      // Durchgehendes Lichtband unter dem Absatz, nur an jedem zweiten Feld
-      if (look % 2 === 0) { b.style(solid(N.warm, 1.6)); sheet([[127.6, 0.4], [129, 0.4]], 0.3); }
-      b.style({ layer: L.Tech, body: DARK.concrete, a: N.amber, ai: 1 });
-      sheet([[CREST, 7], [CREST, -40]], 0);
-      // Auskragende Krone: Galerie hoch über der Strecke, von unten beleuchtet
-      b.style({ layer: [L.Under, L.Slit, L.Tech, L.Module][look]!, body: look === 2 ? [0.17, 0.17, 0.18] : DARK.concrete, a: look === 3 ? N.office : N.warm, ai: [0.8, 1.0, 1.1, 0.8][look]!, b: N.orange, bi: look === 1 ? 0.8 : 0 }); sheet([[CREST - 6, 7], [CREST + 2, 46], [CREST + 14, 72]], q * 0.23);
-      b.style({ layer: L.Ribbon, body: DARK.concrete, a: N.office, ai: 1.2 }); sheet([[CREST + 14, 72], [CREST + 32, 72]], 0.1);
-      // Kragträger an jeder Feldgrenze gliedern die Unterseite
-      b.style({ layer: L.Wall, body: DARK.concrete }); for (const i of [i0, (i0 + i1) >> 1]) { b.beam(at(i, 5, CREST - 12), at(i, 46, CREST - 1), 4.5, 7, 60); b.beam(at(i, 46, CREST - 1), at(i, 71, CREST + 12), 3.5, 5, 60); }
-      b.style({ layer: L.Tech, body: DARK.concrete }).sheet(span.map((i) => [at(i, 72, CREST + 32), at(i, 7, CREST + 32)]), { flip: true });
-      b.style(solid(N.orange, 1.8)); sheet([[CREST + 13, 72.3], [CREST + 15.4, 72.3]], 0.3);
-      // Außenseite, nur als Umriss von fern
-      b.style({ layer: L.Slit, body: DARK.concrete, a: N.amber, ai: 1 }).sheet(span.map((i) => [at(i, -40, CREST), at(i, -70, GROUND)]), { flip: true });
-    });
-  }
-  const gaps = [5, 7, 4, 6, 5, 8]; const spots: [number, number][] = []; for (let i = 2, q = 0; i < n - 4; i += gaps[q % gaps.length]!, q++) spots.push([i, q]);
-  for (const [i, turn] of spots) {
-    const k = st[i]!; const mid = at(i, 0, 0); const b = city.massAt(mid.x, mid.z, d);
-    const top = Math.min(24, k.low - 8);
-    // Überlauf: glühender Vorhang vom Schlitz bis zum Grund, davor eine Auffangkante
-    b.style({ layer: L.Spill, body: [0.05, 0.12, 0.16], a: N.cyan, ai: 2.5, mode: Mode.ScrollV, rate: 0.55, phase: i * 0.13 });
-    const wall = (y: number): number => (y > 26 ? 0 : y > -10 ? (26 - y) / 12 : y > -90 ? 3 + (-10 - y) * 0.2125 : 19 + (-90 - y) * 0.156);
-    const ys = [GROUND, -110, -40, top];
-    for (let q = 0; q < 3; q++) city.put(b, () => b.quad(at(i + 2, wall(ys[q]!) + 1.4, ys[q]!), at(i, wall(ys[q]!) + 1.4, ys[q]!), at(i, wall(ys[q + 1]!) + 1.4, ys[q + 1]!), at(i + 2, wall(ys[q + 1]!) + 1.4, ys[q + 1]!), 0, ys[q]! / 70, 0.5, ys[q + 1]! / 70));
-    city.put(b, () => b.style(solid(N.ice, 2.8)).beam(at(i, wall(top) + 1.8, top + 0.6), at(i + 2, wall(top) + 1.8, top + 0.6), 1, 1, 1e6));
-    // Strebepfeiler mit Leuchtrohr über der Strecke
-    const y0 = k.high + 5; const a = at(i + 3, 1, y0); const e = at(i + 3, 1, CREST - 4);
-    if (y0 < CREST - 40) {
-      city.put(b, () => b.style({ layer: L.Tech, body: DARK.concrete, a: N.amber, ai: 1 }).beam(a, e, 9, 13, 40));
-      city.put(b, () => b.style(solid(N.amber, 1.7)).beam(at(i + 3, 7.9, y0 + 4), at(i + 3, 7.9, y0 + 26), 0.7, 0.7, 1e6));
-      city.passers.push(city.track.wrap(s0 + ((s1 - s0) * (i + 3)) / n));
-      // Obere Überläufe zwischen den Pfeilern
-      const lo = y0 + 4; const hi = 124;
-      if (turn % 3 === 1 && hi - lo > 24) {
-        // Schleusentor: Rahmen aus zwei Wangen und Sturz, darin das Torblatt mit Querriegeln
-        const j = i; const e = i + 2; const top = Math.min(hi, lo + 46);
-        const ok = city.put(b, () => {
-          b.style({ layer: L.Girder, body: [0.20, 0.20, 0.22], b: N.amber, bi: 0.8 }).quad(at(e, 1, lo), at(j, 1, lo), at(j, 1, top), at(e, 1, top), 0, 0.508, 0.8, 0.992);
-          b.style({ layer: L.Tech, body: DARK.concrete, a: N.amber, ai: 1 }); for (const k of [j, e]) b.beam(at(k, 1.4, lo), at(k, 1.4, top + 4), 4, 5, 24); b.beam(at(j, 1.6, top + 2), at(e, 1.6, top + 2), 5, 5, 24);
-          b.style(solid(N.office, 2.0)).beam(at(j, 4.4, top - 0.8), at(e, 4.4, top - 0.8), 0.6, 0.6, 1e6);
-        });
-        if (ok) city.passers.push(city.track.wrap(s0 + ((s1 - s0) * (i + 1)) / n));
-      } else if (turn % 3 === 2 && hi - lo > 24) {
-        // Nischen: drei tiefe Öffnungen übereinander mit warmem Licht dahinter
-        for (let c = 0; c < 3; c++) { const y = lo + 4 + c * 14; if (y + 9 > hi) break; city.put(b, () => { b.style({ layer: L.Module, body: DARK.soot, a: N.office, ai: 1.5 }).quad(at(i + 2, 0.6, y), at(i, 0.6, y), at(i, 0.6, y + 9), at(i + 2, 0.6, y + 9), 0.02, 0.02, 0.48, 0.24); b.style({ layer: L.Tech, body: DARK.concrete }); b.beam(at(i, 1.3, y - 0.6), at(i + 2, 1.3, y - 0.6), 2.4, 1.2, 24); }); }
-      }
-      if (turn % 3 === 0) { b.style({ layer: L.Spill, body: [0.05, 0.12, 0.16], a: N.cyan, ai: 1.9, mode: Mode.ScrollV, rate: 0.5, phase: 0.4 }); city.put(b, () => b.quad(at(i + 1, 0.9, y0 + 3), at(i, 0.9, y0 + 3), at(i, 0.9, 127), at(i + 1, 0.9, 127), 0, 0, 0.25, 0.6)); }
-    }
-  }
-  const mid = at(n >> 1, 9, 0); const b = city.massAt(mid.x, mid.z, d);
-  for (const [i0, id] of [[Math.round(n * 0.3), 0], [Math.round(n * 0.62), 1]] as const) {
-    const y = 150; const v = 0.75 - id * 0.25;
-    for (let q = 0; q < 9; q++) { b.style({ layer: L.Words, body: DARK.soot, a: N.amber, ai: 3, b: N.red, bi: 2.4 }); b.quad(at(i0 + q + 1, 8.4, y), at(i0 + q, 8.4, y), at(i0 + q, 8.4, y + 26), at(i0 + q + 1, 8.4, y + 26), 1 - (q + 1) / 9, v + 0.004, 1 - q / 9, v + 0.246); }
-  }
-  // Mauer und Galerie als Kästen, damit Spanten, Masten und Straßen davor enden
-  const owner = city.solids.owner();
-  for (let i = 0; i < n; i += 2) {
-    const e = Math.min(n, i + 2); const t = at(e, 0, 0).sub(at(i, 0, 0)).normalize();
-    for (const [o, y0, y1] of [[34, GROUND, -90], [20, -90, -10], [3, -10, 26], [0, 26, 130], [7, 130, CREST - 6], [72, CREST - 6, CREST + 32]] as const) city.solids.add(boxOf('turm', owner, t.x, t.z, [at(i, o - 0.3, y0), at(e, o - 0.3, y0), at(i, -40, y1), at(e, -40, y1)].flatMap((p) => [p.x, p.y, p.z])));
-  }
-  // Der Damm samt Hinterland bleibt frei von Häusern
-  for (let i = 0; i <= n; i += 2) { const p = at(i, -34, 0); city.plan.take(p.x, p.z, st[i]!.out.x, st[i]!.out.z, 72, 16); }
-}
 
 /** Das Schleusenbecken: ein offener Platz tief unter dem Sprung, darüber Verkehr und ein Drachen aus Licht. */
 export function buildBasin(city: City): void {
@@ -291,7 +199,7 @@ export function buildFocals(city: City): void {
     const c = v3(x, road + 245, z - 40); b.at(null);
     for (let k = 0; k < 28; k++) { const p = (i: number, q: number): Vector3 => v3(c.x + Math.cos((i / 28) * 6.2832) * q, c.y + Math.sin((i / 28) * 6.2832) * q, c.z); glow([1, 0.62, 0.86], 4.5); b.beam(p(k, 40), p(k + 1, 40), 4, 5, 1e6); if (k % 4 !== 1) { glow(N.magenta, 2.8); b.beam(p(k, 52), p(k + 1, 52), 1.6, 1.6, 1e6); } }
   }
-  // Dammkopf: Wachturm am Beginn der Mauer, Ziel der Molenkurve
+  // Aussichtsturm hinter der Gasse, Ziel der Molenkurve
   {
     const x = 640; const z = 1440; free(x, z, 60); b.stand(x, 0, z); b.street = [0.7, 0.18, 0.04]; const o = polygon(8, 1); const at = (q: number): [number, number][] => o.map(([a, e]) => [a * q, e * q]);
     dress(N.amber, N.orange, L.Fins); b.prism(at(38), [GROUND, 60, 290], { cap: false });

@@ -13,10 +13,13 @@ export interface Section { p: Vector3; l: Vector3; r: Vector3 }
 export interface Road {
   name: string; kind: 'ring' | 'autobahn' | 'rampe' | 'tief'; closed: boolean; secs: Section[];
   openL: boolean[]; openR: boolean[];
-  /** Bei Rampen: Straße und Querschnitt, an denen Anfang und Ende anschließen. */
+  /** Straße und Querschnitt, an denen Anfang und Ende anschließen. Eine tiefe Straße mündet quer in die Kante der anderen. */
   joins?: readonly [Join, Join];
 }
 export interface Join { road: string; at: number }
+
+/** Die Gasse, in der die Strecke quer an einer Hauswand hängt: Streckenmeter, kleinster Abstand der Fassaden, Höhe der Straße, freie Plätze links vor dem ersten Ring. Gebaut wird sie in alley.ts. */
+export const ALLEY = { from: 2050, to: 3240, wide: 24, street: 6, ring: [3380, 3460] } as const;
 
 /** Halbe Fahrbahnbreiten. */
 export const RING_HW = 9.5;
@@ -24,7 +27,7 @@ export const MOTOR_HW = 10.5;
 export const RAMP_HW = 5.2;
 
 /** Gleichmäßige kubische B-Spline-Kurve durch die Nähe der Stützpunkte, in Abschnitten von etwa `step` Metern. */
-function curve(keys: readonly Vector3[], closed: boolean, step: number): Vector3[] {
+export function curve(keys: readonly Vector3[], closed: boolean, step: number): Vector3[] {
   const n = keys.length; const at = (i: number): Vector3 => (closed ? keys[((i % n) + n) % n]! : i < 0 ? keys[0]!.clone().multiplyScalar(2).sub(keys[1]!) : i >= n ? keys[n - 1]!.clone().multiplyScalar(2).sub(keys[n - 2]!) : keys[i]!);
   const fine: Vector3[] = []; const spans = closed ? n : n - 1;
   for (let i = 0; i < spans; i++) for (let k = 0; k < 40; k++) {
@@ -36,7 +39,7 @@ function curve(keys: readonly Vector3[], closed: boolean, step: number): Vector3
 }
 
 /** Teilt einen Linienzug in gleich lange Abschnitte. */
-function even(line: readonly Vector3[], step: number): Vector3[] {
+export function even(line: readonly Vector3[], step: number): Vector3[] {
   const run = [0]; for (let i = 1; i < line.length; i++) run.push(run[i - 1]! + line[i]!.distanceTo(line[i - 1]!));
   const total = run[run.length - 1]!; const n = Math.max(1, Math.round(total / step)); const out: Vector3[] = []; let k = 0;
   for (let i = 0; i <= n; i++) { const q = (total * i) / n; while (k < run.length - 2 && run[k + 1]! < q) k++; out.push(line[k]!.clone().lerp(line[k + 1]!, (q - run[k]!) / (run[k + 1]! - run[k]! || 1))); }
@@ -116,7 +119,7 @@ export function planRoads(city: City): Road[] {
   /** Punkt im Lauf der Strecke: Kontrollpunkt, Meter nach außen, Höhe. */
   const by = (t: number, a: number, y: number): Vector3 => city.frame(city.S(t)).pos.clone().addScaledVector(flatSide(city.frame(city.S(t))), a).setY(y);
   const ring = road('Stadtring', 'ring', curve([
-    // Hinter der Häuserzeile des Boulevards nach Süden, um die Mole und weit innen am Damm und am Schleusenrad vorbei
+    // Hinter der Häuserzeile des Boulevards nach Süden, um die Mole und weit innen an der Gasse und am Schleusenrad vorbei
     by(0, -150, 68), by(1.4, -150, 68), by(2.8, -150, 69), by(4.2, -150, 71), by(5.2, -158, 73), by(6.0, -190, 74), by(7.4, -250, 75), by(9.4, -285, 77), by(11.2, -250, 84), by(12.8, -235, 90), by(14.6, -200, 96), by(16.4, -220, 101), by(18.2, -245, 105), by(20, -275, 107), by(21.6, -300, 106),
     // Am Becken bleibt der Blick frei: dort liegt der Ring zwei Blöcke weiter innen, erst am Kai kommt er wieder näher
     v3(1770, 103, 90), v3(1690, 100, -160), v3(1660, 97, -420), v3(1700, 92, -680), v3(1790, 87, -900), v3(1858, 83, -1120), v3(1862, 81, -1300), v3(1800, 81, -1440), v3(1670, 83, -1525), v3(1490, 87, -1562), v3(1290, 92, -1545), v3(1100, 99, -1470), v3(970, 106, -1395), v3(850, 113, -1362), v3(757, 119, -1395), v3(712, 123, -1480), v3(700, 125, -1590),

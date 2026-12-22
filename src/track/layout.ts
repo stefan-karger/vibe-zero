@@ -62,9 +62,9 @@ pt(0, 26, 240);
 pt(0, 26, 420);
 pt(0, 27, 600);
 pt(0, 29, 760, -6);
-// 7-11: Mole, überhöhte Linkskurve
+// 7-11: überhöhte Linkskurve
 arc(390, 900, 390, 180, 90, 4, 32, 44, -30);
-// 12-19: Staumauer, die Fahrbahn klappt an die senkrechte Wand
+// 12-19: Häuserschlucht, die Fahrbahn klappt an die senkrechte Hauswand
 width = 38;
 pt(590, 52, 1290, -58);
 pt(780, 62, 1285, -86);

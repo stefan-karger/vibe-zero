@@ -158,7 +158,7 @@ const maskWhite = new ShaderMaterial({
   fragmentShader: 'varying float e; void main() { gl_FragColor = vec4(1.0, 0.0, max(e, 0.02), 1.0); }',
 });
 
-interface Score { mean: readonly number[]; dark: number; vivid: number; magenta: number; cyan: number; warm: number; sky: number; road: number; edge: number; high: readonly number[]; low: readonly number[]; left: number; right: number }
+interface Score { mean: readonly number[]; dark: number; vivid: number; magenta: number; cyan: number; warm: number; sky: number; road: number; edge: number; high: readonly number[]; low: readonly number[]; left: number; right: number; over: number; onSide: boolean }
 /** Bildstatistik für B1 bis B3 an einem Streckenpunkt. */
 function score(s: number, time = 3): Score {
   const w = canvas.width; const h = canvas.height; const data = new Uint8Array(w * h * 4);
@@ -202,13 +202,14 @@ function score(s: number, time = 3): Score {
   for (const [o, m] of swap) o.material = m as Material;
   let highway = 0; const tone = [[0, 0, 0, 0], [0, 0, 0, 0]];
   for (let i = 0; i < data.length; i += 4) if (data[i]! > 127 && data[i + 2]! > 0) { const e = data[i + 2]! / 255; const q = e > 0.32 ? tone[0]! : e < 0.12 ? tone[1]! : null; if (q) { for (let k = 0; k < 3; k++) q[k]! += shot[i + k]!; q[3]!++; } }
-  let sky = 0; let left = 0; let rightN = 0; const y0 = h >> 1; const third = Math.floor(w / 3);
+  let sky = 0; let left = 0; let rightN = 0; let over = 0; const y0 = h >> 1; const third = Math.floor(w / 3);
   for (let y = y0; y < h; y++) for (let x = 0; x < w; x++) {
     if (data[(y * w + x) * 4 + 1]! > 127) highway++;
-    if (data[(y * w + x) * 4]! > 127) sky++; else if (x < third) left++; else if (x >= w - third) rightN++;
+    if (data[(y * w + x) * 4]! > 127) sky++; else if (x < third) left++; else if (x >= w - third) rightN++; else over++;
   }
   const all = seen; const half = (h - y0) * w; const side = (h - y0) * third;
-  return { mean: mean.map((x) => x / upper), dark: dark / all, vivid: vivid / all, magenta: magenta / Math.max(1, vivid), cyan: cyan / Math.max(1, vivid), warm: warm / Math.max(1, vivid), sky: sky / half, road: highway / half, edge, high: tone[0]!, low: tone[1]!, left: left / side, right: rightN / side };
+  track.frameAt(s, f); // liegt die Fahrbahn auf der Seite, ist eine Bildseite Boden und die andere Himmel
+  return { mean: mean.map((x) => x / upper), dark: dark / all, vivid: vivid / all, magenta: magenta / Math.max(1, vivid), cyan: cyan / Math.max(1, vivid), warm: warm / Math.max(1, vivid), sky: sky / half, road: highway / half, edge, high: tone[0]!, low: tone[1]!, left: left / side, right: rightN / side, over: over / ((h - y0) * (w - 2 * third)), onSide: Math.abs(f.up.y) < 0.35 };
 }
 
 const total = { meshes: 0, triangles: 0 };
