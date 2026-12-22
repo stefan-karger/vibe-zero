@@ -1,52 +1,76 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, LineSegments, ShaderMaterial, Vector3,
+  AdditiveBlending, BufferAttribute, BufferGeometry, LineSegments, Mesh, ShaderMaterial, Vector2, Vector3,
 } from 'three';
 
-/** Salzpartikel in der Luft, die mit dem Tempo zu Strichen werden. Läuft komplett im Shader. */
+/**
+ * Salzpartikel in der Luft, die mit dem Tempo zu Strichen werden. Läuft komplett im Shader.
+ * Beim Boost werden sie länger, breiter und blauweiß, sonst sind sie einen Bildpunkt schmal.
+ */
 export class SpeedStreaks {
-  readonly object: LineSegments;
+  readonly object: Mesh;
   private readonly material: ShaderMaterial;
 
   constructor(count = 420, box = 130) {
-    const base = new Float32Array(count * 6);
-    const end = new Float32Array(count * 2);
+    const base = new Float32Array(count * 12);
+    const end = new Float32Array(count * 8);
+    const index = new Uint16Array(count * 6);
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < count; i++) {
       const p = [rnd() * box, rnd() * box, rnd() * box];
-      base.set(p, i * 6);
-      base.set(p, i * 6 + 3);
-      end[i * 2 + 1] = 1;
+      for (let k = 0; k < 4; k++) {
+        base.set(p, (i * 4 + k) * 3);
+        end.set([k >> 1, (k & 1) * 2 - 1], (i * 4 + k) * 2);
+      }
+      index.set([0, 1, 2, 2, 1, 3].map((k) => i * 4 + k), i * 6);
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(base, 3));
-    g.setAttribute('aEnd', new BufferAttribute(end, 1));
+    g.setAttribute('aEnd', new BufferAttribute(end, 2));
+    g.setIndex(new BufferAttribute(index, 1));
     this.material = new ShaderMaterial({
-      uniforms: { uCam: { value: new Vector3() }, uVel: { value: new Vector3() }, uAlpha: { value: 0 }, uBox: { value: box } },
+      name: 'tempostriche',
+      uniforms: { uCam: { value: new Vector3() }, uVel: { value: new Vector3() }, uAlpha: { value: 0 }, uRush: { value: 0 }, uBox: { value: box }, uSize: { value: new Vector2(1600, 900) } },
       vertexShader: /* glsl */ `
-        attribute float aEnd;
-        uniform vec3 uCam; uniform vec3 uVel; uniform float uBox;
+        attribute vec2 aEnd; // Anfang oder Ende, Seite
+        uniform vec3 uCam; uniform vec3 uVel; uniform float uBox; uniform float uRush; uniform vec2 uSize;
         varying float vA;
         void main() {
           vec3 p = mod(position - uCam, uBox) - 0.5 * uBox;
           float d = length(p) / (0.5 * uBox);
-          vA = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.06, 0.2, d) * (1.0 - aEnd);
-          gl_Position = projectionMatrix * viewMatrix * vec4(p + uCam - uVel * 0.03 * aEnd, 1.0);
+          vA = (1.0 - smoothstep(0.55, 1.0, d)) * smoothstep(0.06, 0.2, d) * (1.0 - aEnd.x);
+          mat4 m = projectionMatrix * viewMatrix;
+          vec4 a = m * vec4(p + uCam, 1.0); vec4 b = m * vec4(p + uCam - uVel * mix(0.03, 0.055, uRush), 1.0);
+          // Dicht vor der Kamera abschneiden, dahinter gibt es keine Richtung im Bild mehr
+          if (a.w < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+          if (b.w < 0.4) b = mix(a, b, (a.w - 0.4) / (a.w - b.w));
+          vec2 way = (b.xy / b.w - a.xy / a.w) * uSize; vec2 side = vec2(-way.y, way.x) / max(length(way), 0.001);
+          vec4 at = mix(a, b, aEnd.x);
+          // Breite in Bildpunkten: im Boost 5 cm, sonst genau einer
+          float wide = max(1.0, uRush * 0.05 * projectionMatrix[1][1] * 0.5 * uSize.y / a.w);
+          at.xy += side * aEnd.y * wide / uSize * at.w;
+          gl_Position = at;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uAlpha; varying float vA;
-        void main() { gl_FragColor = vec4(vec3(1.0, 0.9, 0.78) * vA * uAlpha, 1.0); }`,
+        uniform float uAlpha; uniform float uRush; varying float vA;
+        void main() { gl_FragColor = vec4(mix(vec3(1.0, 0.9, 0.78), vec3(0.75, 1.35, 1.6), uRush) * vA * uAlpha, 1.0); }`,
       blending: AdditiveBlending, transparent: true, depthWrite: false,
     });
-    this.object = new LineSegments(g, this.material);
+    this.object = new Mesh(g, this.material);
     this.object.frustumCulled = false;
   }
 
-  update(cam: Vector3, vel: Vector3, speed: number): void {
+  /** Größe des gerechneten Bilds in Bildpunkten. */
+  resize(width: number, height: number): void {
+    (this.material.uniforms.uSize!.value as Vector2).set(width, height);
+  }
+
+  update(cam: Vector3, vel: Vector3, speed: number, rush: number): void {
     const u = this.material.uniforms;
     (u.uCam!.value as Vector3).copy(cam);
     (u.uVel!.value as Vector3).copy(vel);
-    u.uAlpha!.value = Math.min(0.75, Math.max(0, speed - 0.25) * 0.55);
+    u.uRush!.value = rush;
+    u.uAlpha!.value = Math.min(0.75, Math.max(0, speed - 0.25) * 0.55) * (1 + 0.5 * rush);
   }
 }
 

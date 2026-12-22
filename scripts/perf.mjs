@@ -1,5 +1,5 @@
 // Misst die Leistung über eine Autopilot-Runde.
-// node scripts/perf.mjs [--rivals 0,19] [--seconds 46] [--size 1920x1080] [--level n] [--vsync] [--query spiegel=0]
+// node scripts/perf.mjs [--rivals 0,19] [--seconds 46] [--size 1920x1080] [--level n] [--vsync] [--boost] [--query spiegel=0]
 //
 // Ohne Bildtakt (Standard):
 //   Durchsatz  = Bilder pro Sekunde, so schnell der Rechner kann, mit HUD und Chrome.
@@ -10,6 +10,7 @@
 import { chromium } from 'playwright-core';
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const vsync = process.argv.includes('--vsync');
+const boost = process.argv.includes('--boost'); // Autopilot zündet, wo es geht
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
 const [w, h] = arg('size', '1920x1080').split('x').map(Number);
 const seconds = Number(arg('seconds', 46));
@@ -38,7 +39,7 @@ try {
         f.js = performance.now() - from; open.push({ q, f }); log.push(f);
       });
     });
-    await page.goto(`${base}/?auto=calm&rivals=${rivals}${level ? `&level=${level}` : ''}${extra ? `&${extra}` : ''}`, { waitUntil: 'load' });
+    await page.goto(`${base}/?${boost ? 'auto' : 'auto=calm'}&rivals=${rivals}${level ? `&level=${level}` : ''}${extra ? `&${extra}` : ''}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.keelburn, null, { timeout: 60000 });
     await page.waitForTimeout(500);
     const heap0 = await page.evaluate(() => { window.gc?.(); window.__log = []; return performance.memory?.usedJSHeapSize ?? 0; });

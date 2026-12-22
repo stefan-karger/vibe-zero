@@ -143,6 +143,12 @@ function tick(): void {
         chase.bump(Math.min(0.9, e.impact / 60));
         flash = Math.min(0.5, flash + e.impact / 110);
         break;
+      case 'boost':
+        chase.kick(1);
+        break;
+      case 'dash':
+        chase.kick(0.8);
+        break;
       case 'land':
         chase.bump(Math.min(0.6, e.impact / 130));
         break;
@@ -163,7 +169,7 @@ function tick(): void {
   sim.events.length = 0;
 }
 
-const look = { blur: 0, flash: 0 };
+const look = { blur: 0, flash: 0, rush: 0 };
 let hudIn = 0;
 const hudState: HudState = {
   kmh: 0, energy: 0, maxEnergy: sim.params.maxEnergy, boosting: false, boostReady: true, recharging: false, lap: 1,
@@ -224,7 +230,7 @@ function draw(dt: number): void {
   }
 
   chase.update(target, dt, time);
-  streaks.update(chase.camera.position, sim.vel, speed);
+  streaks.update(chase.camera.position, sim.vel, speed, boostGlow);
   environment.update(chase.camera, dt, time);
   trackVisual.update(chase.camera);
   rivals?.place(alpha, dt);
@@ -259,7 +265,8 @@ function draw(dt: number): void {
     hudState.showHelp = !pilot && (!reader.used || idleFor > 4);
     hud.update(hudState);
   }
-  look.blur = Math.min(0.16, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.07);
+  look.blur = Math.min(0.2, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.14);
+  look.rush = boostGlow;
   look.flash = flash;
   fx.render(look);
   rear.draw(renderer);
@@ -276,6 +283,7 @@ function resize(): void {
   const h = window.innerHeight;
   const ratio = Math.min(window.devicePixelRatio, quality.current.scale);
   fx.resize(w, h, ratio);
+  streaks.resize(w * ratio, h * ratio);
   rear.place(mirror ? hud.mirrorShape(MIRROR_COLUMNS) : null, ratio);
   chase.camera.aspect = w / h;
   chase.camera.updateProjectionMatrix();

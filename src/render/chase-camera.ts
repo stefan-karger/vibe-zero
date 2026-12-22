@@ -23,17 +23,25 @@ export class ChaseCamera {
   private readonly look = new Vector3();
   private stretch = 0;
   private shake = 0;
+  /** Zündstoß des Boosts: `push` klingt ab, `recoil` läuft ihm weich hinterher. */
+  private push = 0;
+  private recoil = 0;
 
   snap(t: CameraTarget): void {
     this.fwd.copy(t.forward);
     this.up.copy(t.normal);
     this.stretch = 0;
-    this.shake = 0;
+    this.shake = this.push = this.recoil = 0;
     this.update(t, 0, 0);
   }
 
   bump(strength: number): void {
     this.shake = Math.min(1, this.shake + strength);
+  }
+
+  /** Zündung: Der Gleiter reißt der Kamera kurz davon, das Bild weitet sich. */
+  kick(strength: number): void {
+    this.push = Math.max(this.push, strength);
   }
 
   update(t: CameraTarget, dt: number, time: number): void {
@@ -45,20 +53,22 @@ export class ChaseCamera {
     this.up.lerp(t.normal, approach(t.airborne ? 5 : 10, dt)).normalize();
     this.stretch += (t.boost - this.stretch) * approach(t.boost > this.stretch ? 6 : 2.2, dt);
     this.shake *= Math.exp(-6 * dt);
+    this.recoil += (this.push - this.recoil) * approach(11, dt);
+    this.push *= Math.exp(-3.6 * dt);
 
     const k = Math.min(1.45, t.speed);
-    const dist = 9.4 - 0.9 * k + 0.9 * this.stretch;
-    const height = 3.5 - 0.3 * k;
+    const dist = 9.4 - 0.9 * k + 0.9 * this.stretch + 2.2 * this.recoil;
+    const height = 3.5 - 0.3 * k - 0.35 * this.stretch;
     const cam = this.camera;
     cam.position.copy(t.pos).addScaledVector(this.fwd, -dist).addScaledVector(this.up, height);
-    const rumble = this.shake * 0.5 + this.stretch * 0.05;
+    const rumble = this.shake * 0.5 + this.stretch * 0.05 + this.recoil * 0.12;
     cam.position.addScaledVector(this.up, Math.sin(time * 71) * rumble);
     this.want.crossVectors(this.fwd, this.up);
     cam.position.addScaledVector(this.want, Math.sin(time * 53 + 1) * rumble);
     this.look.copy(t.pos).addScaledVector(this.fwd, 26).addScaledVector(this.up, 1.7);
     cam.up.copy(this.up);
     cam.lookAt(this.look);
-    const fov = MathUtils.clamp(62 + 20 * Math.min(1, k) * Math.min(1, k) + 11 * this.stretch, 60, 96);
+    const fov = MathUtils.clamp(62 + 20 * Math.min(1, k) * Math.min(1, k) + 13 * this.stretch + 9 * this.recoil, 60, 102);
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov = fov;
       cam.updateProjectionMatrix();

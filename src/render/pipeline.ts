@@ -24,10 +24,12 @@ export function hdrTarget(depth: boolean): WebGLRenderTarget {
 }
 
 export interface FrameLook {
-  /** Radiale Unschärfe am Rand, 0 bis etwa 0,15. */
+  /** Radiale Unschärfe am Rand, 0 bis etwa 0,2. */
   blur: number;
   /** Rotes Aufblitzen bei Treffern, 0..1. */
   flash: number;
+  /** Boost, 0..1: kühler Rand. */
+  rush: number;
 }
 
 /**
@@ -90,7 +92,7 @@ export class Pipeline {
       }`, src(), true);
     this.final = pass(/* glsl */ `
       uniform sampler2D tSrc; uniform sampler2D tBloom;
-      uniform vec2 uPx; uniform float uBloom; uniform float uBlur; uniform float uFlash; uniform float uCorners;
+      uniform vec2 uPx; uniform float uBloom; uniform float uBlur; uniform float uFlash; uniform float uRush; uniform float uCorners;
       varying vec2 vUv;
       const vec3 LUMA = vec3(0.299, 0.587, 0.114);
       ${GRADE}
@@ -107,12 +109,15 @@ export class Pipeline {
         float amount = r * uBlur;
         if (amount > 0.006) {
           float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-          vec2 stepUv = d * amount * 0.25;
+          // Lange Wege brauchen mehr Schritte, sonst zeichnet sich das Punktmuster ab
+          float steps = amount > 0.07 ? 8.0 : 4.0;
+          vec2 stepUv = d * amount / steps;
           // Under about three pixels per step the jitter only draws a dot pattern on hard edges.
           j = mix(0.5, j, smoothstep(1.0, 3.0, length(stepUv / uPx)));
           vec2 p = vUv - stepUv * (j + 0.35);
           c += at(p); p -= stepUv; c += at(p); p -= stepUv; c += at(p); p -= stepUv; c += at(p);
-          c *= 0.2;
+          if (steps > 4.0) { p -= stepUv; c += at(p); p -= stepUv; c += at(p); p -= stepUv; c += at(p); p -= stepUv; c += at(p); }
+          c /= steps + 1.0;
         } else {
           float m = dot(raw, LUMA); m = m / (m + 0.18);
           float a = lum(vUv + vec2(-0.5, -0.5) * uPx); float b = lum(vUv + vec2(0.5, -0.5) * uPx);
@@ -131,6 +136,8 @@ export class Pipeline {
         vec3 glow = texture2D(tBloom, vUv).rgb * uBloom;
         c = 1.0 - (1.0 - c) * (1.0 - glow / (1.0 + glow));
         c *= 1.0 - 0.34 * r * r;
+        // Boost: Der äußere Rand kühlt ab, die Mitte bleibt, wie sie ist
+        c = mix(c, c * vec3(0.66, 0.92, 1.10) + vec3(0.0, 0.030, 0.055), uRush * r * r);
         // Bildecken unter den Anzeigen: Mitte genau in der Ecke, läuft weich auf null aus. x = Breite, y = Höhe, z = Deckkraft
         vec3 corner = vUv.y > 0.5 ? (vUv.x < 0.5 ? vec3(0.34, 0.44, 0.52) : vec3(0.28, 0.25, 0.26)) : (vUv.x < 0.5 ? vec3(0.28, 0.40, 0.44) : vec3(0.42, 0.56, 0.64));
         vec2 k = min(vUv, 1.0 - vUv) / corner.xy; k.x *= uPx.y / (uPx.x * 1.7778);
@@ -138,7 +145,7 @@ export class Pipeline {
         c = mix(c, vec3(0.020, 0.040, 0.094), dark * corner.z * uCorners);
         c += vec3(0.75, 0.10, 0.05) * uFlash * r;
         gl_FragColor = vec4(c, 1.0);
-      }`, { ...src(), tBloom: { value: null }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFlash: { value: 0 }, uCorners: { value: 0 } });
+      }`, { ...src(), tBloom: { value: null }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFlash: { value: 0 }, uRush: { value: 0 }, uCorners: { value: 0 } });
 
     this.quad = new Mesh(g, this.final);
     this.quad.frustumCulled = false;
@@ -178,6 +185,7 @@ export class Pipeline {
     u.uBloom!.value = this.bloom;
     u.uBlur!.value = look.blur;
     u.uFlash!.value = look.flash;
+    u.uRush!.value = look.rush;
     u.uCorners!.value = this.corners;
     this.draw(this.final, this.hdr, null, 1);
   }
