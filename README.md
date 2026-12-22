@@ -1,5 +1,7 @@
 # Keelburn
 
+![Der Gleiter Diapason in der Kaikurve der Strecke Saltglass Barrage](docs/keelburn.jpg)
+
 Anti-Grav-Racer im Browser: 1000 km/h Reisetempo, Wandfahrt, Rolle über Kopf, ein Sprung über ein Hafenbecken. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet.
 
 Prototyp mit einer Strecke, einem Gleiter und freiem Fahren. Kein Menü, keine Gegner, keine Musik.
@@ -82,4 +84,4 @@ Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost,
 
 - Kein Ton, keine Touch-Steuerung.
 - Angriffe gegen andere Fahrzeuge fehlen, weil es keine Gegner gibt.
-- Auf schwachen Grafikchips senkt das Spiel automatisch die Auflösung.
+- Beim Start wählt das Spiel die Qualitätsstufe passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 heißt das für 60 fps in 1080p etwa 55 bis 70 % Auflösung (`node scripts/bench.mjs` misst es nach).
