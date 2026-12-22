@@ -1,4 +1,4 @@
-import type { Object3D, PerspectiveCamera, Vector3 } from 'three';
+import type { Matrix4, Object3D, PerspectiveCamera, Vector3 } from 'three';
 
 /** Alles, was das Gleitermodell pro Bild über den Zustand der Simulation wissen muss. */
 export interface ShipVisualState {
@@ -28,8 +28,15 @@ export interface ShipModel {
   update(state: ShipVisualState, dt: number, time: number): void;
 }
 
+/** Viele Gleiter auf einmal, als Instanzen mit Detailstufen. Für den Lasttest und spätere Gegner. */
+export interface ShipFleet {
+  object: Object3D;
+  /** Weltlage und Triebwerksleistung (0..1, im Boost bis 2) eines Gleiters. */
+  set(index: number, matrix: Matrix4, power: number): void;
+  /** Einmal pro Bild nach allen set()-Aufrufen: sortiert in Detailstufen und lädt die Puffer hoch. */
+  commit(count: number, camera: PerspectiveCamera, time: number): void;
+}
+
 export interface Environment {
-  /** Zeigt von der Szene zur Sonne. */
-  sunDirection: Vector3;
   update(camera: PerspectiveCamera, dt: number, time: number): void;
 }

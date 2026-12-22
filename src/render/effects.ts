@@ -1,13 +1,6 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, HalfFloatType, LineSegments, Points,
-  ShaderMaterial, Vector2, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Scene, type WebGLRenderer,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, LineSegments, Points, ShaderMaterial, Vector3,
 } from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 /** Salzpartikel in der Luft, die mit dem Tempo zu Strichen werden. Läuft komplett im Shader. */
 export class SpeedStreaks {
@@ -113,62 +106,5 @@ export class Sparks {
     }
     this.object.geometry.getAttribute('position').needsUpdate = true;
     this.object.geometry.getAttribute('aLife').needsUpdate = true;
-  }
-}
-
-/** Bloom, dazu eine radiale Unschärfe am Bildrand, die mit Tempo und Boost zunimmt. */
-export class PostFx {
-  private readonly composer: EffectComposer;
-  private readonly blur: ShaderPass;
-  private readonly fxaa = new FXAAPass();
-
-  constructor(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
-    const size = renderer.getDrawingBufferSize(new Vector2());
-    const target = new WebGLRenderTarget(size.x, size.y, { type: HalfFloatType, samples: 4 });
-    this.composer = new EffectComposer(renderer, target);
-    this.composer.addPass(new RenderPass(scene, camera));
-    this.composer.addPass(new UnrealBloomPass(new Vector2(size.x / 2, size.y / 2), 0.42, 0.55, 0.85));
-    this.blur = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uAmount: { value: 0 }, uFlash: { value: 0 } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: /* glsl */ `
-        uniform sampler2D tDiffuse; uniform float uAmount; uniform float uFlash;
-        varying vec2 vUv;
-        void main() {
-          vec2 d = vUv - vec2(0.5, 0.52);
-          float r = smoothstep(0.16, 0.8, length(d));
-          vec3 sum = vec3(0.0);
-          float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-          for (int i = 0; i < 8; i++) {
-            float k = (float(i) + jitter) / 8.0;
-            sum += texture2D(tDiffuse, vUv - d * r * uAmount * k).rgb;
-          }
-          vec3 c = sum / 8.0;
-          c *= 1.0 - 0.38 * r * r;
-          c += vec3(0.9, 0.16, 0.08) * uFlash * r;
-          gl_FragColor = vec4(c, 1.0);
-        }`,
-    });
-    this.composer.addPass(this.blur);
-    this.composer.addPass(new OutputPass());
-    this.composer.addPass(this.fxaa);
-  }
-
-  resize(w: number, h: number, ratio: number, msaa: number): void {
-    for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) {
-      if (t.samples !== msaa) {
-        t.samples = msaa;
-        t.dispose();
-      }
-    }
-    this.fxaa.enabled = msaa === 0;
-    this.composer.setPixelRatio(ratio);
-    this.composer.setSize(w, h);
-  }
-
-  render(amount: number, flash: number): void {
-    this.blur.uniforms.uAmount!.value = amount;
-    this.blur.uniforms.uFlash!.value = flash;
-    this.composer.render();
   }
 }

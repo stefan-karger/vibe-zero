@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, BackSide, Color, Group, Matrix4, Mesh, type Object3D, PMREMGenerator, Quaternion, Scene,
+  NoToneMapping, BackSide, Color, Group, Matrix4, Mesh, type Object3D, PMREMGenerator, Quaternion, Scene,
   ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import './style.css';
@@ -7,8 +7,9 @@ import { Hud } from './game/hud';
 import { InputReader } from './game/input';
 import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
-import { PostFx, Sparks, SpeedStreaks } from './render/effects';
+import { Sparks, SpeedStreaks } from './render/effects';
 import { createEnvironment } from './render/environment';
+import { Pipeline } from './render/pipeline';
 import { LEVELS, measureRefresh, QualityGovernor } from './render/quality';
 import { createShipModel } from './render/ship-model';
 import { createTrackVisual } from './render/track-mesh';
@@ -22,8 +23,9 @@ const query = new URLSearchParams(location.search);
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const renderer = new WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false });
-renderer.toneMapping = ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+// Tonemapping und Farbraum macht der letzte Durchgang der Pipeline
+renderer.toneMapping = NoToneMapping;
+renderer.autoClear = false;
 
 const scene = new Scene();
 const track = new Track(saltglassBarrage);
@@ -64,7 +66,7 @@ const sparks = new Sparks();
 scene.add(streaks.object, sparks.object);
 
 const chase = new ChaseCamera();
-const fx = new PostFx(renderer, scene, chase.camera);
+const fx = new Pipeline(renderer, scene, chase.camera);
 
 const sim = new ShipSim(track);
 sim.bestLap = Number(localStorage.getItem(BEST_KEY)) || 0;
@@ -154,6 +156,7 @@ function tick(): void {
   sim.events.length = 0;
 }
 
+const look = { blur: 0, flash: 0 };
 const DOWN = new Vector3(0, -0.6, 0);
 const sparkAt = new Vector3();
 
@@ -210,7 +213,9 @@ function draw(dt: number): void {
     lap: sim.lap, lapTime: sim.lapTime, lastLap: sim.lastLap, bestLap: sim.bestLap,
     wrongWay: wrongWayFor > 0.8, message, showHelp: !reader.used && !pilot,
   });
-  fx.render(Math.min(0.16, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.07), flash);
+  look.blur = Math.min(0.16, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.07);
+  look.flash = flash;
+  fx.render(look);
 }
 
 const quality = new QualityGovernor(window.devicePixelRatio > 1 ? 0 : 1, await measureRefresh());
@@ -218,11 +223,7 @@ const quality = new QualityGovernor(window.devicePixelRatio > 1 ? 0 : 1, await m
 function resize(): void {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const { scale, msaa } = quality.current;
-  const ratio = Math.min(window.devicePixelRatio, scale);
-  renderer.setPixelRatio(ratio);
-  renderer.setSize(w, h, false);
-  fx.resize(w, h, ratio, msaa);
+  fx.resize(w, h, Math.min(window.devicePixelRatio, quality.current.scale));
   chase.camera.aspect = w / h;
   chase.camera.updateProjectionMatrix();
 }

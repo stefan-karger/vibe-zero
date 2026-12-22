@@ -1,0 +1,164 @@
+import {
+  BufferAttribute, BufferGeometry, Camera, LinearFilter, Mesh, NoBlending, OneFactor, AddEquation,
+  CustomBlending, RGBFormat, ShaderMaterial, UnsignedInt101111Type, Vector2, WebGLRenderTarget,
+  type IUniform, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer,
+} from 'three';
+
+const VERTEX = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+/** Bloom läuft auf 1/4, 1/8, 1/16 und 1/32 der Auflösung. */
+const BLOOM_LEVELS = 4;
+
+function target(depth: boolean): WebGLRenderTarget {
+  // 32 Bit pro Pixel statt 64 bei HalfFloat-RGBA: halbe Speicherbandbreite, darauf kommt es bei integrierten GPUs an.
+  return new WebGLRenderTarget(4, 4, {
+    format: RGBFormat, type: UnsignedInt101111Type, minFilter: LinearFilter, magFilter: LinearFilter,
+    depthBuffer: depth, stencilBuffer: false, generateMipmaps: false,
+  });
+}
+
+export interface FrameLook {
+  /** Radiale Unschärfe am Rand, 0 bis etwa 0,15. */
+  blur: number;
+  /** Rotes Aufblitzen bei Treffern, 0..1. */
+  flash: number;
+}
+
+/**
+ * Szene in ein kompaktes HDR-Ziel, Bloom in vier kleinen Stufen, dann ein einziger letzter
+ * Durchgang mit Kantenglättung, Tempo-Unschärfe, Tonemapping und Vignette.
+ */
+export class Pipeline {
+  bloom = 0.85;
+  private readonly renderer: WebGLRenderer;
+  private readonly scene: Scene;
+  private readonly camera: PerspectiveCamera;
+  private readonly hdr = target(true);
+  private readonly down: WebGLRenderTarget[] = [];
+  private readonly quad: Mesh<BufferGeometry, ShaderMaterial>;
+  private readonly quadCamera = new Camera();
+  private readonly first: ShaderMaterial;
+  private readonly shrink: ShaderMaterial;
+  private readonly grow: ShaderMaterial;
+  private readonly final: ShaderMaterial;
+
+  constructor(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
+    this.renderer = renderer;
+    this.scene = scene;
+    this.camera = camera;
+    for (let i = 0; i < BLOOM_LEVELS; i++) this.down.push(target(false));
+
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    const pass = (fragmentShader: string, uniforms: Record<string, IUniform>, add = false) => new ShaderMaterial({
+      vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false,
+      ...(add ? { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor, transparent: true } : { blending: NoBlending }),
+    });
+    const src = () => ({ tSrc: { value: null as Texture | null }, uPx: { value: new Vector2() } });
+
+    this.first = pass(/* glsl */ `
+      uniform sampler2D tSrc; uniform vec2 uPx; varying vec2 vUv;
+      vec3 tap(vec2 o) {
+        vec3 c = min(texture2D(tSrc, vUv + o * uPx).rgb, vec3(8.0));
+        float l = max(c.r, max(c.g, c.b));
+        // Weiche Schwelle und Karis-Gewicht gegen flackernde Einzelpixel
+        return c * smoothstep(0.75, 1.5, l) / (1.0 + 0.35 * l);
+      }
+      void main() { gl_FragColor = vec4((tap(vec2(-1.0)) + tap(vec2(1.0, -1.0)) + tap(vec2(-1.0, 1.0)) + tap(vec2(1.0))) * 0.25, 1.0); }`, src());
+    this.shrink = pass(/* glsl */ `
+      uniform sampler2D tSrc; uniform vec2 uPx; varying vec2 vUv;
+      void main() {
+        vec3 c = texture2D(tSrc, vUv).rgb * 4.0;
+        c += texture2D(tSrc, vUv + vec2(-uPx.x, -uPx.y)).rgb + texture2D(tSrc, vUv + vec2(uPx.x, -uPx.y)).rgb;
+        c += texture2D(tSrc, vUv + vec2(-uPx.x, uPx.y)).rgb + texture2D(tSrc, vUv + uPx).rgb;
+        gl_FragColor = vec4(c * 0.125, 1.0);
+      }`, src());
+    this.grow = pass(/* glsl */ `
+      uniform sampler2D tSrc; uniform vec2 uPx; varying vec2 vUv;
+      void main() {
+        vec3 c = texture2D(tSrc, vUv + vec2(-uPx.x, 0.0)).rgb + texture2D(tSrc, vUv + vec2(uPx.x, 0.0)).rgb;
+        c += texture2D(tSrc, vUv + vec2(0.0, -uPx.y)).rgb + texture2D(tSrc, vUv + vec2(0.0, uPx.y)).rgb;
+        gl_FragColor = vec4(c * 0.25, 1.0);
+      }`, src(), true);
+    this.final = pass(/* glsl */ `
+      uniform sampler2D tSrc; uniform sampler2D tBloom;
+      uniform vec2 uPx; uniform float uBloom; uniform float uBlur; uniform float uFlash;
+      varying vec2 vUv;
+      // ACES-Näherung nach Narkowicz, danach Gamma
+      vec3 grade(vec3 c) {
+        c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
+        return sqrt(c);
+      }
+      vec3 at(vec2 uv) { return grade(texture2D(tSrc, uv).rgb); }
+      const vec3 LUMA = vec3(0.299, 0.587, 0.114);
+      void main() {
+        vec2 d = vUv - vec2(0.5, 0.52);
+        float r = smoothstep(0.18, 0.8, length(d));
+        vec3 c = at(vUv);
+        float amount = r * uBlur;
+        if (amount > 0.004) {
+          float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          for (int i = 0; i < 4; i++) c += at(vUv - d * amount * (float(i) + j + 0.35) * 0.25);
+          c *= 0.2;
+        } else {
+          vec3 nw = at(vUv + vec2(-0.5, -0.5) * uPx); vec3 ne = at(vUv + vec2(0.5, -0.5) * uPx);
+          vec3 sw = at(vUv + vec2(-0.5, 0.5) * uPx); vec3 se = at(vUv + vec2(0.5, 0.5) * uPx);
+          float a = dot(nw, LUMA); float b = dot(ne, LUMA); float e = dot(sw, LUMA); float f = dot(se, LUMA); float m = dot(c, LUMA);
+          float lo = min(m, min(min(a, b), min(e, f))); float hi = max(m, max(max(a, b), max(e, f)));
+          if (hi - lo > max(0.045, hi * 0.11)) {
+            vec2 dir = vec2(-((a + b) - (e + f)), (a + e) - (b + f));
+            dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + (a + b + e + f) * 0.03 + 0.008), -6.0, 6.0) * uPx;
+            vec3 near = 0.5 * (at(vUv + dir * -0.16667) + at(vUv + dir * 0.16667));
+            vec3 wide = near * 0.5 + 0.25 * (at(vUv + dir * -0.5) + at(vUv + dir * 0.5));
+            float w = dot(wide, LUMA);
+            c = w < lo || w > hi ? near : wide;
+          }
+        }
+        vec3 glow = texture2D(tBloom, vUv).rgb * uBloom;
+        c = 1.0 - (1.0 - c) * (1.0 - glow / (1.0 + glow));
+        c *= 1.0 - 0.34 * r * r;
+        c += vec3(0.75, 0.10, 0.05) * uFlash * r;
+        gl_FragColor = vec4(c, 1.0);
+      }`, { ...src(), tBloom: { value: null }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFlash: { value: 0 } });
+
+    this.quad = new Mesh(g, this.final);
+    this.quad.frustumCulled = false;
+    this.quad.matrixAutoUpdate = false;
+  }
+
+  /** Größe in CSS-Pixeln mal Auflösungsfaktor. Der Browser skaliert die Leinwand hoch. */
+  resize(width: number, height: number, ratio: number): void {
+    const w = Math.max(8, Math.round(width * ratio));
+    const h = Math.max(8, Math.round(height * ratio));
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(w, h, false);
+    this.hdr.setSize(w, h);
+    this.down.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2))));
+  }
+
+  private draw(material: ShaderMaterial, from: WebGLRenderTarget, to: WebGLRenderTarget | null, spread: number): void {
+    const u = material.uniforms;
+    u.tSrc!.value = from.texture;
+    (u.uPx!.value as Vector2).set(spread / from.width, spread / from.height);
+    this.quad.material = material;
+    this.renderer.setRenderTarget(to);
+    this.renderer.render(this.quad as unknown as Scene, this.quadCamera);
+  }
+
+  render(look: FrameLook): void {
+    const { renderer, down } = this;
+    renderer.autoClear = true;
+    renderer.setRenderTarget(this.hdr);
+    renderer.render(this.scene, this.camera);
+    renderer.autoClear = false;
+    this.draw(this.first, this.hdr, down[0]!, 1);
+    for (let i = 1; i < down.length; i++) this.draw(this.shrink, down[i - 1]!, down[i]!, 1);
+    for (let i = down.length - 1; i > 0; i--) this.draw(this.grow, down[i]!, down[i - 1]!, 1);
+    const u = this.final.uniforms;
+    u.tBloom!.value = down[0]!.texture;
+    u.uBloom!.value = this.bloom;
+    u.uBlur!.value = look.blur;
+    u.uFlash!.value = look.flash;
+    this.draw(this.final, this.hdr, null, 1);
+  }
+}
+
