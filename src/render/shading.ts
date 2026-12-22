@@ -1,4 +1,4 @@
-import type { IUniform } from 'three';
+import type { IUniform, Texture } from 'three';
 
 /**
  * Gemeinsame Regeln für alle Materialien.
@@ -9,7 +9,9 @@ import type { IUniform } from 'three';
  * - Dunst wird pro Eckpunkt gerechnet: im Vertex-Shader `vFog = fogAt(world.xyz);`,
  *   im Fragment-Shader `col = applyFog(col, vFog);`
  */
-export const shared: { uTime: IUniform<number> } = { uTime: { value: 0 } };
+export const shared: { uTime: IUniform<number>; uGlow: IUniform<Texture | null>; uFar: IUniform<Texture | null> } = {
+  uTime: { value: 0 }, uGlow: { value: null }, uFar: { value: null },
+};
 
 /**
  * Blaue Stunde, linear. `high` ist der Himmel oben, `low` die Tiefe der Straßen.

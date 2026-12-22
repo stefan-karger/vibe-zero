@@ -84,9 +84,9 @@ const ZERO = new Vector3();
 export class Holograms {
   readonly pos: number[] = [];
   private readonly uv: number[] = [];
-  private readonly tint: number[] = [];
+  readonly tint: number[] = [];
   private readonly move: number[] = [];
-  private readonly fx: number[] = [];
+  readonly fx: number[] = [];
   readonly index: number[] = [];
 
   /** Fläche aus vier Ecken, `cell` = Bild 0..3 einer 2x2-Lage oder null für die ganze Lage. */

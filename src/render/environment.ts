@@ -4,8 +4,9 @@ import type { Environment } from './contracts';
 import { createAtlas } from './env/atlas';
 import { GROUND } from './env/batch';
 import { BLOCK, buildCity } from './env/build';
+import { farGlow, gatherGlow, glowTexture } from './env/glow';
 import { cityMaterial, groundMaterial, hologramMaterial, skyMaterial, streakMaterial } from './env/materials';
-import { FOG } from './shading';
+import { FOG, shared } from './shading';
 
 /** Baut Saltglass, die senkrechte Megastadt um das Gezeitensperrwerk, rund um die Strecke. */
 export function createEnvironment(scene: Scene, track: Track): Environment {
@@ -14,6 +15,11 @@ export function createEnvironment(scene: Scene, track: Track): Environment {
   const atlas = createAtlas();
   const city = buildCity(track);
 
+  // Vor finish(): die Batches geben ihre Puffer danach an die Grafikkarte ab
+  const { mass, fine } = city.batches();
+  const texels = atlas.image.data as Uint8Array; const size = atlas.image.width;
+  shared.uGlow.value = glowTexture(gatherGlow(track, city, [...mass, ...fine], texels, size));
+  shared.uFar.value = farGlow(track, city, texels, size);
   city.finish(root, cityMaterial(atlas));
   root.add(city.holo.build(hologramMaterial(atlas)), city.streaks.build(streakMaterial()));
 
