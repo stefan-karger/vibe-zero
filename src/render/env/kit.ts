@@ -4,6 +4,7 @@ import { L, type LayerId } from './atlas';
 import { Batch, makeRandom, type Style } from './batch';
 import type { Corridor } from './clearance';
 import { DISTRICTS, type District, type RGB } from './palette';
+import type { Road } from './roads';
 import { Solids, boxSince, type Kind, type Solid } from './solids';
 
 export const v3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
@@ -168,7 +169,13 @@ export class City {
   /** Prüfpunkte für den Test. Füße müssen auf einem Dach stehen, jede Verankerung muss zwischen a und b auf eine Wand treffen. */
   readonly feet: Vector3[] = [];
   readonly anchors: { what: string; a: Vector3; b: Vector3 }[] = [];
-  /** Hochstraßen, die nirgends Platz fanden. Der Test begrenzt ihre Zahl. */
+  /** Lücken in der ersten Häuserreihe: [s von, s bis, Seite]. Dort sieht man Himmel, Skyline und in die Tiefe. */
+  readonly windows: (readonly [number, number, number])[] = [];
+  /** Alle Straßen: Ring, Autobahn, Rampen und die tiefen Straßen am Grund der Stadt. */
+  readonly roads: Road[] = [];
+  /** Pfeiler der Straßen, werden gebaut, wenn alle Fahrbahnen liegen. */
+  readonly piers: (() => void)[] = [];
+  /** Stellen, an denen eine Straße etwas trifft. Muss leer bleiben. */
   readonly missed: string[] = [];
   /** Schmuck der Türme, wird nach den Stegen gebaut. */
   readonly later: (() => void)[] = [];
@@ -218,6 +225,9 @@ export class City {
     let best: Wall | null = null; for (const w of this.walls) if (Math.hypot(w.x - x, w.z - z) < r && w.y1 < 400 && (!best || w.y1 > best.y1)) best = w;
     return best && v3(best.x, best.y1, best.z);
   }
+
+  /** Liegt die Stelle s auf der Seite `side` in einer Lücke der ersten Häuserreihe? */
+  window(s: number, side: number): boolean { return this.windows.some(([a, b, q]) => q === side && s > a && s < b); }
 
   /** Höchste erlaubte Dachhöhe an einer Stelle. */
   roofLimit(x: number, z: number): number {

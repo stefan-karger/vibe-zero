@@ -111,9 +111,9 @@ export function buildBasin(city: City): void {
   }
   for (let k = -8; k <= 8; k++) city.plan.take(x, z + k * 18, 1, 0, Math.sqrt(Math.max(1, 1 - (k / 8.4) ** 2)) * 150, 10);
   // Verkehr in mehreren Etagen quer durch die Schlucht
-  for (const [i, dz, y, a] of [[0, -190, -22, 0.10], [1, -90, -78, -0.14], [2, 20, -40, 0.05], [3, 120, -108, 0.2], [4, 210, -14, -0.08]] as const) {
-    const path = Array.from({ length: 13 }, (_, k) => v3(x - 720 + k * 120, y, z + dz + (k - 6) * 120 * a));
-    deck(city, path, 24, d, { seed: 40 + i, gap: 24, speed: 74, straight: true });
+  for (const [i, dz, y, a] of [[0, -180, -22, 0.02], [1, -90, -78, -0.02], [2, 20, -40, 0.03], [3, 130, -108, 0.015]] as const) {
+    const path = Array.from({ length: 51 }, (_, k) => v3(-2270 + k * 126, y, z + dz + (-2270 + k * 126 - x) * a));
+    deck(city, `Beckenstraße ${i + 1}`, path, 24, d, { seed: 40 + i, gap: 24, speed: 74 });
   }
   for (let i = 0; i < 9; i++) {
     const a = v3(x - 900, -130 + i * 26, z - 230 + i * 58); const e = v3(x + 700, -110 + i * 24, z + 190 - i * 46);

@@ -98,17 +98,20 @@ interface Roof { y: number; cx: number; cz: number; hx: number; hz: number }
 function crown(city: City, site: Site, roof: Roof, r: Rng): void {
   const { d } = site; const { y, hx, hz } = roof; const f = city.fineAt(site.x, site.z, d);
   const world = (x: number, z: number, h: number): Vector3 => v3(site.x + site.rx * x - site.rz * z, h, site.z + site.rz * x + site.rx * z);
+  // Unter einer Straße bleibt das Dach leer, wo Aufbau oder Antenne an den Träger stießen
+  const under = (x: number, z: number, w: number, h: number): boolean => { const p = world(x, z, y); return city.solids.near({ kind: 'anbau', owner: 0, x: p.x, z: p.z, rx: site.rx, rz: site.rz, hx: w, hz: w, y0: y, y1: y + h }, 3, ['bahn']); };
   const n = 2 + Math.floor(r() * 3);
   for (let i = 0; i < n; i++) {
     const wx = Math.min(2 + r() * 5, hx * 0.45); const wz = Math.min(2 + r() * 5, hz * 0.45); const h = 5 + r() * 9;
     const x = roof.cx + (r() * 2 - 1) * (hx - wx); const z = roof.cz + (r() * 2 - 1) * (hz - wz);
+    if (under(x, z, Math.max(wx, wz), h)) continue;
     f.stand(site.x, 0, site.z, site.rx, site.rz);
     if (city.put(f, () => f.style({ ...ROOF, ai: 0.9 }).box(x, y + h / 2 - 1, z, wx, h / 2, wz, { floor: false, cap: y < site.road + 40 }))) for (const [q, w] of [[-1, -1], [1, 1], [1, -1], [-1, 1]] as const) city.feet.push(world(x + q * wx * 0.95, z + w * wz * 0.95, y));
   }
   const m = city.massAt(site.x, site.z, d);
   const k = 1 + Math.floor(r() * 2);
   for (let i = 0; i < k; i++) {
-    const x = roof.cx + (r() * 2 - 1) * hx * 0.7; const z = roof.cz + (r() * 2 - 1) * hz * 0.7; const h = 18 + r() * 44;
+    const x = roof.cx + (r() * 2 - 1) * hx * 0.7; const z = roof.cz + (r() * 2 - 1) * hz * 0.7; const h = 18 + r() * 44; if (under(x, z, 1, h)) continue;
     m.stand(site.x, 0, site.z, site.rx, site.rz);
     if (!city.put(m, () => m.style({ layer: L.Tech, body: DARK.steel }).prism(polygon(3, 0.9), [y - 1, y + h], { shape: (q) => (q > y ? [0.25, 0.25, x, z] : [1, 1, x, z]), cap: false }))) continue;
     const p = world(x, z, y + h); city.feet.push(world(x, z, y));
@@ -318,7 +321,7 @@ export function seat(city: City, p: Vector3, t: Vector3, owner: number, sizes: r
 /** Baut den Endturm. Die Straße steckt 5 m tief in seiner untersten Stufe. */
 export function endTower(city: City, { x, z, t, size }: Seat, p: Vector3, owner: number, d: District, r: Rng, rise: readonly [number, number] = [24, 60]): void {
   tower(city, { x, z, rx: -t.z, rz: t.x, hx: size, hz: size, top: p.y + rise[0] + (rise[1] - rise[0]) * r(), road: p.y, s: city.nearest(x, z).s, d }, r, false, { plain: true, owner }); city.plan.take(x, z, -t.z, t.x, size, size);
-  city.anchors.push({ what: 'Straße', a: p.clone().addScaledVector(t, -14).setY(p.y - 1.4), b: p.clone().addScaledVector(t, 4).setY(p.y - 1.4) });
+  city.anchors.push({ what: 'Bahn', a: p.clone().addScaledVector(t, -14).setY(p.y - 1.4), b: p.clone().addScaledVector(t, 4).setY(p.y - 1.4) });
 }
 
 /** Bauplatz als Kasten vom Grund bis zum Dach. */
@@ -346,7 +349,7 @@ export function buildCanyon(city: City, setback: Setback): void {
         const wx = hx * kx; const wz = hz * kz; const c = off - hz + wz; const x = f.pos.x + out.x * c; const z = f.pos.z + out.z * c;
         if (city.corridor.lowest(x, z, out.z, -out.x, wx, wz, GROUND, 5) < Infinity) continue;
         let top = f.pos.y + rise; let hit: Solid | null = null;
-        for (let k = 0; k < 4 && (hit = city.solids.hit(plot(x, z, out.z, -out.x, wx, wz, top))); k++) { if (hit.y0 < f.pos.y + 24) break; top = hit.y0 - 3; }
+        for (let k = 0; k < 4 && (hit = city.solids.hit(plot(x, z, out.z, -out.x, wx, wz, top))); k++) { if (hit.y0 < f.pos.y + 24) break; top = hit.y0 - (hit.kind === 'bahn' ? 9 : 3); }
         if (hit) continue;
         city.plan.take(x, z, out.z, -out.x, wx, wz); hx = wx; hz = wz;
         tower(city, { x, z, rx: out.z, rz: -out.x, hx, hz, top, road: f.pos.y, s: mid, d }, r, true);
@@ -357,14 +360,14 @@ export function buildCanyon(city: City, setback: Setback): void {
 }
 
 /** Setzt schmale Türme in Lücken der Schlucht: [s von, s bis, Seite]. */
-export function buildFill(city: City, gaps: readonly (readonly [number, number, number])[]): void {
+export function buildFill(city: City, gaps: readonly (readonly [number, number, number, number?])[]): void {
   const r = makeRandom(6120);
-  for (const [s0, s1, side] of gaps) for (let s = s0, n = 0; s < s1; s += 16) {
+  for (const [s0, s1, side, from = 0] of gaps) for (let s = s0, n = 0; s < s1; s += 16) {
     const f = city.frame(s); const out = flatSide(f).multiplyScalar(side); const d = city.district(s); const rise = 70 + 60 * r();
-    place: for (let off = f.width / 2 + 14; off < 96; off += 6) for (const [hx, hz] of [[19, 17], [14, 13], [10, 10]] as const) {
+    place: for (let off = from || f.width / 2 + 14; off < Math.max(96, from + 20); off += 6) for (const [hx, hz] of [[19, 17], [14, 13], [10, 10]] as const) {
       const c = off + hz; const x = f.pos.x + out.x * c; const z = f.pos.z + out.z * c; const top = Math.min(f.pos.y + rise + off * 0.7, city.roofLimit(x, z));
       if (top < f.pos.y + 40 || city.corridor.lowest(x, z, out.z, -out.x, hx, hz, GROUND, 5) < Infinity || city.solids.hit(plot(x, z, out.z, -out.x, hx, hz, top))) continue;
-      city.plan.take(x, z, out.z, -out.x, hx, hz); tower(city, { x, z, rx: out.z, rz: -out.x, hx, hz, top, road: f.pos.y, s, d }, r, true); n++; s += hx * 2; break place;
+      city.plan.take(x, z, out.z, -out.x, hx, hz); tower(city, { x, z, rx: out.z, rz: -out.x, hx, hz, top, road: f.pos.y, s, d }, r, !from); n++; s += hx * 2; break place;
     }
   }
 }
@@ -373,6 +376,8 @@ export function buildFill(city: City, gaps: readonly (readonly [number, number, 
 export function buildBlocks(city: City, block: number, reach: number): void {
   const r = makeRandom(815);
   const sites: { d: number; x: number; z: number; s: number; y: number }[] = [];
+  /** Steht der Punkt nahe an der Strecke in einer Lücke der ersten Reihe? */
+  const open = (x: number, z: number): number => { const n = city.nearest(x, z); if (n.d > 190) return Infinity; const f = city.frame(n.s); const o = flatSide(f); return city.window(n.s, (x - f.pos.x) * o.x + (z - f.pos.z) * o.z < 0 ? -1 : 1) ? (n.d < 90 ? -Infinity : n.y - 12) : Infinity; };
   for (let i = -14; i < 34; i++) for (let k = -30; k < 22; k++) {
     const x = (i + 0.5) * block; const z = (k + 0.5) * block; const n = city.nearest(x, z);
     if (n.d < reach) sites.push({ d: n.d, x, z, s: n.s, y: n.y });
@@ -389,7 +394,7 @@ export function buildBlocks(city: City, block: number, reach: number): void {
       if (city.plan.taken(x, z, 1, 0, hx, hz)) continue;
       const base = far ? 150 + 230 * r() ** 1.5 + (r() < 0.12 ? 190 : 0) : 130 + 270 * r() ** 1.6;
       const low = city.corridor.lowest(x, z, 1, 0, hx, hz, GROUND, 6);
-      const top = Math.min(GROUND + base, low - 10);
+      const top = Math.min(GROUND + base, low - 10, far ? Infinity : open(x, z));
       if (top < GROUND + 25) continue;
       if (city.solids.hit(plot(x, z, 1, 0, hx, hz, top))) continue;
       city.plan.take(x, z, 1, 0, hx, hz);

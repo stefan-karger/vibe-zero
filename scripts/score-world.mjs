@@ -17,6 +17,19 @@ const POINTS = arg('t', '') ? arg('t', '').split(',').map((t) => [Number(t), '']
 const V = 1000 / 3.6;
 const pct = (x) => `${(x * 100).toFixed(0)} %`.padStart(5);
 
+/** Größte Zahl verschiedener Hochstraßen, die an einem der Streckenpunkte je mindestens 1 % der oberen Bildhälfte füllen. Eine Rampe zählt zu ihrer Autobahn. */
+const roadsAtOnce = (page, points) => page.evaluate((points) => {
+  const net = env.city.roads.filter((r) => r.kind !== 'tief'); const main = net.filter((r) => r.kind !== 'rampe'); const of = net.map((r) => main.findIndex((m) => m.name === (r.joins ? r.joins[1].road : r.name)));
+  // Jeder Eckpunkt mit dem Merker HIGHWAY (4) gehört zur nächsten Straße. Gezählt wird, indem nur eine den Merker behält
+  const parts = []; env.scene.traverse((o) => {
+    const f = o.geometry?.getAttribute?.('aFx'); if (!f || !o.name.startsWith('masse')) return; const p = o.geometry.getAttribute('position'); const list = [];
+    for (let i = 0; i < f.count; i++) { if (f.getW(i) !== 4) continue; let d = Infinity; let who = 0; net.forEach((r, k) => { for (const s of r.secs) { const e = Math.hypot(s.p.x - p.getX(i), s.p.z - p.getZ(i)); if (e < d) { d = e; who = of[k]; } } }); list.push([i, who]); }
+    if (list.length) parts.push({ f, list });
+  });
+  const only = (k) => { for (const { f, list } of parts) { for (const [i, who] of list) f.setW(i, k < 0 || who === k ? 4 : 0); f.needsUpdate = true; } };
+  const seen = points.map(() => 0); main.forEach((_, k) => { only(k); points.forEach((s, i) => { if (env.score(s).road >= 0.01) seen[i]++; }); }); only(-1); return Math.max(...seen);
+}, points);
+
 
 // Drei unabhängige Teile, damit man sie getrennt starten kann. Zeiten nur messen, wenn sonst nichts läuft.
 const part = has('bench') ? 'bench' : has('shots') ? 'shots' : 'score';
@@ -92,7 +105,9 @@ try {
     line(['magenta', 'cyan', 'warm'].every((k) => share(k) >= 0.12), 'B2 Farbwelt', `Magenta/Violett ${pct(share('magenta'))}, Cyan/Blau ${pct(share('cyan'))}, Warm ${pct(share('warm'))} (je ab 12)`);
     line(mean('sky') <= 0.45 && towers >= 9, 'B3 In der Stadt', `Himmel ${pct(mean('sky'))} der oberen Hälfte (bis 45), Bauten beidseits an ${towers} von 12 (ab 9)`);
     const roads = rows.filter((r) => r.road >= 0.03).length;
-    line(roads >= 6, 'B4 Hochstraßen', `an ${roads} von 12 Punkten mindestens 3 % der oberen Bildhälfte (ab 6), im Mittel ${pct(mean('road'))}. Bewegung: Verkehr, Züge, Bildtafeln, Suchlichter, Überläufe, Blinklichter`);
+    // Nutzerwunsch: weniger Straßen. Deshalb eine Spanne statt einer Mindestzahl, und nie mehr als zwei Straßen zugleich
+    const most = await roadsAtOnce(page, rows.map((r) => r.s));
+    line(roads >= 2 && roads <= 5 && most <= 2, 'B4 Hochstraßen', `an ${roads} von 12 Punkten mindestens 3 % der oberen Bildhälfte (2 bis 5), höchstens ${most} Straßen zugleich (bis 2), im Mittel ${pct(mean('road'))}. Bewegung: Verkehr, Züge, Bildtafeln, Suchlichter, Überläufe, Blinklichter`);
     line(all.sorted[0] >= 8, 'B5 Tempo', `${all.mean.toFixed(1)} nahe Objekte/s im Mittel, schwächste Sekunde ${all.sorted[0]} (ab 8). Je Sekunde: ${all.counts.join(' ')}`);
     line(mean('edge') >= 3, 'B6 Fahrbahnrand', `Glasbande gegen Hintergrund: Kontrast im Mittel ${mean('edge').toFixed(1)}, schwächster Punkt ${Math.min(...rows.map((r) => r.edge)).toFixed(1)} (ab 3)`);
     line(all.calls <= 35 && all.tris <= 160000, 'Last der ganzen Runde', `höchstens ${all.calls} Aufrufe (bis 35), ${(all.tris / 1000).toFixed(0)}k Dreiecke (bis 160k) bei s=${all.at.toFixed(0)}`);
