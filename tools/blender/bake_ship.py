@@ -38,6 +38,7 @@ coords = bake_uv[corners].copy()
 coords[np.repeat(~own, 3)] = (5.0, 5.0)              # die linke Hälfte verdeckt nur, gebacken wird die rechte
 uv.data.foreach_set('uv', coords.reshape(-1)); plan.data.foreach_set('uv', plan_uv[corners].reshape(-1))
 uv.active = True
+mesh.attributes.new(name='paint', type='FLOAT', domain='POINT').data.foreach_set('value', (column('aId', 4)[:, 0] > 0).astype(np.float32))
 mesh.normals_split_custom_set(nrm[corners].tolist())
 obj = bpy.data.objects.new('ship', mesh); scene.collection.objects.link(obj)
 bpy.context.view_layer.objects.active = obj; obj.select_set(True)
@@ -74,6 +75,7 @@ axes = nodes.new('ShaderNodeSeparateXYZ'); mixed = nodes.new('ShaderNodeCombineC
 shift.inputs['From Min'].default_value = -4; shift.inputs['From Max'].default_value = 4
 links.new(place.outputs['Object'], stretch.inputs[0]); links.new(stretch.outputs[0], broad.inputs['Vector'])
 links.new(place.outputs['Object'], axes.inputs[0]); links.new(axes.outputs[2], shift.inputs[0])
+coat = nodes.new('ShaderNodeAttribute'); coat.attribute_name = 'paint'; links.new(coat.outputs['Fac'], mixed.inputs[0])
 links.new(broad.outputs[0], mixed.inputs[1]); links.new(shift.outputs[0], mixed.inputs[2])
 links.new(mixed.outputs[0], emit.inputs[0])
 # Zweites Bild: wo die Stelle liegt, für Ruß an den Düsen
@@ -119,12 +121,20 @@ round_ = bake('NORMAL', 40, bevel) * 2 - 1
 
 # Im Inneren anderer Körper ist es rabenschwarz. Schaut dort ein Hauch heraus, steht ein schwarzer Strich im Lack.
 # Deshalb läuft der Schatten vom sichtbaren Rand her nach innen weiter.
-solid = np.linalg.norm(flat, axis=2) < 1.3; known = solid & (ao > 0.04)
-for _ in range(80):
-    total = np.zeros_like(ao); count = np.zeros_like(ao)
-    for axis in (0, 1):
-        for way in (1, -1): k = np.roll(known, way, axis); total += np.roll(ao, way, axis) * k; count += k
-    fill = solid & ~known & (count > 0); ao[fill] = (total / np.maximum(count, 1))[fill]; known |= fill
+solid = np.linalg.norm(flat, axis=2) < 1.3
+def spread(a, known, steps):
+    a = a.copy(); known = known.copy(); far = np.zeros_like(a)
+    for i in range(steps):
+        total = np.zeros_like(a); count = np.zeros_like(a)
+        for axis in (0, 1):
+            for way in (1, -1): k = np.roll(known, way, axis); total += np.roll(a, way, axis) * k; count += k
+        fill = solid & ~known & (count > 0); a[fill] = (total / np.maximum(count, 1))[fill]; far[fill] = i + 1; known |= fill
+    return a, far, known
+ao, _, _ = spread(ao, solid & (ao > 0.04), 80)
+# Wo zwei lackierte Körper ineinander stoßen, zeichnet der letzte fast schwarze Bildpunkt eine Treppe an die Naht.
+# Dort gilt der Schatten von kurz davor, nach 24 Bildpunkten wieder der echte. Carbon und Schächte bleiben schwarz.
+soft_, far, known = spread(ao, solid & (ao > 0.42), 24)
+ao = np.where((noise[:, :, 0] > 0.5) & known, np.maximum(ao, soft_ * (1 - far / 25)), ao)
 
 turn = np.linalg.norm(round_ - flat, axis=2)          # nahe jeder Kante weicht die gerundete Normale ab
 broad_, along = noise[:, :, 1], noise[:, :, 2] * 8 - 4

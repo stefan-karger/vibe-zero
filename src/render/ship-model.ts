@@ -103,7 +103,9 @@ const SCHEMES: readonly Scheme[] = [
 
 /** `t` liegt auf der Abwicklung des Flächenstücks `chart`, in Metern: der Platz in der gebackenen Textur. */
 interface Vert { p: P3; n: P3; ao: number; t: P2 }
-interface Tri { v: [Vert, Vert, Vert]; skin: Skin; flap: number; chart: number; mirror: boolean }
+/** Farbkante eines Dreiecks: der Lack dahinter und je Ecke der Abstand zu bis zu zwei Kanten in Metern. */
+interface Rim { to: Skin; d: readonly [P2, P2, P2] }
+interface Tri { v: [Vert, Vert, Vert]; skin: Skin; flap: number; chart: number; mirror: boolean; rim?: Rim }
 
 const lerpVert = (a: Vert, b: Vert, t: number): Vert => ({
   p: [mix(a.p[0], b.p[0], t), mix(a.p[1], b.p[1], t), mix(a.p[2], b.p[2], t)],
@@ -117,6 +119,11 @@ const dist = (a: P3, b: P3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2]
 const unit = (a: P3): P3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 /** Ort auf 0,1 mm gerundet, als eine Zahl: 3 x 17 Bit. */
 const key = (p: P3): number => ((Math.round(p[0] * 1e4) + 65536) * 131072 + Math.round(p[1] * 1e4) + 65536) * 131072 + Math.round(p[2] * 1e4) + 65536;
+
+/** Lacke, zwischen denen Farbkanten geglättet werden: 1 bis 3 aus dem Schema, 4 das Ruderblatt. */
+const coat = (s: Skin): number => (s === RUDDER ? 4 : s.glow ? 0 : s.slot);
+/** Größter gespeicherter Abstand zu einer Farbkante in Metern. */
+const FAR = 0.5;
 
 type SkinAt = Skin | ((i: number, j: number) => Skin);
 type AoAt = number | ((p: P3) => number);
@@ -191,10 +198,10 @@ class Shell {
   /**
    * Körper aus Ringen gleicher Punktzahl. Jede Seite zwischen zwei Ecken ist eine eigene ebene Bahn, an den
    * Ecken liegt eine schmale Fase, deren Normalen von Bahn zu Bahn überblenden: ein rundes Glanzlicht je Kante.
-   * Außen ist (Umlauf × Reihe). `crease` nennt Reihen, an denen die Bahnen quer brechen. Gibt die Endringe zurück.
+   * Außen ist (Umlauf × Reihe). `matt` nennt Ecken, deren Fase wie die folgende Bahn schimmert statt zu glänzen. `crease` nennt Reihen, an denen die Bahnen quer brechen. Gibt die Endringe zurück.
    */
-  loft(rows: readonly (readonly P3[])[], paint: (side: number, row: number) => Skin | null, o: { bevel?: number; crease?: readonly number[]; ao?: AoAt; flap?: number } = {}): { first: P3[]; last: P3[] } {
-    const { bevel = 0, crease = [], ao = 1, flap = 0 } = o; const n = rows[0]!.length;
+  loft(rows: readonly (readonly P3[])[], paint: (side: number, row: number) => Skin | null, o: { bevel?: number; matt?: (corner: number, row: number) => boolean; crease?: readonly number[]; ao?: AoAt; flap?: number } = {}): { first: P3[]; last: P3[] } {
+    const { bevel = 0, matt, crease = [], ao = 1, flap = 0 } = o; const n = rows[0]!.length;
     const toward = (p: P3, q: P3): P3 => { const l = dist(p, q); const t = l < 1e-6 ? 0 : Math.min(bevel / l, 0.3); return [mix(p[0], q[0], t), mix(p[1], q[1], t), mix(p[2], q[2], t)]; };
     const A = rows.map((r) => r.map((p, k) => toward(p, r[(k + 1) % n]!)));
     const B = rows.map((r) => r.map((p, k) => toward(r[(k + 1) % n]!, p)));
@@ -227,7 +234,7 @@ class Shell {
           const u = rolled[r]!; const d = rolled[r + 1]!; const g = 2 * k; const h = k ? g - 1 : 2 * n - 1; const e = k ? g : 2 * n;
           const own = paint(k, r); const j = (k + n - 1) % n; const prev = paint(j, r);
           if (own) quad([A[r]![k]!, B[r]![k]!, B[r + 1]![k]!, A[r + 1]![k]!], [m[k]!, m[k]!, w[k]!, w[k]!], [u[g]!, u[g + 1]!, d[g + 1]!, d[g]!], own);
-          if (bevel > 0 && own && prev) quad([B[r]![j]!, A[r]![k]!, A[r + 1]![k]!, B[r + 1]![j]!], [m[j]!, m[k]!, w[k]!, w[j]!], [u[h]!, u[e]!, d[e]!, d[h]!], own);
+          if (bevel > 0 && own && prev) quad([B[r]![j]!, A[r]![k]!, A[r + 1]![k]!, B[r + 1]![j]!], [m[matt?.(k, r) ? k : j]!, m[k]!, w[k]!, w[matt?.(k, r + 1) ? k : j]!], [u[h]!, u[e]!, d[e]!, d[h]!], own);
         }
       }
     }
@@ -326,6 +333,28 @@ class Shell {
     return this;
   }
 
+  /**
+   * Merkt sich, wo zwei Lacke aneinanderstoßen. Der Shader mischt sie dort über einen Bildpunkt, sonst treppen die Streifen:
+   * Das Bild hat keine Kantenglättung für Geometrie. `line` gibt für Kanten mitten in einer Fläche den Lack dahinter und den Abstand.
+   */
+  outline(line: (t: Tri) => Rim | undefined): this {
+    const edges = new Map<string, Tri[]>(); const name = (a: Vert, b: Vert): string => `${key(a.p)}|${key(b.p)}`;
+    for (const t of this.tris) if (coat(t.skin)) for (let i = 0; i < 3; i++) { const k = name(t.v[i]!, t.v[(i + 1) % 3]!); const e = edges.get(k); if (e) e.push(t); else edges.set(k, [t]); }
+    for (const t of this.tris) {
+      if (!coat(t.skin)) continue;
+      const area = Math.hypot(...cross(sub(t.v[1].p, t.v[0].p), sub(t.v[2].p, t.v[0].p))); const far: P2 = [FAR, FAR];
+      const d: [P2, P2, P2] = [far, far, far]; let to: Skin | null = null; let n = 0;
+      for (let i = 0; i < 3 && n < 2; i++) {
+        const a = t.v[i]!; const b = t.v[(i + 1) % 3]!; const other = edges.get(name(b, a))?.find((o) => coat(o.skin) !== coat(t.skin));
+        if (!other || (to && coat(to) !== coat(other.skin))) continue;
+        const h = Math.min(area / dist(a.p, b.p), FAR); const slot = n++; to = other.skin;
+        for (let j = 0; j < 3; j++) { const x = j === (i + 2) % 3 ? h : 0; d[j as 0 | 1 | 2] = slot ? [d[j]![0], x] : [x, FAR]; }
+      }
+      const rim = to ? { to, d } : line(t); if (rim) t.rim = rim;
+    }
+    return this;
+  }
+
   /** Teilt Kanten dort, wo ein Nachbar schon einen Punkt hat: sonst blitzt es an den Schnitten durch. */
   seal(): this {
     for (let pass = 0; pass < 6; pass++) {
@@ -411,22 +440,23 @@ class Shell {
   geometry(size: number, hide: (t: Tri) => boolean, lift: (t: Tri) => number = () => 0): BufferGeometry {
     const place = size ? this.pack(size, size > 1024 ? 4 : size > 512 ? 3 : 2) : null; const bake: number[] = [];
     const index: number[] = []; const seen = new Map<string, number>();
-    const pos: number[] = []; const nrm: number[] = []; const col: number[] = []; const surf: number[] = []; const id: number[] = []; const map: number[] = [];
+    const pos: number[] = []; const nrm: number[] = []; const col: number[] = []; const surf: number[] = []; const id: number[] = []; const map: number[] = []; const rim: number[] = [];
     // Dunkle Farben brauchen Stufen: als Wurzel gespeichert, im Shader quadriert
     const byte = (x: number): number => Math.round(clamp01(x) * 255);
     for (const t of this.tris) {
       const [ka, kb, kc] = [key(t.v[0].p), key(t.v[1].p), key(t.v[2].p)];
       if (ka === kb || kb === kc || kc === ka || hide(t)) continue;
       const s = t.skin; const cloth = woven(s) ? fold(t) : -1; const at = mapping(t); const spot = place?.get(t.chart) ?? [0, 0, 0];
-      for (const v of t.v) {
+      for (const [c, v] of t.v.entries()) {
+        const e = t.rim ? t.rim.d[c]!.map((x) => Math.round((clamp01(x / FAR * 0.5 + 0.5)) * 65535)) : [65535, 65535]; const to = t.rim ? coat(t.rim.to) : 0;
         const n = unit(v.n).map((x) => Math.round(x * 127)); const rgb = s === HOT ? temper(v.p[2]) : s.rgb;
-        const k = `${key(v.p)}|${n.join()}|${rgb.join()}|${s.slot}|${s.gloss}|${s.rough}|${s.glow}|${t.flap}|${byte(v.ao)}|${at}|${cloth}|${place ? `${t.chart}|${v.t.map((x) => Math.round(x * 1e4)).join()}|${t.mirror}` : ''}`;
+        const k = `${key(v.p)}|${n.join()}|${rgb.join()}|${s.slot}|${s.gloss}|${s.rough}|${s.glow}|${t.flap}|${byte(v.ao)}|${at}|${cloth}|${to}|${e.join()}|${place ? `${t.chart}|${v.t.map((x) => Math.round(x * 1e4)).join()}|${t.mirror}` : ''}`;
         let i = seen.get(k);
         if (i === undefined) {
           i = pos.length / 3; seen.set(k, i);
           pos.push(v.p[0], v.p[1] + lift(t), v.p[2]); nrm.push(n[0]!, n[1]!, n[2]!, 0);
           col.push(byte(Math.sqrt(rgb[0])), byte(Math.sqrt(rgb[1])), byte(Math.sqrt(rgb[2])), byte(v.ao));
-          surf.push(byte(s.gloss), byte(s.rough / 8), woven(s) ? 255 : 0, 0);
+          surf.push(byte(s.gloss), byte(s.rough / 8), woven(s) ? 255 : 0, to); rim.push(e[0]!, e[1]!);
           const [mu, mv] = cloth < 0 ? mapPoint(at, v.p) : clothPoint(cloth, v.p); map.push(Math.round(clamp01(mu) * 65535), Math.round(clamp01(mv) * 65535));
           bake.push(...[0, 1].map((q) => Math.round(clamp01((v.t[q]! * spot[0] + spot[q + 1]!) / (size || 1)) * 65535)));
           id.push(s.slot, t.flap, s.glow, t.flap ? 1 : t.mirror ? 0 : 2);
@@ -440,6 +470,7 @@ class Shell {
     g.setAttribute('aColor', new BufferAttribute(new Uint8Array(col), 4, true));
     g.setAttribute('aSurf', new BufferAttribute(new Uint8Array(surf), 4, true));
     g.setAttribute('aId', new BufferAttribute(new Uint8Array(id), 4));
+    if (size) g.setAttribute('aRim', new BufferAttribute(new Uint16Array(rim), 2, true));
     g.setAttribute('aMap', new BufferAttribute(new Uint16Array(map), 2, true));
     if (place) g.setAttribute('aBake', new BufferAttribute(new Uint16Array(bake), 2, true));
     g.setIndex(new BufferAttribute(pos.length / 3 < 65536 ? new Uint16Array(index) : new Uint32Array(index), 1));
@@ -502,7 +533,7 @@ function drawingTexture(grooves = false): CanvasTexture {
   const g = canvas.getContext('2d')!;
   g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, MAP.w, MAP.h);
   g.lineJoin = 'miter'; g.lineCap = 'butt';
-  const SEAM = 'rgb(34,0,0)'; const MARK = 'rgb(128,255,0)'; const OWN = 'rgb(128,0,255)';
+  const SEAM = 'rgb(72,0,0)'; const DEEP = 'rgb(34,0,0)'; const MARK = 'rgb(128,255,0)'; const OWN = 'rgb(128,0,255)';
   const path = (pts: readonly P2[], close = false): void => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); };
   /** Schrift, um die Mitte herum gesetzt. `air` sperrt die Buchstaben, `flush` schneidet alle Enden oben und unten auf gleicher Höhe ab. */
   const word = (text: string, x: number, y: number, h: number, color: string, wide = 1, bold = 0.17, air = 1, flush = false): void => {
@@ -527,35 +558,15 @@ function drawingTexture(grooves = false): CanvasTexture {
     g.fillStyle = color;
     for (const s of [1, -1]) { const [a, b] = at(x * s, z); g.fillRect(a - (w * MAP.top) / 2, b, w * MAP.top, l * MAP.top); }
   };
-  // Bleche sind nie ganz gleich lackiert: einzelne Felder einen Hauch dunkler
-  const tone = (v: number, ...pts: P2[]): void => { g.fillStyle = `rgb(${v},0,0)`; for (const s of [1, -1]) { path(pts.map(([x, z]) => at(x * s, z)), true); g.fill(); } };
-  tone(108, [0.86, 1.76], [1.10, 1.76], [1.10, 2.6], [0.86, 2.6]); tone(112, [1.70, 0.86], [2.02, 0.86], [2.02, 0.95], [1.70, 1.28]); tone(110, [0.86, 0.3], [1.36, 0.3], [1.36, 0.84], [0.86, 0.8]);
-  tone(110, [1.46, -0.2], [1.50, -2.35], [1.30, -1.95], [1.22, -0.2]); tone(106, [0.72, -1.7], [0.95, -1.55], [0.99, -0.6], [0.72, -0.6]);
-  tone(110, [0.40, -0.9], [0.66, -0.7], [0.74, 0.35], [0.44, 0.2]); tone(112, [0, -2.05], [0.14, -2.12], [0.50, -1.92], [0.44, -2.62], [0, -2.72]); tone(112, [0.58, 1.10], [0.92, 1.16], [0.92, 2.02], [0.58, 2.02]);
-  // Rumpf
-  both([[0, -2.72], [0.16, -2.72], [0.44, -2.62]]); both([[0, -2.05], [0.14, -2.12], [0.50, -1.92]]); both([[0.13, -2.72], [0.17, -2.10]], 1.8); both([[0, -3.40], [0.03, -3.36], [0.05, -2.76]], 1.6);
-  both([[0.40, -0.9], [0.66, -0.7]]); both([[0.44, 0.2], [0.74, 0.35]]); both([[0.46, 0.95], [0.80, 0.80]]); both([[0.58, -0.7], [0.61, 0.90]], 1.6);
-  // Flügel
-  both([[0.72, -1.7], [0.72, -0.6], [0.99, -0.6]]); both([[0.95, -1.55], [1.05, 0.55]]); both([[1.30, -1.95], [1.22, 0.40]]); both([[1.50, -2.35], [1.46, 0.35]]);
-  both([[1.30, -1.95], [1.50, -1.88], [1.95, -1.95]]);
-  // Gondeln
-  both([[0.86, 0.78], [1.98, 0.88]]); both([[0.86, 1.60], [1.10, 1.60], [1.16, 1.70], [1.70, 1.74]]); both([[0.86, 2.60], [1.95, 2.60]], 3);
-  both([[1.10, 1.70], [1.10, 2.60]], 1.6); both([[1.68, 0.86], [1.70, 1.74]], 1.6);
-  slot(0.66, -0.30, 0.045, 0.16); slot(0.68, 0.02, 0.045, 0.16); slot(1.20, 2.70, 0.05, 0.12); slot(1.40, 2.70, 0.05, 0.12); slot(1.60, 2.70, 0.05, 0.12);
-  // Luken, Schlitze und Bleche auf den großen Flächen
-  const hatch = (x: number, z: number, w: number, l: number, cut = 0.035): void => both([[x - w + cut, z - l], [x + w - cut, z - l], [x + w, z - l + cut], [x + w, z + l - cut], [x + w - cut, z + l], [x - w + cut, z + l], [x - w, z + l - cut], [x - w, z - l + cut], [x - w + cut, z - l]], 1.8);
-  hatch(0.85, -0.98, 0.08, 0.16); hatch(0.20, -2.42, 0.08, 0.11, 0.02);
-  for (let i = 0; i < 5; i++) slot(0.98, -0.42 + i * 0.05, 0.12, 0.022);
-  both([[0.62, 1.10], [0.82, 1.16]]); both([[0.62, 2.02], [0.84, 2.02]]); both([[0.40, 1.62], [0.56, 1.62]]); both([[0.40, 2.72], [0.55, 2.72]]);
-  hatch(0.30, -1.98, 0.08, 0.055, 0.02);
-  // Nieten entlang der Hauptfugen
-  g.fillStyle = 'rgb(70,0,0)';
-  for (const s of [1, -1]) {
-    for (let i = 0; i < 9; i++) { const [a, b] = at(s * (0.93 + i * 0.123), 2.555); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
-    for (const [x, z, w, l] of [[0.85, -0.98, 0.058, 0.135]] as const) for (const u of [-1, 1]) for (const v of [-1, 1]) { const [a, b] = at(s * (x + u * w), z + v * l); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
-    for (let i = 0; i < 7; i++) { const [a, b] = at(s * 0.735, -0.1 + i * 0.42); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
-    for (let i = 0; i < 10; i++) { const [a, b] = at(s * (1.265 - i * 0.004), -1.70 + i * 0.2); g.fillRect(a - 1.5, b - 1.5, 3, 3); }
-  }
+  // Fugen nur dort, wo man Bleche trennen würde: quer um den Bug, vom Kanzelrahmen zum Flügel, über den Sattel, vor und hinter der Gondelhaut
+  both([[0, -2.66], [0.6, -2.66]]); both([[0.42, -0.89], [0.70, -0.68], [1.00, -0.68]]); both([[0.42, 0.19], [0.76, 0.36]]); both([[0.50, 1.90], [0.98, 1.90]]);
+  both([[0.95, -1.75], [1.05, 0.55]]); both([[1.20, -1.93], [2.2, -1.93]]);
+  both([[0.88, 0.80], [2.0, 0.90]]); both([[0.98, 2.60], [1.95, 2.60]]);
+  // Je Seite eine Luke auf Bug und Flügel, Lüftungsschlitze auf Flügel und Düsenkragen
+  const hatch = (x: number, z: number, w: number, l: number, cut = 0.035): void => both([[x - w + cut, z - l], [x + w - cut, z - l], [x + w, z - l + cut], [x + w, z + l - cut], [x + w - cut, z + l], [x - w + cut, z + l], [x - w, z + l - cut], [x - w, z - l + cut], [x - w + cut, z - l]], 2);
+  hatch(0.80, -0.98, 0.075, 0.16); hatch(0.20, -2.40, 0.08, 0.11, 0.02);
+  for (let i = 0; i < 5; i++) slot(1.17, -0.42 + i * 0.05, 0.12, 0.022);
+  for (const x of [1.20, 1.40, 1.60]) slot(x, 2.70, 0.05, 0.12, DEEP);
   // Schatten in den Kehlen zwischen den Körpern
   if (!grooves) for (const [w, a] of [[34, 0.16], [22, 0.18], [12, 0.22]] as const) {
     const shade = `rgba(20,0,0,${a})`;
@@ -568,14 +579,13 @@ function drawingTexture(grooves = false): CanvasTexture {
   for (const right of [true, false]) {
     const to = (z: number, up: number): P2 => { const [u, v] = flankPoint(right, z, up); return [u * MAP.w, v * MAP.h]; };
     word('KEELBURN', ...to(1.96, 0), 0.13 * FLANK.scale, MARK, 1, 0.18, 1.3, true);
-    g.strokeStyle = SEAM; g.lineWidth = 3.4; path([to(2.6, 0.2), to(2.6, -0.2)]); g.stroke();
+    g.strokeStyle = SEAM; g.lineWidth = 2.5; path([to(2.6, 0.2), to(2.6, -0.2)]); g.stroke();
   }
   // Seitenansichten
   for (const [side, top] of [[1, MAP.right], [-1, MAP.left]] as const) {
     const to = (z: number, y: number): P2 => [(side > 0 ? MAP.z - z : z + MAP.z) * MAP.side, top + (MAP.y - y) * MAP.side];
     const seam = (...pts: P2[]): void => { g.strokeStyle = SEAM; g.lineWidth = 1.6; path(pts.map(([z, y]) => to(z, y))); g.stroke(); };
-    seam([0.95, 0.45], [0.85, -0.45]); seam([1.62, -0.05], [1.75, -0.45]); seam([2.6, 0.45], [2.6, -0.45]); seam([1.68, -0.02], [2.6, -0.02]);
-    seam([-2.4, 0.2], [-2.3, -0.5]); seam([-1.1, 0.4], [-1.2, -0.5]);
+    seam([0.90, 0.45], [0.90, -0.45]); seam([2.6, 0.45], [2.6, -0.45]); seam([-2.66, 0.3], [-2.66, -0.5]);
   }
   drawing = new CanvasTexture(canvas);
   drawing.flipY = false; drawing.colorSpace = NoColorSpace; drawing.anisotropy = 4;
@@ -801,10 +811,10 @@ function buildShoulder(s: Shell, level: Level): void {
   const e = s.loft(zs.map((z): P3[] => {
     const w = width(z); const h = up(z); const xo = reach(z); const xi = 0.60;
     const a = pod(5, Math.max(z, 0.5)); const b = pod(6, Math.max(z, 0.5)); // Innenflanke der Gondel, daran läuft der Sattel aus
-    const yo = mix(low(z) - 0.02, mix(b[1], a[1], clamp01((xo - b[0]) / (a[0] - b[0]))) - 0.012, h);
+    const yo = mix(low(z) - 0.02, mix(b[1], a[1], clamp01((xo - b[0]) / (a[0] - b[0]))) - 0.005, h);
     const yi = mix(low(z) + 0.02, hullAt[5]!(z) - 0.004, h);
-    return [[0.2, -0.43, z], [w - 0.16, -0.43, z], [w, -0.12, z], ...cols.map((t): P3 => [mix(xi, xo, t), mix(yi, yo, t * t) - 0.045 * h * Math.sin(Math.PI * t), z]), [0.2, yi, z]];
-  }), (k) => (k === 3 + cols.length ? null : k < 2 ? DARK : k === 2 ? BASE : DECK), { bevel: pick(level, 0.06, 0.05, 0) });
+    return [[0.2, -0.43, z], [w - 0.16, -0.43, z], [w, -0.12, z], ...cols.map((t): P3 => [mix(xi, xo, t), mix(yi, yo, t * t) - 0.040 * h * Math.sin(Math.PI * t), z]), [0.2, yi, z]];
+  }), (k) => (k === 3 + cols.length ? null : k < 2 ? DARK : k === 2 ? BASE : DECK), { bevel: pick(level, 0.06, 0.05, 0), matt: (k, r) => k === 3 && zs[r]! > 0.8 }); // unter der Gondel ohne Glanz: Er stand als helle Haarlinie in der Kehle
   const mid: P3 = [0.72, -0.14, 3.08];
   const inner = e.last.map((p): P3 => { const l = dist(p, mid); const t = Math.min(0.055 / l, 0.5); return [mix(p[0], mid[0], t), mix(p[1], mid[1], t), p[2]]; });
   s.patch([e.last, inner], BASE).cap(inner, STEEL);
@@ -882,6 +892,17 @@ function buildFin(s: Shell, level: Level): void {
   s.cap(e.last, level < 2 ? METAL : FIN_SKIN);
 }
 
+/** Wie weit das Navy der Gondelflanke auf die Kante herüberläuft, als Anteil ihrer Oberseite. */
+const HEM = curve([[0.95, 0.30], [1.3, 0.42], [1.6, 0.27], [2.1, 0.20], [2.5, 0.17], [2.76, 0]]);
+/**
+ * Farbkante auf der Oberseite der Gondelkante. Die Haut der Gondel taucht dort fast parallel ein und schnitt eine gezackte Linie:
+ * Jetzt liegt der Farbwechsel als gerade Linie knapp daneben auf der glatten Fläche.
+ */
+function skirt(t: Tri): Rim | undefined {
+  if (t.skin !== MAIN || t.v.some(({ p }) => p[1] < -0.02) || t.v[0].n[1] + t.v[1].n[1] + t.v[2].n[1] < 0.9) return undefined;
+  const d = t.v.map(({ p }): P2 => [Math.max(-FAR, Math.min(FAR, ((0.125 - p[1]) / 0.138 - HEM(p[2])) * 0.17)), FAR]);
+  return { to: BASE, d: [d[0]!, d[1]!, d[2]!] };
+}
 /** Kante außen an der Gondel: beginnt flach in der Flanke, wird nach hinten breiter und endet vor der Düse. */
 function buildChine(s: Shell, level: Level): void {
   const reach = curve([[0.95, -0.03], [1.5, 0.030], [2.35, 0.075], [2.72, 0.085], [2.92, 0.02]]);
@@ -922,13 +943,14 @@ function buildBrakeFlap(s: Shell): void {
   const sides = (to: Shell, a: readonly P3[], b: readonly P3[], paint: Skin, flap: number): void => { for (let i = 0; i + 1 < a.length; i++) to.patch([[a[i]!, a[i + 1]!], [b[i]!, b[i + 1]!]], paint, 1, flap); };
   // Klappe: Kanten und Innenseite. Oben schließt die Haut selbst ab, die paintHull ausschneidet
   const lid = new Shell(); const under = ring(0.012, 0.030); const inner = (t: Tri): boolean => t.skin !== BRUSHED;
-  sides(lid, ring(0, 0), under, BRUSHED, 2);
+  // Die Wände beginnen 2 mm unter der Haut: Genau auf der Schnittkante gewinnen sie sonst einzelne Bildpunkte, schwarz im hellen Lack
+  sides(lid, ring(0.002, 0.002), under, BRUSHED, 2);
   lid.cap(under, METAL, false, 1, 2);
   lid.stamp(1, -1, [[1.185, 0.96], [1.605, 0.96], [1.605, 1.48], [1.185, 1.48]], CARBON, inner);
   lid.stamp(1, -1, [[1.185, 1.40], [1.605, 1.40], [1.605, 1.465], [1.185, 1.465]], BRAKE, inner);
   s.add(lid);
   // Mulde darunter
-  const rim = [...ring(0, 0)].reverse(); const floor = [...ring(0.004, 0.085)].reverse();
+  const rim = [...ring(-0.002, 0.002)].reverse(); const floor = [...ring(0.004, 0.085)].reverse();
   sides(s, rim, floor, METAL, 0); s.cap(floor, CARBON);
   // Achsen im Raum der Klappe: u quer, n nach oben, e nach hinten
   const [a, b] = [ring(0, 0)[0]!, ring(0, 0)[1]!]; const o: P3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
@@ -1056,14 +1078,14 @@ function buildShip(level: Level, fins = true, apart = false): BufferGeometry {
   buildShoulder(right, level);
   buildPod(right, level);
   buildWing(right, level);
-  buildChine(right, level);
+  const edge = charts; buildChine(right, level); const edged = charts;
   const from = charts; buildFin(right, level); const to = charts;
   const lid = charts; if (level === 0) buildBrakeFlap(right); const end = charts;
   if (level < 2) buildTail(hull);
   // Klappe 1 links, 2 rechts
   hull.mirrored(right, (f) => (f ? f - 1 : 0));
   paintHull(hull, level);
-  if (level < 2) hull.seal();
+  if (level < 2) hull.seal().outline((t) => (t.chart >= edge && t.chart < edged ? skirt(t) : undefined));
   return hull.geometry(BAKE[level], (t) => !fins && t.chart >= from && t.chart < to,
     (t) => (apart && t.chart >= lid && t.chart < end ? (t.flap === 0 ? 8 : t.flap < 3 ? 4 : 12) : 0));
 }
@@ -1157,6 +1179,7 @@ const HULL_VERTEX = /* glsl */ `
   attribute vec4 aColor; attribute vec4 aSurf; attribute vec4 aId; attribute vec2 aMap;
   #ifdef BAKED
     attribute vec2 aBake; varying vec3 vBake;
+    attribute vec2 aRim; varying vec2 vRim; varying vec3 vNext;
   #endif
   varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec3 vSurf; varying vec3 vEmit; varying vec2 vMap;
   ${FOG_VERTEX}
@@ -1186,7 +1209,8 @@ const HULL_VERTEX = /* glsl */ `
     #else
       if (slot > 0) base = uPaint[slot - 1];
       int flap = int(aId.y + 0.5);
-      if (flap > 0) { p = turn(p - uHinge[flap - 1], uFlap[flap - 1]) + uHinge[flap - 1]; n = turn(n, uFlap[flap - 1]); }
+      // Geschlossen nicht drehen: Schon der Rundungsfehler reißt Haarrisse, durch die der Schacht als schwarzer Punkt blitzt
+      if (flap > 0 && abs(uFlap[flap - 1].w) > 0.002) { p = turn(p - uHinge[flap - 1], uFlap[flap - 1]) + uHinge[flap - 1]; n = turn(n, uFlap[flap - 1]); }
       mat4 world = modelMatrix;
     #endif
     vec4 w = world * vec4(p, 1.0);
@@ -1201,11 +1225,19 @@ const HULL_VERTEX = /* glsl */ `
     #ifdef USE_INSTANCING
       if (kind == 6) { base = TINT[int(aShip.x + 0.5)] + 0.12; e = 0.9; }
     #endif
+    if (kind == 2) e *= smoothstep(0.35, 0.70, dot(normalize(vN), normalize(vV))); // Streifend gesehen zerfiele der schmale Schlitz in Punkte
     vEmit = kind == 5 ? vec3(0.0) : kind == 3 ? vec3(1.0, 0.007, 0.004) * e : base * e * aColor.a;
     vColor = vec4(kind == 0 || kind == 3 || kind == 5 ? base : vec3(0.0), aColor.a);
     vSurf = vec3(aSurf.x, aSurf.y * 8.0, aSurf.z);
     vMap = aMap;
     #ifdef BAKED
+      // Farbkante: Abstand und der Lack dahinter
+      vRim = (aRim * 2.0 - 1.0) * ${FAR.toFixed(1)}; int next = int(aSurf.w * 255.0 + 0.5); vNext = base;
+      #ifdef USE_INSTANCING
+        if (next > 0 && next < 4) vNext = uPaint[int(aShip.x + 0.5) * 3 + next - 1];
+      #else
+        if (next > 0) vNext = next < 4 ? uPaint[next - 1] : vec3(${RUDDER.rgb.join(', ')});
+      #endif
       vBake = vec3(aBake, aId.w - 1.0); // rechte Hälfte 1, gespiegelte -1, Klappen 0
     #endif
     #ifndef USE_INSTANCING
@@ -1219,7 +1251,7 @@ const HULL_VERTEX = /* glsl */ `
 const HULL_FRAGMENT = /* glsl */ `
   uniform sampler2D uSky; uniform sampler2D uDrawing; uniform float uOwn;
   #ifdef BAKED
-    uniform sampler2D uShade; varying vec3 vBake;
+    uniform sampler2D uShade; varying vec3 vBake; varying vec2 vRim; varying vec3 vNext;
     #ifndef FLEET
       uniform sampler2D uRelief; uniform mat4 modelMatrix; uniform float uWeave;
     #endif
@@ -1279,6 +1311,7 @@ const HULL_FRAGMENT = /* glsl */ `
       #ifndef FLEET
         // Runde Kanten, Fugen und Schlitze als Abweichung der Normalen
         vec3 relief = (texture2D(uRelief, vBake.xy).rgb * 255.0 - 128.0) / 127.0;
+        relief *= step(vSurf.x, 0.95); // Glas bleibt glatt
         n = normalize(n) + mat3(modelMatrix) * vec3(relief.x * vBake.z, relief.yz * abs(vBake.z));
       #endif
     #endif
@@ -1287,12 +1320,13 @@ const HULL_FRAGMENT = /* glsl */ `
     float metal = glass ? 0.0 : smoothstep(0.30, 0.38, shine);
     float paint = glass ? 0.0 : (1.0 - metal) * (1.0 - vSurf.z) * step(0.03, shine);
     // Klarlack verläuft über kleine Unebenheiten: Er spiegelt mit der ruhigeren Normale
-    vec3 top = normalize(mix(n, normalize(vN), 0.75 * paint + 0.5 * metal));
+    vec3 top = normalize(mix(n, normalize(vN), paint + 0.5 * metal));
     float nv = dot(top, v);
     vec3 r = 2.0 * nv * top - v;
     // Unschärfe fest nach Stoff, aber nie feiner als ein Bildpunkt: sonst flimmert es in der Ferne
     vec2 at = r.xy * 0.495 + 0.5; vec2 sx = dFdx(at) * 256.0; vec2 sy = dFdy(at) * 256.0;
-    vec3 sky = textureLod(uSky, at, max(vSurf.y, 0.5 * log2(max(dot(sx, sx), dot(sy, sy)) + 1e-6))).rgb;
+    float haze = 0.5 * log2(max(dot(sx, sx), dot(sy, sy)) + 1e-6);
+    vec3 sky = textureLod(uSky, at, max(vSurf.y, haze)).rgb;
     sky *= sky * 4.0;
     float edge = 1.0 - clamp(nv, 0.0, 1.0);
     float fresnel = edge * edge; fresnel *= fresnel;
@@ -1309,19 +1343,27 @@ const HULL_FRAGMENT = /* glsl */ `
     // Lack: breiter seidiger Schein, darin die schmale Spitze. Neon spiegelt sich gedämpft
     float lobe = paint * (0.075 * broad + 0.24 * halo + 2.0 * spark) + (glass ? 0.25 * (1.5 * spark + 0.16 * halo) : 0.0) + vSurf.z * (0.05 * broad + 0.05 * halo) + metal * 0.40 * broad;
     sky = mix(sky, sky / (1.0 + 0.9 * max(sky.r, max(sky.g, sky.b))), paint);
+    // Neon zeichnet sonst einzelne farbige Striche in den Lack: halb entsättigt, auf schmalen Rundungen ganz grau
+    sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1)) * 0.7), paint * max(0.5, smoothstep(0.7, 2.0, haze)));
     // Metall: offener Himmel über den Dächern hell, darunter dunkel. Das trennt jede Fläche hart von der nächsten
     sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))) * vec3(0.94, 1.0, 1.05), 0.78 * metal);
     sky += metal * (vec3(0.56, 0.62, 0.71) * smoothstep(0.18, 0.95, r.y) - 0.5 * sky * smoothstep(0.05, -0.25, r.y));
     // Zeichnung: Fugen dunkel, Kratzer blank, Schrift hell auf dunklem und dunkel auf hellem Lack
     vec3 mark = mix(texture2D(uDrawing, vMap).rgb, vec3(0.5, 0.0, 0.0), vSurf.z);
     vec3 base = vColor.rgb; vec3 emit = vEmit;
+    #ifdef BAKED
+      // Farbkanten der Streifen: über einen Bildpunkt gemischt statt getreppt
+      vec4 slope = vec4(dFdx(vRim), dFdy(vRim)); vec2 inside = vRim / max(sqrt(slope.xy * slope.xy + slope.zw * slope.zw), 1e-5);
+      base = mix(vNext, base, clamp(min(inside.x, inside.y) + 0.5, 0.0, 1.0));
+    #endif
     #ifndef FLEET
       if (glass) { emit = cockpit(vEmit, vColor.rgb); base = vec3(0.004, 0.006, 0.008); }
     #endif
     float ink = dot(base, vec3(0.3, 0.6, 0.1));
     base *= 0.22 + 0.78 * min(mark.r * 2.0, 1.0);
     base = mix(base, vec3(0.30, 0.29, 0.28), max(mark.r * 2.0 - 1.0, 0.0) * 0.8);
-    base = mix(base, ink > 0.30 ? vec3(0.018, 0.028, 0.07) : vec3(0.74), max(mark.g, mark.b * uOwn));
+    base = mix(base, ink > 0.30 ? vec3(0.018, 0.028, 0.07) : vec3(0.74), mark.g);
+    base = mix(base, vec3(0.74), mark.b * uOwn * (1.0 - metal)); // die Nummer bleibt auch auf Orange hell, aber nur auf Lack: Auf dem Metallfuß der Flosse zerfiel sie in Punkte
     // Nur Lack und Metall altern, Glut und Glas nicht
     base = mix(base, vec3(0.36, 0.36, 0.37), worn.g * 0.75);
     base *= 1.0 - (0.55 - 0.25 * metal) * worn.b; gloss *= 1.0 - (0.6 - 0.35 * metal) * worn.b;
