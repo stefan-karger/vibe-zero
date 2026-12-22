@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three';
 import type { Batch } from './batch';
 
-/** Art eines Bauteils. Bahn = Hochstraße, Steg = Brücke, Rohr oder Kabel zwischen zwei Wänden. */
+/** Art eines Bauteils. Bahn = Hochstraße, Steg = Brücke oder Rohr zwischen zwei Wänden. */
 export type Kind = 'turm' | 'bahn' | 'pfeiler' | 'schiene' | 'mast' | 'spant' | 'bogen' | 'steg' | 'schild' | 'anbau';
 
 /** Umriss eines Bauteils: gedrehter Kasten, lokales x zeigt nach (rx, rz). `owner` = Bauwerk, zu dem es gehört. */
@@ -28,8 +28,8 @@ function joined(a: Solid, b: Solid): boolean {
     const p = a.kind === 'pfeiler' ? a : b.kind === 'pfeiler' ? b : null; const r = a.kind === 'bahn' ? a : b.kind === 'bahn' ? b : null;
     return !(p && r && p.y1 > r.y1 + 1);
   }
-  // Stege enden in Türmen
-  return (a.kind === 'steg' && b.kind === 'turm') || (a.kind === 'turm' && b.kind === 'steg');
+  // Auch Stege: ihr Kasten endet vor der Wand, in der sie stecken
+  return false;
 }
 
 function overlap(a: Solid, b: Solid): boolean {

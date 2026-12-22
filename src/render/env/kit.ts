@@ -4,6 +4,7 @@ import { L, type LayerId } from './atlas';
 import { Batch, makeRandom, type Style } from './batch';
 import type { Corridor } from './clearance';
 import { DISTRICTS, type District, type RGB } from './palette';
+import type { House } from './plan';
 import type { Road } from './roads';
 import { Solids, boxSince, type Kind, type Solid } from './solids';
 
@@ -161,14 +162,15 @@ export class City {
   readonly S: (t: number) => number;
   /** Sichtachsen auf die Blickfänge: im Umkreis `half` der Strecke a-b bleiben Dächer unter y. */
   readonly sights: { ax: number; az: number; bx: number; bz: number; half: number; y: number }[] = [];
-  /** Gebaute Türme, damit Stege nur dort ansetzen, wo eine Wand steht. */
+  /** Gebaute Türme. */
   private readonly walls: Wall[] = [];
-  private readonly wallCells = new Map<number, Wall[]>();
   /** Alles Gebaute als Kästen: so weichen die Teile einander aus. */
   readonly solids = new Solids();
   /** Prüfpunkte für den Test. Füße müssen auf einem Dach stehen, jede Verankerung muss zwischen a und b auf eine Wand treffen. */
   readonly feet: Vector3[] = [];
   readonly anchors: { what: string; a: Vector3; b: Vector3 }[] = [];
+  /** Masten und Spanten: Eckpunkte v0 bis v1 von Schaft oder Kopf in ihrer Batch, für die Lotprüfung. */
+  readonly masts: { what: string; s: number; b: Batch; v0: number; v1: number }[] = [];
   /** Lücken in der ersten Häuserreihe: [s von, s bis, Seite]. Dort sieht man Himmel, Skyline und in die Tiefe. */
   readonly windows: (readonly [number, number, number])[] = [];
   /** Alle Straßen: Ring, Autobahn, Rampen und die tiefen Straßen am Grund der Stadt. */
@@ -177,7 +179,11 @@ export class City {
   readonly piers: (() => void)[] = [];
   /** Stellen, an denen eine Straße etwas trifft. Muss leer bleiben. */
   readonly missed: string[] = [];
-  /** Schmuck der Türme, wird nach den Stegen gebaut. */
+  /** Alle Häuser nach Bebauungsplan. */
+  readonly houses: House[] = [];
+  /** Häuser, die schon vor dem Plan stehen, weil ein Bahngleis in ihnen endet. */
+  readonly fixed: House[] = [];
+  /** Schmuck der Türme, wird nach allen Häusern gebaut. */
   readonly later: (() => void)[] = [];
   /** Offene Enden von Hochstraßen, für die Entwicklerseite. */
   readonly openEnds: string[] = [];
@@ -196,6 +202,10 @@ export class City {
     for (let s = 0; s < track.length; s += 40) { track.frameAt(s, f); this.spots.push({ x: f.pos.x, z: f.pos.z, y: f.pos.y, s }); }
   }
 
+  private readonly frames = new Map<number, TrackFrame>();
+  /** Wie frame(), aber gemerkt: für Stellen, die immer wieder gebraucht werden. */
+  view(s: number): TrackFrame { let f = this.frames.get(s); if (!f) this.frames.set(s, (f = this.frame(s))); return f; }
+
   frame(s: number): TrackFrame { return this.track.frameAt(s, createFrame()); }
 
   district(s: number): District {
@@ -204,6 +214,9 @@ export class City {
     return d;
   }
 
+  /** Läuft unter der Stelle s, seitlich bis 170 m, ein anderes Stück der Strecke? Von dort sieht man die Unterseite. */
+  above(s: number): boolean { const p = this.frame(s).pos; const len = this.track.length; return this.spots.some((q) => { const d = Math.abs(q.s - s); return Math.min(d, len - d) > 500 && q.y < p.y - 35 && Math.hypot(q.x - p.x, q.z - p.z) < 170; }); }
+
   /** Nächster Streckenpunkt in der Ebene. */
   nearest(x: number, z: number): { d: number; s: number; y: number } {
     let best = Infinity; let hit = this.spots[0]!;
@@ -211,15 +224,7 @@ export class City {
     return { d: Math.sqrt(best), s: hit.s, y: hit.y };
   }
 
-  wall(w: Wall): void {
-    this.walls.push(w); const r = Math.hypot(w.hx, w.hz);
-    for (let i = Math.floor((w.x - r) / 64); i <= Math.floor((w.x + r) / 64); i++) for (let k = Math.floor((w.z - r) / 64); k <= Math.floor((w.z + r) / 64); k++) { const c = (i + 512) * 1024 + k + 512; const l = this.wallCells.get(c); if (l) l.push(w); else this.wallCells.set(c, [w]); }
-  }
-  /** Liegt der Punkt mindestens 1,5 m tief in einem Baukörper, und reicht der noch 4 m weiter nach oben und unten? */
-  walled(x: number, z: number, y: number): boolean {
-    const l = this.wallCells.get((Math.floor(x / 64) + 512) * 1024 + Math.floor(z / 64) + 512); if (!l) return false;
-    return l.some((w) => { const dx = x - w.x; const dz = z - w.z; return w.y1 > y + 4 && w.y0 < y - 4 && Math.abs(dx * w.rx + dz * w.rz) < w.hx - 1.5 && Math.abs(dz * w.rx - dx * w.rz) < w.hz - 1.5; });
-  }
+  wall(w: Wall): void { this.walls.push(w); }
   /** Höchstes Dach im Umkreis, für Scheinwerfer. */
   roofNear(x: number, z: number, r: number): Vector3 | null {
     let best: Wall | null = null; for (const w of this.walls) if (Math.hypot(w.x - x, w.z - z) < r && w.y1 < 400 && (!best || w.y1 > best.y1)) best = w;

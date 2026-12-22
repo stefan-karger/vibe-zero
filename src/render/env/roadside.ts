@@ -12,9 +12,36 @@ const frameStyle = (d: District, power = 1): Parameters<Batch['style']>[0] => ({
 /** Punkt in der Fläche der Fahrbahn, folgt auch der Wölbung der Halbröhre. */
 function skin(city: City, f: TrackFrame, u: number, h: number): Vector3 { return city.track.surface(f, u, h).pos; }
 
+/** Bis zu dieser Querneigung, rund 50 Grad, stehen Masten lotrecht wie die Häuser. Kippt das Bild in der Kurve, kippt dann alles gemeinsam. Darüber und in der Halbröhre gehören sie zur Fahrbahn. */
+export const PLUMB = 0.64;
+const plumb = (f: TrackFrame): boolean => f.up.y > PLUMB && Math.abs(f.curl) < 1e-3;
+
+/** Lotrechter Spant: kurzer Ausleger unter der Fahrbahn, darauf ein senkrechter Schaft mit Leuchtkopf. */
+function post(city: City, s: number, side: number, d: District, tall: number, off: number): boolean {
+  const f = city.frame(s); const w = f.width / 2; const out = flatSide(f).multiplyScalar(side); const b = city.fineAt(f.pos.x, f.pos.z, d); const top = skin(city, f, side * w, 0).y + tall;
+  // Auf der tiefen Seite der Kurve neigt sich die Fahrbahn unter dem Lot weg: dort rückt der Fuß so weit hinaus, dass der Schaft den Fahrraum nicht berührt
+  const lean = Math.max(0, -f.right.y * side); let u = w + 6 + off; for (let i = 0; i < 4; i++) u = w + 6 + off + lean * Math.min(top - skin(city, f, side * u, -6.6).y, 24 / f.up.y);
+  // Wäre der Ausleger zu lang, steht der Mast auf eigenem Fuß am Grund
+  const p = skin(city, f, side * u, -6.6); const tied = u - w < 14; const foot = tied ? p.y - 1.3 : GROUND; const inner = skin(city, f, side * w * 0.55, -7.2); const neck = top - tall * 0.5;
+  const around = { kind: 'spant', x: p.x, z: p.z, rx: out.x, rz: out.z, hx: 1, hz: 1 } as const;
+  // Hohe Spitzen nicht vor eine Hochstraße stellen: im Bild stießen sie an die Fahrbahn
+  if (tall > 12 && city.solids.near({ ...around, owner: 0, y0: top - tall + 9, y1: top }, 24, ['bahn'])) return false;
+  const owner = city.solids.owner(); const boxes: Solid[] = [{ ...around, owner, y0: foot, y1: top }]; if (tied) boxes.push(boxAlong('spant', owner, inner, p, 1, 1, 1));
+  let v0 = 0; let v1 = 0; const back = f.tangent.clone().setY(0).normalize();
+  const ok = city.count(city.fit(b, boxes, () => {
+    if (tied) b.style({ layer: L.Tech, body: DARK.concrete }).beam(inner, p, 1.8, 2.7, 14);
+    v0 = b.vCount; b.stand(p.x, 0, p.z, out.x, out.z).style({ layer: L.Tech, body: DARK.steel });
+    b.box(0, (foot + neck) / 2, 0, 0.75, (neck - foot) / 2, 1.05, { tile: 14, floor: tied }); b.box(0, (neck + top) / 2, 0, 0.5, (top - neck) / 2, 0.75, { tile: 14, floor: false });
+    // Der Leuchtkopf sitzt vorn auf dem Schaft und zeigt dem Fahrer entgegen
+    const long = Math.max(2.6, tall * 0.24); b.stand(p.x - back.x * 0.85, 0, p.z - back.z * 0.85, out.x, out.z).style(solid(tall > 18 ? N.amber : N.glass, 2.2)).box(0, top - long / 2, 0, 0.24, long / 2, 0.24, { stretch: true }); v1 = b.vCount;
+  }), s);
+  if (ok) city.masts.push({ what: 'Spant', s, b, v0, v1 });
+  return ok;
+}
+
 /** Kielspant: fasst die Fahrbahn wie eine Schiffsrippe von unten. Beton und Stahl, nur die Spitze leuchtet. */
 function rib(city: City, s: number, side: number, d: District, tall: number, off = 0): boolean {
-  const f = city.frame(s); const w = f.width / 2; const b = city.fineAt(f.pos.x, f.pos.z, d);
+  const f = city.frame(s); if (plumb(f)) return post(city, s, side, d, tall, off); const w = f.width / 2; const b = city.fineAt(f.pos.x, f.pos.z, d);
   const p = [[w * 0.55, -7.2], [w + 5.0, -6.6], [w + 7.4, 1.0], [w + 7.2, 9], [w + 5.6 + tall * 0.1, tall]].map(([u, h]) => skin(city, f, side * (u! + off), h!));
   // Hohe Spitzen nicht vor eine Hochstraße stellen: im Bild stießen sie an die Fahrbahn
   if (tall > 12 && city.solids.near({ kind: 'spant', owner: 0, x: p[4]!.x, z: p[4]!.z, rx: 1, rz: 0, hx: 1, hz: 1, y0: p[3]!.y, y1: p[4]!.y }, 24, ['bahn'])) return false;
@@ -44,28 +71,30 @@ function beacon(b: Batch, p: Vector3, y: number, c: RGB, top: RGB): void {
 
 /** Schildmast neben der Fahrbahn. */
 function signMast(city: City, s: number, side: number, d: District, i: number): boolean {
-  const f = city.frame(s); if (f.up.y < 0.8) return rib(city, s, side, d, 20);
+  const f = city.frame(s); if (f.up.y <= PLUMB) return rib(city, s, side, d, 20);
   const w = f.width / 2; const b = city.fineAt(f.pos.x, f.pos.z, d);
   const out = flatSide(f).multiplyScalar(side); const o = skin(city, f, side * (w + 11), 0);
   const foot = GROUND - o.y;
   // Vor und unter einer Hochstraße sähe das Schild aus, als schnitte es durch die Fahrbahn
   if (city.solids.near({ kind: 'mast', owner: 0, x: o.x, z: o.z, rx: out.z, rz: -out.x, hx: 1, hz: 5, y0: o.y - 4, y1: o.y + 34 }, 30, ['bahn'])
     || city.solids.near({ kind: 'mast', owner: 0, x: o.x, z: o.z, rx: 1, rz: 0, hx: 0.8, hz: 0.8, y0: GROUND, y1: o.y }, 3, ['bahn'])) return false;
-  return city.count(city.claim(b, 'mast', city.solids.owner(), out.z, -out.x, () => {
+  const v0 = b.vCount; const ok = city.count(city.claim(b, 'mast', city.solids.owner(), out.z, -out.x, () => {
     b.stand(o.x, o.y, o.z, out.z, -out.x);
     b.style(frameStyle(d)).box(0, (26 + foot) / 2, 0, 0.8, (26 - foot) / 2, 0.8, { tile: 14, floor: false });
     blade(b, 0, 4 + (i % 3) * 3, -0.8, 4.2, 19, d.neon[i % d.neon.length]!, d.neon[(i + 1) % d.neon.length]!, i % 8, (i % 4) / 4);
   }), s);
+  if (ok) city.masts.push({ what: 'Schildmast', s, b, v0, v1: v0 + 16 });
+  return ok;
 }
 
-/** Lichttor: geschlossenes Vieleck um die Fahrbahn, Front leuchtet. */
-export function portal(city: City, s: number, d: District, c: RGB, o: { sign?: number; grow?: number; owner?: number } = {}): boolean {
+/** Lichttor: geschlossenes Vieleck um die Fahrbahn, Front leuchtet. Schmal: ohne Balken unter der Fahrbahn, die Schenkel setzen an der Kante an. */
+export function portal(city: City, s: number, d: District, c: RGB, o: { sign?: number; grow?: number; slim?: boolean; owner?: number } = {}): boolean {
   const f = city.frame(s); const w = f.width / 2; const g = o.grow ?? 0; const b = city.massAt(f.pos.x, f.pos.z, d);
-  const pts = [[-w - 9, -8.5], [-w - 13 - g, 9], [-w + 1, 29 + g], [w - 1, 29 + g], [w + 13 + g, 9], [w + 9, -8.5]];
+  const e = w + 13 + (o.slim ? 0 : g); const [fa, fh] = o.slim ? [w + 7, -4] : [w + 9, -8.5]; const pts = [[-fa!, fh], [-e, 9], [-w + 1, 29 + g], [w - 1, 29 + g], [e, 9], [fa, fh]];
   const P = pts.map(([a, h]) => local(f, a!, h!)); const owner = o.owner ?? city.solids.owner();
-  const ok = city.count(city.fit(b, P.map((a, i) => boxAlong('bogen', owner, a, P[(i + 1) % P.length]!, 1.5, 1.5, 1.5)), () => {
+  const ok = city.count(city.fit(b, P.slice(0, o.slim ? -1 : undefined).map((a, i) => boxAlong('bogen', owner, a, P[(i + 1) % P.length]!, 1.5, 1.5, 1.5)), () => {
     for (let i = 0; i < P.length; i++) {
-      const a = P[i]!; const e = P[(i + 1) % P.length]!;
+      const a = P[i]!; const e = P[(i + 1) % P.length]!; if (o.slim && i === P.length - 1) break;
       b.style(frameStyle(d, 1.4)).beam(a, e, 2.6, 4.2, 14);
       if (i === P.length - 1) continue;
       b.style(solid(c, 2.0)).beam(a.clone().addScaledVector(f.tangent, -1.9), e.clone().addScaledVector(f.tangent, -1.9), 0.7, 0.7, 1e6);
@@ -183,25 +212,6 @@ export function deck(city: City, name: string, path: readonly Vector3[], width: 
   }
 }
 
-/** Durchhängendes Kabelbündel, dunkel und dünn. Beide Enden stecken in einer Wand. */
-function cable(city: City, a: Vector3, e: Vector3, sag: number, w: number, d: District, s: number): boolean {
-  const b = city.fineAt((a.x + e.x) / 2, (a.z + e.z) / 2, d); const n = 7; const owner = city.solids.owner();
-  const P = Array.from({ length: n + 1 }, (_, i) => { const k = i / n; const p = a.clone().lerp(e, k); p.y -= sag * 4 * k * (1 - k); return p; });
-  const ok = city.count(city.fit(b, P.slice(1).map((q, i) => boxAlong('steg', owner, P[i]!, q, 0.2, 0, w)), () => {
-    b.style({ layer: L.Solid, body: DARK.soot });
-    for (let i = 0; i < n; i++) {
-      const p = P[i]!; const q = P[i + 1]!; const p1 = p.clone(); const q1 = q.clone(); p1.y += w; q1.y += w;
-      b.quad(p, q, q1, p1, 0.25, 0.25, 0.25, 0.25); b.quad(q, p, p1, q1, 0.25, 0.25, 0.25, 0.25);
-    }
-  }), s);
-  if (ok) moor(city, 'Kabel', a, e, 1.5);
-  return ok;
-}
-/** Trägt beide Enden für die Prüfung ein: auf den letzten Metern muss eine Wand kommen. */
-function moor(city: City, what: string, a: Vector3, e: Vector3, up: number): void {
-  const t = e.clone().sub(a).setY(0).normalize(); for (const [p, q] of [[a, 1], [e, -1]] as const) city.anchors.push({ what, a: p.clone().addScaledVector(t, q * 30).setY(p.y + up), b: p.clone().setY(p.y + up) });
-}
-
 /** Alles, was im Takt von 30 bis 120 m neben und über der Fahrbahn steht. */
 export function buildRoadside(city: City): void {
   const { track } = city; const S = city.S;
@@ -231,8 +241,8 @@ export function buildRoadside(city: City): void {
   // Frei hinter der Schilderwand: davor und dahinter steckte ein Schenkel im Bild in einer Schildsäule
   for (const t of [71.8, 72.2, 71.6, 72.4, 72.6]) if (portal(city, S(t), city.district(S(t)), N.amber)) break;
 
-  // Vor der Kuppe: ein hohes Tor mit großer Pfeiltafel, schon aus der Auffahrt zu sehen
-  for (const t of [49.3, 49.2, 49.4, 49.1, 49.5, 49.7]) { const s = S(t); const owner = city.solids.owner(); if (!portal(city, s, city.district(s), N.amber, { grow: 13, owner })) continue; if (!chevrons(city, s, 0, 31, -1, 2.1, 2.5, owner)) console.warn('Große Pfeiltafel passt nicht'); break; }
+  // Vor der Kuppe: ein hohes Tor mit großer Pfeiltafel, schon aus der Auffahrt zu sehen. Es bleibt schmal: die Strecke läuft hier über sich selbst, von unten hingen weite Schenkel lose neben der Fahrbahn
+  for (const t of [49.3, 49.2, 49.4, 49.1, 49.5, 49.7]) { const s = S(t); const owner = city.solids.owner(); if (!portal(city, s, city.district(s), N.amber, { grow: 13, slim: true, owner })) continue; if (!chevrons(city, s, 0, 31, -1, 2.1, 2.5, owner)) console.warn('Große Pfeiltafel passt nicht'); break; }
 
   // Kuppe an der Arkologie: ein Tor, das über den Scheitel ragt, dahinter Pfeile an der Außenseite der Linkskurve
   for (const t of [50.8, 50.9, 50.7, 51.0, 50.6]) { const s = S(t); const w = city.frame(s).width / 2; const owner = city.solids.owner(); if (!ring(city, s, city.district(s), N.amber, { owner, r: w + 24, h: 0, wide: 5, thick: 5, segs: 28, from: -0.1, to: Math.PI + 0.1, near: true, lit: 2.4 })) continue; if (!chevrons(city, s, 0, w + 8, -1, 1.5, 9, owner)) console.warn('Pfeiltafel am Kuppentor passt nicht'); break; }
@@ -324,54 +334,13 @@ export function buildRibs(city: City): void {
   for (let s = 18; s < track.length - 20; s += 36, i++) {
     // Im Sprung gibt es keine Fahrbahn, an der ein Spant hängen könnte
     if (city.corridor.inGap(s, 10)) continue;
+    // Über einem tieferen Stück der Strecke sähe man die Ausleger von unten als lose Stücke
+    if (city.above(s)) continue;
     const side = i & 1 ? 1 : -1; const d = city.district(s);
     if (i % 10 === 3 && !inside(s, 57, 66) && !inside(s, 66.4, 71.3) && !inside(s, 25.4, 29.4) && (signMast(city, s, side, d, i) || signMast(city, s, -side, d, i))) continue;
     for (const [k, tall, off] of [[side, 13 + (i % 3) * 4, 0], [-side, 13, 0], [side, 9, 2], [-side, 9, 2], [-side, 9, 5]] as const) if (rib(city, s, k, d, tall, off)) break;
-  }
-}
-
-/** Stege, Rohrbündel und Kabel quer über der Schlucht. Kommt nach den Türmen: jeder Steg endet in einer Wand. */
-export function buildBridges(city: City): void {
-  const { track } = city; const S = city.S; const r = makeRandom(2025);
-  const inside = (s: number, a: number, b: number): boolean => s > S(a) && s < S(b);
-  /** Erste Wand quer zur Strecke, als Abstand zur Mitte, oder 0. */
-  const wallAt = (p: Vector3, side: Vector3, from: number, y: number, t: Vector3, u0: number, u1: number): number => { for (let o = from; o < from + 120; o += 2.5) if ([u0, (u0 + u1) / 2, u1].every((u) => city.walled(p.x + side.x * o + t.x * u, p.z + side.z * o + t.z * u, y))) return o; return 0; };
-  /** Beide Wandpunkte für einen Steg in Höhe ya und yb, längs um la und lb versetzt, oder null. Er reicht längs von u0 bis u1 und muss auf ganzer Breite in der Wand sitzen. */
-  const span = (f: TrackFrame, ya: number, yb: number, la = 0, lb = 0, u0 = 0, u1 = 0): [Vector3, Vector3] | null => {
-    const side = flatSide(f); const t = f.tangent.clone().setY(0).normalize(); const p = f.pos.clone().addScaledVector(t, la); const q = f.pos.clone().addScaledVector(t, lb);
-    const l = wallAt(p, side.clone().negate(), f.width / 2 + 8, ya, t, u0, u1); const e = l && wallAt(q, side, f.width / 2 + 8, yb, t, u0, u1); if (!l || !e) return null;
-    const A = p.addScaledVector(side, -l).setY(ya); const B = q.addScaledVector(side, e).setY(yb);
-    // Lange Stege laufen flach in eine Turmecke und wirken dort abgerissen
-    return A.distanceTo(B) < 150 ? [A, B] : null;
-  };
-  let next = 60;
-  for (let k = 0; next < track.length - 40; k++) {
-    const s = next; next += 95 + 60 * r();
-    // Nicht am Sprung, am Damm und an der Kuppe. Zwischen den Bögen der Halbröhre und den Schildsäulen sähe ein Steg aus, als steckte er darin
-    if (inside(s, 25.6, 30) || inside(s, 11.2, 23.2) || inside(s, 48.7, 51.4) || inside(s, 57, 71.4)) continue;
-    // Über dem Boulevard hängen die Stege hoch: der Blick auf die Zwillingskiele bleibt frei
-    const lift = inside(s, 1.2, 6.8) ? 50 : 0; if (lift && k % 5 === 1) continue;
-    const f = city.frame(s); if (f.up.y < 0.84) continue;
-    const d = city.district(s); const y = f.pos.y; const kind = k % 5; if (kind === 3 && k % 2) continue;
-    if (kind === 0 || kind === 3) for (let i = 0; i < 40; i++) {
-      const h = 27 + lift + 30 * r(); const tilt = (r() - 0.5) * 14; const w = (i < 14 ? 6 : 5) + 4 * r(); const e = span(f, y + h - tilt, y + h + tilt, (r() - 0.5) * 7 * Math.min(i, 12), (r() - 0.5) * 7 * Math.min(i, 12), -w / 2, w / 2); if (!e) continue;
-      const [A, B] = e; const b = city.massAt(f.pos.x, f.pos.z, d);
-      if (!city.count(city.fit(b, [boxAlong('steg', city.solids.owner(), A, B, w / 2, 4.2, 3.4)], () => {
-        b.style({ layer: L.Office, body: DARK.concrete, a: d.win[k % 3]!, ai: 1.1 }).beam(A, B, w, 6.5, 40);
-        const o = v3(0, -3.6, 0);
-        b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 1.4 }).beam(A.clone().add(o), B.clone().add(o), w * 0.6, 0.8, 24);
-      }), s)) continue;
-      moor(city, 'Steg', A, B, 0); break;
-    } else if (kind === 1) for (let i = 0; i < 24; i++) {
-      const h = 24 + 26 * r(); const e = span(f, y + h, y + h, (r() - 0.5) * 7 * Math.min(i, 12), (r() - 0.5) * 7 * Math.min(i, 12), -1, 6.2); if (!e) continue; const [A, B] = e; const b = city.fineAt(f.pos.x, f.pos.z, d);
-      if (!city.count(city.fit(b, [boxAlong('steg', city.solids.owner(), A.clone().addScaledVector(f.tangent, 2.6), B.clone().addScaledVector(f.tangent, 2.6), 3.6, 1, 2.6)], () => {
-        for (let q = 0; q < 3; q++) { const o = f.tangent.clone().setY(0).multiplyScalar(q * 2.6).setY(q * 0.8); b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 0.9 }).beam(A.clone().add(o), B.clone().add(o), 1.7, 1.7, 18); }
-      }), s)) continue;
-      for (const q of [0, 1, 2]) { const o = f.tangent.clone().setY(0).multiplyScalar(q * 2.6).setY(q * 0.8); moor(city, 'Rohr', A.clone().add(o), B.clone().add(o), 0); } break;
-    } else for (let q = 0; q < 3; q++) for (let i = 0; i < 14; i++) {
-      const e = span(f, y + 30 + 44 * r(), y + 30 + 44 * r(), (r() - 0.5) * 60, (r() - 0.5) * 60);
-      if (e && cable(city, e[0], e[1], 5 + 6 * r(), 0.55, d, s + q * 12)) break;
-    }
+    // Am Kai stehen die wenigsten Häuser: dort hält ein niedriger Spant gegenüber das Tempo spürbar
+    if (s > 5560 && s < 5830 && i % 3 === 0) rib(city, s, -side, d, 9);
   }
 }
 

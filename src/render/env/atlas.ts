@@ -12,15 +12,16 @@ export const L = {
   Wet: 8, Deck: 9, Spill: 10, Solid: 11, Under: 12, Streets: 13,
   Tide: 14, Kite: 15, Lattice: 16, Posters: 17, Glow: 18,
   Office: 19, Girder: 20, Arch: 21, BannerA: 22, BannerB: 23, Cloud: 24,
+  Block: 25,
   /** Ab hier Schrift: der Shader schärft die Zeichenkanten dieser Lagen aus der Nähe. */
-  Ticker: 25, Words: 26,
+  Ticker: 26, Words: 27,
   /** Tafeln der Schilderwand. WallA: oben zwei hohe (2:3), unten zwei Bänder (2:1). WallB: vier quadratische. */
-  WallA: 27, WallB: 28,
+  WallA: 28, WallB: 29,
   /** Vier Farbarten für Auslegerschilder, je zwei Spalten mit zwei quadratischen Feldern in eigener Aufteilung. */
-  Fine0: 29, Fine1: 30, Fine2: 31, Fine3: 32,
+  Fine0: 30, Fine1: 31, Fine2: 32, Fine3: 33,
 } as const;
 export type LayerId = (typeof L)[keyof typeof L];
-const LAYERS = 33;
+const LAYERS = 34;
 const N = 512;
 /** Meter je Kachel: 16 Geschosse zu 3 m. */
 export const TILE = 48;
@@ -150,6 +151,29 @@ function facades(all: Uint8Array): void {
     for (let k = 0; k < n; k++) l.rect(r() < 0.15 ? 3 : 0, x, y + k * 12, 40, 3, 80 + 110 * r());
   }
   l.rect(1, 118, 0, 20, N, 34); l.rect(1, 126, 0, 4, N, 255);
+
+  // Gegliederter Block: Geschossbänder, Lisenen und Fensterfelder in vier Teilungen. Auch dicht an der Strecke zählt man die Geschosse
+  l = new Layer(all, L.Block); r = makeRandom(68); const glow = field(r, 4, 5);
+  l.rect(2, 0, 0, N, N, 132);
+  for (let c = 0; c < 8; c++) for (let f = 0; f < 16; f++) l.rect(2, c * 64, f * 32, 64, 32, 124 + 18 * r());
+  const plan = [[[9, 48]], [[9, 21], [36, 21]], [[9, 12], [27, 12], [45, 12]], [[9, 32], [47, 10]]] as const; const bay = [0, 2, 1, 3, 1, 0, 2, 3];
+  for (let f = 0; f < 16; f++) {
+    const y = f * 32; const tall = f % 4 === 3;
+    for (let c = 0; c < 8; c++) for (const [x, w] of plan[(bay[c]! + (f >> 3)) % 4]!) {
+      const x0 = c * 64 + x; const y0 = y + (tall ? 6 : 9); const h = tall ? 21 : 17;
+      l.rect(2, x0 - 2, y0 - 2, w + 4, h + 4, 72); l.rect(2, x0, y0, w, h, 24); l.rect(2, x0 - 2, y0 - 3, w + 4, 2, 196);
+      for (let k = 12; k < w - 4; k += 12) l.rect(2, x0 + k, y0, 2, h, 84);
+      if (r() > (glow((c * 64 + x) / N, f / 16) > 0.56 ? 0.62 : 0.10)) continue;
+      const v = 70 + 100 * r(); const ch = r() < 0.14 ? 3 : 0;
+      for (let k = 0; k < h; k++) l.rect(ch, x0, y0 + k, w, 1, v * (0.4 + 0.6 * (k / h)) * (ch === 3 ? 0.6 : 1));
+      for (let k = 12; k < w - 4; k += 12) l.rect(ch, x0 + k, y0, 2, h, 8);
+      if (r() < 0.5) l.rect(ch, x0, y0, w, (h * 0.45) | 0, v * 0.3);
+    }
+    // Geschossdecke: helle Kante, darunter Schatten. Jedes vierte Geschoss ein kräftiges Gesims
+    l.rect(2, 0, y, N, tall ? 5 : 3, tall ? 236 : 205); l.rect(2, 0, y + 30, N, 2, 62);
+  }
+  for (let c = 0; c < 8; c++) { l.rect(2, c * 64, 0, 5, N, c % 2 ? 188 : 224); l.rect(2, c * 64 + 5, 0, 2, N, 58); for (const ch of [0, 3]) l.rect(ch, c * 64, 0, 6, N, 0); }
+  l.rect(1, 128, 0, 5, N, 255);
 
   // Großmodule: tiefe Fächer, oben eine Lichtleiste, die nach unten ausläuft
   l = new Layer(all, L.Module); r = makeRandom(71);

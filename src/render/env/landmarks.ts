@@ -5,7 +5,8 @@ import { City, flatSide, local, solid, v3 } from './kit';
 import { DARK, N, type RGB } from './palette';
 import { deck } from './roadside';
 import { boxOf, boxSince, type Solid } from './solids';
-import { facade, panel, rows } from './towers';
+import { facade, panel } from './towers';
+import { rows } from './types';
 
 const CREST = 215;
 
@@ -173,32 +174,6 @@ export function buildArcology(city: City): void {
   city.streaks.lamp(v3(cx, top + 212, cz), N.red, 5, 6, 0.42, 0);
   for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; city.streaks.lamp(v3(cx + Math.cos(a) * 84, top, cz + Math.sin(a) * 84), N.red, 4, 3.4, 0.42, i / 8); }
   for (let q = -14; q <= 14; q++) { const h = Math.sqrt(1 - (q / 15) ** 2) * 228; city.plan.take(cx, cz + q * 16, 1, 0, h, 9); }
-}
-
-/** Schiefe Türme: lehnen sich über die Abfahrt. */
-export function buildLeaning(city: City): void {
-  const r = makeRandom(31);
-  let k = 0;
-  for (let s = city.S(51.1); s < city.S(57.2); s += 104, k++) {
-    const owner = city.solids.owner();
-    const side = k & 1 ? 1 : -1; const f = city.frame(s); const d = city.district(s); const out = flatSide(f).multiplyScalar(side);
-    const b = city.massAt(f.pos.x, f.pos.z, d); const road = f.pos.y; const top = road + 190 + 60 * r();
-    place: for (const tilt of [1, 0.7, 0.45]) for (let off = f.width / 2 + 50; off < 130; off += 8) {
-      const x = f.pos.x + out.x * off; const z = f.pos.z + out.z * off; const lean = off * (0.95 + 0.3 * r()) * tilt;
-      const shape = (y: number): readonly [number, number, number, number] => { const q = Math.max(0, (y - road + 60) / (top - road + 60)); return [1 - 0.25 * q, 1 - 0.3 * q, 0, -lean * q ** 1.15]; };
-      const poly = rect(19, 17); const ys = [GROUND, road - 60, road, road + 50, road + 110, top]; const main = facade(d, r, [L.Fins, L.Office, L.Ribbon][k % 3]!, 1.1);
-      // Schräger Baukörper: sechs Scheiben, jede mit eigenem Versatz. Zwischen den Reihen verläuft die Wand gerade
-      const slices = Array.from({ length: 12 }, (_, i): Solid => {
-        const pts: number[] = []; const at = (y: number): void => { let j = 0; while (j < ys.length - 2 && y > ys[j + 1]!) j++; const q = (y - ys[j]!) / (ys[j + 1]! - ys[j]!); const g = shape(ys[j]!); const e = shape(ys[j + 1]!); const w = g.map((v, c) => v * (1 - q) + e[c]! * q); for (const [px, pz] of poly) { const lx = px * w[0]!; const lz = pz * w[1]! + w[3]!; pts.push(x + out.z * lx + out.x * lz, y, z - out.x * lx + out.z * lz); } };
-        at(GROUND + ((top - GROUND) * i) / 12); at(GROUND + ((top - GROUND) * (i + 1)) / 12); return boxOf('turm', owner, out.z, -out.x, pts);
-      });
-      const ok = city.count(city.fit(b, slices, () => {
-        b.stand(x, 0, z, out.z, -out.x).style(main).prism(poly, ys, { shape, capStyle: { layer: L.Tech, body: DARK.slate } });
-        for (const e of k % 2 ? [-1] : [1]) b.style(solid(k % 3 ? d.key : N.cyan, 2.0)).prism(rect(0.6, 0.6, e * 19.2, -17.3), ys.slice(1), { shape: (y) => { const q = shape(y); return [q[0], q[1], q[2], q[3]]; }, cap: false, stretch: true });
-      }), s);
-      if (ok) { city.plan.take(x, z, out.z, -out.x, 19, 17); break place; }
-    }
-  }
 }
 
 /** Farbpaare der Schilderwand: je Gerüst eines, Nachbarn unterscheiden sich in beiden Farben. */

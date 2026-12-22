@@ -44,7 +44,7 @@ Wer von der Strecke fällt oder keine Energie mehr hat, steht nach einer Sekunde
 
 ## Strecke und Gleiter
 
-**Saltglass Barrage** ist ein Rundkurs von rund 12 km durch Saltglass, eine Stadt auf einem Gezeitenkraftwerk: Boulevard unter Hochstraßen, Fahrt an der senkrechten Staumauer, Rolle über der Schleuse, Sprung über das Becken, ein Vollkreis um die Arkologie, Abfahrt zwischen den schiefen Türmen, Halbröhre und die Schilderwand vor dem Ziel. Eine Runde dauert gut 40 Sekunden.
+**Saltglass Barrage** ist ein Rundkurs von rund 12 km durch Saltglass, eine Stadt auf einem Gezeitenkraftwerk: Boulevard unter Hochstraßen, Fahrt an der senkrechten Staumauer, Rolle über der Schleuse, Sprung über das Becken, ein Vollkreis um die Arkologie, Abfahrt zwischen Hochhäusern, Halbröhre und die Schilderwand vor dem Ziel. Eine Runde dauert gut 40 Sekunden.
 
 **Limelight**, Startnummer 73, ist ein ausgewogener Allrounder in Orange, Navy und Weiß: Glaskanzel in der Mitte, zwei runde Haupttriebwerke, Bugflossen und Bremsklappen, die sich beim Fahren bewegen.
 

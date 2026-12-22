@@ -1,31 +1,15 @@
 import type { Vector3 } from 'three';
-import { L, TILE, type LayerId } from './atlas';
-import { GROUND, Mode, chamfer, makeRandom, polygon, rect, rounded, type Batch, type Style } from './batch';
-import { City, flatSide, solid, v3 } from './kit';
+import { L, type LayerId } from './atlas';
+import { GROUND, Mode, makeRandom, polygon, type Batch, type Style } from './batch';
+import { City, solid, v3 } from './kit';
 import { DARK, N, type District, type RGB } from './palette';
-import type { Solid } from './solids';
+import { Plan, plot, seedOf, waist, type House } from './plan';
+import { ROOF, TYPES, skinOf, type Body, type Roof } from './types';
 
 type Rng = () => number;
 const pick = <T,>(r: Rng, a: readonly T[]): T => a[Math.min(a.length - 1, Math.floor(r() * a.length))]!;
 const BODIES = [DARK.wall, DARK.slate, DARK.soot, DARK.rust, DARK.steel] as const;
-const FACADES: readonly LayerId[] = [L.Hab, L.Hab, L.Ribbon, L.Ribbon, L.Fins, L.Fins, L.Glass, L.Slit, L.Module];
-/** Direkt an der Strecke: Bürogeschosse mit tiefen Fensterbändern und viel Beton. */
-const STREET: readonly LayerId[] = [L.Office, L.Office, L.Office, L.Office, L.Ribbon, L.Fins, L.Slit, L.Tech];
-/** Meter je Kachel: die Büros haben höhere Geschosse. */
-const tileOf = (s: Style): number => (s.layer === L.Office ? 40 : TILE);
-
-export interface Site {
-  x: number; z: number;
-  /** Richtung der Fassade. Lokales -z zeigt zur Straße. */
-  rx: number; rz: number;
-  hx: number; hz: number;
-  top: number;
-  /** Höhe der nächsten Fahrbahn. */
-  road: number;
-  s: number;
-  d: District;
-}
-
+const FACADES: readonly LayerId[] = [L.Hab, L.Hab, L.Ribbon, L.Ribbon, L.Fins, L.Fins, L.Glass, L.Block, L.Module];
 /** Fassadenstil passend zum Viertel. */
 export function facade(d: District, r: Rng, layer: LayerId = pick(r, FACADES), power = 1): Style {
   const q = r();
@@ -37,18 +21,6 @@ export function facade(d: District, r: Rng, layer: LayerId = pick(r, FACADES), p
     layer, body: pick(r, BODIES), a: d.win[q < 0.62 ? 0 : q < 0.86 ? 1 : 2]!, ai: power * (0.70 + 0.45 * r()),
     b: layer === L.Office ? N.cyan : r() < 0.62 ? d.key : d.second, bi: layer === L.Office ? 0.8 * power : neon ? 1.5 : 0,
   };
-}
-const ROOF: Style = { layer: L.Tech, body: DARK.slate, a: N.amber, ai: 0.5 };
-
-/** Höhenreihen: genug Stützpunkte für Dunst und Straßenlicht, sonst so wenige wie möglich. */
-export function rows(y0: number, y1: number): number[] {
-  return [y0, ...[-95, 40, 250].filter((y) => y > y0 + 12 && y < y1 - 12), y1];
-}
-
-/** Leuchtende Kante um einen Grundriss. */
-function rim(b: Batch, poly: readonly (readonly [number, number])[], y: number, c: RGB, power: number, h = 1.1, grow = 1.02): void {
-  b.style(solid(c, power));
-  b.prism(poly.map(([x, z]) => [x * grow, z * grow] as const), [y - h, y], { cap: false, stretch: true, u0: 0 });
 }
 
 /** Schild quer zur Fassade: ragt aus der Wand bei z zur Straße, von beiden Seiten lesbar. */
@@ -91,11 +63,8 @@ export function banner(b: Batch, x: number, y: number, z: number, w: number, i: 
   b.quad(v3(x + w / 2, y, z), v3(x - w / 2, y, z), v3(x - w / 2, y + h, z), v3(x + w / 2, y + h, z), u + 0.004, 0.002, u + 0.496, 0.998);
 }
 
-/** Ebene Dachfläche in der Mitte (cx, cz) des obersten Baukörpers, nutzbar bis hx und hz. */
-interface Roof { y: number; cx: number; cz: number; hx: number; hz: number }
-
 /** Antennengruppe und Aufbauten auf einem Dach. Alles bleibt innerhalb der Dachfläche. */
-function crown(city: City, site: Site, roof: Roof, r: Rng): void {
+function crown(city: City, site: House, roof: Roof, r: Rng): void {
   const { d } = site; const { y, hx, hz } = roof; const f = city.fineAt(site.x, site.z, d);
   const world = (x: number, z: number, h: number): Vector3 => v3(site.x + site.rx * x - site.rz * z, h, site.z + site.rz * x + site.rx * z);
   // Unter einer Straße bleibt das Dach leer, wo Aufbau oder Antenne an den Träger stießen
@@ -119,14 +88,11 @@ function crown(city: City, site: Site, roof: Roof, r: Rng): void {
   }
 }
 
-/** Baukörper eines Turms im eigenen System: Grundriss, Höhen und Streckung je Höhe. */
-interface Body { poly: readonly (readonly [number, number])[]; y0: number; y1: number; scale?: (y: number) => number }
-
 /** Straßenseite des Turms an der Stelle (px, y) als z-Wert, oder NaN, wenn dort keine Wand steht. */
 function front(bodies: readonly Body[], px: number, y: number): number {
   let best = Infinity;
-  for (const { poly, y0, y1, scale } of bodies) {
-    if (y < y0 || y > y1) continue; const k = scale?.(y) ?? 1; const x = px / k;
+  for (const { poly, y0, y1, scale, open } of bodies) {
+    if (open || y < y0 || y > y1) continue; const k = scale?.(y) ?? 1; const x = px / k;
     for (let i = 0; i < poly.length; i++) {
       const a = poly[i]!; const e = poly[(i + 1) % poly.length]!; if ((a[0] - x) * (e[0] - x) > 0 || a[0] === e[0]) continue;
       best = Math.min(best, (a[1] + ((x - a[0]) / (e[0] - a[0])) * (e[1] - a[1])) * k);
@@ -141,102 +107,29 @@ function backing(bodies: readonly Body[], x0: number, x1: number, y0: number, y1
   return far - near <= max ? { near, far } : null;
 }
 
-/** Ein Turm. `street` = steht direkt an der Strecke und bekommt Schilder und Einzelheiten. `plain` = geschlossener Block, in dem eine Hochstraße verschwindet. */
-export function tower(city: City, site: Site, r: Rng, street: boolean, o: { plain?: boolean; owner?: number } = {}): void {
-  site.top = Math.min(site.top, city.roofLimit(site.x, site.z));
-  const { x, z, rx, rz, hx, hz, d } = site; const owner = o.owner ?? city.solids.owner();
-  const b = city.massAt(x, z, d); const at = (q: Batch): Batch => q.stand(x, 0, z, rx, rz);
-  const top = site.top; const h = top - GROUND;
-  const key = r() < 0.6 ? d.key : d.second; const main = facade(d, r, pick(r, street ? STREET : FACADES), street ? 0.8 : 1); const u0 = Math.floor(r() * 16) / 16;
-  const kind = o.plain ? 0 : r(); const tall = h > 210;
-  at(b);
-  const bodies: Body[] = []; let roof: Roof = { y: top, cx: 0, cz: 0, hx, hz };
-
-  if (street && r() < 0.42) {
-    // Rundbau: runde Ecken, umlaufende Betonbrüstungen, oben ein zurückgesetztes Geschoss
-    const round = (q: number, n = 3): [number, number][] => rounded(hx * q, hz * q, Math.min(hx, hz) * 0.62 * q, n);
-    const st: Style = { ...main, layer: L.Office, body: DARK.concrete, a: r() < 0.75 ? N.office : N.ice, ai: 0.85 + 0.35 * r(), b: N.cyan, bi: 0.9 };
-    const y1 = Math.min(top - 4, Math.max(site.road + 12, top - 16 - 20 * r()));
-    b.style(st).prism(round(1), rows(GROUND, y1), { u0, capStyle: ROOF, tile: 40 });
-    b.style(facade(d, r, L.Ribbon, 1.2)).prism(round(0.72), [y1, top], { capStyle: ROOF });
-    bodies.push({ poly: round(1), y0: GROUND, y1 }, { poly: round(0.72), y0: y1, y1: top }); roof = { y: top, cx: 0, cz: 0, hx: hx * 0.55, hz: hz * 0.55 };
-    const f = city.fineAt(x, z, d); const step = 10;
-    for (let y = Math.ceil((site.road - 22) / step) * step; y < Math.min(y1 - 3, site.road + 62); y += step) {
-      f.stand(x, 0, z, rx, rz);
-      city.put(f, () => f.style({ layer: L.Girder, body: DARK.concrete }).prism(round(1.06, 2), [y - 0.6, y + 1.7], { floor: y > site.road - 6, cap: y < site.road + 14, stretch: true, capStyle: { layer: L.Tech, body: DARK.concrete } }));
-    }
-    at(b);
-  } else if (kind < 0.30 || !tall) {
-    // Gestufter Block: jede Stufe springt zurück, Kanten leuchten
-    const steps = tall ? 2 + Math.floor(r() * 2) : 1 + Math.floor(r() * 2);
-    let y = GROUND; let ax = hx; let az = hz;
-    for (let i = 0; i < steps; i++) {
-      let y1 = i === steps - 1 ? top : y + (top - y) * (0.55 + 0.2 * r());
-      // Die unterste Stufe nimmt die Hochstraße auf und muss über sie hinausreichen
-      if (o.plain && i === 0 && y1 < top) y1 = Math.max(y1, Math.min(top - 8, site.road + 14));
-      const cut = i === 0 && !o.plain && r() < 0.4; const poly = cut ? chamfer(ax, az, Math.min(ax, az) * 0.28) : rect(ax, az);
-      const st = i === 0 ? main : facade(d, r); b.style(st).prism(poly, rows(y, y1), { u0, capStyle: ROOF, tile: tileOf(st) });
-      if (i === steps - 1 && r() < 0.10) rim(b, poly, y1, key, 1.6);
-      bodies.push({ poly, y0: y, y1 }); const q = cut ? 0.84 : 0.96; roof = { y: y1, cx: 0, cz: 0, hx: ax * q, hz: az * q };
-      y = y1; ax *= 0.62 + 0.2 * r(); az *= 0.62 + 0.2 * r();
-    }
-  } else if (kind < 0.50) {
-    // Salzkristall: verwachsene Quader verschiedener Höhe
-    const n = 3 + Math.floor(r() * 2);
-    for (let i = 0; i < n; i++) {
-      const sx = i & 1 ? 1 : -1; const sz = i & 2 ? 1 : -1; const k = i === 0 ? 1 : 0.42 + 0.48 * r();
-      const ax = hx * (i === 0 ? 0.62 : 0.5); const az = hz * (i === 0 ? 0.62 : 0.5); const cx = sx * (hx - ax); const cz = sz * (hz - az);
-      const poly = rect(ax, az, cx, cz);
-      const y1 = GROUND + (h - 22) * k;
-      const st = i === 0 ? main : facade(d, r); b.style(st).prism(poly, rows(GROUND, y1), { u0: u0 + i * 0.25, capStyle: ROOF, tile: tileOf(st) });
-      if (i === 1 && r() < 0.18) b.style(solid(d.second, 1.6)).prism(rect(ax + 0.5, az + 0.5, cx, cz), [y1 - 1.1, y1], { cap: false, stretch: true });
-      const q = 0.62; const y2 = y1 + 7 + 14 * r();
-      b.style(facade(d, r, L.Ribbon, 1.3)).prism(rect(ax * q, az * q, cx, cz), [y1, y2], { capStyle: ROOF });
-      bodies.push({ poly, y0: GROUND, y1 }, { poly: rect(ax * q, az * q, cx, cz), y0: y1, y1: y2 });
-      if (i === 0) roof = { y: y2, cx, cz, hx: ax * q * 0.96, hz: az * q * 0.96 };
-    }
-  } else if (kind < 0.64) {
-    // Rumpf: elliptischer Grundriss, oben und unten schlanker, mit Kielflosse
-    const poly = polygon(12, hx, hz); const ys = [GROUND, GROUND + h * 0.25, GROUND + h * 0.5, GROUND + h * 0.76, top];
-    const w = (y: number): number => 0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, ((y - GROUND) / h) * 0.86 + 0.14));
-    b.style({ ...main, layer: pick(r, [L.Fins, L.Ribbon, L.Glass]) }).prism(poly, ys, { shape: (y) => [w(y), w(y), 0, 0], u0, capStyle: ROOF });
-    if (r() < 0.4) for (const q of [0.76]) { const y = GROUND + h * q; const k = w(y); b.style(solid(key, 2)).prism(poly.map(([a, c]) => [a * k * 1.03, c * k * 1.03] as const), [y, y + 2], { cap: false, stretch: true }); }
-    // Zwischen den Reihen ist die Wand gerade, deshalb hier dieselbe Unterteilung
-    const line = (y: number): number => { let i = 0; while (i < ys.length - 2 && y > ys[i + 1]!) i++; const q = (y - ys[i]!) / (ys[i + 1]! - ys[i]!); return w(ys[i]!) * (1 - q) + w(ys[i + 1]!) * q; };
-    bodies.push({ poly, y0: GROUND, y1: top, scale: line }); roof = { y: top, cx: 0, cz: 0, hx: hx * w(top) * 0.66, hz: hz * w(top) * 0.66 };
-  } else if (kind < 0.80) {
-    // Überhang: schmaler Schaft, breiter Kopf mit erleuchteter Unterseite
-    const neck = Math.max(site.road + 34, GROUND + h * 0.6); const q = 0.68;
-    const y1 = Math.min(neck, top - 30);
-    b.style(main).prism(rect(hx * q, hz * q), rows(GROUND, y1), { u0, cap: false, tile: tileOf(main) });
-    b.style({ layer: L.Under, body: DARK.steel, a: N.office, ai: 0.5 }).prism(rect(hx, hz), [y1, y1 + 2], { floor: true, cap: false });
-    b.style(facade(d, r)).prism(rect(hx, hz), rows(y1 + 2, top), { u0, capStyle: ROOF });
-    if (r() < 0.25) rim(b, rect(hx, hz), y1 + 2.4, key, 1.7, 1.2);
-    bodies.push({ poly: rect(hx * q, hz * q), y0: GROUND, y1 }, { poly: rect(hx, hz), y0: y1, y1: top }); roof = { y: top, cx: 0, cz: 0, hx: hx * 0.96, hz: hz * 0.96 };
-  } else {
-    // Zwillinge mit Verbindungsstegen
-    const poly = (s: number): [number, number][] => rect(hx * 0.4, hz, s * hx * 0.6, 0);
-    const y1 = top - 20 - 50 * r();
-    b.style(main).prism(poly(-1), rows(GROUND, top), { u0, capStyle: ROOF, tile: tileOf(main) });
-    b.style(main).prism(poly(1), rows(GROUND, y1), { u0: u0 + 0.5, capStyle: ROOF, tile: tileOf(main) });
-    for (let y = site.road + 20 + 20 * r(); y < y1 - 10; y += 44) b.style(facade(d, r, L.Ribbon, 1.5)).box(0, y, 0, hx * 0.25, 3, hz * 0.4, {});
-    bodies.push({ poly: poly(-1), y0: GROUND, y1: top }, { poly: poly(1), y0: GROUND, y1 }); roof = { y: top, cx: -hx * 0.6, cz: 0, hx: hx * 0.38, hz: hz * 0.95 };
-  }
+/** Baut ein Haus nach Plan. Alles Zufällige daran kommt aus seinem eigenen Platz. */
+export function tower(city: City, h: House, owner = city.solids.owner()): void {
+  const { x, z, rx, rz, hx, hz, d, top, road, body } = h; const r = makeRandom(h.seed); const b = city.massAt(x, z, d).stand(x, 0, z, rx, rz); const near = h.dist < 130 && top > road;
+  // Einzelne Türme sind fast unbeleuchtet und stehen als reine Masse zwischen den hellen
+  const power = (r() < 0.14 ? 0.18 : 0.72 + 0.4 * r()) * (h.street ? 0.9 : 1); const main = skinOf(d, r, h.layer, body, power); const others = TYPES[h.type].layers[h.variant]!; const second = skinOf(d, r, others[(others.indexOf(h.layer) + 1) % others.length]!, body, power * 1.05);
+  // Helles Tragwerk vor dunklem Körper und umgekehrt
+  const pale = body[0] + body[1] + body[2] > 0.55; const trim: RGB = pale ? [0.105, 0.112, 0.135] : [0.250, 0.258, 0.275];
+  const { bodies, roof } = TYPES[h.type].build({ b, hx, hz, top, road: waist(h), r, variant: h.variant, near, main, second, trim, glow: h.glow ?? (r() < 0.65 ? d.key : d.second), u0: Math.floor(r() * 16) / 16, fine: (build) => { if (!near) return; const f = city.fineAt(x, z, d).stand(x, 0, z, rx, rz); city.put(f, () => build(f)); } });
   b.at(null);
   for (const q of bodies) {
     // Eingetragen wird der volle Umriss, als Wand für Stege zählt bei runden Grundrissen nur der Kern
-    const xs = q.poly.map((p) => p[0]); const zs = q.poly.map((p) => p[1]); const k = q.scale ? Math.max(q.scale(q.y0), q.scale(site.road), q.scale(q.y1)) : 1;
+    const xs = q.poly.map((p) => p[0]); const zs = q.poly.map((p) => p[1]); const k = q.scale ? Math.max(...[0, 0.25, 0.5, 0.75, 1].map((e) => q.scale!(q.y0 + (q.y1 - q.y0) * e))) : 1;
     const x0 = Math.min(...xs); const x1 = Math.max(...xs); const z0 = Math.min(...zs); const z1 = Math.max(...zs); const cx = (x0 + x1) / 2; const cz = (z0 + z1) / 2; const wx = x + rx * cx - rz * cz; const wz = z + rz * cx + rx * cz;
     city.solids.add({ kind: 'turm', owner, x: wx, z: wz, rx, rz, hx: ((x1 - x0) / 2) * k, hz: ((z1 - z0) / 2) * k, y0: q.y0, y1: q.y1 });
-    const core = q.scale ? 0.42 : q.poly.length > 4 ? 0.8 : 1; city.wall({ x: wx, z: wz, rx, rz, hx: ((x1 - x0) / 2) * core, hz: ((z1 - z0) / 2) * core, y0: q.y0, y1: q.y1 });
+    const core = q.core ?? 1; if (!q.open) city.wall({ x: wx, z: wz, rx, rz, hx: ((x1 - x0) / 2) * core, hz: ((z1 - z0) / 2) * core, y0: q.y0, y1: q.y1 });
   }
-  if (h > 150 && top > site.road + 30) crown(city, site, roof, r);
+  if (top - GROUND > 150 && top > road + 30) crown(city, h, roof, r);
   // Schilder und Vorbauten kommen erst, wenn alle Stege an ihren Wänden sitzen
-  if (street) { const own = makeRandom(Math.floor(r() * 1e9)); city.later.push(() => dress(city, site, bodies, owner, own)); }
+  if (h.street) { const own = makeRandom(seedOf(x, z, 9)); city.later.push(() => dress(city, h, bodies, owner, own)); }
 }
 
 /** Schilder, Leuchtbänder, Rohre und nasser Glanz an der Straßenseite. Schilder hängen nur, wo hinter ihnen Wand steht. */
-function dress(city: City, site: Site, bodies: readonly Body[], owner: number, r: Rng): void {
+function dress(city: City, site: House, bodies: readonly Body[], owner: number, r: Rng): void {
   const { x, z, rx, rz, hx, d, road } = site; const top = Math.max(...bodies.map((q) => q.y1));
   const m = city.massAt(x, z, d); const f = city.fineAt(x, z, d);
   const put = (b: Batch, kind: 'schild' | 'anbau', build: () => void): boolean => { b.stand(x, 0, z, rx, rz); return city.claim(b, kind, owner, rx, rz, build); };
@@ -295,7 +188,7 @@ function dress(city: City, site: Site, bodies: readonly Body[], owner: number, r
   // Einzelheiten nur für die Nähe: Vorbauten, Rohrbündel, Betongesimse. Erst was sperrig ist
   for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) {
     const w = 3 + 3 * r(); const px = (r() * 2 - 1) * (hx * 0.92 - w); const y = road + 5 + 70 * r(); const q = y < top - 8 ? backing(bodies, px - w, px + w, y - 2.6, y + 2.6, 0.9) : null;
-    if (q && put(f, 'anbau', () => f.style(facade(d, r, L.Office, 1.2)).box(px, y, q.far - 1.8, w, 2.6, 1.8, { floor: true }))) { hold(px + w - 0.3, y, q.near - 0.3, q.far + 0.3); break; }
+    if (q && put(f, 'anbau', () => f.style(skinOf(d, r, L.Office, site.body, 1.1)).box(px, y, q.far - 1.8, w, 2.6, 1.8, { floor: true }))) { hold(px + w - 0.3, y, q.near - 0.3, q.far + 0.3); break; }
   }
   for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) {
     const w = 1.2 + 2.0 * r(); const px = (r() * 1.7 - 0.85) * hx; const h = 40 + 70 * r(); const y0 = road - 40 + 30 * r(); const q = backing(bodies, px - w, px + w, y0, y0 + h, 1.2);
@@ -320,85 +213,14 @@ export function seat(city: City, p: Vector3, t: Vector3, owner: number, sizes: r
 }
 /** Baut den Endturm. Die Straße steckt 5 m tief in seiner untersten Stufe. */
 export function endTower(city: City, { x, z, t, size }: Seat, p: Vector3, owner: number, d: District, r: Rng, rise: readonly [number, number] = [24, 60]): void {
-  tower(city, { x, z, rx: -t.z, rz: t.x, hx: size, hz: size, top: p.y + rise[0] + (rise[1] - rise[0]) * r(), road: p.y, s: city.nearest(x, z).s, d }, r, false, { plain: true, owner }); city.plan.take(x, z, -t.z, t.x, size, size);
+  const top = p.y + rise[0] + (rise[1] - rise[0]) * r(); const n = city.nearest(x, z);
+  const h: House = { x, z, rx: -t.z, rz: t.x, hx: size, hz: size, limit: top, top, road: p.y - 8, s: n.s, side: 1, dist: n.d, d, row: 2, street: false, seed: seedOf(x, z), level: 0, type: 'Stufenblock', variant: 1, layer: L.Module, body: d.bodies[1], fixed: true };
+  tower(city, h, owner); city.plan.take(x, z, -t.z, t.x, size, size); city.fixed.push(h);
   city.anchors.push({ what: 'Bahn', a: p.clone().addScaledVector(t, -14).setY(p.y - 1.4), b: p.clone().addScaledVector(t, 4).setY(p.y - 1.4) });
 }
 
-/** Bauplatz als Kasten vom Grund bis zum Dach. */
-const plot = (x: number, z: number, rx: number, rz: number, hx: number, hz: number, top: number): Solid => ({ kind: 'turm', owner: 0, x, z, rx, rz, hx, hz, y0: GROUND, y1: top });
-
-/** Seitliche Abstände für besondere Abschnitte, null = keine Türme an dieser Seite. */
-type Setback = (s: number, side: number) => { back: number; tall?: number } | null;
-
-/** Straßenschlucht: Türme dicht an dicht zu beiden Seiten der Strecke. */
-export function buildCanyon(city: City, setback: Setback): void {
-  const r = makeRandom(4711);
-  for (const side of [-1, 1]) {
-    let s = 0;
-    while (s < city.track.length - 20) {
-      const len = 34 + 34 * r(); const mid = s + len / 2; s += len + (r() < 0.25 ? 12 + 16 * r() : 2 + 5 * r());
-      const rule = setback(mid, side);
-      if (!rule) continue;
-      const f = city.frame(mid); const d = city.district(mid);
-      const out = flatSide(f).multiplyScalar(side);
-      let hx = len / 2; let hz = 15 + 14 * r();
-      const rise = d.rise[0] + (d.rise[1] - d.rise[0]) * r() ** 1.4 * (rule.tall ?? 1);
-      let off = f.width / 2 * Math.abs(f.right.x * out.x + f.right.z * out.z) + rule.back + hz;
-      // Dicht an die Straße: passt der Turm nicht, erst schmaler, dann unter eine Hochstraße geduckt, dann weiter weg
-      place: for (let i = 0; i < 22; i++, off += 4) for (const [kx, kz] of [[1, 1], [0.72, 0.8], [0.5, 0.62]] as const) {
-        const wx = hx * kx; const wz = hz * kz; const c = off - hz + wz; const x = f.pos.x + out.x * c; const z = f.pos.z + out.z * c;
-        if (city.corridor.lowest(x, z, out.z, -out.x, wx, wz, GROUND, 5) < Infinity) continue;
-        let top = f.pos.y + rise; let hit: Solid | null = null;
-        for (let k = 0; k < 4 && (hit = city.solids.hit(plot(x, z, out.z, -out.x, wx, wz, top))); k++) { if (hit.y0 < f.pos.y + 24) break; top = hit.y0 - (hit.kind === 'bahn' ? 9 : 3); }
-        if (hit) continue;
-        city.plan.take(x, z, out.z, -out.x, wx, wz); hx = wx; hz = wz;
-        tower(city, { x, z, rx: out.z, rz: -out.x, hx, hz, top, road: f.pos.y, s: mid, d }, r, true);
-        break place;
-      }
-    }
-  }
-}
-
-/** Setzt schmale Türme in Lücken der Schlucht: [s von, s bis, Seite]. */
-export function buildFill(city: City, gaps: readonly (readonly [number, number, number, number?])[]): void {
-  const r = makeRandom(6120);
-  for (const [s0, s1, side, from = 0] of gaps) for (let s = s0, n = 0; s < s1; s += 16) {
-    const f = city.frame(s); const out = flatSide(f).multiplyScalar(side); const d = city.district(s); const rise = 70 + 60 * r();
-    place: for (let off = from || f.width / 2 + 14; off < Math.max(96, from + 20); off += 6) for (const [hx, hz] of [[19, 17], [14, 13], [10, 10]] as const) {
-      const c = off + hz; const x = f.pos.x + out.x * c; const z = f.pos.z + out.z * c; const top = Math.min(f.pos.y + rise + off * 0.7, city.roofLimit(x, z));
-      if (top < f.pos.y + 40 || city.corridor.lowest(x, z, out.z, -out.x, hx, hz, GROUND, 5) < Infinity || city.solids.hit(plot(x, z, out.z, -out.x, hx, hz, top))) continue;
-      city.plan.take(x, z, out.z, -out.x, hx, hz); tower(city, { x, z, rx: out.z, rz: -out.x, hx, hz, top, road: f.pos.y, s, d }, r, !from); n++; s += hx * 2; break place;
-    }
-  }
-}
-
-/** Füllt die Blöcke des Straßenrasters bis zum Dunst. Unter der Strecke bleiben niedrige Dächer. */
-export function buildBlocks(city: City, block: number, reach: number): void {
-  const r = makeRandom(815);
-  const sites: { d: number; x: number; z: number; s: number; y: number }[] = [];
-  /** Steht der Punkt nahe an der Strecke in einer Lücke der ersten Reihe? */
-  const open = (x: number, z: number): number => { const n = city.nearest(x, z); if (n.d > 190) return Infinity; const f = city.frame(n.s); const o = flatSide(f); return city.window(n.s, (x - f.pos.x) * o.x + (z - f.pos.z) * o.z < 0 ? -1 : 1) ? (n.d < 90 ? -Infinity : n.y - 12) : Infinity; };
-  for (let i = -14; i < 34; i++) for (let k = -30; k < 22; k++) {
-    const x = (i + 0.5) * block; const z = (k + 0.5) * block; const n = city.nearest(x, z);
-    if (n.d < reach) sites.push({ d: n.d, x, z, s: n.s, y: n.y });
-  }
-  // Nahe Häuser zuerst: sie verdecken die ferneren, das spart Füllrate
-  sites.sort((a, b) => a.d - b.d);
-  for (const q of sites) {
-    const far = q.d > 420; const d = city.district(q.s);
-    const cells = far ? 1 : 2; const size = (block - 26) / cells;
-    for (let a = 0; a < cells; a++) for (let c = 0; c < cells; c++) {
-      if (!far && r() < 0.12) continue;
-      const x = q.x + (a - (cells - 1) / 2) * size; const z = q.z + (c - (cells - 1) / 2) * size;
-      const hx = size * (0.36 + 0.12 * r()); const hz = size * (0.36 + 0.12 * r());
-      if (city.plan.taken(x, z, 1, 0, hx, hz)) continue;
-      const base = far ? 150 + 230 * r() ** 1.5 + (r() < 0.12 ? 190 : 0) : 130 + 270 * r() ** 1.6;
-      const low = city.corridor.lowest(x, z, 1, 0, hx, hz, GROUND, 6);
-      const top = Math.min(GROUND + base, low - 10, far ? Infinity : open(x, z));
-      if (top < GROUND + 25) continue;
-      if (city.solids.hit(plot(x, z, 1, 0, hx, hz, top))) continue;
-      city.plan.take(x, z, 1, 0, hx, hz);
-      tower(city, { x, z, rx: 1, rz: 0, hx, hz, top, road: q.y, s: q.s, d }, r, false);
-    }
-  }
+/** Baut alle Häuser: erst Plätze sammeln, dann planen, dann bauen. */
+export function buildHouses(city: City, plan: Plan): void {
+  for (const h of city.fixed) plan.add({ ...h, limit: h.top });
+  plan.assign(); for (const h of plan.houses) { if (!h.fixed) tower(city, h); city.houses.push(h); }
 }

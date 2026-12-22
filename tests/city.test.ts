@@ -3,8 +3,11 @@ import { Vector3 } from 'three';
 import type { Batch } from '../src/render/env/batch';
 import { buildCity } from '../src/render/env/build';
 import type { City } from '../src/render/env/kit';
+import { clearance, GATE, RULES, seenFrom, SKELETON, through, unlike, type House } from '../src/render/env/plan';
 import type { Road } from '../src/render/env/roads';
-import { AIR, AIRY } from '../src/render/env/solids';
+import { PLUMB } from '../src/render/env/roadside';
+import { AIR, AIRY, type Solid } from '../src/render/env/solids';
+import { TYPES, TYPE_NAMES } from '../src/render/env/types';
 import { saltglassBarrage } from '../src/track/layout';
 import { Track } from '../src/track/track';
 
@@ -51,8 +54,8 @@ describe('Stadt', () => {
     expect(bad.map(spot)).toEqual([]);
   });
 
-  it('verankert Bahnen, Stege, Kabel und Schilder in einer Wand', () => {
-    for (const what of ['Bahn', 'Steg', 'Rohr', 'Kabel', 'Schild']) expect(city.anchors.some((a) => a.what === what), what).toBe(true);
+  it('verankert Bahnen und Schilder in einer Wand', () => {
+    for (const what of ['Bahn', 'Schild']) expect(city.anchors.some((a) => a.what === what), what).toBe(true);
     const bad = city.anchors.filter(({ a, b }) => !mesh.hits(a, b));
     expect(bad.map((q) => `${q.what} ${spot(q.b)}`)).toEqual([]);
   });
@@ -68,11 +71,107 @@ describe('Stadt', () => {
     expect(bad.map((q) => `${q.kind} bei s=${city.nearest(q.x, q.z).s}`)).toEqual([]);
   });
 
+  it('stellt Masten und Spanten neben der geneigten Fahrbahn lotrecht', () => {
+    expect(city.masts.length).toBeGreaterThan(150); const bad: string[] = []; const known = new Set(city.masts.filter((m) => m.what === 'Spant').map((m) => m.s));
+    for (const { what, s, b, v0, v1 } of city.masts) {
+      // Achse aus den fertigen Eckpunkten: Mitte der obersten gegen Mitte der untersten, für Schaft und Leuchtkopf getrennt
+      const p = Array.from({ length: v1 - v0 }, (_, i) => new Vector3().fromArray(b.pos, (v0 + i) * 3)); const lo = Math.min(...p.map((q) => q.y)); const hi = Math.max(...p.map((q) => q.y));
+      const mid = (y: number): Vector3 => { const l = p.filter((q) => Math.abs(q.y - y) < 0.01); return new Vector3((Math.min(...l.map((q) => q.x)) + Math.max(...l.map((q) => q.x))) / 2, y, (Math.min(...l.map((q) => q.z)) + Math.max(...l.map((q) => q.z))) / 2); };
+      const t = mid(hi).sub(mid(lo)); const lean = Math.atan2(Math.hypot(t.x, t.z), t.y) * 180 / Math.PI; if (lean > 1) bad.push(`${what} bei s=${s.toFixed(0)}: ${lean.toFixed(1)} Grad`);
+      // Kein Mast frei in der Luft: der Fuß steht am Grund oder steckt im Ausleger, der bis unter die Fahrbahn reicht
+      if (lo > -179 && !city.solids.list.some((q) => q.kind === 'spant' && q.hx > 2 && Math.hypot(q.x - mid(lo).x, q.z - mid(lo).z) < q.hx + 1 && q.y0 < lo + 2 && q.y1 > lo - 0.5)) bad.push(`${what} bei s=${s.toFixed(0)} ohne Fuß`);
+    }
+    expect(bad).toEqual([]);
+    // Alle Spanten an flacher bis steiler Fahrbahn sind erfasst, nur Querfahrt und Halbröhre nicht
+    for (const s of known) { const f = track.frameAt(s); expect(f.up.y).toBeGreaterThan(PLUMB); expect(Math.abs(f.curl)).toBeLessThan(0.01); }
+    const tilted = city.solids.list.filter((q) => { if (q.kind !== 'spant') return false; const n = city.nearest(q.x, q.z); const f = track.frameAt(n.s); return n.d < 45 && Math.abs(q.y1 - f.pos.y) < 40 && f.up.y > PLUMB + 0.1 && f.curl < 0.001 && ![...known].some((s) => Math.abs(s - n.s) < 45); });
+    expect(tilted.map((q) => `s=${city.nearest(q.x, q.z).s}`)).toEqual([]);
+  });
+
+  it('spannt weder Kabel noch Rohre noch Stege über die Strecke', () => {
+    expect(city.solids.list.filter((q) => q.kind === 'steg')).toEqual([]); expect(city.anchors.filter((a) => a.what !== 'Bahn' && a.what !== 'Schild')).toEqual([]);
+  });
 
   it('hängt keine Spanten in die Sprunglücke', () => {
     // Näher als 40 m an der Lücke, sonst träfe es auch Spanten der Gegenrichtung
     const bad = city.solids.list.filter((q) => { if (q.kind !== 'spant') return false; const n = city.nearest(q.x, q.z); return n.d < 40 && city.corridor.inGap(n.s, -10); });
     expect(bad.length).toBe(0);
+  });
+});
+
+describe('Bebauungsplan', () => {
+  const row = (side: number): House[] => city.houses.filter((h) => h.row === 1 && h.side === side).sort((a, b) => a.s - b.s);
+  const both = (): House[][] => [row(-1), row(1)];
+  /** `n` aufeinanderfolgende Türme ab `i`, über die Ziellinie hinweg. */
+  const run = (r: House[], i: number, n: number): House[] => Array.from({ length: n }, (_, k) => r[(i + k) % r.length]!);
+  const at = (h: House): string => `${h.type} bei s=${h.s.toFixed(0)}`;
+
+  it('erfasst jedes Haus, das an der Strecke über die Fahrbahn ragt', () => {
+    const missing = city.houses.filter((h) => h.row !== 1 && h.dist < 75 && h.top > h.road + 12); expect(missing.map(at)).toEqual([]);
+    // Und kein Turm steht außerhalb des Plans: Überbauung und Aussichtsscheiben zählen nicht als Häuser
+    const known = new Set(city.houses.map((h) => `${h.x.toFixed(0)},${h.z.toFixed(0)}`)); expect(known.size).toBe(city.houses.length);
+    const n = row(-1).length + row(1).length; expect(n).toBeGreaterThan(120); expect(city.houses.filter((h) => h.dist < 75).length).toBeLessThanOrEqual(189);
+  });
+
+  it('stellt nie zwei gleiche Bautypen nebeneinander oder gegenüber', () => {
+    const bad: string[] = []; const [l, r] = both() as [House[], House[]];
+    for (const q of [l, r]) q.forEach((h, i) => { const n = run(q, i, 2)[1]!; if (n.type === h.type) bad.push(`${at(h)} neben ${at(n)}`); });
+    for (const a of l) for (const b of r) { const d = Math.abs(a.s - b.s); if (Math.min(d, track.length - d) < RULES.across && a.type === b.type) bad.push(`${at(a)} gegenüber ${at(b)}`); }
+    expect(bad).toEqual([]);
+  });
+
+  it('zeigt in jedem Fenster von acht Türmen mindestens fünf Bautypen', () => {
+    for (const r of both()) r.forEach((h, i) => expect(new Set(run(r, i, RULES.window).map((q) => q.type)).size, at(h)).toBeGreaterThanOrEqual(RULES.kinds));
+  });
+
+  it('lässt keinen Bautyp überhandnehmen und den Rundbau nie zweimal gleich folgen', () => {
+    const all = both().flat(); for (const t of TYPE_NAMES) { const n = all.filter((h) => h.type === t).length / all.length; expect(n, t).toBeLessThanOrEqual(t === 'Rundbau' ? RULES.round : RULES.share); expect(n, t).toBeGreaterThan(0.03); }
+    const round = all.filter((h) => h.type === 'Rundbau').sort((a, b) => a.s - b.s); expect(new Set(round.map((h) => h.variant)).size).toBe(TYPES.Rundbau.layers.length);
+    round.forEach((h, i) => { if (i) expect(h.variant, at(h)).not.toBe(round[i - 1]!.variant); });
+    // Auch in der Skyline bleibt der Rundbau selten
+    expect(city.houses.filter((h) => h.type === 'Rundbau').length / city.houses.length).toBeLessThan(RULES.round);
+  });
+
+  it('gibt Nachbarn nie dieselbe Fassadenlage in derselben Körperfarbe', () => {
+    const bad: string[] = []; for (const r of both()) r.forEach((h, i) => { const n = run(r, i, 2)[1]!; if (n.layer === h.layer && n.body === h.body) bad.push(`${at(h)} und ${at(n)}`); });
+    expect(bad).toEqual([]);
+  });
+
+  it('wechselt zwischen niedrigen, mittleren und hohen Türmen', () => {
+    for (const r of both()) r.forEach((h, i) => {
+      const rise = run(r, i, 8).map((q) => q.top - q.road); expect(Math.max(...rise) - Math.min(...rise), at(h)).toBeGreaterThan(80);
+      expect(new Set(run(r, i, 5).map((q) => q.level)).size, at(h)).toBeGreaterThan(1);
+    });
+  });
+
+  it('gibt jedem Viertel eigene Leitfarbe und vier bis sieben Bautypen', () => {
+    const all = both().flat(); const leads = new Set<string>();
+    for (const d of new Set(all.map((h) => h.d))) { const own = all.filter((h) => h.d === d); const n = new Set(own.map((h) => h.type)).size; expect(n, d.name).toBeGreaterThanOrEqual(4); expect(n, d.name).toBeLessThanOrEqual(7); leads.add(d.bodies[0].join()); expect(own.filter((h) => h.body === d.bodies[0]).length / own.length, d.name).toBeGreaterThan(0.25); expect(own.some((h) => h.type === d.mark), d.name).toBe(true); }
+    expect(leads.size).toBe(10);
+  });
+
+  it('stellt jeden Turm senkrecht', () => {
+    // Die schiefen Türme waren Stapel versetzter Scheiben. Der Kopf eines Hauses darf nie über seinen Fuß hinausrücken
+    const by = new Map<number, Solid[]>(); for (const q of city.solids.list) if (q.kind === 'turm') { const l = by.get(q.owner); if (l) l.push(q); else by.set(q.owner, [q]); }
+    const bad: string[] = []; for (const l of by.values()) { const y0 = Math.min(...l.map((q) => q.y0)); const feet = l.filter((q) => q.y0 < y0 + 1); const high = l.reduce((a, b) => (b.y1 > a.y1 ? b : a)); if (!feet.some((q) => Math.hypot(high.x - q.x, high.z - q.z) < Math.hypot(q.hx, q.hz) * 1.6)) bad.push(spot(new Vector3(high.x, 0, high.z))); }
+    expect(bad).toEqual([]);
+  });
+
+  it('zeigt nie zwei nahe Lichtschlitze in einem Bild und wechselt Bauart und Farbe', () => {
+    const slits = city.houses.filter((h) => h.type === 'Lichtschlitz' && seenFrom(city, h).length).sort((a, b) => a.s - b.s); expect(slits.length).toBeGreaterThan(8);
+    const by = new Map<number, string>(); const bad: string[] = [];
+    for (const h of slits) for (const i of seenFrom(city, h)) { const o = by.get(i); if (o) bad.push(`${at(h)} und ${o} aus s=${i * 20}`); by.set(i, at(h)); }
+    slits.forEach((h, i) => { const o = slits[i + 1]; if (o && o.s - h.s < 600 && (o.variant === h.variant || !unlike(o.glow!, h.glow!))) bad.push(`${at(h)} wie ${at(o)}`); });
+    expect(bad).toEqual([]);
+  });
+
+  it('stellt Skelette nur so weit weg, dass man das ganze Haus sieht', () => {
+    const near = city.houses.filter((h) => h.type === 'Skelett' && h.row !== 3 && clearance(city, h) < SKELETON.apart); expect(near.map(at)).toEqual([]);
+  });
+
+  it('hält die Öffnung jedes Torhauses aus der Anfahrt frei', () => {
+    const gates = city.houses.filter((h) => h.row !== 3 && h.type === 'Torhaus'); expect(gates.filter((h) => h.row === 1).length).toBeGreaterThan(5);
+    for (const h of gates) { const v = GATE.from.map((d) => through(city, h, d, city.houses)); expect(Math.max(...v.map((q) => q.back)), at(h)).toBeLessThan(0.15); expect(Math.max(...v.map((q) => q.clear)), at(h)).toBeGreaterThan(0.44); }
   });
 });
 

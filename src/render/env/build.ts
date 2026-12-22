@@ -3,9 +3,10 @@ import { Corridor } from './clearance';
 import { makeRandom } from './batch';
 import { buildHighways } from './highways';
 import { City } from './kit';
-import { buildArcology, buildBasin, buildBeams, buildDam, buildFocals, buildHolograms, buildHorizon, buildLeaning, buildSignWall } from './landmarks';
-import { buildAvenues, buildBridges, buildMegas, buildRibs, buildRoadside } from './roadside';
-import { buildBlocks, buildCanyon, buildFill } from './towers';
+import { buildArcology, buildBasin, buildBeams, buildDam, buildFocals, buildHolograms, buildHorizon, buildSignWall } from './landmarks';
+import { buildAvenues, buildMegas, buildRibs, buildRoadside } from './roadside';
+import { Plan } from './plan';
+import { buildHouses } from './towers';
 
 /** Kantenlänge eines Häuserblocks im Straßenraster. */
 export const BLOCK = 120;
@@ -23,7 +24,6 @@ export function buildCity(track: Track): City {
   buildBasin(city);
   for (const build of city.piers) build();
   buildRoadside(city);
-  buildLeaning(city);
   buildMegas(city);
   buildSignWall(city);
   buildRibs(city);
@@ -33,17 +33,19 @@ export function buildCity(track: Track): City {
   const r = makeRandom(377);
   const shut = (s: number, side: number, len: number): boolean => side < 0 && [[13, 18], [27.4, 31], [68, 72.1]].some(([a, b]) => s + len > S(a!) && s < S(b!));
   for (const side of [-1, 1]) for (let s = side < 0 ? 330 : 180; s < track.length - 200; ) { const len = 105 + 50 * r(); if (!city.window(s, side) && !city.window(s + len, side) && !shut(s, side, len)) city.windows.push([s, s + len, side]); s += len + 115 + 65 * r(); }
-  buildCanyon(city, (s, side) => {
+  // Bebauungsplan: erst alle Plätze, dann Höhen, Bautypen und Fassaden mit Blick auf die Nachbarn, dann bauen
+  const plan = new Plan(city);
+  plan.canyon((s, side) => {
     if (city.window(s, side)) return null;
     if (s > S(11.2) && s < S(19.6) && side > 0) return null;
     if (s > S(25.9) && s < S(29.3)) return null;
     const d = city.district(s);
-    return { back: d.back[0] + (d.back[1] - d.back[0]) * (0.5 + 0.5 * Math.sin(s * 0.021 + side)), tall: 1 };
+    return { back: d.back[0] + (d.back[1] - d.back[0]) * (0.5 + 0.5 * Math.sin(s * 0.021 + side)) };
   });
-  // Rechts an der Mole, links am Sprung, vor der Kuppe und hinter der Schilderwand stand zu wenig neben der Fahrbahn. Die letzten beiden Häuser stehen in zweiter Reihe und verdecken Ring und Anschluss, die sonst links neben der Strecke herliefen
-  buildFill(city, [[1500, 1900, 1], [4530, 4780, -1], [4560, 4760, 1], [8060, 8260, -1], [11500, 11740, -1], [5240, 5250, -1, 105], [11800, 11810, -1, 73]]);
-  buildBlocks(city, BLOCK, 1060);
-  buildBridges(city);
+  // Rechts an der Mole, links am Sprung, vor der Kuppe und hinter der Schilderwand stand zu wenig neben der Fahrbahn. Die letzten vier Häuser verdecken Ring und Anschluss, die sonst links neben der Strecke herliefen
+  plan.fill([[1500, 1900, 1], [4530, 4780, -1], [4560, 4760, 1], [8060, 8260, -1], [8880, 8896, 1], [3920, 3936, -1], [11500, 11740, -1], [5140, 5150, -1, 89], [5168, 5178, -1, 33], [5240, 5250, -1, 105], [11800, 11810, -1, 73]]);
+  plan.blocks(BLOCK, 1060);
+  buildHouses(city, plan);
   for (const build of city.later) build();
   buildHolograms(city);
   buildBeams(city);
