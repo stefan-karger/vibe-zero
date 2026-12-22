@@ -18,7 +18,7 @@ export const shared: { uTime: IUniform<number> } = { uTime: { value: 0 } };
 export const FOG = { high: [0.056, 0.100, 0.186], low: [0.060, 0.074, 0.118], density: 0.00112, end: 1550 } as const;
 
 /** Himmel zwischen Horizont und Scheitel. `sun` ist die Richtung des Nachglühens in der Ebene. */
-export const DUSK = { mid: [0.114, 0.164, 0.258], cool: [0.160, 0.172, 0.232], warm: [0.560, 0.325, 0.215], sun: [0.40, 0.9165] } as const;
+export const DUSK = { mid: [0.108, 0.162, 0.266], cool: [0.212, 0.180, 0.226], warm: [0.560, 0.325, 0.215], sun: [0.40, 0.9165] } as const;
 
 /** Farbinseln des Dunsts: Mitte x, z, Radius in Metern, Farbe. Nur noch ein Hauch über dem Abendlicht. */
 export const HAZE = [
@@ -48,7 +48,7 @@ export const FOG_VERTEX = /* glsl */ `
   vec3 fogColor(vec3 world) {
     vec2 to = world.xz - cameraPosition.xz;
     float sun = 0.5 + 0.5 * dot(to, vec2(${DUSK.sun.map(f1).join(', ')})) / max(length(to), 1.0);
-    vec3 c = mix(${v3(FOG.low)}, mix(${v3(DUSK.cool)}, ${v3(DUSK.warm)}, sun * sun), smoothstep(-190.0, 110.0, world.y));
+    vec3 c = mix(${v3(FOG.low)}, mix(${v3(DUSK.cool)}, ${v3(DUSK.warm)}, sun * sun), smoothstep(-70.0, 170.0, world.y));
     c = mix(c, ${v3(DUSK.mid)}, smoothstep(150.0, 560.0, world.y));
     c = mix(c, ${v3(FOG.high)}, smoothstep(420.0, 1350.0, world.y));
     return c + hazeTint(world.xz) * 0.14 * (1.0 - smoothstep(40.0, 420.0, world.y));

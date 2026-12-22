@@ -3,47 +3,16 @@ import type { Track } from '../track/track';
 import type { Environment } from './contracts';
 import { createAtlas } from './env/atlas';
 import { GROUND } from './env/batch';
-import { Corridor } from './env/clearance';
-import { City } from './env/kit';
-import { buildArcology, buildBasin, buildBeams, buildDam, buildFocals, buildHolograms, buildHorizon, buildLeaning, buildSignWall } from './env/landmarks';
+import { BLOCK, buildCity } from './env/build';
 import { cityMaterial, groundMaterial, hologramMaterial, skyMaterial, streakMaterial } from './env/materials';
-import { buildHighways } from './env/highways';
-import { buildAvenues, buildBridges, buildRoadside } from './env/roadside';
-import { buildBlocks, buildCanyon } from './env/towers';
 import { FOG } from './shading';
-
-/** Kantenlänge eines Häuserblocks im Straßenraster. */
-const BLOCK = 120;
 
 /** Baut Saltglass, die senkrechte Megastadt um das Gezeitensperrwerk, rund um die Strecke. */
 export function createEnvironment(scene: Scene, track: Track): Environment {
   const root = new Group();
   root.name = 'umgebung';
   const atlas = createAtlas();
-  const city = new City(track, new Corridor(track));
-  const { S } = city;
-
-  // Reihenfolge = Vorrang im Grundriss, und innerhalb eines Stadtstücks auch die Zeichenreihenfolge
-  buildDam(city);
-  buildArcology(city);
-  buildFocals(city);
-  buildBasin(city);
-  buildSignWall(city);
-  buildRoadside(city);
-  buildLeaning(city);
-  buildHighways(city);
-  buildAvenues(city);
-  buildCanyon(city, (s, side) => {
-    if (s > S(11.2) && s < S(19.6) && side > 0) return null;
-    if (s > S(25.9) && s < S(29.3)) return null;
-    const d = city.district(s);
-    return { back: d.back[0] + (d.back[1] - d.back[0]) * (0.5 + 0.5 * Math.sin(s * 0.021 + side)), tall: 1 };
-  });
-  buildBridges(city);
-  buildBlocks(city, BLOCK, 1150);
-  buildHolograms(city);
-  buildBeams(city);
-  buildHorizon(city);
+  const city = buildCity(track);
 
   city.finish(root, cityMaterial(atlas));
   root.add(city.holo.build(hologramMaterial(atlas)), city.streaks.build(streakMaterial()));

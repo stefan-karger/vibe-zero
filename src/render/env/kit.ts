@@ -4,6 +4,7 @@ import { L, type LayerId } from './atlas';
 import { Batch, makeRandom, type Style } from './batch';
 import type { Corridor } from './clearance';
 import { DISTRICTS, type District, type RGB } from './palette';
+import { Solids, boxSince, type Kind, type Solid } from './solids';
 
 export const v3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
 
@@ -140,6 +141,9 @@ const FINE = 460;
 /** Ab hier entfallen Einzelheiten. */
 const FINE_RANGE = 430;
 
+/** Senkrechter Baukörper, lokales x zeigt nach (rx, rz). */
+export interface Wall { x: number; z: number; rx: number; rz: number; hx: number; hz: number; y0: number; y1: number }
+
 interface Piece { mesh: Mesh; x: number; z: number; r: number; range: number }
 
 /** Werkzeugkasten, den alle Bauabschnitte teilen. */
@@ -155,8 +159,18 @@ export class City {
   /** Sichtachsen auf die Blickfänge: im Umkreis `half` der Strecke a-b bleiben Dächer unter y. */
   readonly sights: { ax: number; az: number; bx: number; bz: number; half: number; y: number }[] = [];
   /** Gebaute Türme, damit Stege nur dort ansetzen, wo eine Wand steht. */
-  private readonly walls: { x: number; z: number; rx: number; rz: number; hx: number; hz: number; top: number }[] = [];
-  /** Hochstraßen, die ohne Turm im Freien enden, für die Entwicklerseite. */
+  private readonly walls: Wall[] = [];
+  private readonly wallCells = new Map<number, Wall[]>();
+  /** Alles Gebaute als Kästen: so weichen die Teile einander aus. */
+  readonly solids = new Solids();
+  /** Prüfpunkte für den Test. Füße müssen auf einem Dach stehen, jede Verankerung muss zwischen a und b auf eine Wand treffen. */
+  readonly feet: Vector3[] = [];
+  readonly anchors: { what: string; a: Vector3; b: Vector3 }[] = [];
+  /** Hochstraßen, die nirgends Platz fanden. Der Test begrenzt ihre Zahl. */
+  readonly missed: string[] = [];
+  /** Schmuck der Türme, wird nach den Stegen gebaut. */
+  readonly later: (() => void)[] = [];
+  /** Offene Enden von Hochstraßen, für die Entwicklerseite. */
   readonly openEnds: string[] = [];
   readonly horizon = new Batch();
   private readonly mass = new Map<string, Batch>();
@@ -188,10 +202,19 @@ export class City {
     return { d: Math.sqrt(best), s: hit.s, y: hit.y };
   }
 
-  wall(w: { x: number; z: number; rx: number; rz: number; hx: number; hz: number; top: number }): void { this.walls.push(w); }
-  /** Steht an dieser Stelle eine Wand, die bis y reicht? */
+  wall(w: Wall): void {
+    this.walls.push(w); const r = Math.hypot(w.hx, w.hz);
+    for (let i = Math.floor((w.x - r) / 64); i <= Math.floor((w.x + r) / 64); i++) for (let k = Math.floor((w.z - r) / 64); k <= Math.floor((w.z + r) / 64); k++) { const c = (i + 512) * 1024 + k + 512; const l = this.wallCells.get(c); if (l) l.push(w); else this.wallCells.set(c, [w]); }
+  }
+  /** Liegt der Punkt mindestens 1,5 m tief in einem Baukörper, und reicht der noch 4 m weiter nach oben und unten? */
   walled(x: number, z: number, y: number): boolean {
-    return this.walls.some((w) => { const dx = x - w.x; const dz = z - w.z; return w.top > y && Math.abs(dx * w.rx + dz * w.rz) < w.hx * 0.8 && Math.abs(dz * w.rx - dx * w.rz) < w.hz * 0.7; });
+    const l = this.wallCells.get((Math.floor(x / 64) + 512) * 1024 + Math.floor(z / 64) + 512); if (!l) return false;
+    return l.some((w) => { const dx = x - w.x; const dz = z - w.z; return w.y1 > y + 4 && w.y0 < y - 4 && Math.abs(dx * w.rx + dz * w.rz) < w.hx - 1.5 && Math.abs(dz * w.rx - dx * w.rz) < w.hz - 1.5; });
+  }
+  /** Höchstes Dach im Umkreis, für Scheinwerfer. */
+  roofNear(x: number, z: number, r: number): Vector3 | null {
+    let best: Wall | null = null; for (const w of this.walls) if (Math.hypot(w.x - x, w.z - z) < r && w.y1 < 400 && (!best || w.y1 > best.y1)) best = w;
+    return best && v3(best.x, best.y1, best.z);
   }
 
   /** Höchste erlaubte Dachhöhe an einer Stelle. */
@@ -217,8 +240,26 @@ export class City {
 
   /** Baut ein Teil, wenn es den Fahrkorridor frei lässt. */
   put(b: Batch, build: () => void): boolean { const ok = this.corridor.attempt(b, build); b.at(null); return ok; }
+  /** Wie put(), prüft das Teil aber auch gegen alles Gebaute und trägt es ein. (rx, rz) = Ausrichtung seines Kastens. */
+  claim(b: Batch, kind: Kind, owner: number, rx: number, rz: number, build: () => void): boolean {
+    const m = b.mark(); if (!this.put(b, build)) return false;
+    const box = boxSince(kind, owner, rx, rz, b, m.v); if (this.solids.hit(box)) { b.rollback(m); return false; }
+    this.solids.add(box); return true;
+  }
+  /** Wie claim(), aber mit vorgegebenen Kästen für schräge und gebogene Teile. */
+  fit(b: Batch, boxes: readonly Solid[], build: () => void): boolean {
+    for (const q of boxes) if (this.solids.hit(q)) { b.at(null); return false; }
+    if (!this.put(b, build)) return false;
+    for (const q of boxes) this.solids.add(q);
+    return true;
+  }
+  /** Zählt ein Teil als nahes Objekt, wenn es gebaut wurde. */
+  count(ok: boolean, s: number): boolean { if (ok) this.passers.push(this.track.wrap(s)); return ok; }
   /** Wie put(), zählt das Teil aber als nahes Objekt. */
   pass(b: Batch, s: number, build: () => void): boolean { const ok = this.put(b, build); if (ok) this.passers.push(this.track.wrap(s)); return ok; }
+
+  /** Rohgeometrie für Prüfungen ohne Browser. */
+  batches(): { mass: Batch[]; fine: Batch[] } { return { mass: [...this.mass.values()], fine: [...this.fine.values()] }; }
 
   finish(root: Group, material: ShaderMaterial): void {
     for (const [map, name, range] of [[this.mass, 'masse', Infinity], [this.fine, 'fein', FINE_RANGE]] as const) {

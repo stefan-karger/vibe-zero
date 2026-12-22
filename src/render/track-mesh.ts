@@ -3,7 +3,7 @@ import {
   LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, RepeatWrapping, RGBAFormat, ShaderMaterial, Sphere, UnsignedByteType, Vector3,
   type PerspectiveCamera,
 } from 'three';
-import { createFrame, createSurfacePoint, type Track, type Zone } from '../track/track';
+import { createFrame, createSurfacePoint, type Track, type TrackFrame, type Zone } from '../track/track';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from './shading';
 
 /** Länge eines Abschnitts, der einzeln ausgeblendet werden kann. */
@@ -17,7 +17,10 @@ const FAR = 3200;
 export const GLASS = 0x39e6e0;
 export const AMBER = 0xff8a24;
 
-/** Punkt eines Querschnitts. `tex`: 0 = nur Farbe, 1 = Fahrbahntextur, 2 = Bandenfuß mit Lichtleisten. */
+/**
+ * Punkt eines Querschnitts. `tex`: 0 = nur Farbe, 1 bis 1,49 = Fahrbahntextur, je nach Wölbung, 2 = Bandenfuß mit
+ * Lichtleisten. Bei der Fahrbahn steht in `color` die Fahrtrichtung.
+ */
 interface ProfilePoint { u: number; h: number; x: number; color: readonly [number, number, number]; tex: number }
 
 const linear = (hex: number, gain = 1): [number, number, number] => {
@@ -39,8 +42,8 @@ class Strip {
   readonly idx: number[] = [];
 
   /** Zieht ein Profil von s0 bis s1. */
-  sweep(track: Track, s0: number, s1: number, tile: number, profile: (half: number) => readonly ProfilePoint[]): void {
-    const rings = Math.max(2, Math.ceil((s1 - s0) / STEP) + 1);
+  sweep(track: Track, s0: number, s1: number, tile: number, profile: (half: number, frame: TrackFrame) => readonly ProfilePoint[], step = STEP): void {
+    const rings = Math.max(2, Math.ceil((s1 - s0) / step) + 1);
     const f = createFrame();
     const sp = createSurfacePoint();
     const first = this.pos.length / 3;
@@ -48,7 +51,7 @@ class Strip {
     for (let i = 0; i < rings; i++) {
       const s = s0 + ((s1 - s0) * i) / (rings - 1);
       track.frameAt(s, f);
-      const pts = profile(f.width / 2);
+      const pts = profile(f.width / 2, f);
       cols = pts.length;
       for (const p of pts) {
         track.surface(f, p.u, p.h, sp);
@@ -123,7 +126,7 @@ function roadTexture(): DataTexture {
       wrapped(rnd() * H, h, (y) => c.fillRect(x, y, w, h));
     }
     // Verblasste Farbflächen quer zur Fahrt
-    for (const [x, y, w, h, a] of [[176, 90, 92, 150, 0.2], [262, 610, 80, 120, 0.15], [392, 380, 96, 190, 0.17], [28, 700, 88, 170, 0.16]] as const) {
+    for (const [x, y, w, h, a] of [[176, 90, 92, 150, 0.12], [262, 610, 80, 120, 0.09], [392, 380, 96, 190, 0.1], [28, 700, 88, 170, 0.09]] as const) {
       c.fillStyle = `rgb(206 214 232 / ${a})`;
       c.beginPath();
       c.moveTo(x, y); c.lineTo(x + w, y + h * 0.35); c.lineTo(x + w, y + h); c.lineTo(x, y + h * 0.65);
@@ -167,7 +170,10 @@ function roadTexture(): DataTexture {
 /** Lichtleisten am Bandenfuß: Wiederholungen je Kachel und Anteil, der leuchtet. */
 const BARS = 4;
 
-function trackMaterial(): ShaderMaterial {
+/** Leuchtbögen der Halbröhre: Beginn und Abstand in Metern. Sie spiegeln sich in der gewölbten Fahrbahn. */
+const ARCHES = { from: 57.9, every: 43 } as const;
+
+function trackMaterial(track: Track, tile: number): ShaderMaterial {
   return new ShaderMaterial({
     name: 'fahrbahn',
     side: DoubleSide,
@@ -221,6 +227,16 @@ function trackMaterial(): ShaderMaterial {
           float a = sin(q.x * 31.0 + q.y * 13.0) * sin(q.x * 11.0 - q.y * 23.0 + 1.7);
           float b = sin(q.x * 17.0 - q.y * 29.0 + 0.6) * sin(q.y * 19.0 + 2.1);
           vec3 neon = vec3(1.25, 0.08, 0.80) * smoothstep(0.40, 0.92, a) + vec3(0.05, 0.62, 0.95) * smoothstep(0.45, 0.95, -a) + vec3(1.0, 0.42, 0.10) * smoothstep(0.55, 0.95, b);
+          float bend = clamp((vCol.a - 1.0) * 2.04, 0.0, 1.0);
+          if (bend > 0.01) {
+            // Halbröhre: Der gespiegelte Strahl trifft die Röhre der Leuchtbögen ein Stück weiter vorn
+            float along = dot(h, normalize(vCol.rgb));
+            float ahead = 54.0 * max(dot(h, n), 0.0) * along / max(1.0 - along * along, 0.03);
+            float k = (vUv.y * ${tile.toFixed(4)} - ${track.sAtT(ARCHES.from).toFixed(2)} + ahead) / ${ARCHES.every}.0;
+            float arch = smoothstep(0.17, 0.03, abs(fract(k + 0.5) - 0.5)) * exp(-abs(ahead) / 160.0);
+            vec3 lit = mod(floor(k + 0.5), 2.0) > 0.5 ? vec3(1.25, 0.08, 0.80) : vec3(0.05, 0.62, 0.95);
+            neon = mix(neon, lit * arch * 1.3, bend);
+          }
           col += (vSky * 0.75 + neon * (0.14 + 0.5 * wet) + spill * 0.5) * shine;
           col += t.rgb * t.a * 3.6;
         }
@@ -255,9 +271,9 @@ function glassMaterial(): ShaderMaterial {
         float foot = line(v - 0.03, 0.025, pv);
         float sweep = fract(vUv.y / 160.0 - uTime * 1.1); sweep *= sweep; sweep *= sweep;
         float lines = 0.5 + 0.5 * sin(v * 56.0);
-        vec3 glass = vec3(0.035, 0.62, 0.66) * (0.50 + 0.38 * v + 0.16 * lines * step(pv, 0.05) + 0.8 * sweep);
+        vec3 glass = vec3(0.035, 0.62, 0.66) * (0.70 + 0.30 * v + 0.16 * lines * step(pv, 0.05) + 0.8 * sweep);
         vec3 col = glass + vec3(0.22, 1.35, 1.35) * arrow + vec3(0.30, 2.1, 2.05) * rail + vec3(0.1, 0.9, 0.95) * foot;
-        float alpha = 0.46;
+        float alpha = 0.5;
         col = mix(col, vec3(0.035, 0.045, 0.065), post * (1.0 - rail));
         alpha = mix(alpha, 1.0, max(post, rail * 0.8));
         gl_FragColor = vec4(col * vFog.a + vFog.rgb * alpha, alpha);
@@ -351,8 +367,8 @@ export interface TrackVisual {
 export function createTrackVisual(track: Track): TrackVisual {
   const object = new Group();
   object.name = 'strecke';
-  const material = trackMaterial();
   const tile = track.length / Math.round(track.length / TILE);
+  const material = trackMaterial(track, tile);
   const cuts = track.zones.filter((z) => z.kind === 'gap' || z.kind === 'open').flatMap((z) => [z.s0, z.s1]);
   const chunks: { mesh: Mesh; sphere: Sphere }[] = [];
   const count = Math.round(track.length / CHUNK);
@@ -367,9 +383,9 @@ export function createTrackVisual(track: Track): TrackVisual {
       if (track.zoneAt('gap', mid)) continue;
       const curl = Math.max(...[0, 0.5, 1].map((t) => Math.abs(track.frameAt(a + (b - a) * t).curl)));
       const lanes = curl > 0.05 ? 14 : 4;
-      strip.sweep(track, a, b, tile, (half) => Array.from({ length: lanes + 1 }, (_, i) => ({
-        u: ((i / lanes) * 2 - 1) * half, h: 0, x: i / lanes, color: [0, 0, 0] as const, tex: 1,
-      })));
+      strip.sweep(track, a, b, tile, (half, f) => Array.from({ length: lanes + 1 }, (_, i) => ({
+        u: ((i / lanes) * 2 - 1) * half, h: 0, x: i / lanes, color: [f.tangent.x, f.tangent.y, f.tangent.z] as const, tex: 1 + 0.49 * Math.min(1, Math.abs(f.curl) / 1.2),
+      })), curl > 0.05 ? STEP / 2 : STEP);
       const bottom = curl > 0.05 ? 8 : 1;
       strip.sweep(track, a, b, tile, (half) => [
         { u: -half - 0.9, h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
@@ -379,10 +395,11 @@ export function createTrackVisual(track: Track): TrackVisual {
       const open = track.zoneAt('open', mid) !== undefined;
       for (const side of [-1, 1]) {
         if (open) {
-          // Keine Bande: nur eine flache Leuchtkante warnt vor dem Abgrund
+          // Keine Bande: nur eine flache, hell leuchtende Lippe warnt vor dem Abgrund
           strip.sweep(track, a, b, tile, (half) => [
-            { u: side * (half - 0.7), h: 0.07, x: 0, color: WARNING, tex: 0 },
-            { u: side * half, h: 0.07, x: 0, color: WARNING, tex: 0 },
+            { u: side * (half - 1.1), h: 0.05, x: 0, color: WARNING, tex: 0 },
+            { u: side * half, h: 0.4, x: 0, color: WARNING, tex: 0 },
+            { u: side * (half + 0.25), h: 0.4, x: 0, color: UNDER_EDGE, tex: 0 },
             { u: side * (half + 0.9), h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
           ]);
           continue;

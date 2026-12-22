@@ -115,7 +115,7 @@ turn = np.linalg.norm(round_ - flat, axis=2)          # nahe jeder Kante weicht 
 fine_, broad_, along = noise[:, :, 0], noise[:, :, 1], noise[:, :, 2] * 8 - 4
 edge = step(0.10, 0.45, turn) * step(0.62, 0.85, ao)  # Kehlen liegen im Schatten, Außenkanten nicht
 wear = edge * step(0.45, 0.56, fine_ * 0.6 + broad_ * 0.4 + edge * 0.06)
-soot = step(2.2, 3.1, along) * step(0.36, 0.64, broad_) * 0.75
+soot = step(2.2, 3.1, along) * step(0.36, 0.64, broad_) * 0.60
 grime = np.clip(step(0.80, 0.35, ao) * 0.55 * step(0.30, 0.62, broad_) + soot + step(0.56, 0.74, broad_) * 0.22, 0, 1)
 save('shade', np.stack([blur(ao, 1), blur(wear, 1), blur(grime, 1)], axis=2), 86)
 if relief:

@@ -11,9 +11,11 @@ export const L = {
   Wet: 8, Deck: 9, Spill: 10, Solid: 11, Under: 12, Streets: 13,
   ColumnA: 14, ColumnB: 15, Ticker: 16, Words: 17, Tide: 18, Kite: 19, Lattice: 20, Posters: 21, Glow: 22,
   Office: 23, Girder: 24, Arch: 25, BannerA: 26, BannerB: 27, Cloud: 28,
+  /** Vier Schildarten mit doppelt so feinen Zeichen, je zwei Spalten mit zwei Zeichen. */
+  Fine0: 29, Fine1: 30, Fine2: 31, Fine3: 32,
 } as const;
 export type LayerId = (typeof L)[keyof typeof L];
-const LAYERS = 29;
+const LAYERS = 33;
 const N = 512;
 /** Meter je Kachel: 16 Geschosse zu 3 m. */
 export const TILE = 48;
@@ -411,6 +413,15 @@ function signs(all: Uint8Array): void {
     P.paint(l, 0, 0.7, (c) => { g(c, 3, 4, 7, 104); });
     P.paint(l, 3, 0, (c) => { c.globalAlpha = 0.55; g(c, 3, 4, 7, 104); c.globalAlpha = 1; });
     P.paint(l, 1, 0.3, (c) => { c.fillRect(386, 0, 3, 512); c.fillRect(507, 0, 3, 512); });
+  }
+  // Dieselben vier Arten für Schilder nah an der Strecke: 256 Punkte je Schildbreite
+  for (let k = 0; k < 4; k++) {
+    const l = new Layer(all, L.Fine0 + k); const each = (c: Ctx, size: number, off: number): void => { for (let i = 0; i < 4; i++) glyph(c, 700 + k * 17 + i * 5 + off, (i & 1) * 256 + 128, (i >> 1) * 256 + 128, size); }; const bars = (c: Ctx, a: number, w: number): void => { for (const x of [0, 256]) { c.fillRect(x + a, 0, w, 512); c.fillRect(x + 256 - a - w, 0, w, 512); } };
+    for (const x of [8, 264]) l.rect(2, x, 0, 240, N, 70);
+    if (k === 0) P.paint(l, 0, 0, (c) => { c.fillRect(20, 0, 216, 512); c.fillRect(276, 0, 216, 512); c.fillStyle = c.strokeStyle = '#000'; each(c, 186, 0); c.fillRect(0, 0, 512, 8); c.fillRect(0, 256, 512, 8); });
+    if (k === 1) { P.paint(l, 0, 0.5, (c) => { each(c, 186, 0); bars(c, 13, 13); }); }
+    if (k === 2) { P.paint(l, 1, 0.5, (c) => { bars(c, 12, 10); c.fillRect(12, 0, 232, 9); c.fillRect(268, 0, 232, 9); each(c, 170, 0); }); P.paint(l, 0, 0.5, (c) => bars(c, 0, 5)); }
+    if (k === 3) { P.paint(l, 0, 0.6, (c) => each(c, 200, 0)); P.paint(l, 3, 0, (c) => { c.globalAlpha = 0.5; each(c, 200, 0); c.globalAlpha = 1; }); P.paint(l, 1, 0.3, (c) => bars(c, 4, 6)); }
   }
   // Laufschriften, vier Zeilen
   const t = new Layer(all, L.Ticker);

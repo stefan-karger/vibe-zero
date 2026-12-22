@@ -50,7 +50,10 @@ export class SpeedStreaks {
   }
 }
 
-/** Funken beim Schrammen an der Bande: kurze Lichtstriche entlang ihrer Flugrichtung, teils glutorange, teils blauweiß. */
+/** Länge eines Funkens in Sekunden Flug. */
+const TAIL = 0.011;
+
+/** Funken beim Schrammen an der Bande und beim Boost: kurze Lichtstriche entlang ihrer Flugrichtung, glutorange oder blauweiß. */
 export class Sparks {
   readonly object: LineSegments;
   private readonly count = 220;
@@ -59,17 +62,17 @@ export class Sparks {
   private readonly glow = new Float32Array(this.count * 2);
   private readonly vel = new Float32Array(this.count * 3);
   private readonly life = new Float32Array(this.count);
+  /** 0 = Glut, 1 = blauweiß. */
+  private readonly tint = new Float32Array(this.count * 2);
   private next = 0;
   /** Beginnt bei 1: So wird der Shader schon beim Aufwärmen übersetzt und nicht erst beim ersten Funken. */
   private alive = 1;
 
   constructor() {
     const g = new BufferGeometry();
-    const tint = new Float32Array(this.count * 2);
-    for (let i = 0; i < this.count; i++) tint[i * 2] = tint[i * 2 + 1] = i % 3 === 0 ? 1 : 0;
     g.setAttribute('position', new BufferAttribute(this.line, 3));
     g.setAttribute('aGlow', new BufferAttribute(this.glow, 1));
-    g.setAttribute('aTint', new BufferAttribute(tint, 1));
+    g.setAttribute('aTint', new BufferAttribute(this.tint, 1));
     this.object = new LineSegments(g, new ShaderMaterial({
       vertexShader: /* glsl */ `
         attribute float aGlow; attribute float aTint; varying vec3 vC;
@@ -85,21 +88,30 @@ export class Sparks {
     this.object.frustumCulled = false;
   }
 
-  emit(at: Vector3, vel: Vector3, normal: Vector3, amount: number): void {
+  /**
+   * `keep` ist der Anteil der Geschwindigkeit, den die Funken behalten, `spread` ihre Streuung in m/s,
+   * `cold` der Anteil blauweißer Funken.
+   */
+  emit(at: Vector3, vel: Vector3, normal: Vector3, amount: number, keep = 0.74, spread = 38, cold = 0.33): void {
     for (let n = 0; n < amount; n++) {
       const i = this.next;
       this.next = (i + 1) % this.count;
-      const r = () => (Math.random() - 0.5) * 38;
-      this.vel[i * 3] = vel.x * 0.74 + normal.x * 15 + r();
-      this.vel[i * 3 + 1] = vel.y * 0.74 + normal.y * 15 + r();
-      this.vel[i * 3 + 2] = vel.z * 0.74 + normal.z * 15 + r();
+      const r = () => (Math.random() - 0.5) * spread;
+      const push = spread * 0.4;
+      this.vel[i * 3] = vel.x * keep + normal.x * push + r();
+      this.vel[i * 3 + 1] = vel.y * keep + normal.y * push + r();
+      this.vel[i * 3 + 2] = vel.z * keep + normal.z * push + r();
       at.toArray(this.line, i * 6);
-      at.toArray(this.line, i * 6 + 3);
-      this.life[i] = 0.6 + Math.random() * 0.4;
+      for (let k = 0; k < 3; k++) this.line[i * 6 + 3 + k] = this.line[i * 6 + k]! - this.vel[i * 3 + k]! * TAIL;
+      this.tint[i * 2] = this.tint[i * 2 + 1] = Math.random() < cold ? 1 : 0;
+      this.glow[i * 2] = this.life[i] = 0.6 + Math.random() * 0.4;
     }
     this.alive = 1;
+    this.object.visible = true;
+    this.upload('position', 'aGlow', 'aTint');
   }
 
+  /** Bewegt die vorhandenen Funken weiter. Vor `emit` aufrufen, neue starten dann genau an ihrem Ort. */
   update(dt: number): void {
     // Ohne Funken gibt es nichts zu zeichnen und nichts zur Grafikkarte zu schicken
     this.object.visible = this.alive > 0;
@@ -115,10 +127,13 @@ export class Sparks {
         const v = this.vel[i * 3 + k]!;
         const head = this.line[i * 6 + k]! + v * dt;
         this.line[i * 6 + k] = head;
-        this.line[i * 6 + 3 + k] = head - v * 0.011;
+        this.line[i * 6 + 3 + k] = head - v * TAIL;
       }
     }
-    this.object.geometry.getAttribute('position').needsUpdate = true;
-    this.object.geometry.getAttribute('aGlow').needsUpdate = true;
+    this.upload('position', 'aGlow');
+  }
+
+  private upload(...names: string[]): void {
+    for (const name of names) this.object.geometry.getAttribute(name).needsUpdate = true;
   }
 }

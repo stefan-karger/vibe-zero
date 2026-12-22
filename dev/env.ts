@@ -185,8 +185,11 @@ function score(s: number, time = 3): Score {
   const p = new Vector3(); const ratios: number[] = []; const f = createFrame();
   const spot = (at: Vector3): number => { at.project(camera); if (at.z > 1 || Math.abs(at.x) > 0.98 || Math.abs(at.y) > 0.98) return -1; let sum = 0; const cx = Math.round((at.x * 0.5 + 0.5) * w); const cy = Math.round((at.y * 0.5 + 0.5) * h); for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) sum += lin(((cy + y) * w + cx + x) * 4); return sum / 9; };
   for (let ahead = 25; ahead <= 160; ahead += 5) for (const side of [-1, 1]) {
+    // In der Lücke gibt es keinen Rand, vor und hinter ihr statt der Glasbande nur eine flache Leuchtkante
+    if (track.zoneAt('gap', s + ahead)) continue;
+    const open = track.zoneAt('open', s + ahead) !== undefined;
     track.frameAt(s + ahead, f); const u = side * f.width / 2;
-    const a = spot(p.copy(track.surface(f, u * 1.02, 1.6).pos)); const b = spot(p.copy(track.surface(f, u * 1.02, 6).pos));
+    const a = spot(p.copy(open ? track.surface(f, u * 0.98, 0.25).pos : track.surface(f, u * 1.02, 1.6).pos)); const b = spot(p.copy(track.surface(f, u * 1.02, 6).pos));
     if (a >= 0 && b >= 0) ratios.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
   }
   const edge = ratios.length ? ratios.sort((a, b) => a - b)[ratios.length >> 1]! : 0;

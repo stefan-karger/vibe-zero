@@ -11,8 +11,10 @@ const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
 const blender = process.env.BLENDER ?? 'D:/dev/blender/blender-5.1.2-windows-x64/blender.exe';
 const levels = (process.argv[2] ?? '0,1,2').split(',').map(Number);
 const quality = process.argv[3] ?? '1';
+// Zum Ausprobieren: ein anderes Modell backen, ohne die Bilder im Spiel anzufassen
+const model = process.env.SHIP_MODEL ?? '/src/render/ship-model.ts';
 const NAMES = ['player', 'near', 'middle'];
-const here = import.meta.dirname; const target = resolve(here, '../../src/render/ship'); mkdirSync(target, { recursive: true });
+const here = import.meta.dirname; const target = resolve(process.env.SHIP_OUT ?? resolve(here, '../../src/render/ship')); mkdirSync(target, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), 'keelburn-bake-'));
 
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -20,7 +22,7 @@ try {
   const page = await browser.newPage();
   await page.goto(`${base}/dev/ship.html?info=0`, { waitUntil: 'load' });
   for (const level of levels) {
-    const source = await page.evaluate(async (l) => JSON.stringify((await import('/src/render/ship-model.ts')).shipBakeSource(l)), level);
+    const source = await page.evaluate(async ([l, url]) => JSON.stringify((await import(url)).shipBakeSource(l)), [level, model]);
     writeFileSync(join(work, `${NAMES[level]}.json`), source);
   }
 } finally { await browser.close(); }

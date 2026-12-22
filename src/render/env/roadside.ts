@@ -1,10 +1,11 @@
 import { Vector3 } from 'three';
 import type { TrackFrame } from '../../track/track';
 import { L } from './atlas';
-import { FOCAL, GROUND, makeRandom, polygon, SUPPORT, type Batch } from './batch';
+import { Batch, FOCAL, GROUND, makeRandom, polygon, SUPPORT } from './batch';
 import { City, flatSide, frameMatrix, local, solid, v3 } from './kit';
 import { DARK, N, type District, type RGB } from './palette';
-import { blade, facade } from './towers';
+import { boxAlong, boxOf, type Solid } from './solids';
+import { blade, endTower, facade, seat, type Seat } from './towers';
 
 const frameStyle = (d: District, power = 1): Parameters<Batch['style']>[0] => ({ layer: L.Tech, body: DARK.steel, a: d.key, ai: 0.5 * power });
 
@@ -15,11 +16,12 @@ function skin(city: City, f: TrackFrame, u: number, h: number): Vector3 { return
 function rib(city: City, s: number, side: number, d: District, tall: number, off = 0): boolean {
   const f = city.frame(s); const w = f.width / 2; const b = city.fineAt(f.pos.x, f.pos.z, d);
   const p = [[w * 0.55, -7.2], [w + 5.0, -6.6], [w + 7.4, 1.0], [w + 7.2, 9], [w + 5.6 + tall * 0.1, tall]].map(([u, h]) => skin(city, f, side * (u! + off), h!));
-  return city.pass(b, s, () => {
+  const owner = city.solids.owner(); const boxes = [0, 1, 2, 3].map((i) => boxAlong('spant', owner, p[i]!, p[i + 1]!, 1, 1, 1));
+  return city.count(city.fit(b, boxes, () => {
     for (let i = 0; i < 4; i++) { const k = [1.9, 1.7, 1.4, 1.0][i]!; b.style({ layer: L.Tech, body: i < 2 ? DARK.concrete : DARK.steel }).beam(p[i]!, p[i + 1]!, k, k * 1.5, 14); }
     const q = [p[4]!.clone().lerp(p[3]!, 0.36), p[4]!].map((v) => v.lerp(skin(city, f, 0, 16), 0.03).addScaledVector(f.tangent, -0.8));
     b.style(solid(tall > 18 ? N.amber : N.glass, 2.2)).beam(q[0]!, q[1]!, 0.42, 0.42, 1e6);
-  });
+  }), s);
 }
 
 /** Schildmast neben der Fahrbahn. */
@@ -27,19 +29,20 @@ function signMast(city: City, s: number, side: number, d: District, i: number): 
   const f = city.frame(s); if (f.up.y < 0.8) return rib(city, s, side, d, 20);
   const w = f.width / 2; const b = city.fineAt(f.pos.x, f.pos.z, d);
   const out = flatSide(f).multiplyScalar(side); const o = skin(city, f, side * (w + 11), 0);
-  return city.pass(b, s, () => {
+  const foot = GROUND - o.y;
+  return city.count(city.claim(b, 'mast', city.solids.owner(), out.z, -out.x, () => {
     b.stand(o.x, o.y, o.z, out.z, -out.x);
-    b.style(frameStyle(d)).box(0, -10, 0, 0.8, 36, 0.8, { tile: 14 });
+    b.style(frameStyle(d)).box(0, (26 + foot) / 2, 0, 0.8, (26 - foot) / 2, 0.8, { tile: 14, floor: false });
     blade(b, 0, 4 + (i % 3) * 3, -0.8, 4.2, 19, d.neon[i % d.neon.length]!, d.neon[(i + 1) % d.neon.length]!, i % 8, (i % 4) / 4);
-  });
+  }), s);
 }
 
 /** Lichttor: geschlossenes Vieleck um die Fahrbahn, Front leuchtet. */
 export function portal(city: City, s: number, d: District, c: RGB, o: { sign?: number; grow?: number } = {}): boolean {
   const f = city.frame(s); const w = f.width / 2; const g = o.grow ?? 0; const b = city.massAt(f.pos.x, f.pos.z, d);
   const pts = [[-w - 9, -8.5], [-w - 13 - g, 9], [-w + 1, 29 + g], [w - 1, 29 + g], [w + 13 + g, 9], [w + 9, -8.5]];
-  const ok = city.pass(b, s, () => {
-    const P = pts.map(([a, h]) => local(f, a!, h!));
+  const P = pts.map(([a, h]) => local(f, a!, h!)); const owner = city.solids.owner();
+  const ok = city.count(city.fit(b, P.map((a, i) => boxAlong('bogen', owner, a, P[(i + 1) % P.length]!, 1.5, 1.5, 1.5)), () => {
     for (let i = 0; i < P.length; i++) {
       const a = P[i]!; const e = P[(i + 1) % P.length]!;
       b.style(frameStyle(d, 1.4)).beam(a, e, 2.6, 4.2, 14);
@@ -54,15 +57,15 @@ export function portal(city: City, s: number, d: District, c: RGB, o: { sign?: n
         b.quad(q(-hw, y), q(hw, y), q(hw, y + 9), q(-hw, y + 9), 0, v + 0.004, 1, v + 0.246);
       }
     }
-  });
+  }), s);
   if (!ok) console.warn(`Tor bei s=${s.toFixed(0)} passt nicht`);
   return ok;
 }
 
 /** Ring aus Kastensegmenten um einen Punkt der Strecke. Der Radius wächst, bis der Korridor frei ist. */
 export function ring(city: City, s: number, d: District, c: RGB, o: { r: number; h: number; wide: number; thick: number; segs?: number; from?: number; to?: number; near?: boolean; lit?: number; focal?: boolean }): boolean {
-  const f = city.frame(s); const segs = o.segs ?? 24; const a0 = o.from ?? 0; const a1 = o.to ?? Math.PI * 2;
-  for (let grow = 0; grow < 30; grow += 3) {
+  const f = city.frame(s); const owner = city.solids.owner(); const flat = flatSide(f); const m = frameMatrix(f); const segs = o.segs ?? 24; const a0 = o.from ?? 0; const a1 = o.to ?? Math.PI * 2;
+  for (let grow = 0; grow < 40; grow += 3) {
     const b = o.focal ? city.horizon : city.massAt(f.pos.x, f.pos.z, d); const R = o.r + grow; if (o.focal) b.flags = FOCAL; const T = o.thick; const W = o.wide / 2;
     const build = (): void => {
       b.at(frameMatrix(f));
@@ -78,9 +81,29 @@ export function ring(city: City, s: number, d: District, c: RGB, o: { r: number;
       b.style({ layer: L.Arch, body: DARK.steel }).sheet(strip(O0, O1, false), { flip: true, uPer, vPer: o.wide / (0.25 - 2 * eps), v0: 0.75 + eps });
       if (o.focal) { const E0 = row(R - 0.2, W + 0.3); const E1 = row(R + 2.2, W + 0.3); b.style(solid(c, 3)).sheet(strip(E0, E1, false), { flip: true, uPer: 1e6, vPer: 1e6, v0: 0.25 }); }
     };
-    if (o.near ? city.pass(b, s, build) : city.put(b, build)) return true;
+    const boxes = Array.from({ length: segs }, (_, i): Solid => {
+      const p: number[] = []; for (const q of [i, i + 1]) for (const e of [R, R + T]) for (const z of [-W, W]) { const a = a0 + ((a1 - a0) * q) / segs; const v = v3(Math.cos(a) * e, o.h + Math.sin(a) * e, z).applyMatrix4(m); p.push(v.x, v.y, v.z); }
+      return boxOf('bogen', owner, flat.x, flat.z, p);
+    });
+    if (city.fit(b, boxes, build)) { if (o.near) city.count(true, s); return true; }
   }
   return false;
+}
+
+/** Pfeiltafel quer zur Fahrt: weist die Richtung der nächsten Kurve. `side` 0 = hängt über der Fahrbahn, sonst steht sie daneben auf einem Mast. `dir` -1 = links. */
+function chevrons(city: City, s: number, side: number, h: number, dir: number, size: number): boolean {
+  const f = city.frame(s); const d = city.district(s); const b = city.massAt(f.pos.x, f.pos.z, d); const out = flatSide(f); const back = f.tangent.clone().setY(0).normalize(); const o = f.pos.clone().addScaledVector(out, side * (f.width / 2 + 14)); const hw = 8.5 * size; const hh = 3.6 * size;
+  return city.count(city.claim(b, side ? 'mast' : 'bogen', city.solids.owner(), out.x, out.z, () => {
+    // Lokales +z zeigt dem Fahrer entgegen
+    b.stand(o.x, o.y + h, o.z, out.x, out.z); const z = back.x * -out.z + back.z * out.x > 0 ? -1 : 1;
+    b.style({ layer: L.Tech, body: DARK.soot }).box(0, 0, 0, hw, hh, 0.5, {});
+    for (let i = -1; i <= 1; i++) for (const q of [-1, 1]) {
+      const c = i * 5.2 * size; const tip = v3(c + dir * 1.9 * size, 0, z * 0.9); const end = v3(c - dir * 1.5 * size, q * 2.7 * size, z * 0.9);
+      b.style(solid(N.amber, 3.0)).beam(tip, end, 1.1 * size, 0.5, 1e6);
+    }
+    if (side) b.style({ layer: L.Tech, body: DARK.steel }).box(0, (GROUND - o.y - h - hh) / 2, 0, 0.9, (o.y + h - hh - GROUND) / 2, 0.7, { cap: false, floor: false });
+    else for (const x of [-hw + 1, hw - 1]) b.style({ layer: L.Tech, body: DARK.steel }).box(x, hh + 4.4, 0, 0.35, 4.5, 0.35, { cap: false, floor: false });
+  }), s);
 }
 
 /** Rundes Lichttor: ein Bogen aus dunklem Metall, der die Fahrbahn von unten fasst. */
@@ -97,9 +120,19 @@ export function arch(city: City, s: number, d: District, c: RGB, sign = -1): boo
   return true;
 }
 
-/** Bodenplatte einer Hochstraße mit Verkehr in beide Richtungen. */
-export function deck(city: City, path: readonly Vector3[], width: number, d: District, o: { gap?: number; speed?: number; seed?: number; piers?: boolean; reserve?: boolean; straight?: boolean } = {}): void {
-  const hw = width / 2; const L0: Vector3[] = []; const R0: Vector3[] = [];
+/** Bodenplatte einer Hochstraße mit Verkehr in beide Richtungen. Gebaut wird das längste freie Stück, beide Enden verschwinden in einem Turm. */
+export function deck(city: City, line: readonly Vector3[], width: number, d: District, o: { gap?: number; speed?: number; seed?: number; straight?: boolean } = {}): void {
+  const hw = width / 2; const owner = city.solids.owner(); const slab = (a: Vector3, e: Vector3): Solid => boxAlong('bahn', owner, a, e, hw, 2.4, 1.6);
+  const seed = o.seed ?? 1; const r = makeRandom(3000 + seed); const probe = new Batch();
+  const free = line.slice(1).map((e, i) => { const a = line[i]!; if (city.solids.hit(slab(a, e))) return false; probe.rollback({ v: 0, i: 0 }); probe.beam(a, e, width, 5); return city.corridor.batchHit(probe, { v: 0, i: 0 }) < 0; });
+  let from = 0; let to = 0; for (let i = 0; i < free.length; i++) { if (!free[i]) continue; let k = i; while (k < free.length && free[k]) k++; if (k - i > to - from) { from = i; to = k; } i = k; }
+  const end = (i: number, k: number): Seat | null => seat(city, line[i]!, line[i]!.clone().sub(line[k]!).setY(0).normalize(), owner, [22, 16, 12.5], 24);
+  let first: Seat | null = null; let last: Seat | null = null;
+  while (to - from > 2 && !(first = end(from, from + 1))) from++;
+  while (to - from > 2 && !(last = end(to, to - 1))) to--;
+  if (!first || !last) return;
+  const path = line.slice(from, to + 1); endTower(city, first, path[0]!, owner, d, r, [16, 24]); endTower(city, last, path[path.length - 1]!, owner, d, r, [16, 24]);
+  const L0: Vector3[] = []; const R0: Vector3[] = [];
   path.forEach((p, i) => {
     const t = path[Math.min(path.length - 1, i + 1)]!.clone().sub(path[Math.max(0, i - 1)]!); const side = v3(-t.z, 0, t.x).normalize();
     L0.push(p.clone().addScaledVector(side, -hw)); R0.push(p.clone().addScaledVector(side, hw));
@@ -110,97 +143,84 @@ export function deck(city: City, path: readonly Vector3[], width: number, d: Dis
     const b = city.massAt((m.x + path[i + 1]!.x) / 2, (m.z + path[i + 1]!.z) / 2, d);
     const A = a.clone().add(down); const B = b0.clone().add(down); const C = c.clone().add(down); const E = e.clone().add(down);
     const u1 = run + len / 60;
-    const ok = city.put(b, () => {
-      b.style({ layer: L.Deck, body: DARK.slate, a: N.amber, ai: 0.8, b: N.office, bi: 0.4 });
-      // u läuft längs: Ecken so gedreht, dass v quer liegt
-      const k = b.vertex(b0.x, b0.y, b0.z, 0, 1, 0, run, 0); b.vertex(c.x, c.y, c.z, 0, 1, 0, u1, 0); b.vertex(e.x, e.y, e.z, 0, 1, 0, u1, 1); b.vertex(a.x, a.y, a.z, 0, 1, 0, run, 1);
-      b.tri(k, k + 1, k + 2); b.tri(k, k + 2, k + 3);
-      b.style({ layer: L.Girder, body: DARK.concrete, b: N.amber, bi: 2.2 });
-      b.quad(B, C, c, b0, run * 2, 0.008, u1 * 2, 0.117); b.quad(E, A, a, e, run * 2, 0.008, u1 * 2, 0.117);
-      b.quad(A, E, C, B, run * 2, 0.508, u1 * 2, 0.992);
-    });
-    if (o.reserve) { const t = path[i + 1]!.clone().sub(m).normalize(); city.plan.take((m.x + path[i + 1]!.x) / 2, (m.z + path[i + 1]!.z) / 2, t.x, t.z, len / 2, hw + 6); }
-    if (ok && o.piers && i % 2 === 0) { const h = m.y - 2.4 - GROUND; b.stand(m.x, GROUND, m.z).style({ layer: L.Wall, body: DARK.concrete }).prism(polygon(6, 3.4), [0, h * 0.4, h], { cap: false }); b.at(null); }
+    b.style({ layer: L.Deck, body: DARK.slate, a: N.amber, ai: 0.8, b: N.office, bi: 0.4 });
+    // u läuft längs: Ecken so gedreht, dass v quer liegt
+    const k = b.vertex(b0.x, b0.y, b0.z, 0, 1, 0, run, 0); b.vertex(c.x, c.y, c.z, 0, 1, 0, u1, 0); b.vertex(e.x, e.y, e.z, 0, 1, 0, u1, 1); b.vertex(a.x, a.y, a.z, 0, 1, 0, run, 1);
+    b.tri(k, k + 1, k + 2); b.tri(k, k + 2, k + 3);
+    b.style({ layer: L.Girder, body: DARK.concrete, b: N.amber, bi: 2.2 });
+    b.quad(B, C, c, b0, run * 2, 0.008, u1 * 2, 0.117); b.quad(E, A, a, e, run * 2, 0.008, u1 * 2, 0.117);
+    b.quad(A, E, C, B, run * 2, 0.508, u1 * 2, 0.992);
+    city.solids.add(slab(m, path[i + 1]!));
+    const t = path[i + 1]!.clone().sub(m).normalize(); city.plan.take((m.x + path[i + 1]!.x) / 2, (m.z + path[i + 1]!.z) / 2, t.x, t.z, len / 2, hw + 6);
     run = u1;
+  }
+  for (let i = 1; i < path.length - 1; i += 2) for (const k of [i, i + 1]) {
+    if (k >= path.length - 1) break; const m = path[k]!; const h = m.y - 2.4 - GROUND; const b = city.massAt(m.x, m.z, d);
+    if (city.fit(b, [{ kind: 'pfeiler', owner, x: m.x, z: m.z, rx: 1, rz: 0, hx: 3.2, hz: 3.2, y0: GROUND, y1: m.y - 2.4 }], () => { b.stand(m.x, GROUND, m.z).style({ layer: L.Wall, body: DARK.concrete }).prism(polygon(6, 3.4), [0, h * 0.4, h], { cap: false }); })) break;
   }
   const ends = o.straight ? [0, path.length - 1] : path.map((_, i) => i);
   const lane = (q: number, y = 1.1): Vector3[] => ends.map((i) => [path[i]!, i] as const).map(([p, i]) => v3(p.x + (R0[i]!.x - L0[i]!.x) * q, p.y + y, p.z + (R0[i]!.z - L0[i]!.z) * q));
-  const gap = (o.gap ?? 34) * 1.5; const speed = o.speed ?? 62; const seed = o.seed ?? 1;
+  const gap = (o.gap ?? 34) * 1.5; const speed = o.speed ?? 62;
   for (const q of [0.24]) {
     city.streaks.flow(lane(q), { gap: gap * (1 + q), speed: speed * (1.1 - q), color: N.orange, power: 3.2, width: 0.75, len: 11, seed, skip: 0.25 });
     city.streaks.flow(lane(-q).reverse(), { gap: gap * (1 + q), speed: speed * (1.05 - q), color: [1, 0.86, 0.66], power: 2.6, width: 0.8, len: 10, seed: seed + 9, skip: 0.25 });
   }
 }
 
-/** Durchhängendes Kabelbündel, dunkel und dünn. */
-function cable(city: City, a: Vector3, e: Vector3, sag: number, w: number, d: District, s: number): void {
-  const b = city.fineAt((a.x + e.x) / 2, (a.z + e.z) / 2, d); const n = 7;
+/** Durchhängendes Kabelbündel, dunkel und dünn. Beide Enden stecken in einer Wand. */
+function cable(city: City, a: Vector3, e: Vector3, sag: number, w: number, d: District, s: number): boolean {
+  const b = city.fineAt((a.x + e.x) / 2, (a.z + e.z) / 2, d); const n = 7; const owner = city.solids.owner();
   const P = Array.from({ length: n + 1 }, (_, i) => { const k = i / n; const p = a.clone().lerp(e, k); p.y -= sag * 4 * k * (1 - k); return p; });
-  city.pass(b, s, () => {
+  const ok = city.count(city.fit(b, P.slice(1).map((q, i) => boxAlong('steg', owner, P[i]!, q, 0.2, 0, w)), () => {
     b.style({ layer: L.Solid, body: DARK.soot });
     for (let i = 0; i < n; i++) {
       const p = P[i]!; const q = P[i + 1]!; const p1 = p.clone(); const q1 = q.clone(); p1.y += w; q1.y += w;
       b.quad(p, q, q1, p1, 0.25, 0.25, 0.25, 0.25); b.quad(q, p, p1, q1, 0.25, 0.25, 0.25, 0.25);
     }
-  });
+  }), s);
+  if (ok) moor(city, 'Kabel', a, e, 1.5);
+  return ok;
+}
+/** Trägt beide Enden für die Prüfung ein: auf den letzten Metern muss eine Wand kommen. */
+function moor(city: City, what: string, a: Vector3, e: Vector3, up: number): void {
+  const t = e.clone().sub(a).setY(0).normalize(); for (const [p, q] of [[a, 1], [e, -1]] as const) city.anchors.push({ what, a: p.clone().addScaledVector(t, q * 30).setY(p.y + up), b: p.clone().setY(p.y + up) });
 }
 
 /** Alles, was im Takt von 30 bis 120 m neben und über der Fahrbahn steht. */
 export function buildRoadside(city: City): void {
-  const { track } = city; const S = city.S; const r = makeRandom(2024);
-  const inside = (s: number, a: number, b: number): boolean => s > S(a) && s < S(b);
-
-  // Spanten und Schildmasten, links und rechts versetzt
-  let i = 0;
-  for (let s = 18; s < track.length - 20; s += 36, i++) {
-    const side = i & 1 ? 1 : -1; const d = city.district(s);
-    if (i % 5 === 3 && !inside(s, 57, 66)) signMast(city, s, side, d, i); else for (const [k, tall, off] of [[side, 13 + (i % 3) * 4, 0], [-side, 13, 0], [side, 9, 2], [-side, 9, 2], [-side, 9, 5]] as const) if (rib(city, s, k, d, tall, off)) break;
-  }
+  const { track } = city; const S = city.S;
 
   // Leuchtnadeln zu beiden Seiten des Sprungs: Takt über dem Abgrund und Peilung für die Landung
   for (let s = S(25.9), k = 0; s < S(29.4); s += 27, k++) {
     const side = k & 1 ? 1 : -1; const f = city.frame(s); const d = city.district(s);
     const p = f.pos.clone().addScaledVector(flatSide(f), side * (f.width / 2 + 10)); const b = city.massAt(p.x, p.z, d); const y = f.pos.y + 16 + 6 * (k % 3);
-    city.pass(b, s, () => {
+    city.count(city.claim(b, 'mast', city.solids.owner(), 1, 0, () => {
       b.stand(p.x, 0, p.z).style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 1, b: d.key, bi: 1.4 }).prism(polygon(4, 2.6), [GROUND, -20, y], { shape: (h) => (h > 0 ? [0.4, 0.4, 0, 0] : [1, 1, 0, 0]), cap: false });
       b.style(solid(k % 4 < 2 ? N.blue : N.amber, 2.8)).prism(polygon(4, 1.25), [y - 13, y], { stretch: true, cap: false });
-    });
+    }), s);
   }
 
   // Pfeiler unter der Strecke
-  for (let s = 70; s < track.length; s += 96) {
-    const f = city.frame(s); if (f.up.y < 0.8 || inside(s, 26, 28)) continue;
+  for (let s0 = 70; s0 < track.length; s0 += 96) for (const ds of [0, 14, -14, 28, -28, 42]) {
+    const s = s0 + ds; const f = city.frame(s); if (f.up.y < 0.8 || city.corridor.inGap(s, 14)) continue;
     const d = city.district(s); const b = city.massAt(f.pos.x, f.pos.z, d); b.flags = SUPPORT;
     const h = f.pos.y - 5 - GROUND;
-    city.put(b, () => { b.stand(f.pos.x, GROUND, f.pos.z, f.right.x, f.right.z).style({ layer: L.Wall, body: DARK.concrete, a: N.amber, ai: 1 }).prism(polygon(6, 6.5, 4), [0, h * 0.35, h], { cap: false }); });
-    b.flags = 0;
+    const ok = city.claim(b, 'pfeiler', city.solids.owner(), f.right.x, f.right.z, () => { b.stand(f.pos.x, GROUND, f.pos.z, f.right.x, f.right.z).style({ layer: L.Wall, body: DARK.concrete, a: N.amber, ai: 1 }).prism(polygon(6, 6.5, 4), [0, h * 0.35, h], { cap: false }); });
+    b.flags = 0; if (ok) break;
   }
 
   // Runde Lichtbögen: auf dem Startboulevard alle 200 m, danach vor und in jeder Kurve
   for (let k = 0; k <= 5; k++) arch(city, k * 200, city.district(0), N.glass, k === 0 ? 2 : k === 2 ? 0 : -1);
-  for (const [t, sign] of [[6.9, -1], [8.1, -1], [9.3, -1], [11.1, 1], [28.9, -1], [30.2, -1], [32.9, -1], [34.3, -1], [35.9, -1], [37.3, 0], [39.2, -1], [41.6, -1], [44.0, -1], [46.6, -1], [49.4, -1], [51.3, -1], [54.3, -1], [56.9, -1]] as const) arch(city, S(t), city.district(S(t)), N.glass, sign);
+  for (const [t, sign] of [[6.9, -1], [8.1, -1], [9.3, -1], [11.1, 1], [28.9, -1], [30.2, -1], [32.9, -1], [34.3, -1], [35.9, -1], [37.3, 0], [39.2, -1], [41.6, -1], [44.0, -1], [46.6, -1], [49.4, -1], [51.9, -1], [54.3, -1], [56.9, -1]] as const) arch(city, S(t), city.district(S(t)), N.glass, sign);
   // Sechseckige Rahmen nur am Schleusenbecken und an der Schilderwand
   for (const t of [24.4, 25.6]) portal(city, S(t), city.district(S(t)), N.ice);
   portal(city, S(66.2), city.district(S(67)), N.red, { sign: 2, grow: 3 });
   portal(city, S(69.0), city.district(S(69)), N.amber);
 
-  // Überbauungen: breite Decks über der Strecke, von unten hell
-  for (const [t, len] of [[23.9, 60], [47.2, 60], [68.4, 70]] as const) {
-    const s = S(t); const f = city.frame(s); const d = city.district(s); const side = flatSide(f); const b = city.massAt(f.pos.x, f.pos.z, d);
-    for (let h = 31; h < 60; h += 5) {
-      const ok = city.pass(b, s, () => {
-        b.stand(f.pos.x, f.pos.y + h, f.pos.z, side.x, side.z);
-        b.style({ layer: L.Under, body: DARK.concrete, a: N.office, ai: 0.6 }).box(0, 1, 0, 62, 1, len / 2, { capStyle: { layer: L.Tech, body: DARK.slate } });
-        b.style(facade(d, r, L.Module, 1.3)).box(0, 12, 0, 60, 10, len / 2 - 3, { floor: false, capStyle: { layer: L.Tech, body: DARK.slate } });
-        b.style(facade(d, r, L.Hab, 1.2)).box(-14, 34, 0, 30, 12, len / 3, { floor: false });
-      });
-      if (ok) break;
-    }
-  }
+  // Kuppe an der Arkologie: ein Tor, das über den Scheitel ragt, dahinter Pfeile an der Außenseite der Linkskurve
+  for (const t of [50.8, 50.9, 50.7, 51.0, 50.6]) { const s = S(t); const w = city.frame(s).width / 2; if (!ring(city, s, city.district(s), N.amber, { r: w + 24, h: 0, wide: 5, thick: 5, segs: 28, from: -0.1, to: Math.PI + 0.1, near: true, lit: 2.4 })) continue; if (!chevrons(city, s, 0, w + 8, -1, 1.5)) console.warn('Pfeiltafel am Kuppentor passt nicht'); break; }
+  for (const t of [51.25, 51.6, 51.95, 52.3]) chevrons(city, S(t), 1, 13, -1, 1);
 
-  // Große Ringe, durch die die Strecke läuft
-  for (const [t, R, c] of [[10.4, 74, N.glass], [36.8, 74, N.amber], [50.4, 70, N.magenta], [70.3, 64, N.red]] as const)
-    ring(city, S(t), city.district(S(t)), c, { r: R, h: 6, wide: 13, thick: 9, segs: 28, near: true });
   // Schleusenrad: Blickfang am Ende des Damms, die Strecke fährt mitten hindurch
   ring(city, S(20.4), city.district(S(20.4)), N.violet, { r: 128, h: 0, wide: 22, thick: 20, segs: 40, near: true, lit: 1.8, focal: true });
   ring(city, S(20.6), city.district(S(20.4)), N.cyan, { r: 100, h: 0, wide: 5, thick: 4, segs: 36, near: true, lit: 2, focal: true });
@@ -212,39 +232,79 @@ export function buildRoadside(city: City): void {
     ring(city, s, city.district(s), k % 2 ? N.magenta : N.glass, { r: 27, h: 14 * q, wide: 4.5, thick: 3.6, segs: 20, from: -0.25, to: Math.PI + 0.25, near: true, lit: 1.7 });
   }
 
-  // Schwebende Scheiben zwischen den Türmen, von unten warm beleuchtet
-  for (const [t, a, h, R] of [[5.6, 82, 120, 42], [9.6, -90, 100, 40], [24.8, 84, 110, 38], [33.8, 84, 108, 36], [46, -100, 104, 44], [59.8, -84, 104, 40]] as const) {
-    const s = S(t); const f = city.frame(s); const d = city.district(s); const p = f.pos.clone().addScaledVector(flatSide(f), a); const b = city.massAt(p.x, p.z, d);
-    const poly = polygon(18, R);
-    city.put(b, () => {
-      b.stand(p.x, f.pos.y + h, p.z);
-      b.style({ layer: L.Under, body: DARK.steel, a: N.warm, ai: 1.1 }).prism(poly, [-5, 0], { shape: (y) => (y < 0 ? [0.72, 0.72, 0, 0] : [1, 1, 0, 0]), floor: true, cap: false });
-      b.style(facade(d, r, L.Ribbon, 1.6)).prism(poly, [0, 6], { capStyle: { layer: L.Tech, body: DARK.slate } });
-      b.style(facade(d, r, L.Glass, 1.2)).prism(polygon(10, R * 0.4), [6, 24], {});
-      b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 1 }).prism(polygon(5, 2.4), [-70, -5], { cap: false });
-    });
-  }
-
   // Einschienenbahn neben der Strecke, mit Zügen
   for (const [t0, t1, a] of [[1, 6.4, 1], [28.8, 36.4, -1], [51.6, 57, 1]] as const) {
-    const n = Math.round((S(t1) - S(t0)) / 48); const path: Vector3[] = []; let last: Vector3 | null = null;
+    const n = Math.round((S(t1) - S(t0)) / 48); const path: Vector3[] = []; let last: Vector3 | null = null; const owner = city.solids.owner();
     for (let k = 0; k <= n; k++) {
       const s = S(t0) + ((S(t1) - S(t0)) * k) / n; const f = city.frame(s); const d = city.district(s);
-      const p = f.pos.clone().addScaledVector(flatSide(f), a * (f.width / 2 + 12.5)); p.y += 15; path.push(p.clone().setY(p.y + 2.6));
+      const p = f.pos.clone().addScaledVector(flatSide(f), a * (f.width / 2 + 14.6)); p.y += 15; path.push(p.clone().setY(p.y + 2.6));
       const b = city.fineAt(p.x, p.z, d);
-      if (last) { const q = last; city.put(b, () => { b.style(frameStyle(d, 1.5)).beam(q, p, 1.8, 1.6, 20); }); }
-      city.pass(b, s, () => { b.stand(p.x, 0, p.z).style(frameStyle(d)).prism(polygon(4, 1.1), [GROUND, p.y - 0.8], { cap: false }); });
+      if (last) { const q = last; city.fit(b, [boxAlong('schiene', owner, q, p, 1, 1, 3.6)], () => { b.style(frameStyle(d, 1.5)).beam(q, p, 1.8, 1.6, 20); }); }
+      city.count(city.claim(b, 'schiene', owner, 1, 0, () => { b.stand(p.x, 0, p.z).style(frameStyle(d)).prism(polygon(4, 1.1), [GROUND, p.y - 0.8], { cap: false }); }), s);
       last = p;
     }
     city.streaks.train(path, N.warm, { speed: 92, every: 420, width: 0.75, power: 2.4 });
-    
   }
 
   // Tiefer gelegte Hochstraßen neben der Strecke
   for (const [t0, t1, a, drop] of [[0.2, 6.2, -1, 24], [7.2, 11, 1, 30], [24.2, 25.8, -1, 26], [29.4, 36, 1, 22], [38.5, 49.5, -1, 34], [51.4, 57, -1, 28], [58, 65, 1, 30], [66.4, 71.2, 1, 24]] as const) {
     const n = Math.round((S(t1) - S(t0)) / 60); const path: Vector3[] = [];
     for (let k = 0; k <= n; k++) { const f = city.frame(S(t0) + ((S(t1) - S(t0)) * k) / n); const p = f.pos.clone().addScaledVector(flatSide(f), a * (f.width / 2 + 30)); p.y -= drop; path.push(p); }
-    deck(city, path, 20, city.district(S((t0 + t1) / 2)), { seed: Math.round(t0 * 10), piers: true, reserve: true, gap: 40 });
+    deck(city, path, 20, city.district(S((t0 + t1) / 2)), { seed: Math.round(t0 * 10), gap: 40 });
+  }
+
+}
+
+/** Überbauungen, große Ringe und Aussichtsscheiben. Kommen nach den Hochstraßen und suchen sich freie Stellen. */
+export function buildMegas(city: City): void {
+  const S = city.S; const r = makeRandom(2026);
+  // Überbauungen: breite Decks über der Strecke, von unten hell
+  for (const [t, len] of [[23.9, 60], [47.2, 60], [68.4, 70]] as const) {
+    place: for (const dt of [0, 0.3, -0.3, 0.6, -0.6, 1, -1, 1.4, -1.4]) {
+    const s = S(t + dt); const f = city.frame(s); const d = city.district(s); const side = flatSide(f); if (f.up.y < 0.9) continue; const b = city.massAt(f.pos.x, f.pos.z, d); const owner = city.solids.owner();
+    for (let h = 31; h < 60; h += 5) {
+      const box = (hx: number, y0: number, y1: number, hz: number): Solid => ({ kind: 'turm', owner, x: f.pos.x, z: f.pos.z, rx: side.x, rz: side.z, hx, hz, y0: f.pos.y + h + y0, y1: f.pos.y + h + y1 });
+      // Vier Pfeiler neben der Fahrbahn tragen das Deck
+      const legs = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([q, e]): Solid => { const a = q! * 50; const c = e! * (len / 2 - 8); return { kind: 'pfeiler', owner, x: f.pos.x + side.x * a - side.z * c, z: f.pos.z + side.z * a + side.x * c, rx: side.x, rz: side.z, hx: 3.6, hz: 3.6, y0: GROUND, y1: f.pos.y + h }; });
+      const ok = city.count(city.fit(b, [box(62, 0, 2, len / 2), box(60, 2, 22, len / 2 - 3), box(44, 22, 46, len / 3), ...legs], () => {
+        for (const q of legs) { b.stand(q.x, 0, q.z, q.rx, q.rz).style({ layer: L.Wall, body: DARK.concrete }).box(0, (q.y0 + q.y1) / 2, 0, q.hx, (q.y1 - q.y0) / 2, q.hz, { cap: false, floor: false }); }
+        b.stand(f.pos.x, f.pos.y + h, f.pos.z, side.x, side.z);
+        b.style({ layer: L.Under, body: DARK.concrete, a: N.office, ai: 0.6 }).box(0, 1, 0, 62, 1, len / 2, { capStyle: { layer: L.Tech, body: DARK.slate } });
+        b.style(facade(d, r, L.Module, 1.3)).box(0, 12, 0, 60, 10, len / 2 - 3, { floor: false, capStyle: { layer: L.Tech, body: DARK.slate } });
+        b.style(facade(d, r, L.Hab, 1.2)).box(-14, 34, 0, 30, 12, len / 3, { floor: false });
+      }), s);
+      if (ok) { for (const q of legs) city.plan.take(q.x, q.z, q.rx, q.rz, q.hx, q.hz); break place; }
+    }
+    }
+  }
+
+  // Große Ringe, durch die die Strecke läuft
+  for (const [t, R, c] of [[10.4, 74, N.glass], [36.8, 74, N.amber], [50.4, 70, N.magenta], [70.3, 64, N.red]] as const)
+    for (const dt of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8]) if (ring(city, S(t + dt), city.district(S(t)), c, { r: R, h: 6, wide: 13, thick: 9, segs: 28, near: true })) break;
+  // Aussichtsscheiben auf schlankem Schaft zwischen den Türmen, von unten warm beleuchtet
+  for (const [t, a, h, R] of [[5.6, 82, 120, 42], [9.6, -90, 100, 40], [24.8, 84, 110, 38], [33.8, 84, 108, 36], [46, -100, 104, 44], [59.8, -84, 104, 40]] as const) {
+    const s = S(t); const f = city.frame(s); const d = city.district(s); const p = f.pos.clone().addScaledVector(flatSide(f), a); const b = city.massAt(p.x, p.z, d);
+    const poly = polygon(18, R); const foot = GROUND - f.pos.y - h; const owner = city.solids.owner(); const box = (kind: 'turm' | 'pfeiler', q: number, y0: number, y1: number): Solid => ({ kind, owner, x: p.x, z: p.z, rx: 1, rz: 0, hx: q, hz: q, y0: f.pos.y + h + y0, y1: f.pos.y + h + y1 });
+    city.fit(b, [box('turm', R * 0.9, -5, 6), box('turm', R * 0.4, 6, 24), box('pfeiler', 4.6, foot, -5)], () => {
+      b.stand(p.x, f.pos.y + h, p.z); city.plan.take(p.x, p.z, 1, 0, 6, 6);
+      b.style({ layer: L.Under, body: DARK.steel, a: N.warm, ai: 1.1 }).prism(poly, [-5, 0], { shape: (y) => (y < 0 ? [0.72, 0.72, 0, 0] : [1, 1, 0, 0]), floor: true, cap: false });
+      b.style(facade(d, r, L.Ribbon, 1.6)).prism(poly, [0, 6], { capStyle: { layer: L.Tech, body: DARK.slate } });
+      b.style(facade(d, r, L.Glass, 1.2)).prism(polygon(10, R * 0.4), [6, 24], {});
+      b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 1 }).prism(polygon(6, 4.6), [foot, foot * 0.4, -5], { shape: (y) => (y > foot ? [0.7, 0.7, 0, 0] : [1, 1, 0, 0]), cap: false });
+    });
+  }
+}
+
+/** Spanten und Schildmasten, links und rechts versetzt. Kommen nach den Hochstraßen und weichen ihnen aus. */
+export function buildRibs(city: City): void {
+  const { track } = city; const S = city.S; const inside = (s: number, a: number, b: number): boolean => s > S(a) && s < S(b);
+  let i = 0;
+  for (let s = 18; s < track.length - 20; s += 36, i++) {
+    // Im Sprung gibt es keine Fahrbahn, an der ein Spant hängen könnte
+    if (city.corridor.inGap(s, 10)) continue;
+    const side = i & 1 ? 1 : -1; const d = city.district(s);
+    if (i % 5 === 3 && !inside(s, 57, 66) && !inside(s, 25.4, 29.4) && (signMast(city, s, side, d, i) || signMast(city, s, -side, d, i))) continue;
+    for (const [k, tall, off] of [[side, 13 + (i % 3) * 4, 0], [-side, 13, 0], [side, 9, 2], [-side, 9, 2], [-side, 9, 5]] as const) if (rib(city, s, k, d, tall, off)) break;
   }
 }
 
@@ -253,7 +313,13 @@ export function buildBridges(city: City): void {
   const { track } = city; const S = city.S; const r = makeRandom(2025);
   const inside = (s: number, a: number, b: number): boolean => s > S(a) && s < S(b);
   /** Erste Wand quer zur Strecke, als Abstand zur Mitte, oder 0. */
-  const wallAt = (p: Vector3, side: Vector3, from: number, y: number): number => { for (let o = from; o < from + 74; o += 4) if (city.walled(p.x + side.x * o, p.z + side.z * o, y)) return o; return 0; };
+  const wallAt = (p: Vector3, side: Vector3, from: number, y: number): number => { for (let o = from; o < from + 120; o += 2.5) if (city.walled(p.x + side.x * o, p.z + side.z * o, y)) return o; return 0; };
+  /** Beide Wandpunkte für einen Steg in Höhe ya und yb, längs um la und lb versetzt, oder null. */
+  const span = (f: TrackFrame, ya: number, yb: number, la = 0, lb = 0): [Vector3, Vector3] | null => {
+    const side = flatSide(f); const t = f.tangent.clone().setY(0).normalize(); const p = f.pos.clone().addScaledVector(t, la); const q = f.pos.clone().addScaledVector(t, lb);
+    const l = wallAt(p, side.clone().negate(), f.width / 2 + 8, ya); const e = l && wallAt(q, side, f.width / 2 + 8, yb); if (!l || !e) return null;
+    return [p.addScaledVector(side, -l).setY(ya), q.addScaledVector(side, e).setY(yb)];
+  };
   let next = 60;
   for (let k = 0; next < track.length - 40; k++) {
     const s = next; next += 62 + 40 * r();
@@ -261,33 +327,25 @@ export function buildBridges(city: City): void {
     // Über dem Boulevard hängen die Stege hoch: der Blick auf die Zwillingskiele bleibt frei
     const lift = inside(s, 1.2, 6.8) ? 50 : 0; if (lift && k % 5 === 1) continue;
     const f = city.frame(s); if (f.up.y < 0.84) continue;
-    const d = city.district(s); const side = flatSide(f); const y = f.pos.y;
-    const reach = f.width / 2 + d.back[1] + 16; const kind = k % 5; if (kind === 3 && k % 2) continue;
-    if (kind === 0 || kind === 3) {
-      const h = 27 + lift + 30 * r(); const tilt = (r() - 0.5) * 14; const w = 6 + 5 * r();
-      const l = wallAt(f.pos, side.clone().negate(), f.width / 2 + 8, y + h + 12); const e = wallAt(f.pos, side, f.width / 2 + 8, y + h + 12); if (!l || !e) continue;
-      const A = f.pos.clone().addScaledVector(side, -l); const B = f.pos.clone().addScaledVector(side, e); A.y = y + h - tilt; B.y = y + h + tilt;
-      const b = city.massAt(f.pos.x, f.pos.z, d);
-      city.pass(b, s, () => {
+    const d = city.district(s); const y = f.pos.y; const kind = k % 5; if (kind === 3 && k % 2) continue;
+    if (kind === 0 || kind === 3) for (let i = 0; i < 14; i++) {
+      const h = 27 + lift + 30 * r(); const tilt = (r() - 0.5) * 14; const w = 6 + 5 * r(); const e = span(f, y + h - tilt, y + h + tilt, (r() - 0.5) * 7 * i, (r() - 0.5) * 7 * i); if (!e) continue;
+      const [A, B] = e; const b = city.massAt(f.pos.x, f.pos.z, d);
+      if (!city.count(city.fit(b, [boxAlong('steg', city.solids.owner(), A, B, w / 2, 4.2, 3.4)], () => {
         b.style({ layer: L.Office, body: DARK.concrete, a: d.win[k % 3]!, ai: 1.1 }).beam(A, B, w, 6.5, 40);
         const o = v3(0, -3.6, 0);
         b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 1.4 }).beam(A.clone().add(o), B.clone().add(o), w * 0.6, 0.8, 24);
-      });
-    } else if (kind === 1) {
-      const h = 24 + 22 * r();
-      const l = wallAt(f.pos, side.clone().negate(), f.width / 2 + 8, y + h + 4); const e = wallAt(f.pos, side, f.width / 2 + 8, y + h + 4); if (!l || !e) continue;
-      for (let q = 0; q < 3; q++) {
-        const A = f.pos.clone().addScaledVector(side, -l).addScaledVector(f.tangent, q * 2.6); const B = f.pos.clone().addScaledVector(side, e).addScaledVector(f.tangent, q * 2.6 + 3);
-        A.y = B.y = y + h + q * 0.8; const b = city.fineAt(f.pos.x, f.pos.z, d);
-        const build = (): void => { b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 0.9 }).beam(A, B, 1.7, 1.7, 18); };
-        if (q === 0) city.pass(b, s, build); else city.put(b, build);
-      }
-    } else {
-      for (let q = 0; q < 3; q++) {
-        const A = f.pos.clone().addScaledVector(side, -reach).addScaledVector(f.tangent, (r() - 0.5) * 40); const B = f.pos.clone().addScaledVector(side, reach).addScaledVector(f.tangent, (r() - 0.5) * 40);
-        A.y = y + 44 + 34 * r(); B.y = y + 44 + 34 * r();
-        cable(city, A, B, 9 + 8 * r(), 0.55, d, s + q * 12);
-      }
+      }), s)) continue;
+      moor(city, 'Steg', A, B, 0); break;
+    } else if (kind === 1) for (let i = 0; i < 14; i++) {
+      const h = 24 + 26 * r(); const e = span(f, y + h, y + h, (r() - 0.5) * 7 * i, (r() - 0.5) * 7 * i); if (!e) continue; const [A, B] = e; const b = city.fineAt(f.pos.x, f.pos.z, d);
+      if (!city.count(city.fit(b, [boxAlong('steg', city.solids.owner(), A.clone().addScaledVector(f.tangent, 2.6), B.clone().addScaledVector(f.tangent, 2.6), 3.6, 1, 2.6)], () => {
+        for (let q = 0; q < 3; q++) { const o = f.tangent.clone().setY(0).multiplyScalar(q * 2.6).setY(q * 0.8); b.style({ layer: L.Tech, body: DARK.steel, a: N.amber, ai: 0.9 }).beam(A.clone().add(o), B.clone().add(o), 1.7, 1.7, 18); }
+      }), s)) continue;
+      moor(city, 'Rohr', A, B, 0); break;
+    } else for (let q = 0; q < 3; q++) for (let i = 0; i < 10; i++) {
+      const e = span(f, y + 30 + 44 * r(), y + 30 + 44 * r(), (r() - 0.5) * 60, (r() - 0.5) * 60);
+      if (e && cable(city, e[0], e[1], 5 + 6 * r(), 0.55, d, s + q * 12)) break;
     }
   }
 }
@@ -298,7 +356,7 @@ export function buildAvenues(city: City): void {
   const line = (a: Vector3, b: Vector3): void => {
     const n = Math.ceil(a.distanceTo(b) / 120); const path = Array.from({ length: n + 1 }, (_, i) => a.clone().lerp(b, i / n));
     const m = a.clone().lerp(b, 0.5); const d = city.district(city.nearest(m.x, m.z).s);
-    deck(city, path, 22, d, { seed: seed++, reserve: true, gap: 52, speed: 70, piers: true, straight: true });
+    deck(city, path, 22, d, { seed: seed++, gap: 52, speed: 70, straight: true });
     // Flugspuren in mehreren Höhen, nur wo die Bahn den Korridor nicht berührt
     const across = b.clone().sub(a).normalize(); const side = v3(-across.z, 0, across.x);
     for (const [y, off, c] of [[96, -9, N.ice], [150, 8, N.amber], [205, -6, N.pink], [262, 7, N.ice], [330, 0, N.amber]] as const) {

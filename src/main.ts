@@ -152,6 +152,9 @@ const hudState: HudState = {
 };
 const DOWN = new Vector3(0, -0.6, 0);
 const sparkAt = new Vector3();
+let boostSparks = 0;
+/** Die beiden großen Düsen. */
+const jets = ship.nozzles.slice(0, 2);
 
 function draw(dt: number): void {
   const alpha = accumulator / FIXED_DT;
@@ -186,13 +189,21 @@ function draw(dt: number): void {
   visual.airborne = !sim.grounded;
   ship.update(visual, dt, time);
 
+  sparks.update(dt);
   if (sim.grounded && sim.sinceWall < 0.05 && sim.speed > 40) {
     const side = Math.sign(sim.local.u);
     right.crossVectors(sim.forward, sim.normal);
     sparkAt.copy(target.pos).addScaledVector(right, side * 2.3).addScaledVector(sim.normal, DOWN.y);
     sparks.emit(sparkAt, sim.vel, sim.normal, 6);
   }
-  sparks.update(dt);
+  // Boost: Aus den beiden großen Düsen fliegen Funken, gleich viele je Sekunde bei jeder Bildrate
+  boostSparks = sim.boosting ? Math.min(6, boostSparks + dt * 320) : 0;
+  for (; boostSparks >= 2; boostSparks -= 2) {
+    for (const nozzle of jets) {
+      sparkAt.copy(nozzle).applyQuaternion(shipRoot.quaternion).add(shipRoot.position);
+      sparks.emit(sparkAt, sim.vel, sim.normal, 1, 0.92, 26, 0.6);
+    }
+  }
 
   chase.update(target, dt, time);
   streaks.update(chase.camera.position, sim.vel, speed);
