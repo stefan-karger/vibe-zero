@@ -220,7 +220,7 @@ function trackMaterial(): ShaderMaterial {
           vec2 q = h.xz / (abs(h.x) + abs(h.z) + 0.001);
           float a = sin(q.x * 31.0 + q.y * 13.0) * sin(q.x * 11.0 - q.y * 23.0 + 1.7);
           float b = sin(q.x * 17.0 - q.y * 29.0 + 0.6) * sin(q.y * 19.0 + 2.1);
-          vec3 neon = vec3(0.95, 0.10, 0.62) * smoothstep(0.45, 0.95, a) + vec3(0.05, 0.62, 0.95) * smoothstep(0.45, 0.95, -a) + vec3(1.0, 0.42, 0.10) * smoothstep(0.55, 0.95, b);
+          vec3 neon = vec3(1.25, 0.08, 0.80) * smoothstep(0.40, 0.92, a) + vec3(0.05, 0.62, 0.95) * smoothstep(0.45, 0.95, -a) + vec3(1.0, 0.42, 0.10) * smoothstep(0.55, 0.95, b);
           col += (vSky * 0.75 + neon * (0.14 + 0.5 * wet) + spill * 0.5) * shine;
           col += t.rgb * t.a * 3.6;
         }
@@ -255,9 +255,9 @@ function glassMaterial(): ShaderMaterial {
         float foot = line(v - 0.03, 0.025, pv);
         float sweep = fract(vUv.y / 160.0 - uTime * 1.1); sweep *= sweep; sweep *= sweep;
         float lines = 0.5 + 0.5 * sin(v * 56.0);
-        vec3 glass = vec3(0.03, 0.42, 0.46) * (0.45 + 0.35 * v + 0.16 * lines * step(pv, 0.05) + 0.9 * sweep);
+        vec3 glass = vec3(0.035, 0.62, 0.66) * (0.50 + 0.38 * v + 0.16 * lines * step(pv, 0.05) + 0.8 * sweep);
         vec3 col = glass + vec3(0.22, 1.35, 1.35) * arrow + vec3(0.30, 2.1, 2.05) * rail + vec3(0.1, 0.9, 0.95) * foot;
-        float alpha = 0.34;
+        float alpha = 0.46;
         col = mix(col, vec3(0.035, 0.045, 0.065), post * (1.0 - rail));
         alpha = mix(alpha, 1.0, max(post, rail * 0.8));
         gl_FragColor = vec4(col * vFog.a + vFog.rgb * alpha, alpha);

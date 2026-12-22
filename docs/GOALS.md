@@ -43,11 +43,13 @@ Gemessen als Mittel über 12 feste Kamerapunkte.
 
 Messrechner: Intel UHD 630, i5-9500. Canvas 1920x1080, `node scripts/perf.mjs`, ohne Bildtakt-Limit, eine ganze Autopilot-Runde. Interne Auflösung mindestens 1344x756 (70 %), sonst gilt die Messung nicht. Die Gegner sind ein Lasttest: volle Fahrphysik, eigene Steuerung und Darstellung, dicht um die Kamera.
 
+Rechenzeit heißt Spielcode plus Zeit auf der Grafikkarte je Bild, beides addiert. Das ist strenger als die Wirklichkeit, weil beides gleichzeitig läuft. Der reine Abstand zweier Bilder taugt ohne Bildtakt nur für den Durchschnitt: Chrome staut dann Bilder, und das Warten sieht wie ein Ruckler aus. Ob wirklich etwas ruckelt, zeigt der Lauf mit Bildtakt (`--vsync`). Nichts anderes darf den Rechner währenddessen belasten.
+
 | Nr. | Kriterium | Messung | Punkte |
 | --- | --- | --- | --- |
 | C1 | Solo über 100 fps | Durchschnitt ≥ 100 fps in jedem Zwölftel der Strecke | 30 |
-| C2 | Solo gleichmäßig | p99 ≤ 14 ms | 10 |
-| C3 | 19 Gegner nie unter 30 fps | Kein Bild über 33,3 ms | 30 |
+| C2 | Solo gleichmäßig | Rechenzeit p99 ≤ 14 ms | 10 |
+| C3 | 19 Gegner nie unter 30 fps | Kein Bild mit mehr als 33,3 ms Rechenzeit; mit Bildtakt kein verpasstes Bild in der ganzen Runde | 30 |
 | C4 | 19 Gegner flüssig | Durchschnitt ≥ 60 fps | 10 |
 | C5 | Spiellogik für 20 Gleiter | ≤ 1,5 ms pro Bild bei 60 fps | 10 |
 | C6 | Keine Müllhalde | Kein Speicherwachstum durch die Spielschleife, kein GC-Hänger | 5 |
