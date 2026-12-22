@@ -1,404 +1,330 @@
-import { Color, InstancedMesh, Matrix4, Quaternion, Vector3, type Object3D, type ShaderMaterial } from 'three';
-import { Batch, Kind, makeRandom } from './batch';
-import { C, flatSide, frame, local, v3, type Kit } from './kit';
+import { Vector3 } from 'three';
+import { L } from './atlas';
+import { FOCAL, GROUND, HORIZON, Mode, makeRandom, polygon, rect } from './batch';
+import { City, flatSide, local, solid, v3 } from './kit';
+import { DARK, N, type RGB } from './palette';
+import { deck } from './roadside';
+import { facade, panel, rows } from './towers';
 
-const TAU = Math.PI * 2;
+const CREST = 215;
 
-/** Destillenturm in der Mitte des Vollkreises. */
-export function buildTower(kit: Kit): void {
-  const X = 1540; const Z = -2030;
-  const { lights, corridor } = kit;
-  const b = kit.batch('destille');
-  b.place(X, 0, Z);
-  // Rumpf: konkaver Kegel, oben eine Laterne aus Glas.
-  const body: [number, number][] = [[104, 14], [80, 26], [62, 48], [50, 78], [42, 116], [36, 160], [32, 210], [30, 262]];
-  b.aoRamp = [0, 0.5, 60, 1];
-  b.style({ color: C.concrete, kind: Kind.Concrete, glow: 0.14 }).lathe(0, 0, [[128, -3], [124, 7], [118, 7], [116, 14], [80, 14]], 56);
-  b.glowRamp = [14, 0.34, 130, 0.05];
-  b.style({ color: C.salt, kind: Kind.Windows, par: 0.42 }).lathe(0, 0, body, 48, { cols: 72 });
-  b.glowRamp = null; b.aoRamp = null;
-  b.style({ color: C.white, glow: 0.16 }).lathe(0, 0, [[30, 262], [46, 272], [48, 276], [48, 280], [40, 280]], 40);
-  b.style({ color: C.warm, kind: Kind.Glass, glow: 0.7 }).lathe(0, 0, [[40, 280], [42, 292], [38, 308], [27, 322], [12, 331], [6, 333]], 40, { cols: 30 });
-  b.style({ color: C.terra }).lathe(0, 0, [[6, 333], [8, 337], [3, 344], [1.4, 380], [0.3, 424]], 12);
-  for (const [y, r] of [[352, 7], [366, 5], [380, 3.6]] as const) b.style({ color: C.coral, kind: Kind.Lamp, glow: 0.35 }).lathe(0, 0, [[r, y], [r, y + 1.2]], 14);
-  lights.add(X, 426, Z, C.coral, 22, 1.3, 0.2);
-  lights.streak(X, Z, 230, C.warm, 34, 0.9);
-
-  const radiusAt = (y: number): number => {
-    for (let i = 1; i < body.length; i++) if (y <= body[i]![1]) {
-      const [r0, y0] = body[i - 1]!; const [r1, y1] = body[i]!;
-      return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
-    }
-    return 30;
-  };
-  // Verdampferringe aus Glas, nach oben enger.
-  const rings: readonly (readonly [number, number])[] = [[52, 158], [88, 140], [124, 122], [160, 104], [196, 86], [232, 68]];
-  rings.forEach(([y, r], i) => {
-    b.style({ color: i % 2 ? 0xffc98a : C.warm, kind: Kind.Glass, glow: 0.62 });
-    b.lathe(0, 0, [[r - 17, y - 1], [r - 8, y - 5.5], [r + 1, y - 4.5], [r + 5, y], [r + 1, y + 5], [r - 8, y + 7], [r - 17, y + 2]], 64, { cols: Math.round(r * 0.9) });
-    b.style({ color: C.white, glow: 0.3 }).lathe(0, 0, [[r + 5, y - 0.9], [r + 6.4, y - 0.9], [r + 6.4, y + 0.9], [r + 5, y + 0.9]], 64);
-    b.style({ color: C.steelTeal, glow: 0.12 });
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * TAU + i * 0.13; const c = Math.cos(a); const s = Math.sin(a); const q = radiusAt(y + 14) - 1; const q2 = radiusAt(Math.max(14, y - 16)) - 1;
-      b.beam(c * q, y + 13, s * q, c * (r - 15), y + 1, s * (r - 15), 1.6);
-      b.beam(c * q2, y - 16, s * q2, c * (r - 12), y - 4, s * (r - 12), 2, 3);
-      if (k % 3 === 0) lights.add(X + c * (r + 7), y, Z + s * (r + 7), C.warm, 10, 0.8);
-    }
+/** Der Damm: 1300 m Mauer, die Strecke hängt an ihrer Innenseite. Leuchtende Überläufe stürzen in die Tiefe. */
+export function buildDam(city: City): void {
+  const s0 = city.S(11.7); const s1 = city.S(18.9); const n = Math.round((s1 - s0) / 13); const d = city.district(city.S(14));
+  const raw = Array.from({ length: n + 1 }, (_, i) => {
+    const f = city.frame(s0 + ((s1 - s0) * i) / n); const out = flatSide(f); let off = 0; let low = Infinity; let high = -Infinity;
+    for (const u of [-1, 1]) for (const h of [-4, 16]) { const p = local(f, u * (f.width / 2 + 4), h); low = Math.min(low, p.y); high = Math.max(high, p.y); off = Math.max(off, p.sub(f.pos).dot(out)); }
+    return { p: f.pos.clone(), out, off: off + 1.6, low, high };
   });
-  // Steigrohre und zwei Wendelrohre.
-  for (let k = 0; k < 20; k++) {
-    const a = (k / 20) * TAU + 0.08; const c = Math.cos(a); const s = Math.sin(a);
-    const path = [14, 30, 55, 90, 140, 200, 258].map((y) => v3(c * (radiusAt(y) + 2.6), y, s * (radiusAt(y) + 2.6)));
-    b.style({ color: k % 4 === 0 ? C.terra : k % 4 === 2 ? 0x5a8a86 : C.sand, glow: 0.06 }).tube(path, k % 4 === 0 ? 2.2 : 1.4, 6);
-  }
-  for (const off of [0, Math.PI]) {
-    const path = Array.from({ length: 90 }, (_, i) => { const y = 24 + i * 2.6; const a = off + i * 0.16; const r = radiusAt(y) + 6; return v3(Math.cos(a) * r, y, Math.sin(a) * r); });
-    b.style({ color: C.terra, glow: 0.14 }).tube(path, 1.9, 6);
-  }
-  b.at(null);
+  // Erst das Maximum im Fenster, dann glätten: die Mauer bleibt ruhig und nie zu nah
+  const wide = raw.map((_, i) => Math.max(...raw.slice(Math.max(0, i - 3), i + 4).map((q) => q.off)));
+  const st = raw.map((q, i) => { const w = wide.slice(Math.max(0, i - 3), i + 4); return { ...q, off: w.reduce((a, b) => a + b, 0) / w.length }; });
+  /** o = Meter von der Wandfläche nach innen, zur Stadt hin. */
+  const at = (i: number, o: number, y: number): Vector3 => { const k = st[i]!; return v3(k.p.x + k.out.x * (k.off - o), y, k.p.z + k.out.z * (k.off - o)); };
 
-  // Verdunstungsbecken und Kondensatoren im Kreis.
-  const pool = kit.batch('becken');
-  const tint = [0xc0777c, 0x4a9a94, 0xe6d6c4, 0xc98a5a, 0x2f6f78];
-  for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * TAU + 0.1; const r = 196 + (k % 2) * 22; const R = 31;
-    const x = X + Math.cos(a) * r; const z = Z + Math.sin(a) * r;
-    pool.place(x, 0, z);
-    pool.style({ color: C.concrete, kind: Kind.Concrete, glow: 0.24 }).lathe(0, 0, [[R + 2, -2], [R + 1.4, 4], [R, 4], [R, 2.8]], 28);
-    if (k % 4 === 1) {
-      pool.style({ color: C.warm, kind: Kind.Glass, glow: 0.42 }).lathe(0, 0, [[R - 3, 3], [R - 4.5, 10], [R - 11, 17], [9, 22], [0, 23]], 24, { cols: 24 });
-    } else {
-      pool.style({ color: tint[k % 5]!, glow: 0.2 }).lathe(0, 0, [[R, 2.8], [0, 2.8]], 28);
-      pool.style({ color: C.white, glow: 0.2 }).lathe(0, 0, [[3, 2.8], [3, 9], [0, 11]], 10);
-    }
-    lights.over(x, 13, z, k % 3 ? C.warm : C.teal, 7, 0.7);
-  }
-  // Speichen vom Turm zur Fahrbahn.
-  const t = kit.batch('speichen');
-  t.support = true;
-  for (let k = 0; k < 24; k++) {
-    const f = frame(kit.track, kit.S(38.2 + (k / 24) * 11.9));
-    const e = local(f, 0, -2);
-    const d = v3(e.x - X, 0, e.z - Z); const len = d.length(); d.divideScalar(len);
-    const y0 = Math.max(12, e.y - 34);
-    const r0 = Math.max(radiusAt(y0) - 2, 30);
-    const p = v3(X + d.x * r0, y0, Z + d.z * r0);
-    corridor.attempt(t, () => {
-      t.style({ color: C.steelTeal, glow: 0.12 }).beamV(p, e, 2.4, 4);
-      const q = p.clone().lerp(e, 0.55); t.beam(q.x, q.y - 1, q.z, q.x, -2, q.z, 3, 3);
+  for (let i0 = 0; i0 < n; i0 += 16) {
+    const i1 = Math.min(n, i0 + 16); const mid = at((i0 + i1) >> 1, 0, 0); const b = city.massAt(mid.x, mid.z, d);
+    const span = Array.from({ length: i1 - i0 + 1 }, (_, k) => i0 + k);
+    const sheet = (ys: readonly (readonly [number, number])[], v0: number): void => b.sheet(span.map((i) => ys.map(([y, o]) => at(i, o, y))), { flip: true, uPer: 64, vPer: 64, v0 });
+    city.put(b, () => {
+      b.style({ layer: L.Wall, body: [0.20, 0.15, 0.13], a: N.amber, ai: 1.5, b: N.orange, bi: 2.0 });
+      sheet([[GROUND, 34], [-90, 20], [-10, 3], [26, 0], [76, 0], [130, 0]], 0);
+      b.style({ layer: L.Module, body: [0.15, 0.11, 0.10], a: N.amber, ai: 1.2, b: N.red, bi: 2.2 });
+      sheet([[130, 0], [130.1, 7], [174, 7], [CREST, 7]], 0);
+      b.style({ layer: L.Tech, body: DARK.concrete, a: N.amber, ai: 1, b: N.cyan, bi: 1 });
+      sheet([[CREST, 7], [CREST, -40]], 0);
+      // Auskragende Krone: Galerie hoch über der Strecke, von unten beleuchtet
+      b.style({ layer: L.Under, body: DARK.concrete, a: N.amber, ai: 1.3, b: N.orange, bi: 2.2 }); sheet([[CREST - 6, 7], [CREST + 2, 46], [CREST + 14, 72]], 0);
+      b.style({ layer: L.Ribbon, body: DARK.rust, a: N.warm, ai: 1.1, b: N.red, bi: 2 }); sheet([[CREST + 14, 72], [CREST + 32, 72]], 0.1);
+      b.style({ layer: L.Tech, body: DARK.concrete }).sheet(span.map((i) => [at(i, 72, CREST + 32), at(i, 7, CREST + 32)]), { flip: true });
+      b.style(solid(N.orange, 2.8)); sheet([[CREST + 13, 72.3], [CREST + 15.4, 72.3]], 0.3);
+      b.style(solid(N.amber, 2.2)); sheet([[129, 7.2], [130.4, 7.4]], 0.3);
+      // Außenseite, nur als Umriss von fern
+      b.style({ layer: L.Slit, body: DARK.concrete, a: N.amber, ai: 1, b: N.orange, bi: 1.6 }).sheet(span.map((i) => [at(i, -40, CREST), at(i, -70, GROUND)]), { flip: true });
     });
   }
-  t.support = false;
+  for (let i = 2; i < n - 3; i += 5) {
+    const k = st[i]!; const mid = at(i, 0, 0); const b = city.massAt(mid.x, mid.z, d);
+    const top = Math.min(24, k.low - 8);
+    // Überlauf: glühender Vorhang vom Schlitz bis zum Grund, davor eine Auffangkante
+    b.style({ layer: L.Spill, body: [0.05, 0.12, 0.16], a: N.cyan, ai: 2.5, mode: Mode.ScrollV, rate: 0.55, phase: i * 0.13 });
+    const wall = (y: number): number => (y > 26 ? 0 : y > -10 ? (26 - y) / 12 : y > -90 ? 3 + (-10 - y) * 0.2125 : 19 + (-90 - y) * 0.156);
+    const ys = [GROUND, -110, -40, top];
+    for (let q = 0; q < 3; q++) city.put(b, () => b.quad(at(i + 2, wall(ys[q]!) + 1.4, ys[q]!), at(i, wall(ys[q]!) + 1.4, ys[q]!), at(i, wall(ys[q + 1]!) + 1.4, ys[q + 1]!), at(i + 2, wall(ys[q + 1]!) + 1.4, ys[q + 1]!), 0, ys[q]! / 70, 0.5, ys[q + 1]! / 70));
+    city.put(b, () => b.style(solid(N.ice, 2.8)).beam(at(i, wall(top) + 1.8, top + 0.6), at(i + 2, wall(top) + 1.8, top + 0.6), 1, 1, 1e6));
+    // Strebepfeiler mit Leuchtrohr über der Strecke
+    const y0 = k.high + 5; const a = at(i + 3, 1, y0); const e = at(i + 3, 1, CREST - 4);
+    if (y0 < CREST - 40) {
+      city.put(b, () => b.style({ layer: L.Tech, body: DARK.concrete, a: N.amber, ai: 1, b: N.red, bi: 1 }).beam(a, e, 9, 13, 40));
+      city.put(b, () => b.style(solid(i % 10 === 2 ? N.red : N.amber, 2.4)).beam(at(i + 3, 7.9, y0 + 4), at(i + 3, 7.9, CREST - 12), 0.8, 0.8, 1e6));
+      // Obere Überläufe zwischen den Pfeilern
+      if (i % 10 === 2) { b.style({ layer: L.Spill, body: [0.05, 0.12, 0.16], a: N.cyan, ai: 1.9, mode: Mode.ScrollV, rate: 0.5, phase: 0.4 }); city.put(b, () => b.quad(at(i + 1, 0.9, y0 + 3), at(i, 0.9, y0 + 3), at(i, 0.9, 127), at(i + 1, 0.9, 127), 0, 0, 0.25, 0.6)); }
+    }
+  }
+  const mid = at(n >> 1, 9, 0); const b = city.massAt(mid.x, mid.z, d);
+  for (const [i0, id] of [[Math.round(n * 0.3), 0], [Math.round(n * 0.62), 1]] as const) {
+    const y = 150; const v = 0.75 - id * 0.25;
+    for (let q = 0; q < 9; q++) { b.style({ layer: L.Words, body: DARK.soot, a: N.amber, ai: 3, b: N.red, bi: 2.4 }); b.quad(at(i0 + q + 1, 8.4, y), at(i0 + q, 8.4, y), at(i0 + q, 8.4, y + 26), at(i0 + q + 1, 8.4, y + 26), 1 - (q + 1) / 9, v + 0.004, 1 - q / 9, v + 0.246); }
+  }
+  // Der Damm samt Hinterland bleibt frei von Häusern
+  for (let i = 0; i <= n; i += 2) { const p = at(i, -34, 0); city.plan.take(p.x, p.z, st[i]!.out.x, st[i]!.out.z, 72, 16); }
+  for (let i = 6; i < n; i += 18) { const p = at(i, 60, CREST + 34); city.streaks.beam(p, st[i]!.out.clone().multiplyScalar(-140).setY(420), N.warm, 0.22, 26, 150, 0.35, i * 0.3); }
 }
 
-/** Containerschiff, Bug in +x, Wasserlinie y = 0. Höhe unter 44 m. */
-function shipGeometry(seed: number): Batch {
-  const rnd = makeRandom(seed);
-  const b = new Batch();
-  const st: readonly (readonly [number, number, number])[] = [[-122, 13, 13], [-112, 17, 13], [60, 17, 13], [92, 14, 14], [112, 7, 16], [124, 0.6, 18]];
-  const side = (g: number): Vector3[][] => st.map(([x, w, y]) => [v3(x + (y - 13) * -1.2, -3, g * w * 0.8), v3(x, 3, g * w * 0.96), v3(x, y, g * w)]);
-  b.style({ color: 0x27545a, glow: 0.05 }).sheet(side(1), true); b.sheet(side(-1));
-  for (const g of [-1, 1]) b.style({ color: C.terra }).beam(-112, 11.6, g * 17, 60, 11.6, g * 17, 0.5, 1.2);
-  b.style({ color: C.concreteDark, glow: 0.2 }).sheet(st.map(([x, w, y]) => [v3(x, y - 0.6, -w), v3(x, y - 0.6, w)]));
-  b.quad(v3(-122, -3, -11), v3(-122, -3, 11), v3(-122, 13, 13), v3(-122, 13, -13));
-  for (let i = 0; i < 11; i++) {
-    const x = -74 + i * 14.4;
-    if (i === 3) continue;
-    const h = i > 9 ? 2 : 3 + Math.floor(rnd() * 5);
-    b.style({ color: 0xffffff, kind: Kind.Containers, ao: 0.95 }).box(x, 13 + h * 1.35, 0, 6.4, h * 1.35, i > 9 ? 10 : 15.6, 12.8, 2.7, 2.6);
+/** Das Schleusenbecken: ein offener Platz tief unter dem Sprung, darüber Verkehr und ein Drachen aus Licht. */
+export function buildBasin(city: City): void {
+  const f = city.frame(city.S(27.4)); const x = f.pos.x; const z = f.pos.z - 40; const d = city.district(city.S(27));
+  const b = city.massAt(x, z, d); const disc = polygon(36, 1);
+  // Ringterrassen am Grund
+  for (const [r0, y, c] of [[250, GROUND + 3, N.blue], [190, GROUND + 9, N.amber], [128, GROUND + 15, N.blue], [66, GROUND + 21, N.magenta]] as const) {
+    b.stand(x, 0, z).style({ layer: L.Under, body: DARK.steel, a: c, ai: 1.1, b: N.cyan, bi: 2 }).prism(disc.map(([a, e]) => [a * r0, e * r0] as const), [y - 6, y], { capStyle: { layer: L.Under, body: DARK.steel, a: c, ai: 0.9, b: N.cyan, bi: 2 }, tile: 60 });
+    b.style(solid(c, 3)).prism(disc.map(([a, e]) => [a * r0 * 1.005, e * r0 * 1.005] as const), [y - 2.6, y + 0.4], { cap: false, stretch: true });
+    b.at(null);
   }
-  b.style({ color: C.white, kind: Kind.Windows, par: 0.7, glow: 0.1 }).box(-96, 26, 0, 7, 13, 14);
-  b.style({ color: C.white }).box(-94, 40, 0, 6, 1.2, 17);
-  b.style({ color: C.terra }).box(-111, 24, 0, 5, 11, 6);
-  b.style({ color: C.steel }).beam(-96, 40, 0, -96, 43.5, 0, 0.8);
-  b.style({ color: C.warm, kind: Kind.Lamp, glow: 0.7 });
-  for (const x of [-100, 30, 100]) for (const g of [-1, 1]) b.box(x, 15.6, g * (x > 90 ? 9 : 16.2), 0.7, 0.5, 0.4);
-  b.style({ color: C.coral, kind: Kind.Lamp, glow: 0.6 }).box(-96, 43.6, 0, 0.7, 0.5, 0.7);
-  return b;
-}
-
-function crane(b: Batch, x: number, z: number, yaw: number, tint: number): void {
-  b.place(x, 0, z, yaw);
-  b.aoRamp = [6, 0.6, 26, 1];
-  b.style({ color: tint, glow: 0.1 });
-  for (const l of [-13, 13]) {
-    for (const a of [-14, 14]) b.beam(a, 6, l, a * 0.85, 58, l * 0.9, 2.2);
-    b.beam(-14, 26, l, 14, 26, l, 2, 2.6);
-    b.beam(-13, 27, l, 12, 56, l * 0.9, 1.1);
+  for (let k = -8; k <= 8; k++) city.plan.take(x, z + k * 18, 1, 0, Math.sqrt(Math.max(1, 1 - (k / 8.4) ** 2)) * 150, 10);
+  // Verkehr in mehreren Etagen quer durch die Schlucht
+  for (const [i, dz, y, a] of [[0, -190, -22, 0.10], [1, -90, -78, -0.14], [2, 20, -40, 0.05], [3, 120, -108, 0.2], [4, 210, -14, -0.08]] as const) {
+    const path = Array.from({ length: 13 }, (_, k) => v3(x - 720 + k * 120, y, z + dz + (k - 6) * 120 * a));
+    deck(city, path, 24, d, { seed: 40 + i, gap: 24, speed: 74, piers: true, reserve: true, straight: true });
   }
-  for (const a of [-13, 13]) b.beam(a, 44, -12, a, 44, 12, 1.8);
-  for (const l of [-4, 4]) {
-    b.beam(-38, 60, l, 74, 60, l, 1.6, 2.8);
-    b.beam(4, 84, l * 0.6, 58, 61, l, 0.5); b.beam(4, 84, l * 0.6, 30, 61, l, 0.5); b.beam(4, 84, l * 0.6, -34, 61, l, 0.5);
-    b.beam(10, 60, l, 4, 85, l * 0.6, 1.4); b.beam(-10, 60, l, 4, 85, l * 0.6, 1.4);
-  }
-  for (let i = 0; i < 9; i++) b.beam(-38 + i * 14, 60, -4, -38 + i * 14, 60, 4, 0.8);
-  b.style({ color: C.salt, kind: Kind.Windows, par: 0.7 }).box(-20, 65, 0, 9, 3.6, 5);
-  b.style({ color: C.steel }).beam(40, 58, 0, 40, 30, 0, 0.5);
-  b.style({ color: tint }).box(40, 29, 0, 3, 0.8, 6);
-  b.style({ color: C.warm, kind: Kind.Lamp, glow: 0.8 });
-  for (const a of [-30, 0, 30, 60]) b.box(a, 58, 0, 1.6, 0.3, 1);
-  b.aoRamp = null;
-  b.at(null);
-}
-
-export interface Harbour { update(time: number): void }
-
-/** Schleusenbecken unter dem Sprung, Kais, Kräne, Frachter, dazu Kähne am Wellenbrecher. */
-export function buildHarbour(kit: Kit, root: Object3D, material: ShaderMaterial): Harbour {
-  const { lights, corridor } = kit;
-  const rnd = makeRandom(77);
-  const b = kit.batch('hafen').at(null);
-  const X = 2235;
-  const quay = (x0: number, x1: number, z0: number, z1: number): void => {
-    const cx = (x0 + x1) / 2; const cz = (z0 + z1) / 2; const hx = (x1 - x0) / 2; const hz = (z1 - z0) / 2;
-    b.style({ color: C.concrete, kind: Kind.Concrete, glow: 0.12 }).box(cx, 1.5, cz, hx, 4.5, hz);
-    b.style({ color: 0x8c8274, kind: Kind.Ground, glow: 0.6 }).box(cx, 6.1, cz, hx - 1, 0.3, hz - 1);
-    for (let i = 0; i < 12; i++) {
-      const x = x0 + ((i + 0.5) / 12) * (x1 - x0);
-      for (const z of [z0 + 2, z1 - 2]) lights.over(x, 13, z, i % 5 ? C.warm : C.teal, 6, 0.8);
-    }
-    for (let i = 0; i < 26; i++) {
-      const x = x0 + 14 + rnd() * (x1 - x0 - 28); const z = z0 + 12 + rnd() * (z1 - z0 - 24);
-      const h = 1 + Math.floor(rnd() * 4);
-      corridor.attempt(b, () => { b.style({ color: 0xffffff, kind: Kind.Containers }).box(x, 6.4 + h * 1.35, z, 6.2 * 2, h * 1.35, 2.6 * 2, 12.4, 2.7, 2.6); });
-    }
-  };
-  quay(X - 260, X + 260, -430, -300);
-  quay(X - 260, X + 260, -1030, -900);
-  for (const [x, z, yaw, c] of [
-    [X - 200, -408, 1, C.terra], [X - 110, -408, 1, 0x4d8c88], [X + 95, -408, 1, C.terra], [X + 190, -408, 1, 0x4d8c88],
-    [X - 185, -922, -1, 0x4d8c88], [X - 90, -922, -1, C.terra], [X + 110, -922, -1, 0x4d8c88], [X + 205, -922, -1, C.terra],
-  ] as const) {
-    if (corridor.attempt(b, () => crane(b, x, z, yaw * Math.PI / 2, c))) {
-      lights.add(x, 87, z, C.coral, 8, 1, 0.1 + rnd() * 0.8);
-      lights.over(x, 57, z - yaw * 40, C.warm, 10, 0.9);
-      lights.over(x, 57, z, C.warm, 9, 0.8);
-    }
-    b.at(null); b.aoRamp = null;
-  }
-  // Schleusenkammer unter der Rolle: Mauern, Stemmtore, wartender Frachter.
-  const lock = kit.batch('schleuse');
-  const f0 = frame(kit.track, kit.S(19.4)); const f1 = frame(kit.track, kit.S(22.6));
-  const dir = f1.pos.clone().sub(f0.pos).setY(0); const len = dir.length(); dir.divideScalar(len);
-  const o = v3(-dir.z, 0, dir.x);
-  const P = (l: number, a: number, y: number): Vector3 => v3(f0.pos.x + dir.x * l + o.x * a, y, f0.pos.z + dir.z * l + o.z * a);
-  for (const side of [-1, 1]) {
-    lock.style({ color: C.concrete, kind: Kind.Concrete, glow: 0.16 });
-    const prof = (l: number): Vector3[] => [P(l, side * 27, -3), P(l, side * 27, 15), P(l, side * 27.8, 15), P(l, side * 27.8, 13.6), P(l, side * 40, 13.6), P(l, side * 46, -3)];
-    lock.sheet(Array.from({ length: 24 }, (_, i) => prof(-20 + (i / 23) * (len + 40))), side < 0, (i, k) => (k <= 1 ? 0.3 + 0.25 * Math.cos(i * 2) : 0.2));
-    for (let l = 0; l <= len; l += 52) {
-      const p = P(l, side * 33, 13.6);
-      lock.style({ color: C.steel }).beam(p.x, 13, p.z, p.x, 25, p.z, 0.7);
-      lights.over(p.x, 26, p.z, C.warm, 7, 0.9);
-      const w = P(l, side * 26.6, 9); lights.add(w.x, w.y, w.z, C.teal, 5, 0.6);
-    }
-  }
-  for (const l of [-14, len * 0.5, len + 14]) {
-    for (const side of [-1, 1]) {
-      lock.style({ color: C.steelTeal, kind: Kind.Concrete, glow: 0.2 }).beamV(P(l, side * 27, 7), P(l + 9, 0, 7), 3, 18);
-      const p = P(l, side * 36, 0);
-      lock.aoRamp = [12, 0.6, 24, 1];
-      lock.style({ color: C.salt, kind: Kind.Windows, par: 0.6 }).lathe(p.x, p.z, [[7, 13], [6.4, 32]], 14);
-      lock.aoRamp = null;
-      lock.style({ color: C.terra }).lathe(p.x, p.z, [[8, 32], [7.6, 34], [0, 40]], 14);
-    }
-  }
-
-  // Frachter: drei fahren langsam unter dem Sprung, einer liegt in der Schleuse.
-  const ship = shipGeometry(5).geometry();
-  const im = new InstancedMesh(ship, material, 5);
-  // Farbe je Instanz auch hier, damit alle Instanznetze dasselbe Shaderprogramm teilen.
-  const white = new Color(1, 1, 1);
-  for (let i = 0; i < 5; i++) im.setColorAt(i, white);
-  im.name = 'frachter'; im.userData.solid = true; im.frustumCulled = false;
-  const m = new Matrix4(); const q = new Quaternion(); const up = new Vector3(0, 1, 0); const pos = new Vector3(); const one = new Vector3(1, 1, 1);
-  const lane: readonly (readonly [number, number, number, number])[] = [[X - 60, -540, 0, 0], [X + 90, -665, Math.PI, 1.8], [X - 130, -790, 0, 3.4]];
-  const set = (time: number): void => {
-    for (let i = 0; i < 3; i++) {
-      const [x, z, yaw, ph] = lane[i]!;
-      m.compose(pos.set(x + Math.sin(time * 0.018 + ph) * 110, Math.sin(time * 0.5 + ph) * 0.3, z), q.setFromAxisAngle(up, yaw), one);
-      im.setMatrixAt(i, m);
-    }
-    im.instanceMatrix.needsUpdate = true;
-  };
-  const yawLock = Math.atan2(-dir.z, dir.x);
-  const lp = P(len * 0.24, 0, 0);
-  im.setMatrixAt(3, m.compose(pos.set(lp.x, 0, lp.z), q.setFromAxisAngle(up, yawLock), one));
-  im.setMatrixAt(4, m.compose(pos.set(-360, 0, 1150), q.setFromAxisAngle(up, 2.2), one));
-  set(0);
-  root.add(im);
-
-  // Wellenbrecher unter der Startgeraden.
-  const mole = kit.batch('mole').at(null);
-  mole.style({ color: C.concrete, kind: Kind.Concrete, glow: 0.12 });
-  const prof = [[-24, -3], [-15, 6.5], [-12, 6.5], [-12, 9.4], [-10.6, 9.4], [-10.6, 8.4], [10.6, 8.4], [10.6, 9.4], [12, 9.4], [12, 6.5], [15, 6.5], [24, -3]] as const;
-  mole.sheet(Array.from({ length: 56 }, (_, i) => prof.map(([x, y]) => v3(x, y, -250 + i * 19))), true, (i, k) => (k > 3 && k < 7 ? 0.5 + 0.3 * Math.cos(i * 1.6) : 0.1));
-  mole.lathe(0, 795, [[30, -3], [22, 9], [0, 9]], 28); mole.lathe(0, -250, [[28, -3], [20, 8.6], [0, 8.6]], 24);
-  // Wellenbrecherblöcke
-  const rock = new Batch();
-  rock.style({ color: 0x8b8578, kind: Kind.Concrete }).lathe(0, 0, [[0.4, -2.4], [3.1, -1.2], [2.5, 1.6], [0.3, 2.6]], 5);
-  const rocks = new InstancedMesh(rock.geometry(), material, 720);
-  rocks.name = 'bloecke';
-  const e = new Vector3();
-  for (let i = 0; i < 720; i++) {
-    const side = i % 2 ? 1 : -1; const r = rnd();
-    pos.set(side * (17 + r * 11), 5.6 - r * 8.2, -250 + rnd() * 1050);
-    q.setFromAxisAngle(e.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), rnd() * 6);
-    const k = 0.7 + rnd() * 0.75;
-    rocks.setColorAt(i, white);
-    rocks.setMatrixAt(i, m.compose(pos, q, one.clone().multiplyScalar(k)));
-  }
-  rocks.userData.solid = true;
-  rocks.computeBoundingSphere();
-  root.add(rocks);
-
-  // Baken beidseits, gebändert.
   for (let i = 0; i < 9; i++) {
-    const z = -190 + i * 125; const side = i % 2 ? 1 : -1; const x = side * 41;
-    corridor.attempt(mole, () => {
-      mole.style({ color: C.concrete, kind: Kind.Concrete, glow: 0.2 }).lathe(x, z, [[7, -2], [5.6, 5], [0, 5.5]], 12);
-      for (let k = 0; k < 5; k++) { const y = 5 + k * 9; const r = 2.6 - k * 0.32; mole.style({ color: k % 2 ? C.white : C.terra, glow: 0.12 }).lathe(x, z, [[r, y], [r - 0.32, y + 9]], 10); }
-      mole.style({ color: C.steel }).lathe(x, z, [[1, 50], [3, 50.6], [3, 51.4], [1.6, 51.4]], 10);
-      mole.style({ color: C.warm, kind: Kind.Lamp, glow: 0.8 }).lathe(x, z, [[1.5, 51.4], [1.5, 54.4]], 8);
-      mole.style({ color: C.terra }).lathe(x, z, [[2.2, 54.4], [0, 57]], 10);
-    });
-    lights.over(x, 53, z, C.warm, 15, 1.1);
+    const a = v3(x - 900, -130 + i * 26, z - 230 + i * 58); const e = v3(x + 700, -110 + i * 24, z + 190 - i * 46);
+    let free = true; for (let k = 0; k <= 400 && free; k++) { const q = a.clone().lerp(e, k / 400); free = city.corridor.hit(q.x, q.y, q.z, false, 4) < 0; }
+    if (free) city.streaks.flow(i & 1 ? [a, e] : [e, a], { gap: 30, speed: 80, color: i % 3 ? N.ice : N.amber, power: 3.4, width: 1.2, len: 14, seed: 60 + i, skip: 0.3 });
   }
-  // Kähne mit Salzkegeln und Laternen.
-  const barge = (x: number, z: number, yaw: number, kind: number): void => {
-    corridor.attempt(mole, () => {
-      mole.place(x, 0, z, yaw);
-      mole.style({ color: kind % 2 ? 0x355d5c : 0x6f3a2c, glow: 0.12 }).lathe(0, 0, [[0.92, -1.5], [1, 3.6], [0.96, 3.6], [0.96, 2.8], [0, 2.8]], 16, { sx: 27, sz: 7.5, n: 5 });
-      if (kind % 3 === 0) for (const a of [-13, -1, 11]) mole.style({ color: C.white, glow: 0.2 }).lathe(a, 0, [[5.6, 2.8], [1, 7.4], [0, 7.7]], 10);
-      else if (kind % 3 === 1) mole.style({ color: 0xffffff, kind: Kind.Containers }).box(-3, 5.5, 0, 12.4, 2.7, 5.2, 12.4, 2.7, 2.6);
-      else mole.style({ color: C.warm, kind: Kind.Glass, glow: 0.4 }).lathe(-3, 0, [[1, 2.8], [0.9, 7], [0.5, 9], [0, 9.4]], 14, { sx: 15, sz: 5.4, n: 3, cols: 16 });
-      mole.style({ color: C.salt, kind: Kind.Windows, par: 0.8 }).box(20, 6, 0, 3, 3.2, 3);
-      mole.style({ color: C.steel }).beam(20, 9, 0, 20, 17, 0, 0.4);
-    });
-    mole.at(null);
-    lights.over(x + Math.cos(yaw) * 20, 17.5, z - Math.sin(yaw) * 20, C.warm, 6, 0.9);
-  };
-  for (let i = 0; i < 16; i++) {
-    const side = i % 2 ? 1 : -1;
-    barge(side * (62 + rnd() * 26), -230 + i * 62 + rnd() * 20, Math.PI / 2 + (rnd() - 0.5) * 0.25, i);
+  // Papierdrachen: vier Flächen, die sich um den Mittelgrat falten. Steht hinter der Landung genau auf der Fahrlinie
+  const c = v3(x, 262, z - 620); const w = 96; const h = 122;
+  const top = c.clone().add(v3(0, h, 0)); const low = c.clone().add(v3(0, -h, 0)); const mid = c.clone().add(v3(0, 16, 0));
+  const fold = v3(0, 0, 44);
+  for (const s of [-1, 1]) {
+    const tip = c.clone().add(v3(s * w, 16, 0)); const move = fold.clone().add(v3(-s * w * 0.55, 0, 0));
+    city.holo.quad([mid, tip, tip, top], L.Lattice, N.cyan, 1.7, { uv: [0, 0.5, 0.5, 1], move: [null, move, move, null], rate: 0.16 });
+    city.holo.quad([low, tip, tip, mid], L.Lattice, N.magenta, 1.7, { uv: [0, 0.5, 0.5, 1], move: [null, move, move, null], rate: 0.16 });
   }
-  for (let i = 0; i < 26; i++) {
-    const a = rnd() * TAU; const r = 200 + rnd() * 900;
-    const x = 0 + Math.cos(a) * r * 0.9; const z = 1500 + Math.sin(a) * r * 0.5;
-    if (corridor.freeCylinder(x, z, 30, 0, 12)) barge(x, z, rnd() * 6, i);
+  for (const s of [-1, 1]) {
+    const tip = c.clone().add(v3(s * w, 16, 0)); const move = fold.clone().add(v3(-s * w * 0.55, 0, 0));
+    city.holo.quad([low, tip, tip, top], L.Solid, s < 0 ? N.violet : N.magenta, 0.16, { uv: [0.75, 0.25, 0.76, 0.26], move: [null, move, move, null], rate: 0.16 });
   }
-  // Leuchtturm draußen vor der Mole, im Abendrot.
-  mole.style({ color: C.concrete, kind: Kind.Concrete, glow: 0.15 }).lathe(-330, 1640, [[70, -3], [54, 6], [0, 9]], 24);
-  mole.style({ color: C.salt, kind: Kind.Windows, par: 0.2 }).lathe(-330, 1640, [[15, 6], [9, 40], [7, 92]], 18);
-  mole.style({ color: C.terra }).lathe(-330, 1640, [[7, 92], [12, 95], [12, 98], [6, 98]], 18);
-  mole.style({ color: C.warm, kind: Kind.Lamp, glow: 0.6 }).lathe(-330, 1640, [[5, 98], [5, 107]], 14);
-  mole.style({ color: C.terra }).lathe(-330, 1640, [[7.5, 107], [4, 113], [0, 118]], 14);
-  lights.over(-330, 102, 1640, C.warm, 34, 1.4);
-
-  return { update: set };
+  // Leuchtstreifen an den Kanten des Drachens
+  for (const s of [-1, 1]) for (const p of [top, low]) {
+    const tip = c.clone().add(v3(s * w, 16, 0)); const move = fold.clone().add(v3(-s * w * 0.55, 0, 0)); const o = v3(0, 2.2, 0);
+    city.holo.quad([p.clone().sub(o), tip.clone().sub(o), tip.clone().add(o), p.clone().add(o)], L.Solid, N.ice, 2.4, { uv: [0.75, 0.25, 0.76, 0.26], move: [null, move, move, null], rate: 0.16 });
+  }
 }
 
-/** Überlaufrinne: Betonwiege um die Halbröhre, Durchlassbögen, Wehre. */
-export function buildSpillway(kit: Kit): void {
-  const { track, corridor, lights, S } = kit;
-  const b = kit.batch('rinne').at(null);
-  const s0 = S(57.9); const s1 = S(65.15);
-  // Wiege unter der Bahn.
-  const rows: Vector3[][] = [];
-  for (let s = s0; s <= s1; s += 12) {
-    const f = frame(track, s);
-    const w = f.width / 2 + 1.5;
-    const row: Vector3[] = [];
-    for (let i = 0; i <= 10; i++) row.push(track.surface(f, -w + (2 * w * i) / 10, i === 0 || i === 10 ? -4.6 : -5).pos);
-    rows.push(row);
+/** Die Arkologie: 1000 m Turm, um den die Strecke sich hochschraubt. Rumpfsegmente mit Lichtbändern. */
+export function buildArcology(city: City): void {
+  const cx = 1540; const cz = -2030; const d = city.district(city.S(42)); const b = city.massAt(cx, cz, d); const r = makeRandom(77);
+  const base = polygon(20, 1); const top = 860;
+  const radius = (y: number): number => { const k = (y - GROUND) / (top - GROUND); return 226 - 128 * k ** 0.8 + 14 * Math.sin(k * 21); };
+  const band = 52; let k = 0;
+  b.stand(cx, 0, cz);
+  for (let y = GROUND; y < top - 1; y += band, k++) {
+    // Jedes Segment ist oben weiter als unten, die Unterseite des nächsten trägt ein Lichtband
+    const r0 = radius(y) * 0.94; const r1 = radius(y + band) + 5; const y1 = Math.min(top, y + band - 5);
+    const at = (q: number): [number, number][] => base.map(([a, e]) => [a * q, e * q]);
+    const layer = [L.Module, L.Ribbon, L.Hab, L.Fins, L.Ribbon][k % 5]!;
+    b.style({ ...facade(d, r, layer, 1.2), body: DARK.rust, a: k % 4 === 2 ? N.warm : N.amber, b: k % 3 ? N.orange : N.cyan }).prism(at(r1), [y, y1], { shape: (q) => (q === y ? [r0 / r1, r0 / r1, 0, 0] : [1, 1, 0, 0]), u0: k * 0.31, cap: false });
+    b.style(solid(k % 3 === 1 ? N.cyan : N.orange, 2.4)).prism(at(r1 + 0.6), [y1 - 2.2, y1], { cap: false, stretch: true });
+    b.style({ layer: L.Under, body: DARK.steel, a: N.amber, ai: 1.4, b: N.red, bi: 2 }).prism(at(r1), [y1, y + band], { shape: (q) => (q === y1 ? [1, 1, 0, 0] : [radius(y + band) * 0.94 / r1, radius(y + band) * 0.94 / r1, 0, 0]), cap: false });
   }
-  b.support = true;
-  b.style({ color: C.concrete, kind: Kind.Concrete }).sheet(rows, true, (i, k) => (k < 2 || k > 8 ? 0.25 : 0.05) + 0.1 * Math.cos(i * 1.05));
-  b.support = false;
+  // Finnen wie Kielplanken, laufen über die ganze Höhe
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.3; const c = Math.cos(a); const s = Math.sin(a);
+    b.stand(cx, 0, cz, c, s);
+    for (let y = GROUND; y < 640; y += 164) {
+      b.style({ layer: L.Slit, body: DARK.soot, a: N.amber, ai: 1.4, b: N.red, bi: 2.8 }).prism(rect(9, 7, radius(y + 82) + 4, 0), [y, y + 164], { cap: false });
+    }
+  }
+  b.stand(cx, 0, cz);
+  b.style({ layer: L.Module, body: DARK.rust, a: N.warm, ai: 1.6, b: N.red, bi: 2.4 }).prism(polygon(12, 82), [top, top + 40], { shape: (y) => (y > top ? [0.4, 0.4, 0, 0] : [1, 1, 0, 0]) });
+  b.style({ layer: L.Tech, body: DARK.steel }).prism(polygon(5, 9), [top + 40, top + 210], { shape: (y) => (y > top + 50 ? [0.15, 0.15, 0, 0] : [1, 1, 0, 0]) });
+  b.at(null);
+  city.streaks.lamp(v3(cx, top + 212, cz), N.red, 5, 6, 0.42, 0);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; city.streaks.lamp(v3(cx + Math.cos(a) * 84, top, cz + Math.sin(a) * 84), N.red, 4, 3.4, 0.42, i / 8); }
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.5; city.streaks.beam(v3(cx + Math.cos(a) * 100, 520, cz + Math.sin(a) * 100), v3(Math.cos(a) * 420, 190, Math.sin(a) * 420), N.warm, 0.2, 34, 160, 0.3, i / 4); }
+  for (let q = -14; q <= 14; q++) { const h = Math.sqrt(1 - (q / 15) ** 2) * 228; city.plan.take(cx, cz + q * 16, 1, 0, h, 9); }
+}
 
-  const arch = (s: number, depth: number, color: number, lamp: number, fins: boolean): void => {
-    const f = frame(track, s);
-    if (f.curl < 1.15) return;
-    corridor.attempt(b, () => {
-      const cy = 17.5; const R0 = 31; const R1 = 36.5; const N = 24;
-      const a0 = -0.42; const a1 = Math.PI + 0.42;
-      const p = (r: number, i: number, l: number): Vector3 => { const a = a0 + ((a1 - a0) * i) / N; return local(f, Math.cos(a) * r, cy + Math.sin(a) * r, l); };
-      b.style({ color, kind: Kind.Concrete, glow: 0.1 });
-      b.sheet(Array.from({ length: N + 1 }, (_, i) => [p(R0, i, -depth), p(R1, i, -depth), p(R1, i, depth), p(R0, i, depth), p(R0, i, -depth)]), true, (i, k) => (k >= 3 || k === 0 ? 0.42 - 0.3 * Math.abs(i / N - 0.5) : 0.06));
-      b.style({ color: lamp, kind: Kind.Lamp, glow: 0.34 });
-      b.sheet(Array.from({ length: N - 3 }, (_, i) => [p(R0 - 0.3, i + 2, -0.35), p(R0 - 0.3, i + 2, 0.35)]));
-      const o = flatSide(f);
-      for (const side of [-1, 1]) {
-        const foot = local(f, side * 33, 5);
-        b.style({ color, kind: Kind.Concrete, glow: 0.12 }).beam(foot.x, foot.y + 2, foot.z, foot.x + o.x * side * 5, -3, foot.z + o.z * side * 5, depth * 1.7, 8);
-        if (fins) b.beamV(local(f, side * 27, 45, 0), local(f, side * 41, 20, 0), 2.4, 4);
-        const g = local(f, side * 29.6, 12); lights.add(g.x, g.y, g.z, lamp, 8, 0.8);
-        lights.streak(foot.x + o.x * side * 8, foot.z + o.z * side * 8, 14, lamp, 6, 0.6);
-      }
-    });
-  };
-  const galleryA = S(60.4); const galleryB = S(61.7);
+/** Schiefe Türme: lehnen sich über die Abfahrt. */
+export function buildLeaning(city: City): void {
+  const r = makeRandom(31);
   let k = 0;
-  for (let s = S(58.05); s < S(64.95); s += 74, k++) if (s < galleryA - 40 || s > galleryB + 40) arch(s, 4.5, k % 2 ? 0xb9836a : C.concrete, k % 2 ? C.teal : C.amber, true);
-  for (let s = galleryA; s <= galleryB; s += 25) arch(s, 3.4, C.concrete, C.amber, false);
+  for (let s = city.S(51.1); s < city.S(57.2); s += 104, k++) {
+    const side = k & 1 ? 1 : -1; const f = city.frame(s); const d = city.district(s); const out = flatSide(f).multiplyScalar(side);
+    const b = city.massAt(f.pos.x, f.pos.z, d); const road = f.pos.y; const top = road + 190 + 60 * r();
+    for (let off = f.width / 2 + 62; off < 130; off += 8) {
+      const x = f.pos.x + out.x * off; const z = f.pos.z + out.z * off; const lean = off * (0.95 + 0.3 * r());
+      const shape = (y: number): readonly [number, number, number, number] => { const q = Math.max(0, (y - road + 60) / (top - road + 60)); return [1 - 0.25 * q, 1 - 0.3 * q, 0, -lean * q ** 1.15]; };
+      if (city.plan.taken(x, z, out.z, -out.x, 16, 14)) continue;
+      const poly = rect(19, 17); const ys = [GROUND, road - 60, road, road + 50, road + 110, top]; const main = facade(d, r, [L.Fins, L.Glass, L.Ribbon][k % 3]!, 1.2);
+      const ok = city.pass(b, s, () => {
+        b.stand(x, 0, z, out.z, -out.x).style(main).prism(poly, ys, { shape, capStyle: { layer: L.Tech, body: DARK.slate } });
+        for (const e of [-1, 1]) b.style(solid(k % 3 ? d.key : N.cyan, 2.6)).prism(rect(0.6, 0.6, e * 19.2, -17.3), ys.slice(1), { shape: (y) => { const q = shape(y); return [q[0], q[1], q[2], q[3]]; }, cap: false, stretch: true });
+      });
+      if (ok) { city.plan.take(x, z, out.z, -out.x, 19, 17); break; }
+    }
+  }
+}
 
-  // Lange Wehrmauer außen, Wasser stürzt neben der Bahn herab; innen flache Stufen.
-  const weir = (t0: number, t1: number, side: number, dist: number, h: number, power: number): void => {
-    const line: Vector3[] = []; const drop: Vector3[] = []; const wall: Vector3[][] = [];
-    let i = 0;
-    for (let s = S(t0); s <= S(t1); s += 14, i++) {
-      const f = frame(track, s); const o = flatSide(f).multiplyScalar(side);
-      const at = (d: number, y: number): Vector3 => v3(f.pos.x + o.x * d, y, f.pos.z + o.z * d);
-      wall.push([at(dist, -3), at(dist + 5, h * 0.55), at(dist + 7, h), at(dist + 8, h + 1), at(dist + 20, h + 1), at(dist + 22, h - 4), at(dist + 24, -3)]);
-      line.push(at(dist + 7, h + 1.6)); drop.push(at(dist - 5, 0.2));
-      if (i % 5 === 2) {
-        const p = at(dist + 11, h);
-        b.style({ color: C.concreteDark, kind: Kind.Concrete, glow: 0.2 });
-        corridor.attempt(b, () => {
-          b.beam(at(dist + 1, 0).x, h * 0.4, at(dist + 1, 0).z, at(dist + 9, 0).x, h + 7, at(dist + 9, 0).z, 4, 5);
-          b.style({ color: C.steel }).beam(p.x, h, p.z, p.x, h + 13, p.z, 0.7);
-          lights.over(p.x, h + 13.5, p.z, C.warm, 8, 1);
+/** Die Schilderwand an der Schikane: Sägezahn aus Schildern, Stockwerk über Stockwerk. */
+export function buildSignWall(city: City): void {
+  const r = makeRandom(66); const colors: readonly RGB[] = [N.red, N.magenta, N.amber, N.cyan, N.orange, N.red, N.pink, N.violet];
+  for (const [t0, t1, side] of [[66.6, 69.2, -1], [68.9, 71.4, 1]] as const) {
+    let k = 0;
+    for (let s = city.S(t0); s < city.S(t1); s += 21, k++) {
+      const f = city.frame(s); const d = city.district(s); const out = flatSide(f).multiplyScalar(side); const t = f.tangent.clone().setY(0).normalize();
+      const b = city.massAt(f.pos.x, f.pos.z, d);
+      for (let off = f.width / 2 + 9; off < 70; off += 5) {
+        const p = f.pos.clone().addScaledVector(out, off); const q = p.clone().addScaledVector(t, 9).addScaledVector(out, 13);
+        // Von der Straße gesehen läuft die Tafel von p (nah) nach q (fern), die Vorderseite zeigt dem Fahrer entgegen
+        const [a, e] = side < 0 ? [q, p] : [p, q];
+        const ok = city.pass(b, s, () => {
+          for (let j = 0, y = -46; y < 84; j++) {
+            const h = [13, 22, 9, 16, 26][(j + k) % 5]!; const c = colors[(k * 3 + j * 5) % colors.length]!; const c2 = colors[(k + j * 3 + 2) % colors.length]!; const y0 = f.pos.y + y; const y1 = y0 + h - 1.2;
+            const P = [v3(a.x, y0, a.z), v3(e.x, y0, e.z), v3(e.x, y1, e.z), v3(a.x, y1, a.z)] as const;
+            const kind = (k + j * 2) % 4;
+            if (h < 12) { b.style({ layer: L.Ticker, body: DARK.steel, a: c, ai: 2.6, b: c2, bi: 2.6, mode: Mode.ScrollU, rate: 0.08 }).quad(...P, 0, 0.5, 0.45, 0.75); }
+            else if (kind === 0 && h > 15) panel(b, P, c, c2, k + j, r());
+            else if (kind === 3) { const v = 0.75 - ((k + j) % 3) * 0.25; b.style({ layer: L.Words, body: DARK.steel, a: c, ai: 2.8, b: c2, bi: 2.2 }).quad(...P, 0, v + 0.004, 1, v + 0.246); }
+            else { const col = (k + j) % 4; b.style({ layer: kind === 1 ? L.ColumnA : L.ColumnB, body: DARK.steel, a: c, ai: col === 0 ? 1.2 : 2.5, b: c2, bi: 2.2 }).quad(...P, col / 4 + 0.004, 0, col / 4 + 0.246, h / 64); }
+            y += h;
+          }
+          b.style({ layer: L.Tech, body: DARK.soot, a: d.key, ai: 0.8, b: d.second, bi: 1 });
+          const lo = v3(0, GROUND - f.pos.y, 0); const hi = v3(0, 84, 0); const o = out.clone().multiplyScalar(4).addScaledVector(t, 2);
+          b.quad(a.clone().add(lo), e.clone().add(lo), e.clone().setY(f.pos.y - 46), a.clone().setY(f.pos.y - 46), 0, 0, 0.3, 2.4);
+          b.quad(e.clone().add(o).add(lo), a.clone().add(o).add(lo), a.clone().add(o).add(hi), e.clone().add(o).add(hi), 0, 0, 0.3, 4.6);
         });
+        if (ok) { city.plan.take(p.x, p.z, t.x, t.z, 11, 14); break; }
       }
     }
-    b.style({ color: C.concrete, kind: Kind.Concrete });
-    if (corridor.attempt(b, () => b.sheet(wall, side > 0, (_, kk) => (kk < 3 ? 0.22 : 0.12)))) kit.falls.curtain(line, drop, power);
-  };
-  weir(58.3, 60.2, 1, 48, 26, 0.95);
-  weir(60.6, 64.6, 1, 50, 30, 0.95);
-  weir(59, 60.6, -1, 46, 12, 0.7);
-  weir(63, 65, -1, 46, 14, 0.7);
-}
-
-/** Niedrige Dämme zwischen den Inseln und gefesselte Glasballons. */
-export function buildLinks(kit: Kit): void {
-  const { corridor, lights } = kit;
-  const b = kit.batch('daemme').at(null);
-  const link = (x0: number, z0: number, x1: number, z1: number): void => {
-    const len = Math.hypot(x1 - x0, z1 - z0); const n = Math.ceil(len / 44);
-    corridor.attempt(b, () => {
-      b.style({ color: C.concrete, kind: Kind.Concrete, glow: 0.4 }).beam(x0, 8, z0, x1, 8, z1, 11, 1.8);
-      for (let i = 0; i <= n; i++) {
-        const x = x0 + ((x1 - x0) * i) / n; const z = z0 + ((z1 - z0) * i) / n;
-        b.style({ color: C.concrete, kind: Kind.Concrete, glow: 0.15 }).lathe(x, z, [[4.4, -2], [2.6, 3], [5, 7.4]], 8);
-        lights.over(x, 13, z, C.warm, 5, 0.75);
-      }
-    });
-  };
-  link(620, 330, 930, 260); link(740, 860, 880, 830); link(620, 480, 520, 340); link(1390, 110, 1500, -40); link(1200, -60, 1080, -230);
-  link(780, -470, 660, -470); link(1180, 640, 1160, 500); link(1060, -720, 1140, -840); link(890, -1060, 1000, -1080); link(440, -700, 560, -850);
-  link(330, -1170, 430, -1130); link(1510, -1130, 1590, -1160); link(1440, 260, 1480, 270); link(400, -240, 420, -130); link(1330, -330, 1240, -400);
-
-  const rnd = makeRandom(5);
-  const spots = [[260, 420], [250, -150], [830, 480], [880, 1000], [1430, 620], [1350, -650], [1980, 60], [820, -760], [380, -900], [-300, 380], [-330, -350], [1960, -950], [980, -1400], [420, -1420], [2480, -30], [1250, 980]] as const;
-  for (const [x, z] of spots) {
-    const y = 95 + rnd() * 90; const r = 9 + rnd() * 6;
-    if (!corridor.freeCylinder(x, z, r + 2, 0, y + r * 2, 8)) continue;
-    b.style({ color: C.steel }).beam(x, 0, z, x, y - r, z, 0.35);
-    b.style({ color: C.warm, kind: Kind.Glass, glow: 0.5 });
-    b.lathe(x, z, Array.from({ length: 9 }, (_, i) => { const a = -Math.PI / 2 + (i / 8) * Math.PI; return [Math.max(0, Math.cos(a) * r), y + Math.sin(a) * r * 1.15] as const; }), 14, { cols: 10 });
-    b.style({ color: C.terra }).lathe(x, z, [[r * 0.4, y - r * 1.3], [r * 1.02, y - r * 0.1], [r * 1.02, y + r * 0.1]], 14);
-    lights.over(x, y, z, C.warm, r * 2.2, 0.55);
   }
 }
+
+/** Hologramme zwischen den Türmen: Tidenkurven, Gitter, Drachen. */
+export function buildHolograms(city: City): void {
+  const kinds = [L.Tide, L.Lattice, L.Kite] as const;
+  for (const [i, [t, a, h, size]] of ([[1.4, 58, 52, 34], [4.4, -64, 60, 40], [8.8, 60, 50, 38], [22.8, -60, 48, 40], [25.2, 62, 60, 44], [29.7, 66, 58, 46], [33, -62, 50, 36], [41, -72, 56, 44], [45, -74, 60, 44], [49.2, -70, 54, 40], [54.8, -62, 48, 36], [58.6, 60, 48, 36], [61.8, -62, 52, 40], [64.6, 60, 52, 38], [69.8, -60, 56, 38]] as const).entries()) {
+    const s = city.S(t); const f = city.frame(s); const d = city.district(s); const side = flatSide(f); const c = f.pos.clone().addScaledVector(side, a).add(v3(0, h, 0));
+    // Leicht zur Fahrbahn gedreht, damit das Bild früh lesbar ist
+    const x = side.clone().multiplyScalar(size / 2).addScaledVector(f.tangent.clone().setY(0), (-Math.sign(a) * size) / 6); const y = v3(0, size / 2, 0);
+    const p = [c.clone().sub(x).sub(y), c.clone().add(x).sub(y), c.clone().add(x).add(y), c.clone().sub(x).add(y)] as const;
+    const m = v3(0, 4, 0);
+    city.holo.quad(p, kinds[i % 3]!, i % 2 ? d.second : d.key, 1.5, { uv: [0.01, 0.51, 0.49, 0.99], frames: 0.4, phase: (i * 0.37) % 1, move: [m, m, m, m], rate: 0.12 });
+  }
+}
+
+/** Wenige riesige Umrisse hinter der Stadt. Sie verschwinden nur halb im Dunst. */
+export function buildHorizon(city: City): void {
+  const b = city.horizon; b.flags = HORIZON; b.street = [0.3, 0.08, 0.3];
+  const line = (a: Vector3, e: Vector3, c: RGB, w: number, p = 2.4): void => { b.style(solid(c, p)).beam(a, e, w, w, 1e6); };
+  // Das Kielgerippe: Spanten eines umgedrehten Schiffs, 900 m hoch, im Norden
+  for (let i = 0; i < 9; i++) {
+    const x = -300 + i * 240; const H = 940 * Math.sin(((i + 1.4) / 11) * Math.PI); const z = 4300;
+    for (const s of [-1, 1]) {
+      const P = Array.from({ length: 7 }, (_, k) => { const q = k / 6; return v3(x, GROUND + H * Math.sin(q * 1.5), z + s * 430 * Math.cos(q * 1.5)); });
+      for (let k = 0; k < 6; k++) { b.style({ layer: L.Fins, body: DARK.wall, a: N.violet, ai: 1.4, b: N.magenta, bi: 2.4 }).beam(P[k]!, P[k + 1]!, 58 - k * 4, 66 - k * 5, 90); }
+      if (s < 0) for (let k = 1; k < 6; k++) line(P[k]!.clone().add(v3(0, 0, -36)), P[k + 1]!.clone().add(v3(0, 0, -36)), i % 3 ? N.magenta : N.cyan, 7);
+    }
+    city.streaks.lamp(v3(x, GROUND + H + 40, z), N.red, 4, 14, 0.3, i / 9);
+  }
+  // Die Tidenuhr: stehender Ring über einem Sockel, im Osten
+  const R = 520; const o = v3(5600, 430, -500);
+  for (let i = 0; i < 36; i++) {
+    const p = (k: number, r: number): Vector3 => v3(o.x, o.y + Math.sin((k / 36) * 6.2832) * r, o.z + Math.cos((k / 36) * 6.2832) * r);
+    b.style({ layer: L.Module, body: DARK.slate, a: N.blue, ai: 1.8, b: N.ice, bi: 2 }).beam(p(i, R), p(i + 1, R), 90, 90, 130);
+    if (i % 9 !== 4) line(p(i, R - 50).add(v3(-50, 0, 0)), p(i + 1, R - 50).add(v3(-50, 0, 0)), i % 9 < 4 ? N.cyan : N.amber, 9);
+  }
+  b.stand(o.x, 0, o.z).style({ layer: L.Slit, body: DARK.slate, a: N.blue, ai: 1.6, b: N.cyan, bi: 2.2 }).prism(rect(120, 260), [GROUND, 0], { shape: (y) => (y > GROUND ? [0.5, 0.4, 0, 0] : [1, 1, 0, 0]), tile: 110 });
+  // Salzkristalle: gestufte Würfeltürme im Süden und Westen
+  for (const [x, z, h, w, c] of [[300, -5100, 900, 200, N.amber], [760, -5300, 620, 170, N.red], [-140, -5000, 540, 150, N.orange], [-3700, -700, 980, 210, N.cyan], [-3600, -260, 640, 180, N.blue], [-3800, -1200, 520, 160, N.teal], [-3300, 1500, 760, 170, N.violet], [3600, 2900, 820, 190, N.orange], [3950, 2500, 560, 160, N.amber]] as const) {
+    let y = GROUND; let q = w;
+    for (let k = 0; k < 4; k++) {
+      const y1 = y + h * [0.44, 0.28, 0.18, 0.1][k]!;
+      b.stand(x + (k % 2 ? 0.16 : -0.1) * w, 0, z + (k % 2 ? -0.12 : 0.14) * w).style({ layer: [L.Ribbon, L.Fins, L.Hab, L.Module][(k + (w % 4)) % 4]!, body: DARK.wall, a: c, ai: 1.5, b: c, bi: 2.2 }).prism(rect(q, q), rows(y, y1), { tile: 120 });
+      b.style(solid(c, 2.4)).prism(rect(q + 3, q + 3), [y1 - 9, y1], { cap: false, stretch: true });
+      y = y1; q *= 0.7;
+    }
+    b.at(null); city.streaks.lamp(v3(x, y + 12, z), N.red, 4, 12, 0.3, (x + 5000) % 1);
+  }
+  b.at(null);
+}
+
+/**
+ * Ein Blickfang je Abschnitt, auf der Verlängerung der Fahrlinie. Sie tragen den Merker FOCAL:
+ * der Dunst greift bei ihnen schwächer, deshalb stehen sie hell vor den blassen Reihen dahinter.
+ */
+export function buildFocals(city: City): void {
+  const b = city.horizon; b.flags = FOCAL; const r = makeRandom(9);
+  const free = (x: number, z: number, q: number): void => { for (let k = -q; k <= q; k += 14) city.plan.take(x, z + k, 1, 0, q, 7); };
+  for (const [ax, az, bx, bz, half, y] of [[0, 950, -6, 1450, 72, 34], [330, 1330, 640, 1440, 46, 60], [2236, -1420, 2238, -1960, 95, 40], [-260, -1790, -790, -1800, 130, 24], [-545, -960, -560, -330, 95, 30]] as const) city.sights.push({ ax, az, bx, bz, half, y });
+  const glow = (c: RGB, p: number): void => { b.style(solid(c, p)); };
+  const dress = (c: RGB, c2: RGB, layer: number): void => { b.style({ layer: layer as 0, body: DARK.soot, a: c, ai: 0.7, b: c2, bi: 2.2 }); };
+
+  // Zwillingskiele: Ende des Startboulevards. Zwei Rumpfklingen, dazwischen hängt ein heller Reif
+  {
+    const x = -6; const z = 1450; const h = 720; const road = GROUND + 215; free(x, z, 120); b.street = [0.5, 0.06, 0.42];
+    const ys = [0, 0.16, 0.34, 0.52, 0.7, 0.86, 1].map((q) => GROUND + q * h);
+    for (const s of [-1, 1]) {
+      const shape = (y: number): readonly [number, number, number, number] => { const q = (y - GROUND) / h; const w = 0.55 + 0.5 * Math.sin(Math.PI * Math.min(1, q * 0.9 + 0.1)); return [w * (1.05 - 0.75 * q * q), w, s * (92 - 50 * q * q), 0]; };
+      b.stand(x, 0, z); dress(N.violet, N.magenta, L.Slit); b.prism(polygon(10, 32, 46), ys, { shape });
+      glow(N.magenta, 4.2); b.prism(rect(1.6, 1.6, 0, -47), ys.slice(1), { shape: (y) => { const q = shape(y); return [1, q[1], q[2] - s * 4, 0]; }, cap: false, stretch: true });
+      glow(N.pink, 2.8); b.prism(rect(0.9, 0.9, -s * 32, -20), ys.slice(1), { shape: (y) => { const q = shape(y); return [q[0], q[1], q[2], 0]; }, cap: false, stretch: true });
+    }
+    const c = v3(x, road + 245, z - 40); b.at(null);
+    for (let k = 0; k < 28; k++) { const p = (i: number, q: number): Vector3 => v3(c.x + Math.cos((i / 28) * 6.2832) * q, c.y + Math.sin((i / 28) * 6.2832) * q, c.z); glow([1, 0.62, 0.86], 4.5); b.beam(p(k, 40), p(k + 1, 40), 4, 5, 1e6); if (k % 4 !== 1) { glow(N.magenta, 2.8); b.beam(p(k, 52), p(k + 1, 52), 1.6, 1.6, 1e6); } }
+  }
+  // Dammkopf: Wachturm am Beginn der Mauer, Ziel der Molenkurve
+  {
+    const x = 640; const z = 1440; free(x, z, 60); b.stand(x, 0, z); b.street = [0.7, 0.18, 0.04]; const o = polygon(8, 1); const at = (q: number): [number, number][] => o.map(([a, e]) => [a * q, e * q]);
+    dress(N.amber, N.orange, L.Fins); b.prism(at(38), [GROUND, 60, 290], { cap: false });
+    b.style({ layer: L.Under, body: DARK.steel, a: N.amber, ai: 2.2, b: N.red, bi: 2.4 }).prism(at(84), [290, 326], { shape: (y) => (y < 300 ? [0.45, 0.45, 0, 0] : [1, 1, 0, 0]), cap: false });
+    glow(N.orange, 4.2); b.prism(at(86), [326, 331], { cap: false, stretch: true });
+    dress(N.amber, N.red, L.Ribbon); b.prism(at(84), [331, 356], {}); glow(N.amber, 3.6); b.prism(at(56), [356, 361], { cap: false, stretch: true });
+    dress(N.amber, N.red, L.Slit); b.prism(at(54), [361, 420], { shape: (y) => (y > 380 ? [0.3, 0.3, 0, 0] : [1, 1, 0, 0]) });
+    glow(N.red, 3.6); for (let k = 0; k < 4; k++) { const a = (k / 4) * 6.2832 + 0.4; b.prism(rect(1.2, 1.2, Math.cos(a) * 39, Math.sin(a) * 39), [-60, 286], { cap: false, stretch: true }); }
+    b.at(null); city.streaks.lamp(v3(x, 424, z), N.red, 5, 5, 0.42, 0.2);
+  }
+  // Laterne: Linsen um einen hellen Kern, hinter dem Schleusenbecken
+  {
+    const x = 2238; const z = -1960; free(x, z, 90); b.stand(x, 0, z); b.street = [0.05, 0.2, 0.8]; const o = polygon(16, 1); const at = (q: number): [number, number][] => o.map(([a, e]) => [a * q, e * q]);
+    dress(N.blue, N.cyan, L.Slit); b.prism(at(58), [GROUND, -20, 70], {});
+    glow([0.55, 0.82, 1], 3.6); b.prism(at(17), [70, 430], { cap: false, stretch: true });
+    for (let k = 0; k < 8; k++) { const y = 74 + k * 44; const q = 78 * Math.sin(((k + 1.6) / 10.4) * Math.PI); dress(N.blue, N.ice, L.Ribbon); b.prism(at(q), [y, y + 9, y + 20], { shape: (e) => (e === y + 9 ? [1, 1, 0, 0] : [0.55, 0.55, 0, 0]), floor: true, capStyle: { layer: L.Tech, body: DARK.soot } }); glow(k & 1 ? N.cyan : N.ice, 3.2); b.prism(at(q * 1.01), [y + 7.6, y + 10.4], { cap: false, stretch: true }); }
+    dress(N.blue, N.cyan, L.Tech); b.prism(polygon(4, 5), [430, 560], { shape: (y) => (y > 450 ? [0.2, 0.2, 0, 0] : [1, 1, 0, 0]) });
+    b.at(null); city.streaks.lamp(v3(x, 563, z), N.red, 5, 5, 0.42, 0.5);
+  }
+  // Gezeitensegel: Sichel aus zwei Bögen mit Rippen, Ziel der Abfahrt
+  {
+    const x = -790; const z = -1800; free(x, z, 60); b.at(null); const n = 16;
+    const p = (k: number, q: number): Vector3 => { const a = (k / n) * 1.9 - 0.42; return v3(x + 20 * Math.sin(a), GROUND + 150 + Math.sin(a) * (430 - q * 40) + 60, z - 150 + Math.cos(a) * (330 - q * 190 * Math.sin((k / n) * Math.PI))); };
+    for (let k = 0; k < n; k++) {
+      b.style({ layer: L.Slit, body: DARK.soot, a: N.cyan, ai: 1, b: N.cyan, bi: 2 }).beam(p(k, 0), p(k + 1, 0), 15, 15, 60);
+      glow(N.cyan, 4.2); b.beam(p(k, 0).add(v3(9, 0, 0)), p(k + 1, 0).add(v3(9, 0, 0)), 3.4, 3.4, 1e6);
+      glow(N.violet, 3.4); b.beam(p(k, 1).add(v3(9, 0, 0)), p(k + 1, 1).add(v3(9, 0, 0)), 2.4, 2.4, 1e6);
+      if (k > 0) { glow(k % 3 ? N.blue : N.ice, 2.4); b.beam(p(k, 0), p(k, 1), 1.5, 1.5, 1e6); }
+    }
+    dress(N.cyan, N.blue, L.Slit); b.stand(x, 0, z - 20).prism(rect(34, 60), [GROUND, -40, 40], { shape: (y) => (y > 0 ? [0.5, 0.4, 0, 0] : [1, 1, 0, 0]) }); b.at(null);
+    city.streaks.lamp(p(n - 1, 0).add(v3(0, 14, 0)), N.red, 5, 5, 0.42, 0.7);
+  }
+  // Roter Salzkristall: über Eck gestellte Würfel, Ziel der Halbröhre
+  {
+    const x = -560; const z = -330; free(x, z, 85); b.street = [0.75, 0.1, 0.1]; let y = GROUND; let q = 78;
+    for (let k = 0; k < 6; k++) {
+      const h = [150, 120, 96, 78, 60, 44][k]!; const poly = polygon(4, q, q, k & 1 ? 0.5 : 0); b.stand(x + (r() - 0.5) * 16, 0, z + (r() - 0.5) * 16);
+      dress(k & 1 ? N.amber : N.red, N.red, [L.Slit, L.Glass, L.Ribbon][k % 3]!); b.prism(poly, [y, y + h], { floor: k > 0, capStyle: { layer: L.Under, body: DARK.steel, a: N.red, ai: 1.4, b: N.amber, bi: 2 } });
+      glow(k & 1 ? N.amber : N.red, 3.9); b.prism(poly.map(([a, e]) => [a * 1.02, e * 1.02] as const), [y + h - 4, y + h], { cap: false, stretch: true });
+      for (const [a, e] of poly) { glow(N.red, 2.8); b.prism(rect(1.1, 1.1, a, e), [y + 3, y + h - 5], { cap: false, stretch: true }); }
+      y += h; q *= k & 1 ? 0.8 : 0.9;
+    }
+    b.at(null); city.streaks.lamp(v3(x, y + 8, z), N.red, 5, 5, 0.42, 0.9);
+  }
+  b.flags = 0;
+}
+
+/** Suchscheinwerfer auf den Dächern abseits der Strecke. */
+export function buildBeams(city: City): void {
+  for (const [i, [x, z, y]] of ([[-260, 300, 90], [420, 520, 120], [900, 160, 150], [1700, -300, 130], [2560, -900, 120], [2500, 260, 100], [620, -1150, 140], [-700, -900, 90], [180, -2150, 110], [1000, -2300, 140]] as const).entries())
+    city.streaks.beam(v3(x, y, z), v3((i % 3 - 1) * 120, 520, (i % 2 ? 1 : -1) * 90), i % 3 === 0 ? N.ice : i % 3 === 1 ? N.pink : N.warm, 0.24, 30, 190, 0.32 + 0.05 * (i % 4), i * 0.17);
+}
+

@@ -1,0 +1,91 @@
+// Misst die Welt an 12 festen Streckenpunkten gegen docs/GOALS.md, Abschnitt B.
+// node scripts/score-world.mjs            Kennzahlen B1, B2, B3, B5 und Last
+// node scripts/score-world.mjs --shots    Bilder nach .shots/world/
+// node scripts/score-world.mjs --bench    Kosten je Abschnitt, allein laufen lassen
+// Zusatz: --size 1344x756, bei --shots auch --t 0,18.5 für andere Stellen und --view "&yaw=60"
+import { chromium } from 'playwright-core';
+import { mkdirSync } from 'node:fs';
+
+const has = (n) => process.argv.includes(`--${n}`);
+const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
+const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
+const [w, h] = arg('size', '1344x756').split('x').map(Number);
+/** Kontrollpunkt-Parameter t, je Abschnitt mindestens einer. */
+const FIXED = [[1.5, 'Boulevard'], [5.5, 'Boulevard Ende'], [9, 'Mole'], [13.5, 'Damm'], [17, 'Damm Ende'], [21.5, 'Rolle'], [25.4, 'Sprung'], [33, 'Kai'], [41, 'Arkologie'], [53, 'Schiefe Türme'], [61, 'Halbröhre'], [68.5, 'Schilderwand']];
+/** --t 0,18.5 ersetzt die festen Punkte, nur für Bilder. */
+const POINTS = arg('t', '') ? arg('t', '').split(',').map((t) => [Number(t), '']) : FIXED;
+const V = 1000 / 3.6;
+const pct = (x) => `${(x * 100).toFixed(0)} %`.padStart(5);
+
+
+// Drei unabhängige Teile, damit man sie getrennt starten kann. Zeiten nur messen, wenn sonst nichts läuft.
+const part = has('bench') ? 'bench' : has('shots') ? 'shots' : 'score';
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+try {
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(`[${m.type()}]`, m.text().slice(0, 200)); });
+  page.on('pageerror', (e) => console.log('[Fehler]', e.message));
+  // Ohne Vites Nachladekanal: sonst bricht jedes Speichern im Projekt die laufende Messung ab
+  await page.route('**/@vite/client', (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const createHotContext = () => ({ accept() {}, dispose() {}, prune() {} }); export const updateStyle = () => {}; export const removeStyle = () => {};' }));
+  await page.goto(`${base}/dev/env.html?time=3${part === 'score' ? '' : '&check=0'}`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.env, null, { timeout: 60000 });
+  const line = (ok, name, text) => console.log(`${ok ? 'ok    ' : 'FEHLT '} ${name}: ${text}`);
+
+  if (part === 'bench') {
+    const meta = await page.evaluate(() => ({ built: env.built, first: env.first, size: env.size() }));
+    console.log(`Aufbau ${meta.built.toFixed(0)} ms, erstes Bild mit Shadern ${meta.first.toFixed(0)} ms, Bild ${meta.size}`);
+    let worst = 0;
+    for (const [t, name] of POINTS) {
+      const r = await page.evaluate((t) => env.cost(env.sAtT(t)), t);
+      worst = Math.max(worst, r.world);
+      console.log(`${name.padEnd(15)} Bild ${r.full.toFixed(1)} ms, davon Umgebung ${r.world.toFixed(1)} ms`);
+    }
+    line(worst <= 4.5, 'Kosten der Umgebung', `höchstens ${worst.toFixed(1)} ms (bis 4,5)`);
+  } else if (part === 'shots') {
+    const dir = arg('t', '') ? '.shots/world/extra' : '.shots/world';
+    mkdirSync(dir, { recursive: true });
+    const files = [];
+    for (const [t, name] of POINTS) {
+      await page.evaluate(({ t, extra }) => { env.view(`t=${t}&time=3${extra}`); }, { t, extra: arg('view', '') });
+      await page.waitForTimeout(70);
+      const path = `${dir}/${String(t).padStart(4, '0')}-${name.replace(/[^\w]/g, '')}.png`;
+      const data = await page.screenshot({ path });
+      files.push([data.toString('base64'), `t ${t} ${name}`]);
+    }
+    // Zwei Übersichtsblätter zu je sechs Bildern
+    for (let k = 0; k * 6 < files.length; k++) {
+      await page.setContent(`<style>body{margin:0;background:#000;display:grid;grid-template-columns:1fr 1fr;gap:4px;font:14px sans-serif;color:#fff}div{position:relative}img{width:100%;display:block}span{position:absolute;left:6px;top:4px;text-shadow:0 0 3px #000}</style>${files.slice(k * 6, k * 6 + 6).map(([d, n]) => `<div><img src="data:image/png;base64,${d}"><span>${n}</span></div>`).join('')}`);
+      await page.setViewportSize({ width: 1500, height: 1270 });
+      await page.screenshot({ path: `${dir}/blatt-${k + 1}.png` });
+    }
+    console.log('Bilder in .shots/world/');
+  } else {
+    const meta = await page.evaluate(() => ({ violations: env.violations, total: env.total, size: env.size() }));
+    console.log(`${meta.total.triangles} Dreiecke in ${meta.total.meshes} Netzen, Korridorverletzungen: ${meta.violations}, Bild ${meta.size}`);
+    const rows = [];
+    for (const [t, name] of POINTS) {
+      const r = await page.evaluate((t) => { const s = env.sAtT(t); return { s, ...env.score(s), ...env.load(s) }; }, t);
+      rows.push(r);
+      console.log(`${name.padEnd(15)} s ${r.s.toFixed(0).padStart(5)} | dunkel ${pct(r.dark)} leuchtend ${pct(r.vivid)} | Mag ${pct(r.magenta)} Cyan ${pct(r.cyan)} Warm ${pct(r.warm)} | Himmel ${pct(r.sky)} Bauten l ${pct(r.left)} r ${pct(r.right)} | ${String(r.calls).padStart(2)} Aufrufe ${(r.triangles / 1000).toFixed(0)}k`);
+    }
+    const mean = (k) => rows.reduce((a, r) => a + r[k], 0) / rows.length;
+    const vivid = mean('vivid');
+    // Anteile an allen gesättigten Pixeln zusammen, nicht das Mittel der Anteile
+    const share = (k) => rows.reduce((a, r) => a + r[k] * r.vivid, 0) / rows.length / vivid;
+    const towers = rows.filter((r) => Math.min(r.left, r.right) >= 0.5).length;
+    // Nahe Objekte je Sekunde bei 1000 km/h, und die höchste Last an 120 Stellen der ganzen Runde
+    const all = await page.evaluate((V) => {
+      const L = env.track.length; const n = Math.floor(L / V); const c = Array(n).fill(0);
+      for (const p of env.passers) c[Math.min(n - 1, Math.floor((p / L) * n))]++;
+      let calls = 0; let tris = 0; let at = 0;
+      for (let i = 0; i < 120; i++) { const l = env.load((i / 120) * L); calls = Math.max(calls, l.calls); if (l.triangles > tris) { tris = l.triangles; at = (i / 120) * L; } }
+      return { mean: env.passers.length / (L / V), sorted: [...c].sort((a, b) => a - b), counts: c, calls, tris, at };
+    }, V);
+    console.log('');
+    line(mean('dark') >= 0.4 && mean('dark') <= 0.75 && vivid >= 0.08, 'B1 Nacht und Neon', `dunkel ${pct(mean('dark'))} (40 bis 75), leuchtend ${pct(vivid)} (ab 8)`);
+    line(['magenta', 'cyan', 'warm'].every((k) => share(k) >= 0.12), 'B2 Farbwelt', `Magenta/Violett ${pct(share('magenta'))}, Cyan/Blau ${pct(share('cyan'))}, Warm ${pct(share('warm'))} (je ab 12)`);
+    line(mean('sky') <= 0.45 && towers >= 9, 'B3 In der Stadt', `Himmel ${pct(mean('sky'))} der oberen Hälfte (bis 45), Bauten beidseits an ${towers} von 12 (ab 9)`);
+    line(all.sorted[0] >= 8, 'B5 Tempo', `${all.mean.toFixed(1)} nahe Objekte/s im Mittel, schwächste Sekunde ${all.sorted[0]} (ab 8). Je Sekunde: ${all.counts.join(' ')}`);
+    line(all.calls <= 35 && all.tris <= 160000, 'Last der ganzen Runde', `höchstens ${all.calls} Aufrufe (bis 35), ${(all.tris / 1000).toFixed(0)}k Dreiecke (bis 160k) bei s=${all.at.toFixed(0)}`);
+  }
+} finally { await browser.close(); }

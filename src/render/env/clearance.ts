@@ -1,6 +1,7 @@
 import { InstancedMesh, Matrix4, Mesh, Vector3, type Object3D } from 'three';
 import { createFrame, type Track, type TrackFrame } from '../../track/track';
-import type { Batch, Mark } from './batch';
+import { SUPPORT, type Batch, type Mark } from './batch';
+import type { Streaks } from './kit';
 
 const CELL = 16;
 const STEP = 6;
@@ -96,23 +97,29 @@ export class Corridor {
     return -1;
   }
 
-  /** Ist ein senkrechter Zylinder frei, mit Sicherheitsabstand? */
-  freeCylinder(x: number, z: number, r: number, y0: number, y1: number, margin = 5): boolean {
-    const R = r + margin;
-    for (let ix = Math.floor((x - R) / CELL); ix <= Math.floor((x + R) / CELL); ix++) {
-      for (let iz = Math.floor((z - R) / CELL); iz <= Math.floor((z + R) / CELL); iz++) {
+  /**
+   * Tiefster Punkt des Fahrkorridors über einem gedrehten Rechteck, oberhalb von y0. Infinity = frei.
+   * (rx, rz) ist die Richtung der halben Breite hx, siehe Batch.stand().
+   */
+  lowest(x: number, z: number, rx: number, rz: number, hx: number, hz: number, y0: number, margin = 4): number {
+    const ex = Math.abs(rx) * hx + Math.abs(rz) * hz + margin; const ez = Math.abs(rz) * hx + Math.abs(rx) * hz + margin;
+    let low = Infinity;
+    for (let ix = Math.floor((x - ex) / CELL); ix <= Math.floor((x + ex) / CELL); ix++) {
+      for (let iz = Math.floor((z - ez) / CELL); iz <= Math.floor((z + ez) / CELL); iz++) {
         const cell = this.cells.get(key(ix, iz));
-        if (!cell || y1 < cell.y0 - margin || y0 > cell.y1 + margin) continue;
+        if (!cell || cell.y0 > low || cell.y1 < y0) continue;
         for (const i of cell.frames) {
           const c = this.cloud[i]!;
           for (let k = 0; k < c.length; k += 3) {
+            const y = c[k + 1]!;
+            if (y >= low || y < y0) continue;
             const dx = c[k]! - x; const dz = c[k + 2]! - z;
-            if (dx * dx + dz * dz < R * R && c[k + 1]! > y0 - margin && c[k + 1]! < y1 + margin) return false;
+            if (Math.abs(dx * rx + dz * rz) < hx + margin && Math.abs(dz * rx - dx * rz) < hz + margin) low = y;
           }
         }
       }
     }
-    return true;
+    return low;
   }
 
   private triHit(
@@ -160,7 +167,7 @@ export class Corridor {
     for (let i = from.i; i < b.iCount; i += 3) {
       const a = b.index[i]! * 3; const c = b.index[i + 1]! * 3; const d = b.index[i + 2]! * 3;
       const s = this.triHit(p[a]!, p[a + 1]!, p[a + 2]!, p[c]!, p[c + 1]!, p[c + 2]!, p[d]!, p[d + 1]!, p[d + 2]!,
-        b.mat[b.index[i]! * 4 + 3] === 1, margin);
+        b.fx[b.index[i]! * 4 + 3] === SUPPORT, margin);
       if (s >= 0) return s;
     }
     return -1;
@@ -184,7 +191,7 @@ export class Corridor {
     root.traverse((o) => {
       if (!(o instanceof Mesh) || o.userData.solid !== true) return;
       const pos = o.geometry.getAttribute('position');
-      const mat = o.geometry.getAttribute('aMat');
+      const mat = o.geometry.getAttribute('aFx');
       const idx = o.geometry.getIndex()!;
       const count = o instanceof InstancedMesh ? o.count : 1;
       for (let n = 0; n < count; n++) {
@@ -192,7 +199,7 @@ export class Corridor {
         for (let i = 0; i < idx.count; i += 3) {
           for (let k = 0; k < 3; k++) v[k as 0].fromBufferAttribute(pos, idx.getX(i + k)).applyMatrix4(m);
           const s = this.triHit(v[0].x, v[0].y, v[0].z, v[1].x, v[1].y, v[1].z, v[2].x, v[2].y, v[2].z,
-            !!mat && mat.getW(idx.getX(i)) === 1, 0);
+            !!mat && o.name !== 'hologramme' && mat.getW(idx.getX(i)) === SUPPORT, 0);
           if (s >= 0) {
             out.push(`${o.name}[${n}] bei s=${s.toFixed(0)} (${v[0].toArray().map((x) => x.toFixed(0)).join(', ')})`);
             break;
@@ -200,6 +207,20 @@ export class Corridor {
         }
       }
     });
+    return out;
+  }
+
+  /** Lichtspuren dürfen ebenfalls nicht durch den Korridor laufen. */
+  verifyPaths(streaks: Streaks): string[] {
+    const out: string[] = [];
+    for (const [a, b] of streaks.paths()) {
+      const n = Math.max(1, Math.ceil(a.distanceTo(b) / 4));
+      for (let i = 0; i <= n; i++) {
+        const k = i / n;
+        const s = this.hit(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k, false, 0);
+        if (s >= 0) { out.push(`Lichtspur bei s=${s.toFixed(0)}`); break; }
+      }
+    }
     return out;
   }
 }

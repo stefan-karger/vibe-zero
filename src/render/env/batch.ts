@@ -1,77 +1,73 @@
-import { BufferAttribute, BufferGeometry, Color, Matrix4, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, Sphere, Vector3 } from 'three';
+import { TILE, type LayerId } from './atlas';
+import type { RGB } from './palette';
 
-/** Oberflächenarten des gemeinsamen Umgebungsshaders, siehe materials.ts. */
-export const Kind = {
-  Plain: 0,
-  Windows: 1,
-  Concrete: 2,
-  Containers: 3,
-  Glass: 4,
-  Ground: 5,
-  Lamp: 6,
-} as const;
-export type KindId = (typeof Kind)[keyof typeof Kind];
+/** Straßenniveau der Stadt. Die Strecke liegt 190 bis 320 m darüber. */
+export const GROUND = -180;
+
+export const Mode = { None: 0, ScrollU: 1, ScrollV: 2, Blink: 3, Frames: 4, Flicker: 5 } as const;
+export type ModeId = (typeof Mode)[keyof typeof Mode];
+/** Merker im vierten Byte von aFx. */
+export const SUPPORT = 1;
+export const HORIZON = 2;
+export const FOCAL = 3;
+
+const BLACK: RGB = [0, 0, 0];
 
 export interface Style {
-  color?: number;
-  kind?: KindId;
-  /** 0..1: eingebackenes Lampenlicht, bei Kind.Lamp die Leuchtstärke, bei Glas das Innenlicht. */
-  glow?: number;
-  /** 0..1: Anteil heller Fenster, bei Lampen > 0 = blinkt mit dieser Phase. */
-  par?: number;
-  ao?: number;
+  layer: LayerId;
+  /** Grundfarbe, linear, mal Atlaskanal B. */
+  body?: RGB;
+  /** Leuchtfarbe der Kanäle R und G und ihre Stärke. */
+  a?: RGB; ai?: number;
+  b?: RGB; bi?: number;
+  mode?: ModeId;
+  /** Umläufe pro Sekunde, -4 bis 4. */
+  rate?: number;
+  phase?: number;
 }
 
 export interface Mark { v: number; i: number }
 
-const linear = new Map<number, [number, number, number]>();
-const tmpColor = new Color();
-function toLinear(hex: number): [number, number, number] {
-  let c = linear.get(hex);
-  if (!c) {
-    tmpColor.set(hex);
-    c = [tmpColor.r * 255, tmpColor.g * 255, tmpColor.b * 255];
-    linear.set(hex, c);
-  }
-  return c;
-}
-
-/** Verhältnis Fensterraster zu Metern. */
-export const WINDOW_PITCH = 2.7;
+const byte = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 255 : Math.round(x * 255));
 
 /** Sammelt Dreiecke in wachsenden Puffern. Alles einer Batch wird ein Draw Call. */
 export class Batch {
   vCount = 0;
   iCount = 0;
-  pos = new Float32Array(3 * 8192);
-  private nrm = new Int8Array(4 * 8192);
-  private col = new Uint8Array(4 * 8192);
-  /** kind, glow, par, Stützenmarke */
-  mat = new Uint8Array(4 * 8192);
-  private uv = new Float32Array(2 * 8192);
-  index = new Uint32Array(3 * 8192);
+  pos = new Float32Array(3 * 1024);
+  uv = new Float32Array(2 * 1024);
+  body = new Uint8Array(4 * 1024);
+  a = new Uint8Array(4 * 1024);
+  b = new Uint8Array(4 * 1024);
+  fx = new Uint8Array(4 * 1024);
+  index = new Uint32Array(3 * 1024);
 
-  private color: [number, number, number] = [255, 255, 255];
-  private kind = 0;
-  private glow = 0;
-  private par = 0;
-  private ao = 1;
-  /** Bauteile, die unter der Fahrbahn befestigt sind, dürfen näher heran. */
-  support = false;
-  /** Verlauf entlang der lokalen Höhe: [y0, Wert0, y1, Wert1]. */
-  aoRamp: readonly [number, number, number, number] | null = null;
-  glowRamp: readonly [number, number, number, number] | null = null;
+  flags = 0;
+  /** Straßenlicht des Viertels, das von unten auf die Wände fällt. */
+  street: RGB = BLACK;
   private readonly m = new Matrix4();
   private identity = true;
+  private bodyColor: RGB = BLACK;
+  private readonly enc = new Uint8Array(13);
 
   style(s: Style): this {
-    if (s.color !== undefined) this.color = toLinear(s.color);
-    this.kind = s.kind ?? 0;
-    this.glow = s.glow ?? 0;
-    this.par = s.par ?? 0;
-    this.ao = s.ao ?? 1;
+    const e = this.enc;
+    this.bodyColor = s.body ?? BLACK;
+    e[3] = s.layer;
+    const a = s.a ?? BLACK; const b = s.b ?? BLACK;
+    for (let i = 0; i < 3; i++) { e[4 + i] = byte(Math.sqrt(a[i]!)); e[8 + i] = byte(Math.sqrt(b[i]!)); }
+    e[7] = byte((s.ai ?? 0) / 8);
+    e[11] = byte((s.bi ?? 0) / 8);
+    this.mode = s.mode ?? 0;
+    this.rate = Math.max(0, Math.min(255, Math.round((s.rate ?? 0) * 32 + 128)));
+    this.phase = byte((s.phase ?? 0) % 1);
     return this;
   }
+
+  private mode = 0;
+  private rate = 0;
+  private phase = 0;
 
   /** Lokales Koordinatensystem für die folgenden Formen. */
   at(m: Matrix4 | null): this {
@@ -80,24 +76,19 @@ export class Batch {
     return this;
   }
 
-  place(x: number, y: number, z: number, yaw = 0): this {
+  /** Senkrecht stehendes System: lokales x zeigt nach (rx, rz), lokales z nach (-rz, rx). */
+  stand(x: number, y: number, z: number, rx = 1, rz = 0): this {
     this.identity = false;
-    this.m.makeRotationY(yaw).setPosition(x, y, z);
+    this.m.set(rx, 0, -rz, x, 0, 1, 0, y, rz, 0, rx, z, 0, 0, 0, 1);
     return this;
   }
 
   mark(): Mark { return { v: this.vCount, i: this.iCount }; }
   rollback(m: Mark): void { this.vCount = m.v; this.iCount = m.i; }
 
-  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, u = 0, v = 0): number {
+  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, dim = 1): number {
     const k = this.vCount++;
     if (k * 3 + 3 > this.pos.length) this.growVertices();
-    let ao = this.ao;
-    let glow = this.glow;
-    const a = this.aoRamp;
-    if (a) ao *= a[1] + (a[3] - a[1]) * Math.min(1, Math.max(0, (y - a[0]) / (a[2] - a[0])));
-    const g = this.glowRamp;
-    if (g) glow = g[1] + (g[3] - g[1]) * Math.min(1, Math.max(0, (y - g[0]) / (g[2] - g[0])));
     if (!this.identity) {
       const e = this.m.elements;
       const X = e[0]! * x + e[4]! * y + e[8]! * z + e[12]!;
@@ -108,16 +99,17 @@ export class Batch {
       const NZ = e[2]! * nx + e[6]! * ny + e[10]! * nz;
       x = X; y = Y; z = Z; nx = NX; ny = NY; nz = NZ;
     }
-    const l = 127 / (Math.hypot(nx, ny, nz) || 1);
-    const p3 = k * 3;
-    const p4 = k * 4;
-    this.pos[p3] = x; this.pos[p3 + 1] = y; this.pos[p3 + 2] = z;
-    this.nrm[p4] = nx * l; this.nrm[p4 + 1] = ny * l; this.nrm[p4 + 2] = nz * l;
-    this.col[p4] = this.color[0]; this.col[p4 + 1] = this.color[1]; this.col[p4 + 2] = this.color[2];
-    this.col[p4 + 3] = ao * 255;
-    this.mat[p4] = this.kind; this.mat[p4 + 1] = glow * 255; this.mat[p4 + 2] = this.par * 255;
-    this.mat[p4 + 3] = this.support ? 1 : 0;
+    this.pos[k * 3] = x; this.pos[k * 3 + 1] = y; this.pos[k * 3 + 2] = z;
     this.uv[k * 2] = u; this.uv[k * 2 + 1] = v;
+    // Eingebackenes Licht: schwacher Himmel von oben, Himmelsrichtungen unterscheidbar, Straßenlicht von unten.
+    const sky = 0.30 + 0.34 * Math.max(0, ny) + 0.16 * nx + 0.10 * nz;
+    const g = Math.exp((GROUND - y) / 95) * (0.85 - 0.6 * ny) + 0.10 * Math.max(0, -ny);
+    const p = k * 4; const e = this.enc; const c = this.bodyColor; const s = this.street;
+    for (let i = 0; i < 3; i++) this.body[p + i] = byte(Math.sqrt(c[i]! * sky + (c[i]! + 0.05) * s[i]! * g * 2.4));
+    this.body[p + 3] = e[3]!;
+    for (let i = 0; i < 3; i++) { this.a[p + i] = e[4 + i]!; this.b[p + i] = e[8 + i]!; }
+    this.a[p + 3] = e[7]! * dim; this.b[p + 3] = e[11]! * dim;
+    this.fx[p] = this.mode; this.fx[p + 1] = this.rate; this.fx[p + 2] = this.phase; this.fx[p + 3] = this.flags;
     return k;
   }
 
@@ -127,223 +119,153 @@ export class Batch {
       n.set(this.index);
       this.index = n;
     }
-    this.index[this.iCount++] = a;
-    this.index[this.iCount++] = b;
-    this.index[this.iCount++] = c;
+    this.index[this.iCount++] = a; this.index[this.iCount++] = b; this.index[this.iCount++] = c;
   }
 
   private growVertices(): void {
-    const f = <T extends Float32Array | Int8Array | Uint8Array>(a: T, make: (n: number) => T): T => {
-      const b = make(a.length * 2);
-      b.set(a);
-      return b;
-    };
-    this.pos = f(this.pos, (n) => new Float32Array(n));
-    this.nrm = f(this.nrm, (n) => new Int8Array(n));
-    this.col = f(this.col, (n) => new Uint8Array(n));
-    this.mat = f(this.mat, (n) => new Uint8Array(n));
-    this.uv = f(this.uv, (n) => new Float32Array(n));
+    const n = this.vCount * 2;
+    const f = (a: Float32Array<ArrayBuffer>, w: number): Float32Array<ArrayBuffer> => { const b = new Float32Array(n * w); b.set(a); return b; };
+    const g = (a: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> => { const b = new Uint8Array(n * 4); b.set(a); return b; };
+    this.pos = f(this.pos, 3); this.uv = f(this.uv, 2);
+    this.body = g(this.body); this.a = g(this.a); this.b = g(this.b); this.fx = g(this.fx);
   }
 
-  /** Viereck a-b-c-d mit ebener Normale. uv in Metern / Fensterraster, sofern nicht angegeben. */
-  quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u0 = 0, v0 = 0, u1?: number, v1?: number): void {
-    // Über die Diagonalen, damit auch zum Dreieck entartete Vierecke eine Normale haben.
+  /** Viereck a-b-c-d, von außen gesehen gegen den Uhrzeigersinn. a trägt (u0, v0), c trägt (u1, v1). */
+  quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u0: number, v0: number, u1: number, v1: number, dimTop = 1): void {
     const px = c.x - a.x; const py = c.y - a.y; const pz = c.z - a.z;
     const qx = d.x - b.x; const qy = d.y - b.y; const qz = d.z - b.z;
-    const nx = py * qz - pz * qy;
-    const ny = pz * qx - px * qz;
-    const nz = px * qy - py * qx;
-    const U = u1 ?? u0 + a.distanceTo(b) / WINDOW_PITCH;
-    const V = v1 ?? v0 + a.distanceTo(d) / WINDOW_PITCH;
+    let nx = py * qz - pz * qy; let ny = pz * qx - px * qz; let nz = px * qy - py * qx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
     const i = this.vertex(a.x, a.y, a.z, nx, ny, nz, u0, v0);
-    this.vertex(b.x, b.y, b.z, nx, ny, nz, U, v0);
-    this.vertex(c.x, c.y, c.z, nx, ny, nz, U, V);
-    this.vertex(d.x, d.y, d.z, nx, ny, nz, u0, V);
-    this.tri(i, i + 1, i + 2);
-    this.tri(i, i + 2, i + 3);
-  }
-
-  /** Achsparallele Kiste (Mittelpunkt, halbe Maße). `uvUnit` = Meter je Rastereinheit in x, y, z. */
-  box(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, uvx = WINDOW_PITCH, uvy = WINDOW_PITCH, uvz = WINDOW_PITCH): void {
-    const face = (
-      ox: number, oy: number, oz: number, ax: number, ay: number, az: number,
-      bx: number, by: number, bz: number, nx: number, ny: number, nz: number, U: number, V: number,
-    ): void => {
-      const i = this.vertex(ox - ax - bx, oy - ay - by, oz - az - bz, nx, ny, nz, 0, 0);
-      this.vertex(ox + ax - bx, oy + ay - by, oz + az - bz, nx, ny, nz, U, 0);
-      this.vertex(ox + ax + bx, oy + ay + by, oz + az + bz, nx, ny, nz, U, V);
-      this.vertex(ox - ax + bx, oy - ay + by, oz - az + bz, nx, ny, nz, 0, V);
-      this.tri(i, i + 1, i + 2);
-      this.tri(i, i + 2, i + 3);
-    };
-    const ux = (2 * hx) / uvx; const uy = (2 * hy) / uvy; const uz = (2 * hz) / uvz;
-    face(cx + hx, cy, cz, 0, 0, -hz, 0, hy, 0, 1, 0, 0, uz, uy);
-    face(cx - hx, cy, cz, 0, 0, hz, 0, hy, 0, -1, 0, 0, uz, uy);
-    face(cx, cy, cz + hz, hx, 0, 0, 0, hy, 0, 0, 0, 1, ux, uy);
-    face(cx, cy, cz - hz, -hx, 0, 0, 0, hy, 0, 0, 0, -1, ux, uy);
-    face(cx, cy + hy, cz, hx, 0, 0, 0, 0, -hz, 0, 1, 0, ux, uz);
-    face(cx, cy - hy, cz, hx, 0, 0, 0, 0, hz, 0, -1, 0, ux, uz);
+    this.vertex(b.x, b.y, b.z, nx, ny, nz, u1, v0);
+    this.vertex(c.x, c.y, c.z, nx, ny, nz, u1, v1, dimTop);
+    this.vertex(d.x, d.y, d.z, nx, ny, nz, u0, v1, dimTop);
+    this.tri(i, i + 1, i + 2); this.tri(i, i + 2, i + 3);
   }
 
   /**
-   * Drehkörper um die lokale y-Achse. `profile` = [Radius, Höhe] von unten nach oben.
-   * `n` > 2 macht aus dem Kreis ein abgerundetes Rechteck mit den Streckungen sx, sz.
+   * Säule über einem konvexen Grundriss (Punkte im Uhrzeigersinn von +y gesehen, siehe polygon()).
+   * `ys` sind die Höhen der Reihen, `shape(k)` liefert Streckung und Versatz je Reihe.
    */
-  lathe(cx: number, cz: number, profile: readonly (readonly [number, number])[], segs: number,
-    o: { sx?: number; sz?: number; n?: number; a0?: number; a1?: number; cols?: number } = {}): void {
-    const { sx = 1, sz = 1, n = 2, a0 = 0, a1 = Math.PI * 2 } = o;
-    let rMax = 0;
-    for (const p of profile) rMax = Math.max(rMax, p[0]);
-    const cols = o.cols ?? Math.max(1, Math.round((rMax * (sx + sz) * 0.5 * (a1 - a0)) / WINDOW_PITCH));
-    const count = profile.length;
-    const segN: [number, number][] = [];
-    for (let i = 0; i < count - 1; i++) {
-      const dr = profile[i + 1]![0] - profile[i]![0];
-      const dy = profile[i + 1]![1] - profile[i]![1];
-      const l = Math.hypot(dr, dy) || 1;
-      segN.push([dy / l, -dr / l]);
-    }
-    const smooth = (i: number, j: number): [number, number] => {
-      const a = segN[i]!;
-      const b = segN[j];
-      if (!b || a[0] * b[0] + a[1] * b[1] < 0.72) return a;
-      return [a[0] + b[0], a[1] + b[1]];
-    };
-    for (let i = 0; i < count - 1; i++) {
-      const p = profile[i]!; const q = profile[i + 1]!;
-      const np = smooth(i, i - 1); const nq = smooth(i, i + 1);
-      const base = this.vCount;
-      for (let k = 0; k <= segs; k++) {
-        const t = a0 + ((a1 - a0) * k) / segs + (n > 2 ? Math.PI / segs : 0);
-        const c = Math.cos(t); const s = Math.sin(t);
-        let x = c; let z = s; let nx = c / sx; let nz = s / sz;
-        if (n > 2) {
-          const ac = Math.abs(c); const as = Math.abs(s);
-          x = Math.sign(c) * Math.pow(ac, 2 / n); z = Math.sign(s) * Math.pow(as, 2 / n);
-          nx = (Math.sign(c) * Math.pow(ac, 2 - 2 / n)) / sx; nz = (Math.sign(s) * Math.pow(as, 2 - 2 / n)) / sz;
-        }
-        const nl = Math.hypot(nx, nz) || 1;
-        nx /= nl; nz /= nl;
-        const u = (cols * k) / segs;
-        this.vertex(cx + x * p[0] * sx, p[1], cz + z * p[0] * sz, nx * np[0], np[1], nz * np[0], u, p[1] / WINDOW_PITCH);
-        this.vertex(cx + x * q[0] * sx, q[1], cz + z * q[0] * sz, nx * nq[0], nq[1], nz * nq[0], u, q[1] / WINDOW_PITCH);
-        if (k > 0) {
-          const v = base + k * 2;
-          if (p[0] > 1e-3) this.tri(v - 2, v, v + 1);
-          if (q[0] > 1e-3) this.tri(v - 2, v + 1, v - 1);
-        }
-      }
-    }
-  }
-
-  /** Kantiger Träger von a nach b. */
-  beam(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, h = w): void {
-    const dx = bx - ax; const dy = by - ay; const dz = bz - az;
-    const l = Math.hypot(dx, dy, dz) || 1;
-    const tx = dx / l; const ty = dy / l; const tz = dz / l;
-    let sx: number; let sy: number; let sz: number;
-    if (Math.abs(ty) > 0.98) { sx = 1; sy = 0; sz = 0; } else { const k = Math.hypot(tx, tz); sx = -tz / k; sy = 0; sz = tx / k; }
-    const ux = sy * tz - sz * ty; const uy = sz * tx - sx * tz; const uz = sx * ty - sy * tx;
-    const hw = w / 2; const hh = h / 2;
-    for (let f = 0; f < 4; f++) {
-      const ca = f === 0 ? 1 : f === 2 ? -1 : 0; const sa = f === 1 ? 1 : f === 3 ? -1 : 0;
-      const nx = sx * ca + ux * sa; const ny = sy * ca + uy * sa; const nz = sz * ca + uz * sa;
-      const ex = -sx * sa + ux * ca; const ey = -sy * sa + uy * ca; const ez = -sz * sa + uz * ca;
-      const d = ca !== 0 ? hw : hh; const e = ca !== 0 ? hh : hw;
-      const i = this.vertex(ax + nx * d - ex * e, ay + ny * d - ey * e, az + nz * d - ez * e, nx, ny, nz, 0, 0);
-      this.vertex(bx + nx * d - ex * e, by + ny * d - ey * e, bz + nz * d - ez * e, nx, ny, nz, l / WINDOW_PITCH, 0);
-      this.vertex(bx + nx * d + ex * e, by + ny * d + ey * e, bz + nz * d + ez * e, nx, ny, nz, l / WINDOW_PITCH, 1);
-      this.vertex(ax + nx * d + ex * e, ay + ny * d + ey * e, az + nz * d + ez * e, nx, ny, nz, 0, 1);
-      this.tri(i, i + 1, i + 2);
-      this.tri(i, i + 2, i + 3);
-    }
-  }
-
-  beamV(a: Vector3, b: Vector3, w: number, h = w): void { this.beam(a.x, a.y, a.z, b.x, b.y, b.z, w, h); }
-
-  /** Rohr entlang eines Linienzugs, Radius je Punkt oder konstant. */
-  tube(path: readonly Vector3[], radius: number | readonly number[], segs = 6, uPer = WINDOW_PITCH): void {
-    const n = path.length;
-    let sx = 0; let sy = 0; let sz = 0;
-    let base = 0;
-    let len = 0;
-    for (let i = 0; i < n; i++) {
-      const p = path[i]!;
-      const a = path[Math.max(0, i - 1)]!; const b = path[Math.min(n - 1, i + 1)]!;
-      let tx = b.x - a.x; let ty = b.y - a.y; let tz = b.z - a.z;
-      const l = Math.hypot(tx, ty, tz) || 1;
-      tx /= l; ty /= l; tz /= l;
-      if (i === 0) {
-        if (Math.abs(ty) > 0.95) { sx = 1; sy = 0; sz = 0; } else { sx = -tz; sy = 0; sz = tx; }
-      }
-      const d = sx * tx + sy * ty + sz * tz;
-      sx -= tx * d; sy -= ty * d; sz -= tz * d;
-      const k = Math.hypot(sx, sy, sz) || 1;
-      sx /= k; sy /= k; sz /= k;
-      const ux = sy * tz - sz * ty; const uy = sz * tx - sx * tz; const uz = sx * ty - sy * tx;
-      const r = typeof radius === 'number' ? radius : radius[i]!;
-      if (i > 0) len += p.distanceTo(path[i - 1]!);
-      const row = this.vCount;
-      for (let j = 0; j <= segs; j++) {
-        const t = (j / segs) * Math.PI * 2;
-        const c = Math.cos(t); const s = Math.sin(t);
-        const nx = sx * c + ux * s; const ny = sy * c + uy * s; const nz = sz * c + uz * s;
-        this.vertex(p.x + nx * r, p.y + ny * r, p.z + nz * r, nx, ny, nz, len / uPer, (j / segs) * 8);
-        if (i > 0 && j > 0) {
-          this.tri(base + j - 1, base + j, row + j);
-          this.tri(base + j - 1, row + j, row + j - 1);
-        }
-      }
-      base = row;
-    }
-  }
-
-  /**
-   * Fläche aus Reihen gleicher Punktzahl. Jede Profilkante bleibt scharf, längs wird geglättet.
-   * `glowAt` erlaubt eingebackenes Licht je Punkt.
-   */
-  sheet(rows: readonly (readonly Vector3[])[], flip = false, glowAt?: (row: number, k: number) => number, closed = false): void {
-    const n = rows.length; const m = rows[0]!.length;
-    const keep = this.glow;
-    for (let k = 0; k < m - 1; k++) {
-      let len = 0;
+  prism(poly: readonly (readonly [number, number])[], ys: readonly number[], o: {
+    shape?: (y: number) => readonly [number, number, number, number]; u0?: number; v0?: number;
+    cap?: boolean; floor?: boolean; capStyle?: Style; smooth?: boolean; tile?: number; stretch?: boolean;
+  } = {}): void {
+    const n = poly.length; const tile = o.tile ?? TILE;
+    let u = o.u0 ?? 0;
+    const v0 = o.v0 ?? 0;
+    const y0 = ys[0]!; const y1 = ys[ys.length - 1]!;
+    for (let e = 0; e < n; e++) {
+      const p = poly[e]!; const q = poly[(e + 1) % n]!;
+      const dx = q[0] - p[0]; const dz = q[1] - p[1];
+      const len = Math.hypot(dx, dz);
+      if (len < 1e-4) continue;
+      const nx = -dz / len; const nz = dx / len;
+      const du = o.stretch ? 1 : Math.max(1, Math.round((len / tile) * 16)) / 16;
       const first = this.vCount;
+      for (let k = 0; k < ys.length; k++) {
+        const y = ys[k]!;
+        const s = o.shape?.(y) ?? ONE;
+        const v = o.stretch ? (y - y0) / (y1 - y0) : v0 + y / tile;
+        this.vertex(p[0] * s[0] + s[2], y, p[1] * s[1] + s[3], nx, 0, nz, u, v);
+        this.vertex(q[0] * s[0] + s[2], y, q[1] * s[1] + s[3], nx, 0, nz, u + du, v);
+        if (k > 0) { const i = first + k * 2; this.tri(i - 2, i - 1, i + 1); this.tri(i - 2, i + 1, i); }
+      }
+      if (!o.stretch) u += du;
+    }
+    if (o.capStyle) this.style(o.capStyle);
+    const face = (y: number, up: number): void => {
+      const s = o.shape?.(y) ?? ONE; const first = this.vCount;
+      for (const p of poly) { const x = p[0] * s[0] + s[2]; const z = p[1] * s[1] + s[3]; this.vertex(x, y, z, 0, up, 0, x / tile + 0.5, z / tile + 0.5); }
+      for (let e = 1; e < n - 1; e++) if (up > 0) this.tri(first, first + e, first + e + 1); else this.tri(first, first + e + 1, first + e);
+    };
+    if (o.cap !== false) face(y1, 1);
+    if (o.floor) face(y0, -1);
+  }
+
+  /** Achsparallele Kiste im lokalen System. */
+  box(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, o: { cap?: boolean; floor?: boolean; tile?: number; stretch?: boolean; capStyle?: Style; u0?: number } = {}): void {
+    this.prism([[cx + hx, cz + hz], [cx + hx, cz - hz], [cx - hx, cz - hz], [cx - hx, cz + hz]], [cy - hy, cy + hy], { floor: true, ...o });
+  }
+
+  /** Kantiger Träger von a nach b. `uPer` = Meter je Kachel in Längsrichtung. */
+  beam(a: Vector3, b: Vector3, w: number, h = w, uPer = TILE): void {
+    const t = T.subVectors(b, a); const l = t.length() || 1; t.divideScalar(l);
+    const side = Math.abs(t.y) > 0.98 ? S.set(1, 0, 0) : S.set(-t.z, 0, t.x).normalize();
+    const up = U.crossVectors(side, t);
+    for (let f = 0; f < 4; f++) {
+      const c = f === 0 ? 1 : f === 2 ? -1 : 0; const s = f === 1 ? 1 : f === 3 ? -1 : 0;
+      const nx = side.x * c + up.x * s; const ny = side.y * c + up.y * s; const nz = side.z * c + up.z * s;
+      const ex = -side.x * s + up.x * c; const ey = -side.y * s + up.y * c; const ez = -side.z * s + up.z * c;
+      const d = (c !== 0 ? w : h) / 2; const e = (c !== 0 ? h : w) / 2;
+      const i = this.vertex(a.x + nx * d - ex * e, a.y + ny * d - ey * e, a.z + nz * d - ez * e, nx, ny, nz, 0, 0);
+      this.vertex(b.x + nx * d - ex * e, b.y + ny * d - ey * e, b.z + nz * d - ez * e, nx, ny, nz, l / uPer, 0);
+      this.vertex(b.x + nx * d + ex * e, b.y + ny * d + ey * e, b.z + nz * d + ez * e, nx, ny, nz, l / uPer, 1);
+      this.vertex(a.x + nx * d + ex * e, a.y + ny * d + ey * e, a.z + nz * d + ez * e, nx, ny, nz, 0, 1);
+      this.tri(i, i + 1, i + 2); this.tri(i, i + 2, i + 3);
+    }
+  }
+
+  /**
+   * Fläche aus Punktreihen. uv: u entlang der Reihen (Meter / uPer), v quer von 0 bis vSpan.
+   * `flip` dreht die sichtbare Seite.
+   */
+  sheet(rows: readonly (readonly Vector3[])[], o: { flip?: boolean; uPer?: number; vPer?: number; v0?: number } = {}): void {
+    const n = rows.length; const m = rows[0]!.length;
+    const uPer = o.uPer ?? TILE; const vPer = o.vPer ?? TILE; const sgn = o.flip ? -1 : 1;
+    for (let k = 0; k < m - 1; k++) {
+      let len = 0; const first = this.vCount;
+      let v0 = o.v0 ?? 0;
+      for (let j = 0; j < k; j++) v0 += rows[0]![j]!.distanceTo(rows[0]![j + 1]!) / vPer;
+      const v1 = v0 + rows[0]![k]!.distanceTo(rows[0]![k + 1]!) / vPer;
       for (let i = 0; i < n; i++) {
         const a = rows[i]![k]!; const b = rows[i]![k + 1]!;
-        const p = rows[closed ? (i - 1 + n - 1) % (n - 1) : Math.max(0, i - 1)]![k]!;
-        const q = rows[closed ? (i + 1) % (n - 1) : Math.min(n - 1, i + 1)]![k]!;
+        const p = rows[Math.max(0, i - 1)]![k]!; const q = rows[Math.min(n - 1, i + 1)]![k]!;
         if (i > 0) len += a.distanceTo(rows[i - 1]![k]!);
-        const tx = q.x - p.x; const ty = q.y - p.y; const tz = q.z - p.z;
-        const ex = b.x - a.x; const ey = b.y - a.y; const ez = b.z - a.z;
-        const s = flip ? -1 : 1;
-        const nx = (ty * ez - tz * ey) * s; const ny = (tz * ex - tx * ez) * s; const nz = (tx * ey - ty * ex) * s;
-        if (glowAt) this.glow = glowAt(i, k);
-        this.vertex(a.x, a.y, a.z, nx, ny, nz, len / WINDOW_PITCH, 0);
-        if (glowAt) this.glow = glowAt(i, k + 1);
-        this.vertex(b.x, b.y, b.z, nx, ny, nz, len / WINDOW_PITCH, a.distanceTo(b) / WINDOW_PITCH);
+        T.subVectors(q, p); S.subVectors(b, a); U.crossVectors(T, S).normalize().multiplyScalar(sgn);
+        this.vertex(a.x, a.y, a.z, U.x, U.y, U.z, len / uPer, v0);
+        this.vertex(b.x, b.y, b.z, U.x, U.y, U.z, len / uPer, v1);
         if (i > 0) {
           const v = first + i * 2;
-          this.tri(v - 2, v, v + 1);
-          this.tri(v - 2, v + 1, v - 1);
+          if (o.flip) { this.tri(v - 2, v + 1, v); this.tri(v - 2, v - 1, v + 1); } else { this.tri(v - 2, v, v + 1); this.tri(v - 2, v + 1, v - 1); }
         }
       }
     }
-    this.glow = keep;
   }
 
   geometry(): BufferGeometry {
-    const g = new BufferGeometry();
-    const n = this.vCount;
+    const g = new BufferGeometry(); const n = this.vCount;
     g.setAttribute('position', new BufferAttribute(this.pos.slice(0, n * 3), 3));
-    g.setAttribute('normal', new BufferAttribute(this.nrm.slice(0, n * 4), 4, true));
-    g.setAttribute('aCol', new BufferAttribute(this.col.slice(0, n * 4), 4, true));
-    g.setAttribute('aMat', new BufferAttribute(this.mat.slice(0, n * 4), 4));
     g.setAttribute('uv', new BufferAttribute(this.uv.slice(0, n * 2), 2));
+    g.setAttribute('aBody', new BufferAttribute(this.body.slice(0, n * 4), 4, true));
+    g.setAttribute('aA', new BufferAttribute(this.a.slice(0, n * 4), 4, true));
+    g.setAttribute('aB', new BufferAttribute(this.b.slice(0, n * 4), 4, true));
+    g.setAttribute('aFx', new BufferAttribute(this.fx.slice(0, n * 4), 4));
     g.setIndex(new BufferAttribute(n < 65536 ? new Uint16Array(this.index.subarray(0, this.iCount)) : this.index.slice(0, this.iCount), 1));
-    g.computeBoundingSphere();
+    // Kugel um den Kasten: billiger und für längliche Stücke meist enger als die Mittelwertkugel.
+    g.computeBoundingBox();
+    g.boundingSphere = g.boundingBox!.getBoundingSphere(new Sphere());
     return g;
   }
 }
+
+const ONE = [1, 1, 0, 0] as const;
+const T = new Vector3(); const S = new Vector3(); const U = new Vector3();
+
+/** Regelmäßiges Vieleck im richtigen Umlaufsinn, `turn` in Ecken. */
+export function polygon(n: number, rx: number, rz = rx, turn = 0.5): [number, number][] {
+  return Array.from({ length: n }, (_, i) => {
+    const a = -((i + turn) / n) * Math.PI * 2;
+    return [Math.cos(a) * rx, Math.sin(a) * rz];
+  });
+}
+
+export const rect = (hx: number, hz: number, cx = 0, cz = 0): [number, number][] =>
+  [[cx + hx, cz + hz], [cx + hx, cz - hz], [cx - hx, cz - hz], [cx - hx, cz + hz]];
+
+/** Rechteck mit abgeschrägten Ecken. */
+export const chamfer = (hx: number, hz: number, c: number): [number, number][] =>
+  [[hx, hz - c], [hx, -hz + c], [hx - c, -hz], [-hx + c, -hz], [-hx, -hz + c], [-hx, hz - c], [-hx + c, hz], [hx - c, hz]];
 
 /** Kleiner deterministischer Zufallsgenerator, damit die Stadt bei jedem Start gleich aussieht. */
 export function makeRandom(seed: number): () => number {

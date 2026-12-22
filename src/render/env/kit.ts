@@ -1,186 +1,242 @@
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Points, Vector2, Vector3, type ShaderMaterial, type WebGLRenderer } from 'three';
+import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Vector3, type ShaderMaterial } from 'three';
 import { createFrame, type Track, type TrackFrame } from '../../track/track';
-import { Batch } from './batch';
+import { L, type LayerId } from './atlas';
+import { Batch, makeRandom, type Style } from './batch';
 import type { Corridor } from './clearance';
-import { SIGN_ROWS, type SignId } from './materials';
-
-export const C = {
-  salt: 0xeadfce, cream: 0xd8c7ac, terra: 0xb4573a, terraDark: 0x84402d, sand: 0xc29a70,
-  concrete: 0x9aa19d, concreteDark: 0x636b6a, steel: 0x33454b, steelTeal: 0x2d6264, rust: 0x7b4630,
-  green: 0x86a070, white: 0xf3ece0,
-  warm: 0xffb066, amber: 0xff8a3c, teal: 0x4ff0d2, coral: 0xff5a3c,
-} as const;
-
-const tmp = new Color();
-
-/** Alle Lampen der Umgebung: Lichthöfe und Spiegelungen auf dem Wasser. */
-export class Lights {
-  private readonly p: number[] = [];
-  private readonly l: number[] = [];
-  private readonly b: number[] = [];
-  private readonly sp: number[] = [];
-  private readonly sl: number[] = [];
-
-  add(x: number, y: number, z: number, color: number, radius = 5, power = 1, blink = 0): void {
-    tmp.set(color).multiplyScalar(power);
-    this.p.push(x, y, z);
-    this.l.push(tmp.r, tmp.g, tmp.b, radius);
-    this.b.push(blink);
-  }
-
-  streak(x: number, z: number, height: number, color: number, width = 4, power = 1): void {
-    tmp.set(color).multiplyScalar(power);
-    this.sp.push(x, height, z);
-    this.sl.push(tmp.r, tmp.g, tmp.b, width);
-  }
-
-  /** Lampe mit Spiegelung. */
-  over(x: number, y: number, z: number, color: number, radius = 5, power = 1): void {
-    this.add(x, y, z, color, radius, power);
-    this.streak(x, z, y, color, 3.5, power * 0.8);
-  }
-
-  build(flare: ShaderMaterial, streak: ShaderMaterial): [Points, Mesh] {
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(this.p), 3));
-    g.setAttribute('aLight', new BufferAttribute(new Float32Array(this.l), 4));
-    g.setAttribute('aBlink', new BufferAttribute(new Float32Array(this.b), 1));
-    const points = new Points(g, flare);
-    points.frustumCulled = false;
-    points.renderOrder = 3;
-    const size = new Vector2();
-    const view = flare.uniforms.uView!.value as Vector2;
-    points.onBeforeRender = (renderer: WebGLRenderer) => {
-      const rt = renderer.getRenderTarget();
-      if (rt) view.set(rt.width, rt.height); else view.copy(renderer.getDrawingBufferSize(size));
-      flare.uniformsNeedUpdate = true;
-    };
-    const q = new InstancedBufferGeometry();
-    q.setAttribute('position', new BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
-    q.setAttribute('aAt', new InstancedBufferAttribute(new Float32Array(this.sp), 3));
-    q.setAttribute('aLight', new InstancedBufferAttribute(new Float32Array(this.sl), 4));
-    q.setIndex([0, 1, 2, 0, 2, 3]);
-    q.instanceCount = this.sp.length / 3;
-    const mesh = new Mesh(q, streak);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = -8;
-    return [points, mesh];
-  }
-}
-
-/** Senkrechte Wasserflächen, ein Draw Call. */
-export class Falls {
-  private readonly p: number[] = [];
-  private readonly u: number[] = [];
-  private readonly f: number[] = [];
-  private readonly i: number[] = [];
-
-  /** Zeilen von oben nach unten, jede Zeile links und rechts. */
-  add(rows: readonly (readonly [Vector3, Vector3])[], opacity = 1): void {
-    let len = 0;
-    for (let k = 1; k < rows.length; k++) len += rows[k]![0].distanceTo(rows[k - 1]![0]);
-    let d = 0;
-    rows.forEach(([a, b], k) => {
-      if (k > 0) d += a.distanceTo(rows[k - 1]![0]);
-      const w = a.distanceTo(b);
-      const v = this.p.length / 3;
-      this.p.push(a.x, a.y, a.z, b.x, b.y, b.z);
-      const off = a.x * 0.37 + a.z * 0.71;
-      this.u.push(off, d / len, off + w, d / len);
-      this.f.push(len, opacity, len, opacity);
-      if (k > 0) this.i.push(v - 2, v - 1, v + 1, v - 2, v + 1, v);
-    });
-  }
-
-  /** Lange Kaskade entlang eines Linienzugs. */
-  curtain(line: readonly Vector3[], drop: readonly Vector3[], opacity = 1): void {
-    let u = 0;
-    line.forEach((a, k) => {
-      const b = drop[k]!;
-      if (k > 0) u += a.distanceTo(line[k - 1]!);
-      const v = this.p.length / 3;
-      this.p.push(a.x, a.y, a.z, b.x, b.y, b.z);
-      this.u.push(u, 0, u, 1);
-      const l = a.distanceTo(b);
-      this.f.push(l, opacity, l, opacity);
-      if (k > 0) this.i.push(v - 2, v - 1, v + 1, v - 2, v + 1, v);
-    });
-  }
-
-  build(m: ShaderMaterial): Mesh {
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(this.p), 3));
-    g.setAttribute('uv', new BufferAttribute(new Float32Array(this.u), 2));
-    g.setAttribute('aFall', new BufferAttribute(new Float32Array(this.f), 2));
-    g.setIndex(this.i);
-    const mesh = new Mesh(g, m);
-    mesh.name = 'falls';
-    mesh.renderOrder = 1;
-    mesh.userData.solid = true;
-    return mesh;
-  }
-}
-
-export class Signs {
-  private readonly p: number[] = [];
-  private readonly u: number[] = [];
-  private readonly i: number[] = [];
-
-  /** Schild mit Mittelpunkt c, Breitenachse x (halb) und Höhenachse y (halb). `part` = Ausschnitt der Zeile. */
-  add(c: Vector3, x: Vector3, y: Vector3, id: SignId, u0 = 0, u1 = 1): void {
-    const v = this.p.length / 3;
-    const row = SIGN_ROWS.indexOf(id);
-    const v1 = 1 - row / 8 - 0.004; const v0 = 1 - (row + 1) / 8 + 0.004;
-    const put = (a: number, b: number, s: number, t: number): void => {
-      this.p.push(c.x + x.x * a + y.x * b, c.y + x.y * a + y.y * b, c.z + x.z * a + y.z * b);
-      this.u.push(s, t);
-    };
-    put(-1, -1, u0, v0); put(1, -1, u1, v0); put(1, 1, u1, v1); put(-1, 1, u0, v1);
-    this.i.push(v, v + 1, v + 2, v, v + 2, v + 3);
-  }
-
-  build(m: ShaderMaterial): Mesh {
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(this.p), 3));
-    g.setAttribute('uv', new BufferAttribute(new Float32Array(this.u), 2));
-    g.setIndex(this.i);
-    const mesh = new Mesh(g, m);
-    mesh.name = 'signs';
-    mesh.userData.solid = true;
-    return mesh;
-  }
-}
-
-/** Werkzeugkasten, den alle Bauabschnitte teilen. */
-export interface Kit {
-  track: Track;
-  corridor: Corridor;
-  lights: Lights;
-  falls: Falls;
-  signs: Signs;
-  /** Batch nach Name, wird am Ende ein Netz. */
-  batch(name: string): Batch;
-  S(t: number): number;
-}
+import { DISTRICTS, type District, type RGB } from './palette';
 
 export const v3 = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+
+/** Leuchtkante in einer Farbe. */
+export const solid = (color: RGB, power: number): Style => ({ layer: L.Glow, a: color, ai: power * 0.72 });
+
+/** Lichtspuren, ein Draw Call für alle. */
+export class Streaks {
+  private readonly from: number[] = [];
+  private readonly span: number[] = [];
+  private readonly tint: number[] = [];
+  private readonly look: number[] = [];
+
+  private push(a: Vector3, span: Vector3, phase: number, rate: number, c: RGB, power: number, width: number, len: number, blink: number, sway: number, wave = 0): void {
+    this.from.push(a.x, a.y, a.z, phase); this.span.push(span.x, span.y, span.z, rate);
+    this.tint.push(c[0] * power, c[1] * power, c[2] * power, width); this.look.push(len, blink, sway, wave);
+  }
+
+  /**
+   * Verkehr auf einem Linienzug. Der Takt ist auf allen Stücken gleich, deshalb reißt der Strom an Knicken nicht ab.
+   * Lücken und Unterschiede gibt es nur auf geraden Bahnen: an Knicken würden sie als Springen auffallen.
+   */
+  flow(path: readonly Vector3[], o: { gap: number; speed: number; color: RGB; power?: number; width?: number; len?: number; seed?: number; skip?: number }): void {
+    const straight = path.length === 2; const beat = o.speed / o.gap; const r = makeRandom(o.seed ?? 1);
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i]!; const d = path[i + 1]!.clone().sub(a);
+      const n = Math.max(1, Math.round(d.length() / o.gap));
+      for (let k = 0; k < n; k++) {
+        if (straight && r() < (o.skip ?? 0)) continue;
+        this.push(a, d, k / n, beat / n, o.color, (o.power ?? 3) * (straight ? 0.6 + 0.8 * r() : 1), o.width ?? 0.9, (o.len ?? 9) * (straight ? 0.7 + 0.6 * r() : 1), 0, 0);
+      }
+    }
+  }
+
+  lamp(p: Vector3, c: RGB, power = 3, width = 1.1, blink = 0, phase = 0): void { this.push(p, ZERO, 0, 0, c, power, width, 0, blink, 0, phase); }
+
+  /** Zug: feste Fensterlichter am Fahrweg, durch die ein Lichtfenster läuft. Reißt auch in Kurven nie ab. */
+  train(path: readonly Vector3[], c: RGB, o: { speed: number; every: number; width: number; power: number }): void {
+    let run = 0;
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i]!; const d = path[i + 1]!.clone().sub(a); const len = d.length(); const n = Math.round(len / 6);
+      for (let k = 0; k < n; k++) this.push(a, d, (k + 1) / n, 0, c, o.power, o.width, 4.2, o.speed / o.every, 0, -(run + ((k + 1) / n) * len) / o.every);
+      run += len;
+    }
+  }
+
+  /** Suchscheinwerfer. */
+  beam(p: Vector3, reach: Vector3, c: RGB, power: number, width: number, sway: number, rate: number, phase: number): void {
+    this.push(p, reach, phase, rate, c, power, -width, 0, 0, sway);
+  }
+
+  build(m: ShaderMaterial): Mesh {
+    const g = new InstancedBufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    for (const [k, a] of [['aFrom', this.from], ['aSpan', this.span], ['aTint', this.tint], ['aLook', this.look]] as const) g.setAttribute(k, new InstancedBufferAttribute(new Float32Array(a), 4));
+    g.instanceCount = this.from.length / 4;
+    const mesh = new Mesh(g, m);
+    mesh.name = 'lichtspuren'; mesh.frustumCulled = false; mesh.renderOrder = 6;
+    return mesh;
+  }
+
+  /** Bahnen aller bewegten Spuren, für die Korridorprüfung. */
+  *paths(): Generator<[Vector3, Vector3]> {
+    for (let i = 0; i < this.from.length; i += 4) {
+      if (this.tint[i + 3]! < 0) continue;
+      const a = v3(this.from[i]!, this.from[i + 1]!, this.from[i + 2]!);
+      yield [a, a.clone().add(v3(this.span[i]!, this.span[i + 1]!, this.span[i + 2]!))];
+    }
+  }
+}
+const ZERO = new Vector3();
+
+/** Additive Bildflächen im Raum. */
+export class Holograms {
+  readonly pos: number[] = [];
+  private readonly uv: number[] = [];
+  private readonly tint: number[] = [];
+  private readonly move: number[] = [];
+  private readonly fx: number[] = [];
+  readonly index: number[] = [];
+
+  /** Fläche aus vier Ecken, `cell` = Bild 0..3 einer 2x2-Lage oder null für die ganze Lage. */
+  quad(p: readonly [Vector3, Vector3, Vector3, Vector3], layer: LayerId, c: RGB, power: number, o: {
+    uv?: readonly [number, number, number, number]; frames?: number; phase?: number; rate?: number; move?: readonly (Vector3 | null)[];
+  } = {}): void {
+    const v = this.pos.length / 3; const [u0, v0, u1, v1] = o.uv ?? [0, 0, 1, 1];
+    p.forEach((q, i) => {
+      this.pos.push(q.x, q.y, q.z);
+      this.uv.push(i === 0 || i === 3 ? u0 : u1, i < 2 ? v0 : v1);
+      this.tint.push(c[0], c[1], c[2], power);
+      const m = o.move?.[i] ?? ZERO;
+      this.move.push(m.x, m.y, m.z, o.rate ?? 0.1);
+      this.fx.push(o.frames ? 1 : 0, o.frames ?? 0, o.phase ?? 0, layer);
+    });
+    this.index.push(v, v + 1, v + 2, v, v + 2, v + 3);
+  }
+
+  build(m: ShaderMaterial): Mesh {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(this.uv), 2));
+    g.setAttribute('aA', new BufferAttribute(new Float32Array(this.tint), 4));
+    g.setAttribute('aMove', new BufferAttribute(new Float32Array(this.move), 4));
+    g.setAttribute('aFx', new BufferAttribute(new Float32Array(this.fx), 4));
+    g.setIndex(this.index);
+    const mesh = new Mesh(g, m);
+    mesh.name = 'hologramme'; mesh.frustumCulled = false; mesh.renderOrder = 5;
+    mesh.userData.solid = true;
+    return mesh;
+  }
+}
+
+/** Grundriss-Belegung im 8-m-Raster, damit Häuser, Hochstraßen und Plätze einander nicht durchdringen. */
+class Occupancy {
+  private readonly bits = new Uint8Array(1024 * 1024);
+  private each(x: number, z: number, rx: number, rz: number, hx: number, hz: number, f: (k: number) => boolean): boolean {
+    const nx = Math.max(1, Math.ceil(hx / 4)); const nz = Math.max(1, Math.ceil(hz / 4));
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+      const a = (i / nx) * 2 * hx - hx; const b = (j / nz) * 2 * hz - hz;
+      const ix = Math.floor((x + rx * a - rz * b) / 8) + 512; const iz = Math.floor((z + rz * a + rx * b) / 8) + 512;
+      if (ix < 0 || iz < 0 || ix > 1023 || iz > 1023) continue;
+      if (f(iz * 1024 + ix)) return true;
+    }
+    return false;
+  }
+  taken(x: number, z: number, rx: number, rz: number, hx: number, hz: number): boolean { return this.each(x, z, rx, rz, hx, hz, (k) => this.bits[k] !== 0); }
+  take(x: number, z: number, rx: number, rz: number, hx: number, hz: number): void { this.each(x, z, rx, rz, hx, hz, (k) => { this.bits[k] = 1; return false; }); }
+}
+
+/** Kantenlänge der Stadtstücke: grob für die Baumassen, fein für die Einzelheiten. */
+const MASS = 760;
+const FINE = 460;
+/** Ab hier entfallen Einzelheiten. */
+const FINE_RANGE = 480;
+
+interface Piece { mesh: Mesh; x: number; z: number; r: number; range: number }
+
+/** Werkzeugkasten, den alle Bauabschnitte teilen. */
+export class City {
+  readonly streaks = new Streaks();
+  readonly holo = new Holograms();
+  readonly plan = new Occupancy();
+  /** s-Lagen naher Objekte neben und über der Fahrbahn, für die Tempomessung. */
+  readonly passers: number[] = [];
+  readonly track: Track;
+  readonly corridor: Corridor;
+  readonly S: (t: number) => number;
+  /** Sichtachsen auf die Blickfänge: im Umkreis `half` der Strecke a-b bleiben Dächer unter y. */
+  readonly sights: { ax: number; az: number; bx: number; bz: number; half: number; y: number }[] = [];
+  readonly horizon = new Batch();
+  private readonly mass = new Map<string, Batch>();
+  private readonly fine = new Map<string, Batch>();
+  private readonly pieces: Piece[] = [];
+  private readonly spots: { x: number; z: number; y: number; s: number }[] = [];
+  private readonly from: { s: number; d: District }[];
+
+  constructor(track: Track, corridor: Corridor) {
+    this.track = track; this.corridor = corridor;
+    this.S = (t) => track.sAtT(t);
+    this.from = DISTRICTS.map((d) => ({ s: track.sAtT(d.t0), d }));
+    const f = createFrame();
+    for (let s = 0; s < track.length; s += 40) { track.frameAt(s, f); this.spots.push({ x: f.pos.x, z: f.pos.z, y: f.pos.y, s }); }
+  }
+
+  frame(s: number): TrackFrame { return this.track.frameAt(s, createFrame()); }
+
+  district(s: number): District {
+    const w = this.track.wrap(s); let d = this.from[0]!.d;
+    for (const e of this.from) if (w >= e.s) d = e.d;
+    return d;
+  }
+
+  /** Nächster Streckenpunkt in der Ebene. */
+  nearest(x: number, z: number): { d: number; s: number; y: number } {
+    let best = Infinity; let hit = this.spots[0]!;
+    for (const p of this.spots) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; hit = p; } }
+    return { d: Math.sqrt(best), s: hit.s, y: hit.y };
+  }
+
+  /** Höchste erlaubte Dachhöhe an einer Stelle. */
+  roofLimit(x: number, z: number): number {
+    let y = Infinity;
+    for (const q of this.sights) {
+      const dx = q.bx - q.ax; const dz = q.bz - q.az; const t = Math.max(0, Math.min(1, ((x - q.ax) * dx + (z - q.az) * dz) / (dx * dx + dz * dz)));
+      if (Math.hypot(x - q.ax - dx * t, z - q.az - dz * t) < q.half) y = Math.min(y, q.y);
+    }
+    return y;
+  }
+
+  private static pick(map: Map<string, Batch>, x: number, z: number, size: number): Batch {
+    const k = `${Math.floor(x / size)},${Math.floor(z / size)}`;
+    let b = map.get(k);
+    if (!b) map.set(k, (b = new Batch()));
+    return b;
+  }
+  /** Baumasse: bis in den Dunst sichtbar. */
+  massAt(x: number, z: number, d: District): Batch { const b = City.pick(this.mass, x, z, MASS).at(null); b.street = d.street; b.flags = 0; return b; }
+  /** Einzelheiten: nur in der Nähe. */
+  fineAt(x: number, z: number, d: District): Batch { const b = City.pick(this.fine, x, z, FINE).at(null); b.street = d.street; b.flags = 0; return b; }
+
+  /** Baut ein Teil, wenn es den Fahrkorridor frei lässt. */
+  put(b: Batch, build: () => void): boolean { const ok = this.corridor.attempt(b, build); b.at(null); return ok; }
+  /** Wie put(), zählt das Teil aber als nahes Objekt. */
+  pass(b: Batch, s: number, build: () => void): boolean { const ok = this.put(b, build); if (ok) this.passers.push(this.track.wrap(s)); return ok; }
+
+  finish(root: Group, material: ShaderMaterial): void {
+    for (const [map, name, range] of [[this.mass, 'masse', Infinity], [this.fine, 'fein', FINE_RANGE]] as const) {
+      for (const [k, b] of map) {
+        if (!b.iCount) continue;
+        const mesh = new Mesh(b.geometry(), material);
+        mesh.name = `${name} ${k}`; mesh.renderOrder = 1; mesh.userData.solid = true;
+        const box = mesh.geometry.boundingBox!;
+        this.pieces.push({ mesh, x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, r: Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2, range });
+        root.add(mesh);
+      }
+    }
+    if (this.horizon.iCount) {
+      const mesh = new Mesh(this.horizon.geometry(), material);
+      mesh.name = 'horizont'; mesh.renderOrder = 2; mesh.userData.solid = true;
+      root.add(mesh);
+    }
+  }
+
+  /** Blendet Stücke außerhalb ihrer Reichweite aus. */
+  cull(x: number, z: number, end: number): void {
+    for (const p of this.pieces) p.mesh.visible = Math.hypot(p.x - x, p.z - z) - p.r < Math.min(p.range, end);
+  }
+}
 
 /** Punkt im Fahrbahnsystem: a nach rechts, h entlang der lokalen Hochachse, l nach vorn. */
 export function local(f: TrackFrame, a: number, h: number, l = 0): Vector3 {
   return f.pos.clone().addScaledVector(f.right, a).addScaledVector(f.up, h).addScaledVector(f.tangent, l);
-}
-
-/** Rundet einen Linienzug und seine Radien, `n` Teilstücke je Abschnitt. */
-export function rounded(pts: readonly Vector3[], radii: readonly number[], n = 3): [Vector3[], number[]] {
-  const c = new CatmullRomCurve3([...pts], false, 'centripetal');
-  const count = (pts.length - 1) * n;
-  const path: Vector3[] = []; const r: number[] = [];
-  for (let i = 0; i <= count; i++) {
-    const x = i / n; const k = Math.min(pts.length - 2, Math.floor(x));
-    path.push(c.getPoint(i / count));
-    r.push(radii[k]! + (radii[k + 1]! - radii[k]!) * (x - k));
-  }
-  return [path, r];
 }
 
 /** Matrix mit x = rechts, y = oben, z = entgegen der Fahrt. */
@@ -188,11 +244,7 @@ export function frameMatrix(f: TrackFrame): Matrix4 {
   return new Matrix4().makeBasis(f.right, f.up, f.tangent.clone().negate()).setPosition(f.pos);
 }
 
-/** Waagerechtes System quer zur Fahrt: `side` zeigt nach rechts, ohne Höhenanteil. */
+/** Waagerechte Querrichtung, zeigt in Fahrtrichtung nach rechts. */
 export function flatSide(f: TrackFrame): Vector3 {
   return new Vector3(-f.tangent.z, 0, f.tangent.x).normalize();
-}
-
-export function frame(track: Track, s: number): TrackFrame {
-  return track.frameAt(s, createFrame());
 }

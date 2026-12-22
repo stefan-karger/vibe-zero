@@ -1,113 +1,75 @@
-import { CircleGeometry, Color, DirectionalLight, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, SphereGeometry, Vector3, type Scene } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, SphereGeometry, type Scene } from 'three';
 import type { Track } from '../track/track';
 import type { Environment } from './contracts';
-import { Batch } from './env/batch';
-import { buildCity } from './env/city';
+import { createAtlas } from './env/atlas';
+import { GROUND } from './env/batch';
 import { Corridor } from './env/clearance';
-import { buildDam } from './env/dam';
-import { HAZE_DENSITY, SUN, createUniforms } from './env/glsl';
-import { Falls, Lights, Signs, type Kit } from './env/kit';
-import { buildHarbour, buildLinks, buildSpillway, buildTower } from './env/landmarks';
-import { fallMaterial, flareMaterial, signMaterial, skyMaterial, solidMaterial, streakMaterial, waterMaterial } from './env/materials';
-import { buildTrackside } from './env/trackside';
+import { City } from './env/kit';
+import { buildArcology, buildBasin, buildBeams, buildDam, buildFocals, buildHolograms, buildHorizon, buildLeaning, buildSignWall } from './env/landmarks';
+import { cityMaterial, groundMaterial, hologramMaterial, skyMaterial, streakMaterial } from './env/materials';
+import { buildAvenues, buildRoadside } from './env/roadside';
+import { buildBlocks, buildCanyon } from './env/towers';
+import { FOG } from './shading';
 
-/** Baut die Hafenstadt Saltglass Barrage samt Himmel, Wasser, Licht und Dunst um die Strecke. */
+/** Kantenlänge eines Häuserblocks im Straßenraster. */
+const BLOCK = 120;
+
+/** Baut Saltglass, die senkrechte Megastadt um das Gezeitensperrwerk, rund um die Strecke. */
 export function createEnvironment(scene: Scene, track: Track): Environment {
   const root = new Group();
   root.name = 'umgebung';
-  const uniforms = createUniforms();
-  const solid = solidMaterial(uniforms);
+  const atlas = createAtlas();
+  const city = new City(track, new Corridor(track));
+  const { S } = city;
 
-  const batches = new Map<string, Batch>();
-  const kit: Kit = {
-    track,
-    corridor: new Corridor(track),
-    lights: new Lights(),
-    falls: new Falls(),
-    signs: new Signs(),
-    batch(name) {
-      let b = batches.get(name);
-      if (!b) batches.set(name, (b = new Batch()));
-      return b;
-    },
-    S: (t) => track.sAtT(t),
-  };
+  // Reihenfolge = Vorrang im Grundriss, und innerhalb eines Stadtstücks auch die Zeichenreihenfolge
+  buildDam(city);
+  buildArcology(city);
+  buildFocals(city);
+  buildBasin(city);
+  buildSignWall(city);
+  buildRoadside(city);
+  buildLeaning(city);
+  buildAvenues(city);
+  buildCanyon(city, (s, side) => {
+    if (s > S(11.2) && s < S(19.6) && side > 0) return null;
+    if (s > S(25.9) && s < S(29.3)) return null;
+    const d = city.district(s);
+    return { back: d.back[0] + (d.back[1] - d.back[0]) * (0.5 + 0.5 * Math.sin(s * 0.021 + side)), tall: 1 };
+  });
+  buildBlocks(city, BLOCK, 1150);
+  buildHolograms(city);
+  buildBeams(city);
+  buildHorizon(city);
 
-  buildTower(kit);
-  buildDam(kit);
-  buildSpillway(kit);
-  buildTrackside(kit);
-  const harbour = buildHarbour(kit, root, solid);
-  buildLinks(kit);
-  buildCity(kit, root, solid);
+  city.finish(root, cityMaterial(atlas));
+  root.add(city.holo.build(hologramMaterial(atlas)), city.streaks.build(streakMaterial()));
 
-  const one = new Matrix4();
-  const white = new Color(1, 1, 1);
-  for (const [name, b] of batches) {
-    if (!b.iCount) continue;
-    // Als Instanznetz mit einem Exemplar: so gibt es nur ein Shaderprogramm, das spart beim Start rund 0,3 s.
-    const m = new InstancedMesh(b.geometry(), solid, 1);
-    m.setMatrixAt(0, one);
-    m.setColorAt(0, white);
-    m.computeBoundingSphere();
-    m.name = name;
-    m.userData.solid = true;
-    root.add(m);
-  }
-  root.add(kit.signs.build(signMaterial(uniforms)), kit.falls.build(fallMaterial(uniforms)));
-  const [flares, streaks] = kit.lights.build(flareMaterial(uniforms), streakMaterial(uniforms));
-  flares.name = 'lichthoefe';
-  streaks.name = 'spiegelungen';
-  root.add(flares, streaks);
+  const ground = new Mesh(groundGrid(), groundMaterial(atlas, BLOCK));
+  ground.name = 'grund'; ground.renderOrder = 3; ground.frustumCulled = false;
+  const sky = new Mesh(new SphereGeometry(1, 32, 40), skyMaterial());
+  sky.name = 'himmel'; sky.renderOrder = 4; sky.frustumCulled = false;
+  root.add(ground, sky);
 
-  // Himmel und Wasser laufen nach den festen Körpern, damit verdeckte Pixel nichts kosten.
-  const sky = new Mesh(new SphereGeometry(1, 32, 24), skyMaterial(uniforms));
-  sky.name = 'himmel';
-  sky.renderOrder = -20;
-  const water = new Mesh(new CircleGeometry(8400, 64).rotateX(-Math.PI / 2), waterMaterial(uniforms));
-  water.name = 'wasser';
-  water.renderOrder = -10;
-  sky.frustumCulled = water.frustumCulled = false;
-  root.add(sky, water);
-
-  // Lichter für Strecke und Gleiter; die Umgebung rechnet dasselbe Licht im Shader.
-  const key = new DirectionalLight(0xff9a66, 2.4);
-  key.position.copy(SUN);
-  const fill = new DirectionalLight(0x7fa6c4, 0.7);
-  fill.position.set(-SUN.x, 0.8, -SUN.z);
-  root.add(key, fill, new HemisphereLight(0x7f9db4, 0x2c3f42, 1.5));
-
-  const fogColor = new Color();
-  scene.background = new Color(0.3, 0.15, 0.13);
-  scene.fog = new FogExp2(0x000000, HAZE_DENSITY);
-  scene.fog.color = fogColor;
-  scene.add(root);
+  root.userData.city = city;
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
+  scene.background = null;
+  scene.add(root);
   root.updateMatrixWorld(true);
 
-  const dir = new Vector3();
-  const sunAz = Math.hypot(SUN.x, SUN.z);
   return {
-    sunDirection: SUN.clone(),
-    update(camera, _dt, time) {
-      uniforms.uTime.value = time;
-      harbour.update(time);
-      // Nebelfarbe für fremde Materialien: der Dunst in Blickrichtung (wie skyBase am Horizont).
-      camera.getWorldDirection(dir);
-      const l = Math.hypot(dir.x, dir.z) || 1;
-      const k = (dir.x * SUN.x + dir.z * SUN.z) / (l * sunAz) * 0.5 + 0.5;
-      const a = smooth(0.15, 0.9, k); const b = smooth(0.68, 1, k) * 0.9;
-      fogColor.setRGB(
-        mix(mix(0.15, 0.42, a), 0.68, b) * 0.94,
-        mix(mix(0.125, 0.165, a), 0.265, b) * 0.94,
-        mix(mix(0.165, 0.14, a), 0.115, b) * 0.94,
-      );
-    },
+    update(camera) { city.cull(camera.position.x, camera.position.z, FOG.end); },
   };
 }
 
-function mix(a: number, b: number, t: number): number { return a + (b - a) * t; }
-function smooth(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
+/** Bodennetz, feiner als der Dunst sich ändert. */
+function groundGrid(): BufferGeometry {
+  const n = 44; const x0 = -2900; const z0 = -4700; const w = 7600 / n;
+  const pos = new Float32Array((n + 1) * (n + 1) * 3); const idx = new Uint16Array(n * n * 6);
+  let p = 0; let q = 0;
+  for (let k = 0; k <= n; k++) for (let i = 0; i <= n; i++) { pos[p++] = x0 + i * w; pos[p++] = GROUND; pos[p++] = z0 + k * w; }
+  for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) { const a = k * (n + 1) + i; const b = a + n + 1; idx.set([a, b, a + 1, a + 1, b, b + 1], q); q += 6; }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3)); g.setIndex(new BufferAttribute(idx, 1));
+  return g;
 }
