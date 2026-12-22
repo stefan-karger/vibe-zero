@@ -1,6 +1,6 @@
 # Keelburn
 
-![Der Gleiter Limelight auf dem Boulevard von Saltglass, unter Hochstraßen und Lichtbögen](docs/keelburn.jpg)
+![Der Gleiter Limelight in der Rolle über der Schleuse von Saltglass, unter Leuchtbögen](docs/keelburn.jpg)
 
 Anti-Grav-Racer im Browser: 1000 km/h Reisetempo, Wandfahrt, Rolle über Kopf, ein Sprung über ein Schleusenbecken, mitten durch eine Megacity zur blauen Stunde. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet.
 
@@ -95,4 +95,4 @@ Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost,
 
 - Kein Ton, keine Touch-Steuerung.
 - Gegner gibt es nur als Lasttest, ohne Berührungen, Platzierung und Angriffe.
-- Beim Start wählt das Spiel die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Gemessen über eine ganze Runde ohne Bildtakt: allein im Schnitt 149 fps, mit 19 Gegnern 136 fps, in keinem Zwölftel der Strecke unter 128 fps.
+- Beim Start wählt das Spiel die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Gemessen über eine ganze Runde ohne Bildtakt: allein im Schnitt 148 fps, mit 19 Gegnern 130 fps, in keinem Zwölftel der Strecke unter 119 fps. Mit Bildtakt fällt dabei kein Bild aus.

@@ -150,10 +150,11 @@ const hudState: HudState = {
   kmh: 0, energy: 0, maxEnergy: sim.params.maxEnergy, boosting: false, boostReady: true, recharging: false, lap: 1,
   lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', showHelp: false, x: 0, z: 0,
 };
-const DOWN = new Vector3(0, -0.6, 0);
 const sparkAt = new Vector3();
-let boostSparks = 0;
-/** Die beiden großen Düsen. */
+/** Zeit bis zum nächsten Stoß Funken. */
+let sparkIn = 0;
+/** Die beiden großen Düsen, sie wechseln sich ab. */
+let jet = 0;
 const jets = ship.nozzles.slice(0, 2);
 
 function draw(dt: number): void {
@@ -189,20 +190,18 @@ function draw(dt: number): void {
   visual.airborne = !sim.grounded;
   ship.update(visual, dt, time);
 
-  sparks.update(dt);
-  if (sim.grounded && sim.sinceWall < 0.05 && sim.speed > 40) {
-    const side = Math.sign(sim.local.u);
-    right.crossVectors(sim.forward, sim.normal);
-    sparkAt.copy(target.pos).addScaledVector(right, side * 2.3).addScaledVector(sim.normal, DOWN.y);
-    sparks.emit(sparkAt, sim.vel, sim.normal, 6);
-  }
-  // Boost: Aus den beiden großen Düsen fliegen Funken, gleich viele je Sekunde bei jeder Bildrate
-  boostSparks = sim.boosting ? Math.min(6, boostSparks + dt * 320) : 0;
-  for (; boostSparks >= 2; boostSparks -= 2) {
-    for (const nozzle of jets) {
-      sparkAt.copy(nozzle).applyQuaternion(shipRoot.quaternion).add(shipRoot.position);
-      sparks.emit(sparkAt, sim.vel, sim.normal, 1, 0.92, 26, 0.6);
+  // Funken an der Bande und beim Boost aus den großen Düsen, gleich viele je Sekunde bei jeder Bildrate
+  sparks.update(time);
+  const scraping = sim.grounded && sim.sinceWall < 0.05 && sim.speed > 40;
+  sparkIn = scraping || sim.boosting ? sparkIn - dt : 0;
+  if (sparkIn < 0) {
+    sparkIn = Math.max(0, sparkIn + 1 / 90);
+    if (scraping) {
+      right.crossVectors(sim.forward, sim.normal);
+      sparkAt.copy(target.pos).addScaledVector(right, Math.sign(sim.local.u) * 2.3).addScaledVector(sim.normal, -0.6);
+      sparks.emit(sparkAt, sim.vel, sim.normal, 0.74, 38);
     }
+    if (sim.boosting) sparks.emit(sparkAt.copy(jets[jet ^= 1]!).applyQuaternion(shipRoot.quaternion).add(shipRoot.position), sim.vel, sim.normal, 0.92, 26);
   }
 
   chase.update(target, dt, time);
@@ -253,8 +252,9 @@ window.addEventListener('resize', resize);
 /**
  * Renderzeit einer Qualitätsstufe in ms je Bild, unabhängig von der Bildwiederholrate. Gemessen an mehreren
  * Bildern am Stück: Wartet man nach jedem einzelnen, taktet die Grafikkarte herunter und wirkt halb so schnell.
+ * Es zählt der schnellste von mehreren Durchgängen, andere Programme können ihn nur verlangsamen.
  */
-function bench(level: number, frames = 24): number {
+function bench(level: number, rounds = 4): number {
   const before = quality.level;
   quality.level = level;
   resize();
@@ -267,7 +267,7 @@ function bench(level: number, frames = 24): number {
     return (performance.now() - from) / count;
   };
   run(4);
-  const ms = run(frames);
+  const ms = Math.min(...Array.from({ length: rounds }, () => run(6)));
   quality.level = before;
   resize();
   return ms;
@@ -291,7 +291,12 @@ function warmUp(): void {
     o.visible = visible;
     o.frustumCulled = culled;
   }
-  while (forced === null && quality.level < LEVELS.length - 1 && bench(quality.level, 8) > quality.budget) quality.level++;
+  if (forced === null) {
+    // Feiner als der Bildschirm bringt nichts: Solche Stufen wären alle gleich groß
+    while (LEVELS[quality.level + 1]!.scale >= window.devicePixelRatio) quality.level++;
+    while (quality.level < LEVELS.length - 1 && bench(quality.level) > quality.budget) quality.level++;
+    quality.settle();
+  }
   resize();
 }
 

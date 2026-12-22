@@ -44,6 +44,11 @@ export class QualityGovernor {
     this.smooth = this.goal * 1.06;
   }
 
+  /** Macht die aktuelle Stufe zur besten, die später erlaubt ist. So bleibt die Reserve vom Start erhalten. */
+  settle(): void {
+    this.ceiling = this.level;
+  }
+
   get current(): QualityLevel {
     return LEVELS[this.level]!;
   }
