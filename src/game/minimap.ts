@@ -1,73 +1,61 @@
 import type { Track } from '../track/track';
+import { trace, type Point, type Visor } from './visor';
 
-const SVG = 'http://www.w3.org/2000/svg';
+/** Höhe der Karte und ihr Abstand vom linken und unteren Rand, in rem. */
+const SIZE = 15.2;
+const LEFT = 5;
+const BOTTOM = 5.4;
 
 /**
- * Grundriss der Strecke. Die Linie wird einmal gezeichnet, danach bewegt sich nur noch die Marke
- * per transform. So bleibt das Neuzeichnen beim Compositor.
+ * Grundriss der Strecke auf der Visierscheibe. Die Linie wird nur bei neuer Fenstergröße gezeichnet, danach
+ * bewegt sich nur noch die Marke per transform. So bleibt das Neuzeichnen beim Compositor.
  */
 export class Minimap {
-  private readonly marker: HTMLElement;
+  private readonly points: Point[] = [];
+  private readonly finish: readonly [Point, Point];
   private readonly x0: number;
-  private readonly z0: number;
-  private readonly scale: number;
+  private readonly z1: number;
+  private readonly span: number;
+  private readonly visor: Visor;
+  private readonly svg: SVGElement;
+  private readonly marker: HTMLElement;
   private last = '';
 
-  constructor(root: HTMLElement, track: Track, samples = 260) {
-    const xs: number[] = [];
-    const zs: number[] = [];
+  constructor(svg: SVGElement, marker: HTMLElement, visor: Visor, track: Track, samples = 260) {
+    this.svg = svg;
+    this.marker = marker;
+    this.visor = visor;
     for (let i = 0; i < samples; i++) {
       const p = track.frameAt((i / samples) * track.length).pos;
-      xs.push(p.x);
-      zs.push(p.z);
+      this.points.push([p.x, p.z]);
     }
-    const minX = Math.min(...xs);
-    const minZ = Math.min(...zs);
-    const w = Math.max(...xs) - minX;
-    const h = Math.max(...zs) - minZ;
-    const margin = 6;
-    this.scale = (100 - 2 * margin) / Math.max(w, h);
-    this.x0 = minX - margin / this.scale;
-    this.z0 = minZ - margin / this.scale;
-    const width = w * this.scale + 2 * margin;
-    const height = h * this.scale + 2 * margin;
-
-    const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('viewBox', `0 0 ${width.toFixed(1)} ${height.toFixed(1)}`);
-    const line = xs.map((x, i) => `${i ? 'L' : 'M'}${((x - this.x0) * this.scale).toFixed(1)} ${((zs[i]! - this.z0) * this.scale).toFixed(1)}`).join('') + 'Z';
-    const path = (cls: string, d: string) => {
-      const e = document.createElementNS(SVG, 'path');
-      e.setAttribute('class', cls);
-      e.setAttribute('d', d);
-      svg.append(e);
-    };
-    path('casing', line);
-    path('road', line);
+    const xs = this.points.map((p) => p[0]);
+    const zs = this.points.map((p) => p[1]);
+    this.x0 = Math.min(...xs);
+    this.z1 = Math.max(...zs);
+    this.span = this.z1 - Math.min(...zs);
     // Ziellinie quer zur Fahrbahn
     const f = track.frameAt(0);
-    const cx = (f.pos.x - this.x0) * this.scale;
-    const cy = (f.pos.z - this.z0) * this.scale;
-    path('finish', `M${(cx - f.right.x * 3.4).toFixed(1)} ${(cy - f.right.z * 3.4).toFixed(1)}L${(cx + f.right.x * 3.4).toFixed(1)} ${(cy + f.right.z * 3.4).toFixed(1)}`);
-
-    // Die Marke liegt auf einer Fläche so groß wie die Karte, deshalb gelten Prozentwerte für die Karte
-    const box = document.createElement('div');
-    box.className = 'plan';
-    box.style.aspectRatio = `${width} / ${height}`;
-    box.style[width > height ? 'width' : 'height'] = '100%';
-    this.marker = document.createElement('i');
-    box.append(svg, this.marker);
-    root.append(box);
-    this.width = width;
-    this.height = height;
+    const w = this.span * 0.042;
+    this.finish = [[f.pos.x - f.right.x * w, f.pos.z - f.right.z * w], [f.pos.x + f.right.x * w, f.pos.z + f.right.z * w]];
   }
 
-  private readonly width: number;
-  private readonly height: number;
+  private at(x: number, z: number): Point {
+    const { visor } = this;
+    const k = (SIZE * visor.rem) / this.span;
+    return visor.bend(visor.x(false, LEFT) + (x - this.x0) * k, visor.y(true, BOTTOM) + (z - this.z1) * k);
+  }
+
+  layout(): void {
+    const line = `${trace(this.points.map(([x, z]) => this.at(x, z)))}Z`;
+    for (const name of ['casing', 'road']) this.svg.querySelector(`.${name}`)!.setAttribute('d', line);
+    this.svg.querySelector('.finish')!.setAttribute('d', trace(this.finish.map(([x, z]) => this.at(x, z))));
+    this.last = '';
+  }
 
   update(x: number, z: number): void {
-    const px = ((x - this.x0) * this.scale * 100) / this.width;
-    const py = ((z - this.z0) * this.scale * 100) / this.height;
-    const t = `translate(${px.toFixed(1)}%, ${py.toFixed(1)}%)`;
+    const [px, py] = this.at(x, z);
+    const t = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
     if (t === this.last) return;
     this.last = t;
     this.marker.style.transform = t;

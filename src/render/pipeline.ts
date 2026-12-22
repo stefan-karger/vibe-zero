@@ -8,7 +8,14 @@ const VERTEX = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; g
 /** Bloom läuft auf 1/4, 1/8, 1/16 und 1/32 der Auflösung. */
 const BLOOM_LEVELS = 4;
 
-function target(depth: boolean): WebGLRenderTarget {
+/** ACES-Näherung nach Narkowicz, danach Gamma. Nur einmal pro Pixel, das ist der teure Teil. */
+export const GRADE = /* glsl */ `
+  vec3 grade(vec3 c) {
+    c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
+    return sqrt(c);
+  }`;
+
+export function hdrTarget(depth: boolean): WebGLRenderTarget {
   // 32 Bit pro Pixel statt 64 bei HalfFloat-RGBA: halbe Speicherbandbreite, darauf kommt es bei integrierten GPUs an.
   return new WebGLRenderTarget(4, 4, {
     format: RGBFormat, type: UnsignedInt101111Type, minFilter: LinearFilter, magFilter: LinearFilter,
@@ -32,7 +39,7 @@ export class Pipeline {
   private readonly renderer: WebGLRenderer;
   private readonly scene: Scene;
   private readonly camera: PerspectiveCamera;
-  private readonly hdr = target(true);
+  private readonly hdr = hdrTarget(true);
   private readonly down: WebGLRenderTarget[] = [];
   private readonly quad: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly quadCamera = new Camera();
@@ -45,7 +52,7 @@ export class Pipeline {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
-    for (let i = 0; i < BLOOM_LEVELS; i++) this.down.push(target(false));
+    for (let i = 0; i < BLOOM_LEVELS; i++) this.down.push(hdrTarget(false));
 
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -84,11 +91,7 @@ export class Pipeline {
       uniform vec2 uPx; uniform float uBloom; uniform float uBlur; uniform float uFlash;
       varying vec2 vUv;
       const vec3 LUMA = vec3(0.299, 0.587, 0.114);
-      // ACES-Näherung nach Narkowicz, danach Gamma. Nur einmal pro Pixel, das ist der teure Teil.
-      vec3 grade(vec3 c) {
-        c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
-        return sqrt(c);
-      }
+      ${GRADE}
       // Gemittelt wird in einem gestauchten Raum, sonst fransen Kanten an hellen Lichtern aus.
       vec3 squash(vec3 c) { return c / (1.0 + dot(c, LUMA)); }
       vec3 expand(vec3 c) { return c / max(1.0 - dot(c, LUMA), 0.02); }
@@ -126,6 +129,11 @@ export class Pipeline {
         vec3 glow = texture2D(tBloom, vUv).rgb * uBloom;
         c = 1.0 - (1.0 - c) * (1.0 - glow / (1.0 + glow));
         c *= 1.0 - 0.34 * r * r;
+        // Bildecken unter den Anzeigen: Mitte genau in der Ecke, läuft weich auf null aus. x = Breite, y = Höhe, z = Deckkraft
+        vec3 corner = vUv.y > 0.5 ? (vUv.x < 0.5 ? vec3(0.34, 0.44, 0.52) : vec3(0.28, 0.25, 0.26)) : (vUv.x < 0.5 ? vec3(0.28, 0.40, 0.44) : vec3(0.42, 0.56, 0.64));
+        vec2 k = min(vUv, 1.0 - vUv) / corner.xy; k.x *= uPx.y / (uPx.x * 1.7778);
+        float dark = 1.0 - smoothstep(0.1, 1.0, length(k));
+        c = mix(c, vec3(0.020, 0.040, 0.094), dark * corner.z);
         c += vec3(0.75, 0.10, 0.05) * uFlash * r;
         gl_FragColor = vec4(c, 1.0);
       }`, { ...src(), tBloom: { value: null }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFlash: { value: 0 } });

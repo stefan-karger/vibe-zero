@@ -29,7 +29,7 @@ Danach http://localhost:5188 öffnen. `npm run build` legt eine statische Fassun
 | Seitenschub | Q/E | LB/RB |
 | Drift, in der Luft schneller sinken | Shift oder Q+E | Y oder LB+RB |
 | Boost | Leertaste | X |
-| Zum Startpunkt | R oder Knopf oben rechts | Menütaste |
+| Zum Startpunkt | R | Menütaste |
 
 ### Fahrtipps
 
@@ -55,7 +55,7 @@ Wer von der Strecke fällt oder keine Energie mehr hat, steht nach einer Sekunde
 | `src/track/` | Streckendefinition, B-Spline, Abfragen wie „welche Fläche liegt unter diesem Punkt“ |
 | `src/sim/` | Fahrphysik, Fahrwerte, Autopilot. Ohne Rendering, deterministisch, 120 Ticks pro Sekunde |
 | `src/render/` | Fahrbahn, Gleiter, Kamera, Effekte, Bildpipeline, Qualitätsregler; die Stadt liegt in `env/` |
-| `src/game/` | Eingabe, HUD mit Streckenkarte, Lasttest mit Gegnern |
+| `src/game/` | Eingabe, gewölbtes HUD mit Streckenkarte, Lasttest mit Gegnern |
 | `scripts/` | Telemetrie, Leistungsmessung, Bewertung von Gleiter und Stadt, Browsertest |
 | `tools/blender/` | Backt die Detailtexturen des Gleiters, nur zum Ändern nötig |
 | `docs/GOALS.md` | Messbare Ziele für Gleiter, Welt und Leistung |
@@ -73,6 +73,8 @@ Alle Stellschrauben stehen in `src/sim/params.ts`. Nach einer Änderung zeigt `n
 Die Szene wird in ein HDR-Ziel gerechnet, daraus entsteht in vier Stufen das Leuchten, und ein letzter Durchgang macht Kantenglättung, Tempo-Unschärfe und Farbumsetzung zusammen. Materialien geben lineares HDR aus: Alles ab Helligkeit 1 glüht. Dunst wird pro Eckpunkt gerechnet, die Stadt ist in wenige große Netze gebündelt, Gegner werden instanziert und in drei Detailstufen gezeichnet.
 
 `?rivals=19` startet den Lasttest: 19 weitere Gleiter mit voller Fahrphysik und eigener Steuerung, die sich um den Spieler halten. Berührungen untereinander gibt es noch nicht.
+
+Der Rückspiegel ist eine zweite Kamera in ein kleines Bild. Er nimmt 30-mal pro Sekunde auf, nie in zwei Bildern hintereinander, und die Anzeige legt ihn auf dieselbe Wölbung wie Zahlen und Karte. `?spiegel=0` schaltet ihn ab.
 
 ### Eine Strecke ändern
 

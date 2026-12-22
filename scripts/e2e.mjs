@@ -52,10 +52,10 @@ try {
   console.log(`     Bildzeit 1080p: Median ${fps.median.toFixed(1)} ms, p95 ${fps.p95.toFixed(1)} ms, ${fps.calls} Draw Calls, ${(fps.tris / 1000).toFixed(0)}k Dreiecke, Qualitätsstufe ${fps.level}`);
 
   await page.keyboard.up('KeyW');
-  await page.click('[data-hud="reset"]');
+  await page.keyboard.press('KeyR');
   await page.waitForTimeout(150);
   const e = await read();
-  check('Knopf setzt an den Startpunkt', e.v < 1 && Math.abs(e.s - a.s) < 0.5 && e.e === 100);
+  check('R setzt an den Startpunkt', e.v < 1 && Math.abs(e.s - a.s) < 0.5 && e.e === 100);
   await page.keyboard.down('KeyW');
   await page.waitForTimeout(1200);
   await page.keyboard.press('Space');

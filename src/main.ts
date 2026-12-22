@@ -1,6 +1,6 @@
 import { Group, Matrix4, NoToneMapping, type Object3D, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import './style.css';
-import { Hud, type HudState } from './game/hud';
+import { formatTime, Hud, type HudState } from './game/hud';
 import { InputReader } from './game/input';
 import { Rivals } from './game/rivals';
 import { ChaseCamera, type CameraTarget } from './render/chase-camera';
@@ -9,6 +9,7 @@ import { Sparks, SpeedStreaks } from './render/effects';
 import { createEnvironment } from './render/environment';
 import { Pipeline } from './render/pipeline';
 import { LEVELS, measureRefresh, QualityGovernor } from './render/quality';
+import { MIRROR_COLUMNS, RearView } from './render/rear-view';
 import { createShipFleet, createShipModel, shipTexturesReady } from './render/ship-model';
 import { shared } from './render/shading';
 import { createTrackVisual } from './render/track-mesh';
@@ -44,6 +45,9 @@ scene.add(streaks.object, sparks.object);
 
 const chase = new ChaseCamera();
 const fx = new Pipeline(renderer, scene, chase.camera);
+const rear = new RearView();
+/** Im Spiegel nicht zu sehen: der eigene Gleiter und was nur um die Kamera herum schwebt. */
+const notInMirror = [shipRoot, streaks.object, sparks.object];
 
 const sim = new ShipSim(track);
 sim.bestLap = Number(localStorage.getItem(BEST_KEY)) || 0;
@@ -80,9 +84,13 @@ let time = 0;
 let boostGlow = 0;
 let flash = 0;
 let message = '';
+let detail = '';
+let record = false;
 let messageLeft = 0;
 let lostFor = 0;
 let wrongWayFor = 0;
+/** So lange steht der Gleiter schon, nach ein paar Sekunden erscheint die Tastenhilfe wieder. */
+let idleFor = 0;
 let roll = 0;
 let pitch = 0;
 
@@ -92,8 +100,10 @@ function shipQuaternion(out: Quaternion): Quaternion {
   return out.setFromRotationMatrix(basis.makeBasis(right, sim.normal, back));
 }
 
-function say(text: string, seconds: number): void {
+function say(text: string, seconds: number, more = '', best = false): void {
   message = text;
+  detail = more;
+  record = best;
   messageLeft = seconds;
 }
 
@@ -114,7 +124,9 @@ function restart(): void {
   hud.fade(false);
 }
 
-const hud = new Hud(document.querySelector<HTMLElement>('#hud')!, track, restart);
+const hud = new Hud(document.querySelector<HTMLElement>('#hud')!, track);
+/** Bestzeit vor der letzten Zieldurchfahrt, für den Abstand in der Meldung. */
+let bestBefore = sim.bestLap;
 
 function tick(): void {
   prevPos.copy(sim.pos);
@@ -133,10 +145,14 @@ function tick(): void {
       case 'land':
         chase.bump(Math.min(0.6, e.impact / 130));
         break;
-      case 'lap':
-        say(e.time <= sim.bestLap ? 'Bestzeit' : `Runde ${sim.lap - 1}`, 2);
-        if (!pilot && e.time <= sim.bestLap) localStorage.setItem(BEST_KEY, String(e.time));
+      case 'lap': {
+        const best = e.time <= sim.bestLap;
+        const gap = bestBefore > 0 ? `\u2003${e.time < bestBefore ? '\u2212' : '+'}${Math.abs(e.time - bestBefore).toFixed(3)}` : '';
+        say(best ? 'Bestzeit' : `Runde ${sim.lap - 1}`, 2.5, formatTime(e.time) + gap, best);
+        bestBefore = sim.bestLap;
+        if (!pilot && best) localStorage.setItem(BEST_KEY, String(e.time));
         break;
+      }
       case 'lost':
         say(e.reason === 'fall' ? 'Von der Strecke gefallen' : 'Keine Energie mehr', 2);
         lostFor = 1e-6;
@@ -150,7 +166,7 @@ const look = { blur: 0, flash: 0 };
 let hudIn = 0;
 const hudState: HudState = {
   kmh: 0, energy: 0, maxEnergy: sim.params.maxEnergy, boosting: false, boostReady: true, recharging: false, lap: 1,
-  lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', showHelp: false, x: 0, z: 0,
+  lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', detail: '', record: false, showHelp: false, x: 0, z: 0,
 };
 const sparkAt = new Vector3();
 /** Zeit bis zum nächsten Stoß Funken. */
@@ -210,8 +226,14 @@ function draw(dt: number): void {
   streaks.update(chase.camera.position, sim.vel, speed);
   environment.update(chase.camera, dt, time);
   trackVisual.update(chase.camera);
-  rivals?.draw(alpha, dt, chase.camera, time);
+  rivals?.place(alpha, dt);
   shared.uTime.value = time;
+  if (rear.tick(dt)) {
+    rear.aim(target.pos, chase.fwd, chase.up);
+    rivals?.show(rear.camera, time);
+    rear.capture(renderer, scene, notInMirror);
+  }
+  rivals?.show(chase.camera, time);
   flash *= Math.exp(-5 * dt);
 
   // Das HUD ist DOM. 30 Aktualisierungen pro Sekunde reichen dem Auge und entlasten das Layout.
@@ -231,25 +253,36 @@ function draw(dt: number): void {
     hudState.bestLap = sim.bestLap;
     hudState.wrongWay = wrongWayFor > 0.8;
     hudState.message = message;
-    hudState.showHelp = !reader.used && !pilot;
+    hudState.detail = detail;
+    hudState.record = record && message !== '';
+    hudState.showHelp = !pilot && (!reader.used || idleFor > 4);
     hud.update(hudState);
   }
   look.blur = Math.min(0.16, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.07);
   look.flash = flash;
   fx.render(look);
+  rear.draw(renderer);
 }
 
 const forced = query.get('level');
 const quality = new QualityGovernor(forced === null ? 0 : Number(forced), await measureRefresh());
 
+/** ?spiegel=0 schaltet den Rückspiegel ab, zum Messen. */
+const mirror = query.get('spiegel') !== '0';
+
 function resize(): void {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  fx.resize(w, h, Math.min(window.devicePixelRatio, quality.current.scale));
+  const ratio = Math.min(window.devicePixelRatio, quality.current.scale);
+  fx.resize(w, h, ratio);
+  rear.place(mirror ? hud.mirrorShape(MIRROR_COLUMNS) : null, ratio);
   chase.camera.aspect = w / h;
   chase.camera.updateProjectionMatrix();
 }
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => {
+  hud.layout();
+  resize();
+});
 
 /**
  * Renderzeit einer Qualitätsstufe in ms je Bild, unabhängig von der Bildwiederholrate. Gemessen an mehreren
@@ -264,7 +297,10 @@ function bench(level: number, rounds = 4): number {
   const pixel = new Uint8Array(4);
   const run = (count: number): number => {
     const from = performance.now();
-    for (let i = 0; i < count; i++) draw(0);
+    for (let i = 0; i < count; i++) {
+      rear.due = i % 3 === 0; // der Spiegel nimmt nur in jedem dritten oder vierten Bild auf
+      draw(0);
+    }
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // wartet auf die GPU
     return (performance.now() - from) / count;
   };
@@ -316,6 +352,7 @@ function advance(dt: number): void {
     tick();
   }
   if (messageLeft > 0 && (messageLeft -= dt) <= 0) message = '';
+  idleFor = sim.speed < 1 && lostFor === 0 ? idleFor + dt : 0;
   const against = sim.speed > 20 && sim.vel.dot(sim.local.frame.tangent) < 0;
   wrongWayFor = against ? wrongWayFor + dt : 0;
   if (lostFor > 0) {
@@ -353,5 +390,5 @@ renderer.setAnimationLoop((now) => {
 });
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { keelburn: { sim, renderer, chase, restart, quality, bench, levels: LEVELS.length, fx, scene } });
+  Object.assign(window, { keelburn: { sim, renderer, chase, restart, quality, bench, levels: LEVELS.length, fx, scene, rear } });
 }

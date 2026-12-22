@@ -1,5 +1,5 @@
 // Misst die Leistung über eine Autopilot-Runde.
-// node scripts/perf.mjs [--rivals 0,19] [--seconds 46] [--size 1920x1080] [--level n] [--vsync]
+// node scripts/perf.mjs [--rivals 0,19] [--seconds 46] [--size 1920x1080] [--level n] [--vsync] [--query spiegel=0]
 //
 // Ohne Bildtakt (Standard):
 //   Durchsatz  = Bilder pro Sekunde, so schnell der Rechner kann, mit HUD und Chrome.
@@ -14,6 +14,7 @@ const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
 const [w, h] = arg('size', '1920x1080').split('x').map(Number);
 const seconds = Number(arg('seconds', 46));
 const level = arg('level', '');
+const extra = arg('query', '');
 const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc',
@@ -37,7 +38,7 @@ try {
         f.js = performance.now() - from; open.push({ q, f }); log.push(f);
       });
     });
-    await page.goto(`${base}/?auto=calm&rivals=${rivals}${level ? `&level=${level}` : ''}`, { waitUntil: 'load' });
+    await page.goto(`${base}/?auto=calm&rivals=${rivals}${level ? `&level=${level}` : ''}${extra ? `&${extra}` : ''}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.keelburn, null, { timeout: 60000 });
     await page.waitForTimeout(500);
     const heap0 = await page.evaluate(() => { window.gc?.(); window.__log = []; return performance.memory?.usedJSHeapSize ?? 0; });

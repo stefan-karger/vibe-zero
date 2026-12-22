@@ -16,8 +16,9 @@ const approach = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 /** Verfolgerkamera: folgt starr der Position, aber träge der Richtung. Das macht Kurven spürbar. */
 export class ChaseCamera {
   readonly camera = new PerspectiveCamera(68, 1, 0.3, 9000);
-  private readonly fwd = new Vector3(0, 0, 1);
-  private readonly up = new Vector3(0, 1, 0);
+  /** Geglättete Blickrichtung und Hochachse, auch für den Rückspiegel. */
+  readonly fwd = new Vector3(0, 0, 1);
+  readonly up = new Vector3(0, 1, 0);
   private readonly want = new Vector3();
   private readonly look = new Vector3();
   private stretch = 0;

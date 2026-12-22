@@ -70,7 +70,8 @@ export class Rivals {
     }
   }
 
-  draw(alpha: number, dt: number, camera: PerspectiveCamera, time: number): void {
+  /** Rechnet die Lage zwischen zwei Physik-Ticks aus. Danach je Kamera einmal show(). */
+  place(alpha: number, dt: number): void {
     for (let i = 0; i < this.all.length; i++) {
       const { sim, prev } = this.all[i]!;
       const r = this.all[i]!;
@@ -88,6 +89,10 @@ export class Rivals {
       m[14] = prev.z + (sim.pos.z - prev.z) * alpha;
       this.fleet.set(i, this.matrix, r.power);
     }
+  }
+
+  /** Wählt aus, was diese Kamera sieht. */
+  show(camera: PerspectiveCamera, time: number): void {
     this.fleet.commit(this.all.length, camera, time);
   }
 }
