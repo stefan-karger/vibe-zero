@@ -14,10 +14,16 @@ describe('Qualitätsregler', () => {
     expect(q.level).toBe(1);
   });
 
-  it('geht bei Ruckeln bis zur untersten Stufe und nicht weiter', () => {
+  it('geht bis zur untersten Stufe, solange das hilft', () => {
     const q = new QualityGovernor(1);
-    feed(q, 60, 2000);
+    for (let i = 0; i < 2000; i++) q.push(20 + 40 * q.current.scale);
     expect(q.level).toBe(LEVELS.length - 1);
+  });
+
+  it('kehrt zur Ausgangsstufe zurück, wenn der Bildschirm das Limit ist', () => {
+    const q = new QualityGovernor(1);
+    expect(feed(q, 31.2, 5000)).toBeLessThanOrEqual(5);
+    expect(q.level).toBe(1);
   });
 
   it('pendelt nicht: ein gescheiterter Versuch nach oben wird nicht wiederholt', () => {
@@ -26,6 +32,13 @@ describe('Qualitätsregler', () => {
     for (let i = 0; i < 20000; i++) if (q.push(q.level <= 2 ? 25 : 16.7)) changes++;
     expect(q.level).toBe(3);
     expect(changes).toBeLessThanOrEqual(5);
+  });
+
+  it('richtet sich nach dem Bildtakt: 31 ms sind auf einem 32-Hz-Bildschirm in Ordnung', () => {
+    const q = new QualityGovernor(1, 31.2);
+    expect(feed(q, 31.2, 5000)).toBe(0);
+    feed(q, 62.4, 90);
+    expect(q.level).toBeGreaterThan(1);
   });
 
   it('ignoriert Tabwechsel', () => {

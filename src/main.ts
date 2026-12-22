@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, BackSide, Color, Group, Matrix4, Mesh, PMREMGenerator, Quaternion, Scene,
+  ACESFilmicToneMapping, BackSide, Color, Group, Matrix4, Mesh, type Object3D, PMREMGenerator, Quaternion, Scene,
   ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import './style.css';
@@ -9,7 +9,7 @@ import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
 import { PostFx, Sparks, SpeedStreaks } from './render/effects';
 import { createEnvironment } from './render/environment';
-import { QualityGovernor } from './render/quality';
+import { LEVELS, measureRefresh, QualityGovernor } from './render/quality';
 import { createShipModel } from './render/ship-model';
 import { createTrackVisual } from './render/track-mesh';
 import { Autopilot } from './sim/autopilot';
@@ -213,7 +213,7 @@ function draw(dt: number): void {
   fx.render(Math.min(0.16, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.07), flash);
 }
 
-const quality = new QualityGovernor(window.devicePixelRatio > 1 ? 0 : 1);
+const quality = new QualityGovernor(window.devicePixelRatio > 1 ? 0 : 1, await measureRefresh());
 
 function resize(): void {
   const w = window.innerWidth;
@@ -227,6 +227,43 @@ function resize(): void {
   chase.camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+
+/** Reine Renderzeit einer Qualitätsstufe in ms, unabhängig von der Bildwiederholrate. */
+function bench(level: number, frames = 24): number {
+  const before = quality.level;
+  quality.level = level;
+  resize();
+  const gl = renderer.getContext();
+  const pixel = new Uint8Array(4);
+  const times: number[] = [];
+  for (let i = 0; i < frames + 2; i++) {
+    const t = performance.now();
+    draw(0);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // wartet auf die GPU
+    if (i >= 2) times.push(performance.now() - t);
+  }
+  quality.level = before;
+  resize();
+  return times.sort((a, b) => a - b)[times.length >> 1]!;
+}
+
+/**
+ * Zeichnet einmal alles ohne Sichtprüfung, damit Shader und Texturen vor dem Losfahren bereit
+ * sind, und wählt dann die erste Qualitätsstufe, die in den Bildtakt passt.
+ */
+function warmUp(): void {
+  const culled: Object3D[] = [];
+  scene.traverse((o) => {
+    if (o.frustumCulled) {
+      o.frustumCulled = false;
+      culled.push(o);
+    }
+  });
+  draw(0);
+  for (const o of culled) o.frustumCulled = true;
+  while (quality.level < LEVELS.length - 1 && bench(quality.level, 3) > quality.goal * 0.92) quality.level++;
+  resize();
+}
 
 function advance(dt: number): void {
   time += dt;
@@ -253,6 +290,7 @@ function advance(dt: number): void {
 
 resize();
 restart();
+warmUp();
 
 // Für Screenshots und Tests: ?auto&skip=20 spult vor, &freeze hält das Bild an.
 const skip = Math.min(300, Number(query.get('skip')) || 0);
@@ -276,4 +314,6 @@ renderer.setAnimationLoop((now) => {
   draw(dt);
 });
 
-if (import.meta.env.DEV) Object.assign(window, { keelburn: { sim, renderer, chase, restart, quality } });
+if (import.meta.env.DEV) {
+  Object.assign(window, { keelburn: { sim, renderer, chase, restart, quality, bench, levels: LEVELS.length } });
+}
