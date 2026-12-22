@@ -59,6 +59,7 @@ Wer von der Strecke fällt oder keine Energie mehr hat, steht nach einer Sekunde
 | `scripts/` | Telemetrie, Leistungsmessung, Bewertung von Gleiter und Stadt, Browsertest |
 | `tools/blender/` | Backt die Detailtexturen des Gleiters, nur zum Ändern nötig |
 | `docs/GOALS.md` | Messbare Ziele für Gleiter, Welt und Leistung |
+| `docs/ZURUECKGESTELLT.md` | Bekannte Schwächen, die bewusst offen bleiben, mit Aufwand und Begründung |
 | `dev/` | Ansichtsseiten für Gleiter und Umgebung |
 
 ### Fahrphysik
