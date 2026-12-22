@@ -35,7 +35,7 @@ Danach http://localhost:5188 öffnen. `npm run build` legt eine statische Fassun
 - Drift dreht am stärksten, rutscht aber und kostet Tempo.
 - Tempo über 1000 km/h baut sich nur langsam ab. Kurze Boosts vor langen Geraden lohnen sich am meisten.
 - Hellgrüne Streifen laden Energie, orange Winkel geben Schub ohne Kosten.
-- Der Sprung klappt ab etwa 700 km/h. Harte Landungen kosten Tempo, Gleiten macht sie weicher.
+- Der Sprung klappt ab etwa 750 km/h. Harte Landungen kosten Tempo, Gleiten macht sie weicher.
 - Links ist die Bande rot, rechts grün, wie Backbord und Steuerbord. Das hilft über Kopf.
 
 Wer von der Strecke fällt oder keine Energie mehr hat, steht nach einer Sekunde wieder am Start. Die Bestzeit bleibt im Browser gespeichert.

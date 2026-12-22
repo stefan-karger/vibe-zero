@@ -75,8 +75,13 @@ export class ShipSim {
   bestLap = 0;
   readonly events: SimEvent[] = [];
 
-  private halfway = false;
-  private dashZone: object | null = null;
+  /** Vorzeichenbehafteter Weg seit dem Start, 0 = erste Überfahrt der Ziellinie. */
+  private odometer = 0;
+  private nextLine = 0;
+  private started = false;
+  private dashCooldown = 0;
+  private damageCooldown = 0;
+  private overRoad = true;
   private readonly right = new Vector3();
   private readonly tmp = new Vector3();
   private readonly prevNormal = new Vector3();
@@ -112,8 +117,11 @@ export class ShipSim {
     this.lap = 1;
     this.lapTime = 0;
     this.lastLap = 0;
-    this.halfway = false;
-    this.dashZone = null;
+    this.odometer = track.delta(0, f.s);
+    this.nextLine = track.length;
+    this.started = false;
+    this.dashCooldown = this.damageCooldown = 0;
+    this.overRoad = true;
     this.events.length = 0;
   }
 
@@ -139,6 +147,8 @@ export class ShipSim {
     this.sinceWall += dt;
     this.boostLeft = Math.max(0, this.boostLeft - dt);
     this.dashLeft = Math.max(0, this.dashLeft - dt);
+    this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    this.damageCooldown = Math.max(0, this.damageCooldown - dt);
 
     const bothLean = input.leanLeft && input.leanRight;
     const leanTarget = bothLean ? 0 : (input.leanRight ? 1 : 0) - (input.leanLeft ? 1 : 0);
@@ -150,9 +160,9 @@ export class ShipSim {
     const driftTarget = (input.drift || bothLean) && this.grounded ? 1 : 0;
     this.drift += (driftTarget - this.drift) * approach(driftTarget ? p.driftBlendIn : p.driftBlendOut, dt);
 
-    if (input.boost && this.boostLeft <= 0 && this.energy > p.boostCost * 0.5) {
+    if (input.boost && this.boostLeft <= 0 && this.energy > p.boostCost) {
       this.boostLeft = p.boostTime;
-      this.energy = Math.max(1, this.energy - p.boostCost);
+      this.energy -= p.boostCost;
       this.events.push({ type: 'boost' });
     }
 
@@ -175,7 +185,7 @@ export class ShipSim {
   private rotateHeading(input: ShipInput, speed: number, scale: number, dt: number): void {
     const p = this.params;
     let target = this.steer * this.turnRate(speed);
-    target *= 1 + p.leanTurn * this.lean * Math.sign(this.steer) * Math.min(1, Math.abs(this.steer) * 2);
+    target *= 1 + p.leanTurn * (1 - this.drift) * this.lean * Math.sign(this.steer) * Math.min(1, Math.abs(this.steer) * 2);
     target *= 1 + (p.driftTurn - 1) * this.drift;
     target += this.lean * p.leanYaw;
     target *= scale;
@@ -187,17 +197,20 @@ export class ShipSim {
     this.right.crossVectors(this.forward, this.normal);
   }
 
+  /** Aktuelles Tempolimit. Boost und Schubplatte heben es an, am Boden wie in der Luft. */
+  private topSpeed(): number {
+    const p = this.params;
+    if (this.boostLeft > 0) return p.maxSpeed * p.boostTopFactor;
+    if (this.dashLeft > 0) return p.maxSpeed * p.dashTopFactor;
+    return p.maxSpeed;
+  }
+
   private engine(vf: number, input: ShipInput, dt: number): number {
     const p = this.params;
-    let top: number = p.maxSpeed;
+    const top = this.topSpeed();
     let thrust = p.thrust * input.throttle;
-    if (this.boostLeft > 0) {
-      top *= p.boostTopFactor;
-      thrust = p.boostThrust;
-    } else if (this.dashLeft > 0) {
-      top *= p.dashTopFactor;
-      thrust = Math.max(thrust, p.dashThrust);
-    }
+    if (this.boostLeft > 0) thrust = p.boostThrust;
+    else if (this.dashLeft > 0) thrust = Math.max(thrust, p.dashThrust);
     if (vf < top) {
       const room = 1 - Math.pow(Math.max(0, vf) / top, p.thrustCurve);
       vf = Math.min(top, vf + thrust * room * dt);
@@ -232,7 +245,11 @@ export class ShipSim {
     const kept = Math.sqrt(Math.max(0, speedBefore * speedBefore - vl * vl)) * (vf < 0 ? -1 : 1);
     vf += (kept - vf) * keep;
 
+    // Seitenschub lenkt das Tempo nur um. Würde er es erhöhen, machte die Haftung daraus
+    // Vortrieb, und Schrägfahren mit Gegenlenken wäre schneller als Geradeausfahren.
+    const speedNow = Math.hypot(vf, vl);
     vl += this.lean * p.leanForce * clamp(Math.abs(vf) / 60, 0, 1) * (1 - this.drift) * dt;
+    vf = Math.sqrt(Math.max(0, speedNow * speedNow - vl * vl)) * (vf < 0 ? -1 : 1);
     vf = this.engine(vf, input, dt);
     vf -= p.slopeGravity * this.forward.y * dt * clamp(Math.abs(vf) / 40, 0, 1);
 
@@ -243,9 +260,8 @@ export class ShipSim {
     this.pos.addScaledVector(this.vel, dt);
     track.locate(this.pos, local.s, local);
     const half = local.frame.width / 2;
-    const uFrac = local.u / half;
 
-    if (track.zoneAt('gap', local.s) || (Math.abs(uFrac) > 1 && track.zoneAt('open', local.s))) {
+    if (track.zoneAt('gap', local.s) || (Math.abs(local.u) > half && track.zoneAt('open', local.s))) {
       this.takeOff();
       return;
     }
@@ -262,7 +278,7 @@ export class ShipSim {
     this.pos.copy(surf.pos);
     this.align(surf.normal);
 
-    this.applyZones(uFrac, dt);
+    this.applyZones(local.u / half, dt);
   }
 
   /** Anpressung durch Krümmung in Fahrtrichtung: positiv in Senken, negativ auf Kuppen. */
@@ -291,11 +307,11 @@ export class ShipSim {
     this.track.surface(local.frame, local.u, 0, surf);
     const out = this.vel.dot(surf.lateral) * side;
     if (out > 0) {
-      const fresh = this.sinceWall > 0.12;
       const bounce = Math.max(p.wallMinBounce, out * p.wallRestitution);
       this.vel.addScaledVector(surf.lateral, -side * (out + bounce));
       this.vel.multiplyScalar(1 - Math.min(0.4, out * p.wallSpeedLoss));
-      if (fresh && out > p.wallDamageMin) {
+      if (this.damageCooldown <= 0 && out > p.wallDamageMin) {
+        this.damageCooldown = p.wallDamageCooldown;
         this.damage(Math.min(p.wallDamageMax, out * p.wallDamage));
         this.events.push({ type: 'wall', impact: out, side });
       }
@@ -331,18 +347,22 @@ export class ShipSim {
     this.recharging = this.track.zoneAt('recharge', this.local.s, uFrac) !== undefined;
     if (this.recharging) this.energy = Math.min(p.maxEnergy, this.energy + p.rechargeRate * dt);
 
-    const dash = this.track.zoneAt('dash', this.local.s, uFrac) ?? null;
-    if (dash && dash !== this.dashZone) {
-      this.dashLeft = p.dashTime;
-      this.vel.addScaledVector(this.forward, p.dashKick);
-      this.events.push({ type: 'dash' });
+    if (this.track.zoneAt('dash', this.local.s, uFrac)) {
+      if (this.dashCooldown <= 0) {
+        this.dashLeft = p.dashTime;
+        const room = p.maxSpeed * p.dashTopFactor - this.vel.dot(this.forward);
+        this.vel.addScaledVector(this.forward, clamp(room, 0, p.dashKick));
+        this.events.push({ type: 'dash' });
+      }
+      // Solange man auf der Platte ist, bleibt sie gesperrt
+      this.dashCooldown = p.dashCooldown;
     }
-    this.dashZone = dash;
   }
 
   private takeOff(): void {
     this.grounded = false;
     this.airTime = 0;
+    this.overRoad = false;
     this.recharging = false;
     this.events.push({ type: 'takeoff' });
   }
@@ -371,12 +391,15 @@ export class ShipSim {
     const dive = input.drift || (input.leanLeft && input.leanRight) ? 1 : 0;
     const drag = p.airDrag + p.glideDrag * glide;
     let hNew = Math.max(0, hs - drag * dt);
-    if (this.boosting) hNew += (this.boostLeft > 0 ? p.boostThrust : p.dashThrust) * 0.35 * dt;
+    const top = this.topSpeed();
+    if (this.boosting && hNew < top) {
+      const thrust = (this.boostLeft > 0 ? p.boostThrust : p.dashThrust) * p.airBoost;
+      hNew = Math.min(top, hNew + thrust * (1 - Math.pow(hNew / top, p.thrustCurve)) * dt);
+    }
     const hl = Math.hypot(hx, hz) || 1;
     const g = p.gravity + (p.gravityGlide - p.gravity) * glide * (1 - dive) + (p.gravityDive - p.gravity) * dive;
     this.vel.set((hx / hl) * hNew, vy - g * dt, (hz / hl) * hNew);
 
-    const hBefore = local.h;
     this.pos.addScaledVector(this.vel, dt);
     track.locate(this.pos, local.s, local);
 
@@ -388,10 +411,12 @@ export class ShipSim {
 
     const half = local.frame.width / 2;
     const overRoad = !track.zoneAt('gap', local.s) && Math.abs(local.u) <= half;
-    if (overRoad && local.h <= p.hoverHeight && hBefore > -2.5 && this.airTime > 0.05) {
+    // Von oben kommend immer landen. Wer die Kante der Lücke zu tief erreicht, fliegt darunter durch.
+    if (overRoad && local.h <= p.hoverHeight && (this.overRoad || local.h > -0.4)) {
       this.land();
       return;
     }
+    this.overRoad = overRoad && local.h > p.hoverHeight;
     if (this.pos.y < 0.5 || local.h < -70) this.lose('fall');
   }
 
@@ -413,25 +438,29 @@ export class ShipSim {
     }
     this.align(surf.normal);
     this.grounded = true;
+    this.overRoad = true;
     this.hover = p.hoverHeight;
     this.hoverVel = -Math.min(14, impact * 0.3);
     this.events.push({ type: 'land', impact, airTime: this.airTime });
   }
 
+  /**
+   * Rundenzählung über den zurückgelegten Weg statt über Linienüberfahrten. Zurücksetzen und
+   * noch einmal über die Linie zählt so nicht. Die Uhr läuft ab der ersten Bewegung.
+   */
   private updateLap(sBefore: number, dt: number): void {
-    const L = this.track.length;
-    const s = this.local.s;
-    this.lapTime += dt;
-    if (s > L * 0.45 && s < L * 0.55) this.halfway = true;
-    const crossed = sBefore > L * 0.9 && s < L * 0.1;
-    if (!crossed) return;
-    if (this.halfway) {
-      this.lastLap = this.lapTime;
-      if (this.bestLap === 0 || this.lapTime < this.bestLap) this.bestLap = this.lapTime;
-      this.events.push({ type: 'lap', time: this.lapTime });
-      this.lap++;
+    this.odometer += this.track.delta(sBefore, this.local.s);
+    if (!this.started) {
+      if (this.vel.lengthSq() < 0.25) return;
+      this.started = true;
     }
-    this.halfway = false;
+    this.lapTime += dt;
+    if (this.odometer < this.nextLine) return;
+    this.nextLine += this.track.length;
+    this.lastLap = this.lapTime;
+    if (this.bestLap === 0 || this.lapTime < this.bestLap) this.bestLap = this.lapTime;
+    this.events.push({ type: 'lap', time: this.lapTime });
+    this.lap++;
     this.lapTime = 0;
   }
 }

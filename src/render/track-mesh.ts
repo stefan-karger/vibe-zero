@@ -119,7 +119,7 @@ function roadMaterial(): MeshStandardMaterial {
   });
   return new MeshStandardMaterial({
     map, emissiveMap: emissive, emissive: 0xffffff, emissiveIntensity: 1.25,
-    roughness: 0.42, metalness: 0.35, side: DoubleSide,
+    roughness: 0.68, metalness: 0.05, side: DoubleSide,
   });
 }
 
@@ -186,40 +186,8 @@ function zoneMaterial(kind: 'dash' | 'recharge', length: number): ShaderMaterial
   });
 }
 
-function startGate(track: Track): Group {
-  const group = new Group();
-  const f = track.frameAt(0);
-  const half = f.width / 2 + 3;
-  const shape: [number, number][] = [];
-  for (let i = 0; i <= 28; i++) {
-    const a = Math.PI * (i / 28);
-    shape.push([Math.cos(a) * half, Math.pow(Math.sin(a), 0.6) * 19]);
-  }
-  const make = (depth: number, inner: number, outer: number): BufferGeometry => {
-    const pos: number[] = [];
-    const idx: number[] = [];
-    for (const [x, y] of shape) {
-      for (const [k, z] of [[inner, -depth], [outer, -depth], [outer, depth], [inner, depth]] as const) {
-        const len = Math.hypot(x, y) || 1;
-        pos.push(x + (x / len) * k, y + (y / len) * k, z);
-      }
-    }
-    for (let i = 0; i < shape.length - 1; i++) {
-      for (let j = 0; j < 4; j++) {
-        const a = i * 4 + j;
-        const b = i * 4 + ((j + 1) % 4);
-        idx.push(a, b, a + 4, b, b + 4, a + 4);
-      }
-    }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    return g;
-  };
-  group.add(new Mesh(make(2.2, 0, 2.2), new MeshStandardMaterial({ color: 0xcfc6b6, roughness: 0.6, side: DoubleSide })));
-  group.add(new Mesh(make(0.35, -0.35, 0.1), new MeshBasicMaterial({ color: 0xffc98a, side: DoubleSide })));
-  // Ziellinie
+/** Karierte Ziellinie. Die Brücke darüber gehört zur Umgebung. */
+function finishLine(track: Track): Mesh {
   const line = sweep(track, { from: -5, to: 5 }, (h) => [{ u: -h, h: 0.05, v: 0 }, { u: h, h: 0.05, v: 1 }], 2.5);
   const uv = line.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setY(i, Math.floor(i / 2) / (uv.count / 2 - 1));
@@ -229,14 +197,9 @@ function startGate(track: Track): Group {
       c.fillRect(x * 64, y * 64, 64, 64);
     }
   });
-  const lineMesh = new Mesh(line, new MeshStandardMaterial({
+  return new Mesh(line, new MeshStandardMaterial({
     map: checker, roughness: 0.5, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   }));
-  group.userData.line = lineMesh;
-  group.position.copy(f.pos);
-  group.up.copy(f.up);
-  group.lookAt(f.pos.clone().add(f.tangent));
-  return group;
 }
 
 export interface TrackVisual {
@@ -306,8 +269,7 @@ export function createTrackVisual(track: Track): TrackVisual {
     object.add(new Mesh(g, m));
   }
 
-  const gate = startGate(track);
-  object.add(gate, gate.userData.line as Mesh);
+  object.add(finishLine(track));
 
   return {
     object,

@@ -15,21 +15,23 @@ export const DIAPASON = {
 
   // Boost: kostet Energie, kein Nachladen außer auf Ladestreifen
   boostCost: 14,
-  boostTime: 1.25,
+  boostTime: 1.35,
   boostTopFactor: 1.42,
-  boostThrust: 210,
+  boostThrust: 270,
   dashTime: 0.7,
   dashKick: 34,
   dashThrust: 190,
   dashTopFactor: 1.36,
+  /** Sperre, damit man eine Platte an der Kante nicht mehrfach auslöst. */
+  dashCooldown: 0.35,
 
   // Lenkung (rad/s Drehrate bei vollem Einschlag)
   turnLow: 2.1,
   turnHigh: 1.02,
   turnBoost: 0.84,
-  yawResponse: 9,
-  steerRise: 7,
-  steerFall: 11,
+  yawResponse: 16,
+  steerRise: 12,
+  steerFall: 18,
   /** Seitenschub in Kurvenrichtung verengt den Bogen, dagegen öffnet er ihn. */
   leanTurn: 0.34,
   leanYaw: 0.1,
@@ -40,12 +42,12 @@ export const DIAPASON = {
   grip: 7.5,
   maxLateral: 330,
   gripKeep: 0.93,
-  driftGrip: 1.7,
+  driftGrip: 2.1,
   driftMaxLateral: 175,
-  driftKeep: 0.62,
-  driftTurn: 1.55,
+  driftKeep: 0.5,
+  driftTurn: 1.65,
   driftBlendIn: 8,
-  driftBlendOut: 3.2,
+  driftBlendOut: 6.5,
 
   // Schweben
   hoverHeight: 1.25,
@@ -57,14 +59,15 @@ export const DIAPASON = {
   halfWidth: 2.2,
 
   // Luft
-  gravity: 60,
+  gravity: 64,
   gravityGlide: 36,
   gravityDive: 105,
   airTurn: 0.5,
   airGrip: 1.4,
   airDrag: 5,
-  glideDrag: 14,
-  hardLanding: 62,
+  airBoost: 0.35,
+  glideDrag: 7,
+  hardLanding: 54,
 
   // Energie und Banden
   maxEnergy: 100,
@@ -74,6 +77,7 @@ export const DIAPASON = {
   wallDamage: 0.2,
   wallDamageMin: 7,
   wallDamageMax: 24,
+  wallDamageCooldown: 0.12,
   wallSpeedLoss: 0.0032,
   wallScrape: 26,
 } as const;

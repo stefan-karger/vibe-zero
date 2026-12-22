@@ -109,6 +109,7 @@ function say(text: string, seconds: number): void {
 
 function restart(): void {
   sim.reset();
+  Object.assign(input, NEUTRAL_INPUT);
   accumulator = 0;
   lostFor = boostGlow = flash = wrongWayFor = roll = pitch = 0;
   say('', 0);

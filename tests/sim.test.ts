@@ -77,15 +77,15 @@ describe('Antrieb', () => {
     expect(sim.speed).toBeLessThan(peak);
   });
 
-  it('Boost kann nicht zerstören und zündet ohne Energie nicht', () => {
+  it('Boost zündet nur, wenn die Energie für die vollen Kosten reicht', () => {
     const sim = new ShipSim(track);
-    sim.energy = 3;
+    sim.energy = DIAPASON.boostCost;
     sim.step({ ...NEUTRAL_INPUT, boost: true });
     expect(sim.boostLeft).toBe(0);
-    sim.energy = 8;
+    sim.energy = DIAPASON.boostCost + 1;
     sim.step({ ...NEUTRAL_INPUT, boost: true });
     expect(sim.boostLeft).toBeGreaterThan(0);
-    expect(sim.energy).toBeGreaterThan(0);
+    expect(sim.energy).toBeCloseTo(1, 5);
   });
 });
 
@@ -187,5 +187,94 @@ describe('Ganze Runden', () => {
     const b = runLaps(1);
     expect(a.laps).toEqual(b.laps);
     expect(a.sim.pos.toArray()).toEqual(b.sim.pos.toArray());
+  });
+});
+
+/** Setzt den Gleiter mit Tempo an eine beliebige Stelle. */
+function placed(s: number, u: number, speed: number): ShipSim {
+  const sim = new ShipSim(track);
+  const f = track.frameAt(s);
+  const p = track.surface(f, u, DIAPASON.hoverHeight);
+  sim.pos.copy(p.pos);
+  sim.normal.copy(p.normal);
+  sim.local.s = s;
+  sim.local.u = u;
+  sim.forward.copy(f.tangent);
+  sim.vel.copy(f.tangent).multiplyScalar(speed);
+  return sim;
+}
+
+describe('Keine Tempo-Exploits', () => {
+  it('Schrägfahren mit Seitenschub und Gegenlenken ist nicht schneller als geradeaus', () => {
+    const sim = placed(150, 0, DIAPASON.maxSpeed);
+    let top = 0;
+    for (let t = 0; t < 2.2; t += FIXED_DT) {
+      const heading = sim.forward.dot(sim.local.frame.right);
+      sim.step({ ...NEUTRAL_INPUT, throttle: 1, leanRight: true, steer: heading > -0.08 ? -1 : 1 });
+      top = Math.max(top, sim.speed);
+    }
+    expect(top).toBeLessThanOrEqual(DIAPASON.maxSpeed * 1.002);
+  });
+
+  it('Boost in der Luft hält das Boost-Limit ein', () => {
+    const gap = track.zones.find((z) => z.kind === 'gap')!;
+    const sim = placed(gap.s0 - 20, 0, 380);
+    let top = 0;
+    while (!sim.lost && !(sim.grounded && sim.airTime > 0.1)) {
+      sim.energy = 100;
+      sim.step({ ...NEUTRAL_INPUT, throttle: 1, boost: true });
+      top = Math.max(top, sim.speed);
+    }
+    expect(sim.airTime).toBeGreaterThan(0.5);
+    expect(top).toBeLessThan(DIAPASON.maxSpeed * DIAPASON.boostTopFactor * 1.03);
+  });
+
+  it('eine Schubplatte löst pro Überfahrt nur einmal aus, auch an der Kante', () => {
+    const dash = track.zones.find((z) => z.kind === 'dash')!;
+    for (const edge of [dash.u0, dash.u1]) {
+      const sim = placed(dash.s0 - 12, (edge * track.frameAt(dash.s0).width) / 2, 278);
+      for (let i = 0; i < 40; i++) sim.step({ ...NEUTRAL_INPUT, throttle: 1, leanLeft: i % 8 < 4, leanRight: i % 8 >= 4 });
+      expect(sim.events.filter((e) => e.type === 'dash').length).toBeLessThanOrEqual(1);
+      expect(sim.speed).toBeLessThanOrEqual(DIAPASON.maxSpeed * DIAPASON.dashTopFactor);
+    }
+  });
+});
+
+describe('Banden, Kante und Rundenzählung', () => {
+  it('ein Streifen schützt nicht vor dem Schaden des nächsten Einschlags', () => {
+    const half = track.frameAt(400).width / 2 - DIAPASON.halfWidth;
+    const sim = placed(400, half + 0.1, 200);
+    const right = track.frameAt(400).right;
+    sim.vel.addScaledVector(right, 5);
+    sim.step(NEUTRAL_INPUT);
+    expect(sim.energy).toBe(100);
+    sim.vel.addScaledVector(right, 90);
+    for (let i = 0; i < 6; i++) sim.step(NEUTRAL_INPUT);
+    expect(sim.energy).toBeLessThan(95);
+  });
+
+  it('wer die Landekante zu tief erreicht, wird nicht auf die Fahrbahn gehoben', () => {
+    const gap = track.zones.find((z) => z.kind === 'gap')!;
+    for (const [below, lands] of [[2, false], [-3, true]] as const) {
+      const sim = placed(gap.s1 - 8, 0, 200);
+      sim.step(NEUTRAL_INPUT); // über der Lücke, hebt regulär ab
+      expect(sim.grounded).toBe(false);
+      sim.pos.addScaledVector(sim.normal, -DIAPASON.hoverHeight - below);
+      for (let i = 0; i < 60 && !sim.lost && !sim.grounded; i++) sim.step(NEUTRAL_INPUT);
+      expect(sim.grounded).toBe(lands);
+    }
+  });
+
+  it('Zurücksetzen über die Linie ergibt keine Runde', () => {
+    const sim = new ShipSim(track);
+    drive(sim, { throttle: 1 }, 2.5);
+    sim.forward.negate();
+    sim.vel.negate();
+    drive(sim, { throttle: 1 }, 3);
+    sim.forward.negate();
+    sim.vel.negate();
+    drive(sim, { throttle: 1 }, 4);
+    expect(sim.events.some((e) => e.type === 'lap')).toBe(false);
+    expect(sim.lap).toBe(1);
   });
 });

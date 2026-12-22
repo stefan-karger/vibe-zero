@@ -41,7 +41,7 @@ function run(label: string, laps: number, options: { boost?: boolean; speedLimit
 
 run('Vollgas', 2, {});
 run('Boost  ', 3, { boost: true }, true);
-for (const kmh of [500, 550, 600, 650, 700, 800, 900]) run(`Limit ${kmh}`, 1, { speedLimit: kmh / 3.6 });
+for (const kmh of [600, 700, 725, 750, 800, 900]) run(`Limit ${kmh}`, 1, { speedLimit: kmh / 3.6 });
 
 const sim = new ShipSim(track);
 const marks = [100, 300, 500, 700, 800, 900, 950, 990];
