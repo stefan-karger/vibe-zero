@@ -29,7 +29,7 @@ try {
         done({
           frames: dts.length, avg: 1000 / (dts.reduce((a, b) => a + b, 0) / dts.length), p50: q(0.5), p95: q(0.95), p99: q(0.99), max: sorted.at(-1),
           under30: dts.filter((d) => d > 33.4).length, under100: dts.filter((d) => d > 10).length / dts.length,
-          secs: secs.map(([a, n]) => (n ? Math.round(1000 / (a / n)) : 0)), level: k.quality.level, size: `${k.renderer.domElement.width}x${k.renderer.domElement.height}`,
+          secs: secs.map(([a, n]) => (n ? Math.round(1000 / (a / n)) : 0)), worst: dts.map((d, i) => [d, i, at[i]]).sort((a, b) => b[0] - a[0]).slice(0, 6), level: k.quality.level, size: `${k.renderer.domElement.width}x${k.renderer.domElement.height}`,
           heap: ((performance.memory?.usedJSHeapSize ?? 0) - heap0) / 1e6,
         });
       };
@@ -37,6 +37,7 @@ try {
     }), seconds * 1000);
     console.log(`Gegner ${rivals}: Ø ${r.avg.toFixed(0)} fps | Median ${r.p50.toFixed(1)} p95 ${r.p95.toFixed(1)} p99 ${r.p99.toFixed(1)} max ${r.max.toFixed(1)} ms | unter 30 fps: ${r.under30} Bilder | unter 100 fps: ${(r.under100 * 100).toFixed(0)} % | Stufe ${r.level} ${r.size}`);
     console.log(`  fps je Zwölftel der Strecke: ${r.secs.join(' ')}`);
+    console.log(`  Längste Bilder: ${r.worst.map(([d, i, s]) => `${d.toFixed(1)} ms (Bild ${i}, Meter ${s.toFixed(0)})`).join(', ')}`);
     await page.close();
   }
 } finally { await browser.close(); }

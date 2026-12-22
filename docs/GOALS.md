@@ -14,7 +14,7 @@ Prüfbilder: `node scripts/score-look.mjs` erzeugt immer dieselben Ansichten nac
 | A1 | Ein geschlossener Rumpf, keine Triebwerke an Auslegern | Füllgrad der Silhouette in ihrem Rechteck: Heck ≥ 0,60, oben ≥ 0,58; keine Lücke, durch die man hindurchsieht | 20 |
 | A2 | Bullig und flach, sieht im Stand schnell aus | Breite zu Höhe 2,6 bis 3,6; Länge zu Breite 1,5 bis 2,1; Urteil | 15 |
 | A3 | Lack statt Technik: glänzend, kräftige Farben, klare Farbflächen | Mittlere Sättigung des Rumpfs ≥ 0,45; sichtbare Glanzlichter; Urteil | 15 |
-| A4 | Heckansicht mit Wucht: mehrere Düsen, in den Rumpf eingelassen | ≥ 3 Düsen im Rumpfumriss; Urteil bei Gas und Boost | 15 |
+| A4 | Heckansicht mit Wucht: mehrere Düsen, in den Rumpf eingelassen, symmetrisch angeordnet und paarweise gleich groß (Vorgabe des Nutzers) | ≥ 3 Düsen im Rumpfumriss, links und rechts gespiegelt; Urteil bei Gas und Boost | 15 |
 | A5 | Auf einen Blick lesbar | Bei 96 px Breite erkennt man vorn, hinten und Rolllage | 10 |
 | A6 | Blindtest: ein Prüfer ohne Vorwissen ordnet das Bild dem Genre zu | Nennt Hochgeschwindigkeits-Gleiter, nicht Podrennen, Raumjäger oder Wipeout | 15 |
 | A7 | Handwerk | Keine Löcher, kein Flackern, saubere Kanten, bewegliche Teile | 10 |
