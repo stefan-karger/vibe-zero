@@ -30,23 +30,24 @@ const read = (page) => page.evaluate(() => {
 });
 const until = async (page, test, ms) => { const from = Date.now(); let now = await read(page); while (!test(now) && Date.now() - from < ms) { await page.waitForTimeout(12); now = await read(page); } return { ...now, after: Date.now() - from, ok: test(now) }; };
 
+/** Drückt links oder rechts und wartet, bis die Auswahl darauf steht. Zwei Drücke im selben Bild zählten nur einmal. */
+const choose = async (page, key, choice) => { await page.keyboard.press(key); await until(page, (x) => x.hud.choice === choice, 2000); return read(page); };
+
 /** Von Hand: alles bis zum Unfall, dann das Ziel. */
 async function player() {
   const page = await open('');
   const a = await read(page);
   check('beginnt in der Aufstellung als Letzter von 20', a.phase === 'grid' && a.rank === '20' && a.of === '/20' && a.lap === '1/3' && a.hud.choice === 'medium' && a.moved === 0, `${a.rank}${a.of}`);
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
-  const h = await read(page);
+  const h = await choose(page, 'ArrowRight', 'hard');
   check('rechts wählt Schwer, weiter rechts bleibt es dabei', h.hud.choice === 'hard' && h.hud.race === 'true' && h.rank === '20');
   await shot(page, 'klassen');
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(80);
-  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(80);
-  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(150);
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
+  await choose(page, 'ArrowLeft', 'medium');
+  await choose(page, 'ArrowLeft', 'easy');
   await page.reload(); await page.waitForFunction(() => window.vibeZero?.run, null, { timeout: 60000 }); await page.waitForTimeout(600);
   const kept = await read(page);
   check('die Wahl bleibt nach dem Neuladen', kept.hud.choice === 'easy' && kept.phase === 'grid', kept.hud.choice);
-  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(150);
-  const b = await read(page);
+  const b = await choose(page, 'ArrowLeft', 'solo');
   check('links wählt die freie Fahrt', b.hud.race === 'false' && b.hud.choice === 'solo' && !b.fleet && Math.abs(b.s - b.start) < 1);
   await shot(page, 'frei');
   await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);

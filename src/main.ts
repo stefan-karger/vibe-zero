@@ -7,6 +7,7 @@ import { CHOICES, DRIVERS, type Choice } from './game/drivers';
 import { Field } from './game/field';
 import { Stage } from './game/stage';
 import { TouchPads } from './game/touch';
+import { Music, NEON_VELOCITY } from './game/music';
 import { Wreck } from './game/wreck';
 import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
@@ -159,6 +160,23 @@ const heldPulse = import.meta.env.DEV ? query.get('takt') : null;
 const visual: ShipVisualState = { throttle: 0, boost: 0, brake: 0, steer: 0, lean: 0, speed: 0, airborne: false };
 
 const alarm = new EnergyAlarm();
+// Entpackt belegt das Stück 55 MB, am Handy mit weniger Höhen 37
+const music = new Music(NEON_VELOCITY, stage.phone ? 32_000 : undefined);
+const musicButton = game.querySelector<HTMLElement>('.music')!;
+function showMusic(): void {
+  game.dataset.muted = String(music.muted);
+  musicButton.ariaPressed = String(!music.muted);
+}
+function toggleMusic(): void {
+  music.toggle();
+  showMusic();
+  // Im Stand steht es in der Tastenhilfe, am Touchscreen zeigt es das Symbol
+  if (!hudState.showHelp && stage.device !== 'touch') say(music.muted ? 'Musik aus' : 'Musik an', 1.2);
+}
+// M zählt nicht als Wechsel zur Tastatur, sonst ordnete sich mit Gamepad mitten in der Fahrt alles zweimal neu
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleMusic(); });
+musicButton.addEventListener('pointerup', toggleMusic);
+showMusic();
 let accumulator = 0;
 let time = 0;
 let boostGlow = 0;
@@ -595,6 +613,7 @@ function advance(dt: number): void {
   if (waiting && throttle > 0.1) {
     waiting = false;
     driven = true;
+    if (!pilot || query.has('musik')) music.start();
     if (mode === 'race') race.start();
   }
   pads.stand = waiting ? 'wait' : me.finish > 0 && mode === 'race' ? 'done' : 'run';

@@ -21,7 +21,7 @@ const level = arg('level', '');
 const extra = arg('query', '');
 const browser = await chromium.launch({
   channel: 'chrome',
-  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc',
+  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc', '--autoplay-policy=no-user-gesture-required',
     ...(vsync ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit'])],
 });
 try {

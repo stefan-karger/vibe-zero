@@ -19,11 +19,11 @@ const SEGMENTS = 20;
 const KEYS: Record<'keys' | 'pad', readonly (readonly [string, string, string?])[]> = {
   keys: [
     ['W', 'Gas'], ['S', 'Bremse', 'Luft: gleiten'], ['A D', 'Lenken'], ['Q E', 'Seitenschub'], ['Shift', 'Drift', 'Luft: sinken'],
-    ['Leertaste', 'Boost', 'kostet Energie'], ['R', 'Zum Start', 'Pad: Start'],
+    ['Leertaste', 'Boost', 'kostet Energie'], ['M', 'Musik', 'an/aus'], ['R', 'Zum Start', 'Pad: Start'],
   ],
   pad: [
     ['A', 'Gas'], ['B', 'Bremse', 'Luft: gleiten'], ['Stick', 'Lenken'], ['LB RB', 'Seitenschub'], ['Y', 'Drift', 'Luft: sinken'],
-    ['X', 'Boost', 'kostet Energie'], ['Start', 'Zum Start'],
+    ['X', 'Boost', 'kostet Energie'], ['M', 'Musik', 'an/aus'], ['Start', 'Zum Start'],
   ],
 };
 /** Hinweise in Worten, je nach Eingabe. */
@@ -353,8 +353,9 @@ export class Hud {
     const keys = svg.querySelector('g')!;
     keys.textContent = '';
     list.forEach(([key, what, more], i) => {
-      // Die letzte Taste ist etwas abgesetzt: sie gehört nicht zum Fahren
-      const x = (row < list.length ? i < row ? (i - 1.5) * 11 : (i - 5) * 13 : (i - 3) * 9.8 + (i === list.length - 1 ? 1.2 : -0.6)) * rem;
+      // Einreihig sind die Tasten hinter dem Boost etwas abgesetzt: sie gehören nicht zum Fahren
+      const rest = list.length - row;
+      const x = (i >= row ? (i - row - (rest - 1) / 2) * (rest > 3 ? 11 : 13) : rest ? (i - 1.5) * 11 : (i - (row - 1) / 2) * 9.8 + (i > 5 ? 1.2 : -0.6)) * rem;
       const y = this.visor.bend(x, y0 + (i < row ? 4.6 : 12.4) * rem)[1];
       const caps = key.split(' ');
       caps.forEach((cap, j) => {
@@ -364,7 +365,9 @@ export class Hud {
         make('text', { x: cx, y }, cap);
       });
       make('text', { x, y: y + 2.8 * rem }, what);
-      if (more) make('text', { x, y: y + 4.5 * rem }, more, 'fine');
+      // Stehen dort zwei Zustände, zeigt style.css den, der gilt
+      const states = more?.split('/') ?? [];
+      states.forEach((state, j) => make('text', { x, y: y + 4.5 * rem }, state, states[1] ? `fine ${j ? 'mute' : 'loud'}` : 'fine'));
     });
   }
 

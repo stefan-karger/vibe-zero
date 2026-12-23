@@ -2,6 +2,17 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.7.0] - 2026-12-23
+
+Vibe Zero hat Musik.
+
+### Neu
+
+- „Neon Velocity“ läuft zur Fahrt und wiederholt sich ohne hörbaren Bruch. Das Stück lädt nach dem ersten Start nebenher und setzt ein, sobald es da ist.
+- M schaltet die Musik aus und wieder ein, am Touchscreen das Lautsprecher-Symbol. Der Browser merkt sich die Wahl, ausgeschaltet wird nichts geladen.
+- Im verdeckten Tab ist Ruhe, danach geht das Stück an derselben Stelle weiter.
+- Browsertest für die Musik (`scripts/e2e-music.mjs`).
+
 ## [0.6.1] - 2026-12-23
 
 ### Geändert

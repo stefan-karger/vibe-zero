@@ -106,7 +106,7 @@ export class TouchPads {
       navigator.vibrate?.(12);
     } else if (pad === 'brake') this.held = true;
     else if (pad === 'reset') this.resetEdge = true;
-    else if (pad !== 'full') this.choice = pad as Choice;
+    else if (CHOICES.includes(pad as Choice)) this.choice = pad as Choice;
   }
 
   /** Legt die Schiene unter den Daumen. */

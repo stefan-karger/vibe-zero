@@ -29,6 +29,7 @@ Läuft am Rechner mit Tastatur oder Gamepad und am Smartphone mit Touch. Nichts 
 | Drift, in der Luft schneller sinken | Shift oder Q+E | Y oder LB+RB |
 | Boost | Leertaste | X |
 | Neu starten | R | Menütaste |
+| Musik an und aus | M | |
 
 ### Smartphone und Tablet
 
@@ -43,6 +44,7 @@ Läuft am Rechner mit Tastatur oder Gamepad und am Smartphone mit Touch. Nichts 
 | Bremse | kleine Taste, in der Luft gleitet sie |
 | Drift | kleine Taste beim Lenken |
 | Neu starten | runder Pfeil |
+| Musik an und aus | Lautsprecher |
 
 Auf Android bestätigt ein kurzes Vibrieren Boost und Seitenschub. Quer siehst du mehr von der Strecke, hochkant liegt alles im Bild und die Daumen darunter. Drehen geht jederzeit, auch mitten im Rennen. Das Spiel erkennt, womit du steuerst: Berührst du den Bildschirm, erscheinen die Felder, drückst du eine Taste, verschwinden sie.
 
@@ -128,7 +130,7 @@ Am eigenen Handy testen: `npm run dev -- --host` und die angezeigte Adresse im s
 | `src/track/` | Streckendefinition, B-Spline, Abfragen wie „welche Fläche liegt unter diesem Punkt“ |
 | `src/sim/` | Fahrphysik, Fahrwerte, Ideallinie, Fahrer, Berührungen, Rennregeln. Ohne Rendering, deterministisch, 120 Ticks pro Sekunde |
 | `src/render/` | Fahrbahn, Gleiter, Kamera, Effekte, Bildpipeline, Qualitätsregler; die Stadt liegt in `env/` |
-| `src/game/` | Eingabe mit Tastatur, Gamepad und Touch, Bühne und Anzeige, Energiewarnung, das Feld der Gegner |
+| `src/game/` | Eingabe mit Tastatur, Gamepad und Touch, Bühne und Anzeige, Energiewarnung, Musik, das Feld der Gegner |
 | `scripts/` | Telemetrie, Leistungsmessung, Bewertung von Gleiter, Stadt und Handyansicht, Browsertests, Bilder für diese Seite |
 | `tools/blender/` | Backt die Detailtexturen des Gleiters, nur zum Ändern nötig |
 | `dev/` | Ansichtsseiten für Gleiter und Umgebung |
@@ -144,6 +146,8 @@ Am eigenen Handy testen: `npm run dev -- --host` und die angezeigte Adresse im s
 `src/game/drivers.ts` beschreibt Fahrstile und Klassen. Sie ändern nur Entscheidungen, etwa Abstand, Angriffslust und Boost-Pausen, nie die Physik. Fehler macht `src/sim/nerves.ts`: verreißen, zu früh bremsen, vor einer Kurve zünden.
 
 **Berührungen.** `src/sim/contact.ts` behandelt alle Gleiter als Kapseln in Streckenkoordinaten, also auf der Hauswand und in der Röhre genauso wie auf der Geraden. Stöße, Energieverlust und Windschatten gelten für alle gleich, der Spieler ist nur einer von 20.
+
+**Musik.** `src/game/music.ts` lädt das Stück erst nach dem ersten Start nebenher, das Spiel wartet nie darauf. Nach dem Vorspiel läuft es in einer Schleife über 50 Takte. Die Naht ist in die MP3-Datei eingerechnet und liegt genau im Takt.
 
 **Jeder Bildschirm.** `src/game/stage.ts` misst die Bühne und wählt eine von drei Anordnungen: Rechner, quer, hochkant. Alle Anzeigen liegen auf einer gewölbten Visierscheibe und haben je Anordnung einen festen Platz (`data-at-tall`, `data-at-flat` in `index.html`). Ist das Bild schmal, weitet die Kamera den Blick, damit die Strecke zu sehen bleibt. `src/game/touch.ts` macht aus Fingern dieselben Eingaben wie Tastatur und Gamepad.
 
@@ -161,11 +165,12 @@ Am eigenen Handy testen: `npm run dev -- --host` und die angezeigte Adresse im s
 <summary><b>Prüfen und messen</b></summary>
 
 ```sh
-npm test                      # Physik, Strecke, Stadt, Licht, Fahrer, Klassen, Berührungen, Rennregeln, Qualitätsregler, Energiewarnung
+npm test                      # Physik, Strecke, Stadt, Licht, Fahrer, Klassen, Berührungen, Rennregeln, Qualitätsregler, Energiewarnung, Musik
 npm run build                 # Typprüfung und Produktions-Build
 node scripts/telemetry.ts     # Fahrwerte ohne Browser
 node scripts/e2e.mjs          # freie Fahrt mit echten Tastendrücken in Chrome, braucht wie alles Folgende laufendes npm run dev
 node scripts/e2e-race.mjs     # ein Rennen von der Ampel bis ins Ziel
+node scripts/e2e-music.mjs    # Musik: Laden, Ausschalten, Merken und die Naht der Schleife
 node scripts/e2e-touch.mjs hoch   # eine Runde nur mit Fingern, danach alle Griffe. Auch mit „quer“
 node scripts/perf.mjs --rivals 19 --level 2   # Leistung über eine Runde, --vsync zählt verpasste Bilder, --boost zündet
 node scripts/perf.mjs --rivals 19 --phone 390x750 --cpu 4 --vsync   # dasselbe auf einem nachgestellten Handy
@@ -181,13 +186,13 @@ Zum Entwickeln gibt es Schalter hinter der Adresse. Zum Spielen braucht man kein
 
 ## Grenzen des Prototyps
 
-- Eine Strecke, ein Gleiter, kein Ton.
+- Eine Strecke, ein Gleiter, Musik, aber noch keine Geräusche.
 - Kein Rennen gegen andere Menschen.
 - Am iPhone gibt es Vollbild nur vom Home-Bildschirm aus, das lässt Safari nicht anders zu.
 - Gemessen ist die Bildrate auf integrierter Intel-Grafik (UHD 630): am Rechner rund 120 Bilder je Sekunde mit allen 19 Gegnern, im nachgestellten Handy durchgehend 60. Auf echten Handys ist sie noch nicht vermessen.
 
 ## Rechte
 
-Vibe Zero ist ein eigenständiges Spiel. Name, Gleiter, Strecke, Welt und Grafik sind eigene Entwürfe, Strecke und Stadt entstehen zur Laufzeit im Code, es gibt keine fremden Bilder oder Modelle. Es besteht keine Verbindung zu anderen Spielen oder Herstellern.
+Vibe Zero ist ein eigenständiges Spiel. Name, Gleiter, Strecke, Welt und Grafik sind eigene Entwürfe, Strecke und Stadt entstehen zur Laufzeit im Code, es gibt keine fremden Bilder oder Modelle. Das Musikstück „Neon Velocity“ ist mit Suno Pro erstellt. Es besteht keine Verbindung zu anderen Spielen oder Herstellern.
 
 Der Quellcode ist zum Ansehen öffentlich, eine Lizenz zur Weiterverwendung gibt es nicht: Alle Rechte vorbehalten. Three.js steht unter der MIT-Lizenz, siehe [lizenzen.txt](public/lizenzen.txt).

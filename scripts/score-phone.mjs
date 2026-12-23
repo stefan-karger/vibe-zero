@@ -54,13 +54,18 @@ for (const [name, [width, height, top = 0, right = 0, bottom = 0, left = 0]] of 
       const map = game.querySelector('.road').getBoundingClientRect(); const mark = game.querySelector('.marker').getBoundingClientRect();
       const off = Math.max(map.left - mark.left, mark.left - map.right, map.top - mark.top, mark.top - map.bottom);
       for (const n of ['.mirror', '.road', '.bed']) add(game.querySelector(n), n, 99);
-      for (const n of ['.go', '.brake', '.again', '.whole', '.grip svg', '.knob', '.grip p']) add(game.querySelector(n), n, n === '.grip p' ? 12 : 0);
+      for (const n of ['.go', '.brake', '.again', '.whole', '.music', '.grip svg', '.knob', '.grip p']) add(game.querySelector(n), n, n === '.grip p' ? 12 : 0);
       if (flags.choice !== 'none') for (const e of game.querySelectorAll('.word')) add(e, `Tippfläche ${e.dataset.pad}`, 0);
       const out = off > 3 ? [`Marke liegt ${off.toFixed(0)} px neben der Karte`] : [];
       for (const b of boxes) {
         if (b.x0 < L - 0.5 || b.y0 < T - 0.5 || b.x1 > innerWidth - R + 0.5 || b.y1 > innerHeight - B + 0.5) out.push(`${b.what} ragt hinaus (${[b.x0, b.y0, b.x1, b.y1].map(Math.round)})`);
         if (b.size > 0 && b.size < 9.95) out.push(`${b.what} ist nur ${b.size.toFixed(1)} px groß`);
       }
+      // Neben dem Lautsprecher liegt der Neustart: Ein verrutschter Daumen darf ihn nicht treffen
+      const field = (n) => boxes.find((b) => b.what === n);
+      const next = field('.again') ?? field('.whole');
+      const gap = next ? Math.max(next.x0 - field('.music').x1, field('.music').x0 - next.x1) : 12;
+      if (gap < 12) out.push(`.music liegt nur ${gap.toFixed(0)} px neben ${next.what}`);
       // Wörter in den Sechsecken: Auf Höhe der Schrift sind höchstens 84 Prozent der Breite frei
       for (const hex of game.querySelectorAll('.hex')) for (const t of hex.querySelectorAll('b, small')) {
         const [w, room] = [t.getBoundingClientRect().width, hex.getBoundingClientRect().width * 0.84];
