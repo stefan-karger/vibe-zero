@@ -1,4 +1,5 @@
 import type { Matrix4, Object3D, PerspectiveCamera, Vector3 } from 'three';
+import type { TrackLocal } from '../track/track';
 
 /** Alles, was das Gleitermodell pro Bild über den Zustand der Simulation wissen muss. */
 export interface ShipVisualState {
@@ -38,5 +39,7 @@ export interface ShipFleet {
 }
 
 export interface Environment {
+  /** Führt das Licht am Gleiter nach. `at` = seine Lage auf der Strecke. */
+  light(at: TrackLocal, dt: number): void;
   update(camera: PerspectiveCamera, dt: number, time: number): void;
 }

@@ -231,6 +231,7 @@ function draw(dt: number): void {
 
   chase.update(target, dt, time);
   streaks.update(chase.camera.position, sim.vel, speed, boostGlow);
+  environment.light(sim.local, dt);
   environment.update(chase.camera, dt, time);
   trackVisual.update(chase.camera);
   rivals?.place(alpha, dt);

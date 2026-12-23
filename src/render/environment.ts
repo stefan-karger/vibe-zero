@@ -5,10 +5,11 @@ import { createAtlas } from './env/atlas';
 import { GROUND } from './env/batch';
 import { BLOCK, buildCity } from './env/build';
 import { farGlow, gatherGlow, glowTexture } from './env/glow';
+import { CraftLight } from './env/light';
 import { cityMaterial, groundMaterial, hologramMaterial, skyMaterial, streakMaterial } from './env/materials';
 import { FOG, shared } from './shading';
 
-/** Baut Saltglass, die senkrechte Megastadt um das Gezeitensperrwerk, rund um die Strecke. */
+/** Baut Saltglass, die senkrechte Megastadt rund um die Strecke. */
 export function createEnvironment(scene: Scene, track: Track): Environment {
   const root = new Group();
   root.name = 'umgebung';
@@ -18,7 +19,9 @@ export function createEnvironment(scene: Scene, track: Track): Environment {
   // Vor finish(): die Batches geben ihre Puffer danach an die Grafikkarte ab
   const { mass, fine } = city.batches();
   const texels = atlas.image.data as Uint8Array; const size = atlas.image.width;
-  shared.uGlow.value = glowTexture(gatherGlow(track, city, [...mass, ...fine], texels, size));
+  const glow = gatherGlow(track, city, [...mass, ...fine], texels, size);
+  shared.uGlow.value = glowTexture(glow);
+  const craft = new CraftLight(track, city.solids.list, glow, city.holo);
   shared.uFar.value = farGlow(track, city, texels, size);
   city.finish(root, cityMaterial(atlas));
   root.add(city.holo.build(hologramMaterial(atlas)), city.streaks.build(streakMaterial()));
@@ -29,13 +32,14 @@ export function createEnvironment(scene: Scene, track: Track): Environment {
   sky.name = 'himmel'; sky.renderOrder = 4; sky.frustumCulled = false;
   root.add(ground, sky);
 
-  root.userData.city = city;
+  root.userData.city = city; root.userData.light = craft;
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   scene.background = null;
   scene.add(root);
   root.updateMatrixWorld(true);
 
   return {
+    light(at, dt) { craft.update(at, dt); },
     update(camera) { city.cull(camera.position.x, camera.position.z, FOG.end); },
   };
 }

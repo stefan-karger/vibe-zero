@@ -4,7 +4,7 @@ import {
   type InstancedBufferAttribute, type IUniform, type Texture, type Matrix4, type PerspectiveCamera,
 } from 'three';
 import type { ShipFleet, ShipModel, ShipVisualState } from './contracts';
-import { FOG_FRAGMENT, FOG_VERTEX } from './shading';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from './shading';
 
 /*
  * "Limelight": streng symmetrisch. Ein schlanker Rumpf mit langer facettierter Glaskanzel, hinten zwei
@@ -1130,8 +1130,7 @@ function reflectionTexture(): CanvasTexture {
   }
   /** Leuchtlinie längs der Bahn: läuft als schmaler Strich über Schulter und Flanke. */
   const neon = (points: readonly P2[], thick: number, color: string): void => { g.strokeStyle = color; g.lineWidth = thick; g.beginPath(); points.forEach(([a, b], i) => (i ? g.lineTo(x(a), y(b)) : g.moveTo(x(a), y(b)))); g.stroke(); };
-  neon([[-0.60, 0.16], [-0.74, 0.64]], 3, '#2ba3bb'); neon([[0.60, 0.16], [0.74, 0.64]], 3, '#ab4785');
-  // Glasbanden knapp unter dem Horizont
+  // Nur die Glasbanden knapp unter dem Horizont: Sie stehen wirklich überall an der Strecke. Das Neon der Stadt kommt aus env/light.ts
   neon([[-0.10, 0.0], [-0.95, -0.10]], 4, '#35b0be'); neon([[0.10, 0.0], [0.95, -0.10]], 4, '#35b0be');
   reflection = new CanvasTexture(canvas);
   reflection.colorSpace = NoColorSpace;
@@ -1184,6 +1183,7 @@ const HULL_VERTEX = /* glsl */ `
   varying vec3 vN; varying vec3 vV; varying vec4 vColor; varying vec3 vSurf; varying vec3 vEmit; varying vec2 vMap;
   ${FOG_VERTEX}
   uniform vec4 uGlow; // Düse, Positionslicht, Bremslicht, Schwebefeld
+  uniform mat3 uFrame; // Das Licht rollt mit der Strecke: oben ist, wo kein Asphalt liegt
   #ifdef USE_INSTANCING
     uniform vec3 uPaint[${SCHEMES.length * 3}];
     ${TINT_GLSL}
@@ -1214,8 +1214,8 @@ const HULL_VERTEX = /* glsl */ `
       mat4 world = modelMatrix;
     #endif
     vec4 w = world * vec4(p, 1.0);
-    vN = mat3(world) * n;
-    vV = cameraPosition - w.xyz;
+    vN = uFrame * (mat3(world) * n);
+    vV = uFrame * (cameraPosition - w.xyz);
     int kind = int(aId.z + 0.5);
     #ifdef USE_INSTANCING
       if (kind == 1 && base.r < 0.5) base = TINT[int(aShip.x + 0.5)] * base.b;
@@ -1250,6 +1250,7 @@ const HULL_VERTEX = /* glsl */ `
 
 const HULL_FRAGMENT = /* glsl */ `
   uniform sampler2D uSky; uniform sampler2D uDrawing; uniform float uOwn;
+  uniform mat3 uFrame; uniform mat3 uShine; uniform float uOpen; // Licht der Umgebung, siehe env/light.ts
   #ifdef BAKED
     uniform sampler2D uShade; varying vec3 vBake; varying vec2 vRim; varying vec3 vNext;
     #ifndef FLEET
@@ -1312,7 +1313,7 @@ const HULL_FRAGMENT = /* glsl */ `
         // Runde Kanten, Fugen und Schlitze als Abweichung der Normalen
         vec3 relief = (texture2D(uRelief, vBake.xy).rgb * 255.0 - 128.0) / 127.0;
         relief *= step(vSurf.x, 0.95); // Glas bleibt glatt
-        n = normalize(n) + mat3(modelMatrix) * vec3(relief.x * vBake.z, relief.yz * abs(vBake.z));
+        n = normalize(n) + uFrame * (mat3(modelMatrix) * vec3(relief.x * vBake.z, relief.yz * abs(vBake.z)));
       #endif
     #endif
     n = normalize(n);
@@ -1333,7 +1334,10 @@ const HULL_FRAGMENT = /* glsl */ `
     float gloss = shine + max(0.50 - shine, 0.0) * fresnel * smoothstep(0.03, 0.10, shine) * (1.0 - 0.6 * vSurf.z);
     // Kühles Licht von oben, warmer Widerschein von der Bahn
     vec3 light = mix(vec3(0.05, 0.035, 0.07), vec3(0.34, 0.37, 0.42), clamp(n.y * 0.85 + 0.15, 0.0, 1.0))
-      + vec3(0.56, 0.55, 0.50) * pow(max(dot(n, vec3(-0.30, 0.90, 0.31)), 0.0), 2.6);
+      + vec3(0.56, 0.55, 0.50) * pow(max(dot(n, vec3(-0.12, 0.90, 0.31)), 0.0), 2.6); // fast mittig, sonst steht immer dieselbe Finne im Dunkeln
+    // Unter Dächern und in der Gasse fehlt der Himmel, dafür scheint die Stadt: links, rechts und oben je eine Farbe
+    light *= uOpen; vec3 side = max(vec3(-n.x, n.x, n.y) * 0.75 + 0.25, 0.0); vec3 neon = uShine * (side * side);
+    vec3 wash = mix(vec3(dot(neon, vec3(0.4, 0.4, 0.2))), neon, 0.4); // im Lack nur halb gefärbt, sonst wird Orange neben Magenta rot
     // Das Schwebefeld leuchtet die Unterseite an und füllt die Schatten zwischen Flügel und Kiel
     float below = max(-n.y, 0.0); light += vec3(0.05, 0.17, 0.23) * below; ao = mix(ao, 1.0, 0.55 * below);
     // Hauptlicht im Spiegel, von breit (hoch 8) bis spitz (hoch 128)
@@ -1342,9 +1346,12 @@ const HULL_FRAGMENT = /* glsl */ `
     spark *= spark; spark *= spark; float halo = spark; spark *= spark; spark *= spark;
     // Lack: breiter seidiger Schein, darin die schmale Spitze. Neon spiegelt sich gedämpft
     float lobe = paint * (0.075 * broad + 0.24 * halo + 2.0 * spark) + (glass ? 0.25 * (1.5 * spark + 0.16 * halo) : 0.0) + vSurf.z * (0.05 * broad + 0.05 * halo) + metal * 0.40 * broad;
+    // Auf den steilen Flanken läuft der Glanz gegen eine Grenze, sonst brennt der Schriftzug aus
+    lobe = mix(lobe, lobe / (1.0 + 3.0 * lobe), paint * smoothstep(0.50, 0.80, abs(top.x)));
     sky = mix(sky, sky / (1.0 + 0.9 * max(sky.r, max(sky.g, sky.b))), paint);
     // Neon zeichnet sonst einzelne farbige Striche in den Lack: halb entsättigt, auf schmalen Rundungen ganz grau
     sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1)) * 0.7), paint * max(0.5, smoothstep(0.7, 2.0, haze)));
+    lobe *= uOpen; sky *= mix(1.0, uOpen, 0.7);
     // Metall: offener Himmel über den Dächern hell, darunter dunkel. Das trennt jede Fläche hart von der nächsten
     sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))) * vec3(0.94, 1.0, 1.05), 0.78 * metal);
     sky += metal * (vec3(0.56, 0.62, 0.71) * smoothstep(0.18, 0.95, r.y) - 0.5 * sky * smoothstep(0.05, -0.25, r.y));
@@ -1378,7 +1385,8 @@ const HULL_FRAGMENT = /* glsl */ `
         base *= 1.0 + 0.55 * weave; gloss *= 1.0 + 0.75 * weave; lobe *= 1.0 + 0.9 * weave;
       }
     #endif
-    vec3 c = base * light * ao + (sky * gloss + vec3(1.0, 0.97, 0.90) * lobe) * tint * mix(ao, 1.0, 0.25) + emit;
+    // Der Schein färbt den Lack und legt sich als Hauch auf den Klarlack, stärker wo man flach darauf schaut
+    vec3 c = base * (light + wash) * ao + neon * (glass ? 0.0 : (0.16 + 0.34 * edge * edge) * ao) + (sky * gloss + vec3(1.0, 0.97, 0.90) * lobe) * tint * mix(ao, 1.0, 0.25) + emit;
     #ifdef FLEET
       c += (vec3(0.05, 0.07, 0.10) + vColor.rgb * 0.35) * edge * edge * ao * step(0.001, vSurf.x); // Saum: hebt dunkle Gegner von der Bahn ab
     #endif
@@ -1390,6 +1398,7 @@ function hullMaterial(schemes: readonly Scheme[], own: number, shade: IUniform<T
     vertexShader: HULL_VERTEX, fragmentShader: HULL_FRAGMENT, // Three.js setzt USE_INSTANCING nur im Vertex-Shader, deshalb ein eigener Schalter für die Flotte
     defines: { ...(shade ? { BAKED: 1 } : {}), ...(own ? {} : { FLEET: 1 }) },
     uniforms: {
+      uFrame: shared.uFrame, uShine: shared.uShine, uOpen: shared.uOpen,
       uSky: { value: reflectionTexture() }, uDrawing: { value: drawingTexture() }, uOwn: { value: own },
       uPaint: { value: schemes.flatMap((s) => s.map((c) => new Vector3(...c))) },
       uGlow: { value: new Vector4(1, 1.5, 0, 0.8) },
