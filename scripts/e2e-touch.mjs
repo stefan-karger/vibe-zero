@@ -3,6 +3,8 @@
 import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
+// TRACK=mirage prüft auf der zweiten Strecke
+const track = process.env.TRACK ? `&track=${process.env.TRACK}` : '';
 const upright = process.argv[2] !== 'landscape';
 const part = process.argv[3];
 const [W, H] = upright ? [390, 750] : [844, 340];
@@ -17,7 +19,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const cdp = await context.newCDPSession(page);
-  await page.goto(`${base}/?level=4`);
+  await page.goto(`${base}/?level=4${track}`);
   await page.waitForFunction(() => window.vibeZero?.renderer.info.render.frame > 3, null, { timeout: 30000 });
 
   // Finger: jeder hat eine Nummer, die Liste geht als Ganzes an den Browser
@@ -96,7 +98,9 @@ try {
   if (pressed) await up(2);
   const c = await read();
   check('Eine Runde nur mit dem Finger, ohne Sturz', laps === 1 && falls === 0, `${c.lastLap.toFixed(2)} s, ${(steps / ((Date.now() - from) / 1000)).toFixed(0)} Fingerzüge je s`);
-  check('unter 50 s', c.lastLap > 0 && c.lastLap < 50);
+  // Etwa ein Siebtel mehr, als der Fahrer allein braucht
+  const limit = process.env.TRACK === 'mirage' ? 55 : 50;
+  check(`unter ${limit} s`, c.lastLap > 0 && c.lastLap < limit);
   check('Boost, auch beim Lenken', boosts > 0 && both > 0, `${boosts} mal, davon ${both} beim Lenken`);
   }
   if (part !== 'runde') {
@@ -150,9 +154,10 @@ try {
   check('Abheben im Drift: gleiten statt sinken', flight.ground.drift && !flight.air.drift && flight.air.brake === 1, JSON.stringify(flight.air));
   await move(1, x0); await up(3); await page.waitForTimeout(400); await down(3, brake.x, brake.y); await page.waitForTimeout(300);
   // Der Browser nimmt die Finger weg, etwa bei einem Anruf
+  const held = await read();
   await send('touchCancel', []); fingers.clear(); await page.waitForTimeout(400);
   const free = await read();
-  check('Anruf: keine Taste hängt', free.v > slow.v * 1.05 && Math.abs(free.steer) < 0.05, `${slow.v.toFixed(0)} -> ${free.v.toFixed(0)} km/h`);
+  check('Anruf: keine Taste hängt', free.v > held.v * 1.05 && Math.abs(free.steer) < 0.05, `${held.v.toFixed(0)} -> ${free.v.toFixed(0)} km/h`);
 
   await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await page.waitForTimeout(500);
   const gone = await read();

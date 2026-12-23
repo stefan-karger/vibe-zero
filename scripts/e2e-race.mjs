@@ -3,6 +3,8 @@
 import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
+// TRACK=mirage prüft auf der zweiten Strecke
+const track = process.env.TRACK ? `&track=${process.env.TRACK}` : '';
 const shots = process.env.SHOTS;
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 let failed = 0;
@@ -12,7 +14,7 @@ const open = async (query) => {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`${base}/${query}`);
+  await page.goto(`${base}/${query || '?'}${track}`);
   await page.waitForFunction(() => window.vibeZero?.run, null, { timeout: 60000 });
   await page.waitForTimeout(300);
   return page;

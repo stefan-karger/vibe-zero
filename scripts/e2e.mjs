@@ -4,6 +4,8 @@
 import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
+// TRACK=mirage prüft auf der zweiten Strecke
+const track = process.env.TRACK ? `&track=${process.env.TRACK}` : '';
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FEHL'} ${name} ${detail}`); };
@@ -13,7 +15,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const t0 = Date.now();
-  await page.goto(`${base}/?rivals=0`, { waitUntil: 'load' });
+  await page.goto(`${base}/?rivals=0${track}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.vibeZero?.renderer.info.render.frame > 3, null, { timeout: 30000 });
   console.log(`     erstes Bild nach ${Date.now() - t0} ms`);
   const read = () => page.evaluate(() => {
@@ -94,11 +96,13 @@ try {
   await page.keyboard.press('KeyR'); await page.waitForTimeout(100);
   const quick = await state();
   check('R bricht die Explosion ab', quick.age < 0 && quick.ship && !quick.blastSeen && quick.e > 99);
-  // Zu langsam in die Lücke: Aufprall am Pfeiler, danach sauber zurück an den Start
-  await page.evaluate(() => { const { sim } = window.vibeZero; const { track } = sim; sim.placeAt(track.wrap(track.zones.find((z) => z.kind === 'gap').s0 - 14), 0, 620 / 3.6); });
+  // Zu langsam in die Lücke: Aufprall am Pfeiler. Ohne Lücke über die offene Kante der Brücke in den Sand. Danach sauber zurück an den Start
+  const brim = await page.evaluate(() => { const { sim } = window.vibeZero; const { track } = sim; const gap = track.zones.find((z) => z.kind === 'gap'); if (gap) { sim.placeAt(track.wrap(gap.s0 - 14), 0, 620 / 3.6); return false; } const edge = track.zones.findLast((z) => z.kind === 'open'); const s = (edge.s0 + edge.s1) / 2; sim.placeAt(s, track.frameAt(s).width / 2 - 2, 620 / 3.6); return true; });
+  if (brim) await page.keyboard.down('KeyD');
   await page.keyboard.down('KeyW'); await page.waitForTimeout(100); await page.keyboard.up('KeyW');
   const crash = await until((x) => x.age > 0.08, 4000);
-  check('Sturz endet mit einem Knall am Pfeiler', crash.ok && !crash.ship && crash.blastSeen && crash.v < 1 && crash.e > 0, `nach ${crash.after} ms`);
+  check('Sturz endet mit einem Knall am Pfeiler oder im Sand', crash.ok && !crash.ship && crash.blastSeen && crash.v < 1 && crash.e > 0, `nach ${crash.after} ms${crash.ok ? '' : ', ohne Knall'}, ${crash.v.toFixed(0)} km/h, Energie ${crash.e.toFixed(0)}`);
+  if (brim) await page.keyboard.up('KeyD');
   const back = await until((x) => x.age < 0, 3000);
   check('danach steht er wieder am Start', back.ok && back.after < 1900 && back.ship && !back.blastSeen && back.v < 1 && Math.abs(back.s - a.s) < 0.5, `${back.after} ms`);
 
