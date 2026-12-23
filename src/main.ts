@@ -206,10 +206,12 @@ function view(): void {
   rear.due = true;
 }
 
-/** Zurück an den Start. `fresh` lost Tagesform und Startplätze neu aus. */
-function restart(fresh = true): void {
-  // Am Touchscreen gibt es kein Gas zum Festhalten: Nach einem Sturz in freier Fahrt geht es gleich weiter, sonst wartet „Start“
-  pads.go = pads.go && nextChoice === 'solo' && lostFor > 0;
+/**
+ * Zurück an den Start. `fresh` lost Tagesform und Startplätze neu aus. Mit `rolling` geht es am Touchscreen gleich weiter:
+ * Dort gibt es kein Gas zum Festhalten, sonst wartet „Start“.
+ */
+function restart(fresh = true, rolling = false): void {
+  pads.go &&= rolling;
   choice = nextChoice;
   mode = choice === 'solo' ? 'solo' : 'race';
   waiting = true;
@@ -561,12 +563,13 @@ function advance(dt: number): void {
   }
   if (reader.device !== stage.device) {
     stage.device = reader.device;
+    pads.go = !waiting; // wer mitten in der Fahrt zum Finger wechselt, behält das Gas
     arrange();
   }
   if (reader.takeReset()) restart();
   const pick = reader.takePick();
   const tapped = reader.takeChoice();
-  if ((pick || tapped) && rivalCount > 0 && (waiting || me.finish)) {
+  if ((pick || tapped) && rivalCount > 0 && (waiting || (me.finish && stage.layout === 'wide'))) {
     nextChoice = tapped ?? CHOICES[Math.max(0, Math.min(CHOICES.length - 1, CHOICES.indexOf(nextChoice) + pick))]!;
     try { localStorage.setItem(CHOICE_KEY, nextChoice); } catch { /* ohne Speicher gilt sie bis zum Neuladen */ }
     if (waiting && nextChoice !== choice) restart(false);
@@ -598,7 +601,7 @@ function advance(dt: number): void {
     if (lostFor > after.fade) hud.fade(true);
     if (lostFor > after.restart && (mode === 'solo' || blast.active)) {
       if (climbing) climb(); // die Blende ist zu, niemand sieht es
-      restart();
+      restart(true, mode === 'solo' && nextChoice === 'solo' && !blast.active);
     }
   }
 }

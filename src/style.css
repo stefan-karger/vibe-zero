@@ -13,7 +13,7 @@
   background: #0a0d1c;
 }
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; overflow: hidden; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 /* Bühne und Bedienfeld teilen sich den sichtbaren Bildschirm. Das Bild wird höchstens 1,38-mal so hoch wie breit, der Rest gehört den Daumen */
 #game { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 #game { position: fixed; inset: 0; bottom: auto; height: 100%; height: 100dvh; --deck: 0px; }
@@ -151,6 +151,9 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .hex.held path:first-child { fill: rgb(127 239 255 / 0.34) !important; }
 .brake { font-size: 11.5px !important; letter-spacing: 0.02em !important; }
 .hex small { font-size: 11px; line-height: 1.1; color: var(--cyan); text-transform: none; }
+.hex em { font-style: normal; font-weight: 600; }
+#game:not([data-help='true']) .hex em { display: none; }
+#game[data-stand='done'] .go { font-size: 13px !important; letter-spacing: 0 !important; }
 .go { --size: var(--big); right: var(--side); bottom: var(--floor); font-size: 16px !important; padding-top: 8px !important; }
 .go path { stroke: var(--green) !important; }
 .brake { --size: var(--small); right: calc(var(--side) + var(--big) + 4px); bottom: calc(var(--floor) + 46px); }
@@ -163,6 +166,8 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-draft='true'] .go path { stroke: var(--cyan) !important; }
 :is([data-stand='wait'], [data-stand='done']) :is(.again, .up) { display: none; }
 :is([data-stand='wait'], [data-stand='done']) .go { padding-top: 0 !important; }
+/* Im Ziel fährt der Autopilot, zu lenken gibt es nichts mehr */
+[data-stand='done'] :is(.steer, .brake) { visibility: hidden; }
 #game:not([data-stand='wait']) .word, #game:not([data-help='true']) .grip p { display: none; }
 /* Quer liegen die Felder auf dem Bild: Lenken in der ganzen linken Hälfte, rechts unten die Tasten */
 [data-layout='flat'] #pads { --big: clamp(76px, 24dvh, 96px); }

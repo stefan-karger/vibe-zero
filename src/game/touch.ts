@@ -38,7 +38,10 @@ export class TouchPads {
   private readonly word: HTMLElement;
   private readonly words: HTMLElement[];
   private readonly fingers = new Map<number, string>();
+  /** Aufsetzpunkt, linker Rand des Lenkfelds und Höhe der Schiene darin. */
   private origin = 0;
+  private left = 0;
+  private line = 0;
   private held = false;
   /** Unterbrochen, etwa durch einen Anruf: Das Gas geht erst mit der nächsten Berührung wieder an. */
   private away = false;
@@ -59,10 +62,12 @@ export class TouchPads {
     this.words = CHOICES.map((c) => find(`[data-pad='${c}']`));
     root.addEventListener('pointerdown', (e) => this.down(e));
     root.addEventListener('pointermove', (e) => { if (this.fingers.get(e.pointerId) === 'steer') this.drag(e.clientX); });
-    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) root.addEventListener(end, (e) => this.up(e.pointerId));
+    // Am Fenster, falls der Browser den Finger nicht festhält und er außerhalb loslässt
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) window.addEventListener(end, (e) => this.up(e.pointerId));
     // Anruf, Wischgeste, anderer Tab: nichts bleibt hängen
     const leave = (): void => { this.release(); this.away = true; };
     window.addEventListener('blur', leave);
+    window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', leave);
     // Kein Zoomen beim Doppeltippen, keine Lupe, kein Menü beim Halten, kein Zurückwischen
     const mine = (e: Event): void => { if (root.dataset.device === 'touch' && e.cancelable) e.preventDefault(); };
@@ -70,19 +75,23 @@ export class TouchPads {
   }
 
   private down(e: PointerEvent): void {
+    if (e.pointerType === 'mouse') return;
     this.away = false;
     const target = (e.target as Element).closest<HTMLElement>('[data-pad]');
-    if (!target || e.pointerType === 'mouse') return;
+    if (!target) return;
     const pad = target.dataset.pad!;
     // Ein zweiter Finger auf demselben Feld zählt nicht
     if ([...this.fingers.values()].includes(pad)) return;
     this.fingers.set(e.pointerId, pad);
-    target.setPointerCapture(e.pointerId);
+    // iPhones lehnen das bei Systemgesten ab. Dann geht es ohne, losgelassen wird am Fenster
+    try { target.setPointerCapture(e.pointerId); } catch { /* siehe oben */ }
     target.classList.add('held');
     if (pad === 'steer') {
       this.origin = e.clientX;
       const box = this.zone.getBoundingClientRect();
-      this.grip.style.transform = `translate(${(e.clientX - box.left).toFixed(0)}px, ${(e.clientY - box.top).toFixed(0)}px)`;
+      this.left = box.left;
+      this.line = e.clientY - box.top;
+      this.put();
       this.drag(e.clientX);
     } else if (pad === 'go') {
       if (this.stand === 'wait') this.go = true;
@@ -94,11 +103,17 @@ export class TouchPads {
     else this.choice = pad as Choice;
   }
 
+  /** Legt die Schiene unter den Daumen. */
+  private put(): void {
+    this.grip.style.transform = `translate(${(this.origin - this.left).toFixed(0)}px, ${this.line.toFixed(0)}px)`;
+  }
+
   private drag(x: number): void {
     let u = (x - this.origin) / REACH;
     if (Math.abs(u) > FAR) {
       this.origin = x - Math.sign(u) * FAR * REACH;
       u = Math.sign(u) * FAR;
+      this.put();
     }
     this.steer = steerFrom(u);
     const side = Math.sign(u) as -1 | 0 | 1;
@@ -142,8 +157,9 @@ export class TouchPads {
     if (this.steer) out.steer = this.steer;
     out.leanLeft ||= this.lean < 0;
     out.leanRight ||= this.lean > 0;
-    // Mit Einschlag wird aus der Bremse der Drift und bleibt es, bis der Daumen loslässt. In der Luft gleitet sie
-    if (this.held && grounded && Math.abs(this.steer) > DRIFT_FROM) this.drifting = true;
+    // Mit Einschlag wird aus der Bremse der Drift und bleibt es, bis der Daumen loslässt oder der Gleiter abhebt. In der Luft gleitet sie
+    if (!grounded) this.drifting = false;
+    else if (this.held && Math.abs(this.steer) > DRIFT_FROM) this.drifting = true;
     if (this.drifting) out.drift = true;
     else if (this.held) out.brake = 1;
     if (this.go && !this.away && !out.brake) out.throttle = 1;

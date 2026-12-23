@@ -118,6 +118,8 @@ try {
   const back = await read();
   check('Zurück ohne langen Weg: Aufsetzpunkt wandert mit', back.steer < -0.5, back.steer.toFixed(2));
   await move(1, x0 + 200 - 1.5 * REACH); await page.waitForTimeout(80);
+  const rail = await page.evaluate(() => { const r = document.querySelector('.knob').getBoundingClientRect(); return r.x + r.width / 2; });
+  check('Schiene und Knopf bleiben unter dem Daumen', Math.abs(rail - (x0 + 200 - 1.5 * REACH)) < 3, `${rail.toFixed(0)} statt ${(x0 + 200 - 1.5 * REACH).toFixed(0)}`);
   await tap('reset');
   const home = await read();
   check('Pfeil bringt zum Start', home.v < 1 && home.flags.stand === 'wait', home.flags.stand);
@@ -134,6 +136,19 @@ try {
   await down(3, brake.x, brake.y); await page.waitForTimeout(400);
   const slow = await read();
   check('Bremse geradeaus: bremst', slow.v < v1 * 0.9 && slow.drift < 0.4, `${v1.toFixed(0)} -> ${slow.v.toFixed(0)} km/h`);
+  // In der Luft: Drift halten darf nicht nach unten drücken, sondern gleitet
+  await up(3); await move(1, x0 + 0.7 * REACH); await page.waitForTimeout(60); await down(3, brake.x, brake.y); await page.waitForTimeout(150);
+  const flight = await page.evaluate(async () => {
+    const { sim } = window.vibeZero; const wait = () => new Promise((done) => setTimeout(done, 100));
+    let seen; sim.step = (input) => { seen = { drift: input.drift, brake: input.brake }; }; // die Physik steht so lange
+    await wait(); const ground = seen;
+    Object.defineProperty(sim, 'grounded', { get: () => false, set() {}, configurable: true });
+    await wait(); const air = seen;
+    delete sim.grounded; sim.grounded = true; delete sim.step;
+    return { ground, air };
+  });
+  check('Abheben im Drift: gleiten statt sinken', flight.ground.drift && !flight.air.drift && flight.air.brake === 1, JSON.stringify(flight.air));
+  await move(1, x0); await up(3); await page.waitForTimeout(400); await down(3, brake.x, brake.y); await page.waitForTimeout(300);
   // Der Browser nimmt die Finger weg, etwa bei einem Anruf
   await send('touchCancel', []); fingers.clear(); await page.waitForTimeout(400);
   const free = await read();
@@ -168,6 +183,15 @@ try {
   const after = await read();
   check('Drehen in der Fahrt', turned >= 0 && turned < 500 && after.clock > before.clock && after.flags.layout !== before.flags.layout, `${turned.toFixed(0)} ms, ${before.flags.layout} -> ${after.flags.layout}, Uhr ${before.clock.toFixed(1)} -> ${after.clock.toFixed(1)}`);
   await shot('gedreht');
+  // Ziel: kurz davor setzen, dann zurück in die Aufstellung
+  await page.evaluate(() => { const { sim, race } = window.vibeZero; sim.odometer += race.laps * sim.track.length; });
+  await page.waitForFunction(() => document.querySelector('#game').dataset.stand === 'done', null, { timeout: 6000 }); await page.waitForTimeout(500);
+  const idle = await page.evaluate(() => ['.steer', '.brake'].every((s) => getComputedStyle(document.querySelector(s)).visibility === 'hidden'));
+  await shot('ziel');
+  await tap('go'); await page.waitForTimeout(150);
+  const next = await read();
+  const words = await page.evaluate(() => [...document.querySelectorAll('.word')].every((w) => getComputedStyle(w).display !== 'none'));
+  check('Im Ziel bleibt nur „Nochmal“, es führt zur Aufstellung', idle && next.flags.stand === 'wait' && next.phase === 'grid' && words, next.phase);
   await page.keyboard.press('KeyR'); await page.waitForTimeout(150);
   const keys = await read();
   const hidden = await page.evaluate(() => getComputedStyle(document.querySelector('#pads')).display === 'none');
@@ -178,6 +202,24 @@ try {
   await down(5, 100, 100); await up(5); await page.waitForTimeout(100);
   const touch = await read();
   check('Berührt: wieder Touch', touch.flags.device === 'touch');
+  // Mit der Tastatur losfahren und mitten in der Fahrt zum Finger greifen
+  await page.keyboard.press('KeyR');
+  for (let i = 0; i < 3; i++) { await page.waitForTimeout(80); await page.keyboard.press('KeyA'); }
+  await page.waitForTimeout(80);
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(900); await page.keyboard.up('KeyW');
+  await down(5, 100, 100); await up(5); await page.waitForTimeout(80);
+  const mid = await read(); await page.waitForTimeout(500);
+  const on = await read();
+  check('Von der Tastatur zum Finger: Gas bleibt', mid.flags.device === 'touch' && on.v > mid.v * 1.1, `${mid.v.toFixed(0)} -> ${on.v.toFixed(0)} km/h`);
+  // Explosion in freier Fahrt: danach wartet Start. Nach einem Sturz geht es gleich weiter
+  await page.evaluate(() => { const { sim } = window.vibeZero; sim.energy = 0; sim.lose('energy'); });
+  await page.waitForFunction(() => window.vibeZero.sim.speed < 1 && !window.vibeZero.blast.active, null, { timeout: 4000 }); await page.waitForTimeout(500);
+  const wreck = await read();
+  check('Nach der Explosion wartet Start', wreck.v < 1 && wreck.flags.stand === 'wait', wreck.flags.stand);
+  await tap('go'); await page.waitForTimeout(800);
+  await page.evaluate(() => window.vibeZero.sim.lose('fall')); await page.waitForTimeout(2300);
+  const fell = await read();
+  check('Nach einem Sturz geht es gleich weiter', fell.flags.stand === 'run' && fell.v > 60, `${fell.v.toFixed(0)} km/h`);
   for (let i = 0; i < 4; i++) { await down(5, 60, 60); await up(5); }
   }
   const end = await read();

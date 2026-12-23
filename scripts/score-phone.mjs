@@ -42,6 +42,8 @@ for (const [name, [width, height, top = 0, right = 0, bottom = 0, left = 0]] of 
       const game = document.querySelector('#game');
       Object.assign(game.dataset, flags);
       for (const [k, v] of Object.entries(text)) game.querySelector(`[data-hud='${k}']`).textContent = v;
+      const word = game.querySelector('.go b');
+      word.textContent = { wait: 'Start', run: 'Boost', done: 'Nochmal' }[flags.stand];
       const rows = [...game.querySelectorAll('.results g > g')];
       rows.forEach((row, i) => { row.style.display = ''; ['20', '88', 'Marlowe', '+88.888'].forEach((v, j) => { row.querySelectorAll('text')[j].textContent = i ? v : v.replace('+88.888', '2:08.888'); }); });
       const seen = (e) => { for (let n = e; n && n !== document; n = n.parentNode) { const s = getComputedStyle(n); if (s.visibility === 'hidden' && n === e) return false; if (s.display === 'none') return false; } return true; };
@@ -58,6 +60,11 @@ for (const [name, [width, height, top = 0, right = 0, bottom = 0, left = 0]] of 
       for (const b of boxes) {
         if (b.x0 < L - 0.5 || b.y0 < T - 0.5 || b.x1 > innerWidth - R + 0.5 || b.y1 > innerHeight - B + 0.5) out.push(`${b.what} ragt hinaus (${[b.x0, b.y0, b.x1, b.y1].map(Math.round)})`);
         if (b.size > 0 && b.size < 9.95) out.push(`${b.what} ist nur ${b.size.toFixed(1)} px groß`);
+      }
+      // Wörter in den Sechsecken: Auf Höhe der Schrift sind höchstens 84 Prozent der Breite frei
+      for (const hex of game.querySelectorAll('.hex')) for (const t of hex.querySelectorAll('b, small')) {
+        const [w, room] = [t.getBoundingClientRect().width, hex.getBoundingClientRect().width * 0.84];
+        if (w > room) out.push(`${t.textContent} ist ${w.toFixed(0)} px breit, Platz ist für ${room.toFixed(0)}`);
       }
       const inner = (a, b) => (a.what === '.knob' && b.what === '.grip svg') || (a.what.startsWith('Tippfläche') !== b.what.startsWith('Tippfläche') && ['Freie Fahrt', 'Leicht', 'Mittel', 'Schwer', 'Start gegen 19 Gegner'].some((w) => a.what === w || b.what === w));
       // Schrift hat oben und unten Luft: ein Fünftel Höhe darf sich überschneiden
