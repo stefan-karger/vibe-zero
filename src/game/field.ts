@@ -27,10 +27,11 @@ interface Rival {
 /** Die Gegner: volle Fahrphysik, eigene Steuerung, dieselben Regeln wie für den Spieler. */
 export class Field {
   readonly ships: readonly ShipSim[];
-  /** Explosion des letzten Gegners, dem die Energie ausging. */
-  readonly wreck: Wreck;
+  /** Explosionen der letzten beiden Gegner, denen die Energie ausging oder die abgestürzt sind. Im Pulk verfehlen gern zwei zugleich den Sprung. */
+  readonly wrecks: readonly [Wreck, Wreck];
   /** Startaufstellung nach Können und Tagesform, der Spieler steht dahinter. */
   readonly grid: number[] = [];
+  private latest = 0;
   private readonly all: Rival[] = [];
   private readonly dice: () => number;
   private readonly track: Track;
@@ -44,7 +45,7 @@ export class Field {
     this.dice = dice;
     this.track = track;
     this.fleet = fleet;
-    this.wreck = new Wreck(track);
+    this.wrecks = [new Wreck(track), new Wreck(track)];
     for (let i = 0; i < count; i++) {
       const sim = new ShipSim(track);
       const options: DriverOptions = {};
@@ -92,7 +93,7 @@ export class Field {
       r.power = r.roll = 0;
       r.gone = false;
     });
-    this.wreck.blast.stop();
+    for (const w of this.wrecks) w.blast.stop();
   }
 
   /** Ein Physik-Tick, wenn die Ampel grün ist. */
@@ -122,14 +123,11 @@ export class Field {
 
   /** Rechnet die Lage zwischen zwei Physik-Ticks aus. `revs` = Gas im Stand, solange die Ampel läuft. Danach je Kamera einmal show(). */
   place(race: Race, alpha: number, dt: number, revs: number): void {
-    this.wreck.update(dt);
     for (let i = 0; i < this.all.length; i++) {
       const r = this.all[i]!;
       const { sim, prev } = r;
-      if (race.racers[i]!.out && !r.gone) {
-        r.gone = true;
-        this.wreck.start(sim);
-      }
+      if (sim.lost && !r.gone) this.wrecks[(this.latest ^= 1) as 0 | 1].start(sim);
+      r.gone = sim.lost;
       const want = sim.boosting ? 2 : race.phase === 'green' ? r.input.throttle : revs;
       r.power += (want - r.power) * Math.min(1, dt * 8);
       // Dieselbe weiche Schräglage wie beim Spieler
@@ -145,10 +143,12 @@ export class Field {
       // Nach einem Sturz springt der Gleiter an seinen neuen Platz, er gleitet nicht dorthin
       const t = prev.distanceToSquared(sim.pos) > 100 ? 1 : alpha;
       m[12] = prev.x + (sim.pos.x - prev.x) * t;
-      m[13] = prev.y + (sim.pos.y - prev.y) * t - (race.racers[i]!.out ? 1e5 : 0);
+      m[13] = prev.y + (sim.pos.y - prev.y) * t - (r.gone ? 1e5 : 0);
       m[14] = prev.z + (sim.pos.z - prev.z) * t;
       this.fleet.set(i, this.matrix, r.power);
     }
+    // Danach, damit eine neue Explosion im selben Bild erscheint, in dem der Gleiter verschwindet
+    for (const w of this.wrecks) w.update(dt);
   }
 
   /** Wählt aus, was diese Kamera sieht. */

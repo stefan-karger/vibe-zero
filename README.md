@@ -58,7 +58,7 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 
 **Bumping.** Gliders collide. It costs both of them some energy and a little speed. Strafe towards the other glider and you deal more and take less.
 
-**Off the track.** Fall off and you come back past the jump with less speed and energy. Without any energy left you are out.
+**Off the track.** Miss the jump or slide over an open edge and your glider shatters on whatever is in its way. A moment later you are back past the jump with less speed and energy. Without any energy left you are out.
 
 **Fair play.** Rivals use the same physics and the same rules as you. They never wait for you and never get a hidden boost to catch up.
 
@@ -139,7 +139,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 <details>
 <summary><b>How it works</b></summary>
 
-**Physics.** On the ground, a magnetic field holds the glider to the surface. Velocity and nose lie in the tangent plane and the surface normal is carried along in every tick, so wall rides and the barrel roll cost no speed. Grip turns the velocity towards the nose, with a cap on lateral acceleration: boost, and you drift wider. In the air it follows a ballistic arc with adjustable gravity. All tuning values are in `src/sim/params.ts`.
+**Physics.** On the ground, a magnetic field holds the glider to the surface. Velocity and nose lie in the tangent plane and the surface normal is carried along in every tick, so wall rides and the barrel roll cost no speed. Grip turns the velocity towards the nose, with a cap on lateral acceleration: boost, and you drift wider. In the air it follows a ballistic arc with adjustable gravity, and below the road the pillars and buildings are solid. All tuning values are in `src/sim/params.ts`.
 
 **Rivals.** While loading, `src/sim/racing-line.ts` computes a racing line in about 40 ms: as little curvature as possible, a short path, across all boost pads, plus a second line over the recharge strips. `src/sim/driver.ts` follows it with the same inputs a human has: steering, strafe, throttle and boost. It fires the boost when the road is clear and the last one is used up, and picks up energy when a recharge strip is worth it. `src/sim/traffic.ts` is its pair of eyes: 20 times a second it chooses the clearest of 17 lanes beside the racing line, avoids, overtakes, or lifts off when there is no way through.
 

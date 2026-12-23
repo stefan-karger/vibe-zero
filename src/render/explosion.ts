@@ -30,9 +30,13 @@ export class Explosion {
   private readonly uAge = { value: 0 };
   /** Anderes Flammenbild je Explosion. */
   private readonly uSeed = { value: 0 };
+  /** Höhe der Fahrbahn unter der Mitte. */
+  private readonly uFloor = { value: 0 };
+  private readonly hover: number;
 
   constructor(hover: number) {
-    const uniforms = { uAge: this.uAge, uSeed: this.uSeed, uFloor: { value: -hover } };
+    this.hover = hover;
+    const uniforms = { uAge: this.uAge, uSeed: this.uSeed, uFloor: this.uFloor };
     this.object.add(shards(uniforms), glow(uniforms), embers(uniforms));
     for (const o of this.object.children) o.frustumCulled = false;
     this.object.visible = false;
@@ -42,8 +46,10 @@ export class Explosion {
     return this.age >= 0;
   }
 
-  fire(): void {
+  /** `floor` = Höhe des Bodens unter der Mitte. Liegt er tief, fehlt sein Lichtschein und nichts springt ab. */
+  fire(floor = -this.hover): void {
     this.age = 0;
+    this.uFloor.value = floor;
     this.uSeed.value = (this.uSeed.value + 3.7) % 40;
   }
 
@@ -139,7 +145,9 @@ function glow(uniforms: Uniforms): Mesh {
         vUv = position.xy; vKind = position.z; vLow = 9.0; vec4 p;
         if (vKind < 1.5) {
           float r = vKind < 0.5 ? 30.0 : 4.0 + 40.0 * (1.0 - exp(-3.0 * uAge));
-          p = modelViewMatrix * vec4(vUv.x * r, uFloor + (vKind < 0.5 ? 0.10 : 0.35), vUv.y * r, 1.0);
+          // In der Luft: kein Lichtschein, die Druckwelle liegt auf Höhe des Gleiters
+          bool air = uFloor < -50.0; if (air && vKind < 0.5) r = 0.0;
+          p = modelViewMatrix * vec4(vUv.x * r, air ? 0.0 : uFloor + (vKind < 0.5 ? 0.10 : 0.35), vUv.y * r, 1.0);
         } else {
           float r = vKind < 2.5 ? 2.2 + 3.6 * (1.0 - exp(-8.0 * uAge)) : 9.0; float up = vKind < 2.5 ? 0.9 + 2.6 * uAge : 0.4;
           p = modelViewMatrix * vec4(0.0, up, 0.0, 1.0); p.xy += vUv * r; p.z += vKind < 2.5 ? 2.0 : 4.6; vLow = up + vUv.y * r - uFloor; // Höhe über der Fahrbahn

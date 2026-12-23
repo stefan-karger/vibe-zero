@@ -41,6 +41,7 @@ export function createEnvironment(scene: Scene, track: Track): Environment {
   return {
     light(at, dt) { craft.update(at, dt); },
     update(camera) { city.cull(camera.position.x, camera.position.z, FOG.end); },
+    solid(at) { return city.solids.inside(at.x, at.y, at.z); },
   };
 }
 

@@ -74,7 +74,7 @@ Partial points: linear down to half of the target, zero below that.
 | E4 | Camera and sequence | Camera glides to a halt, fade-out after 1.25 s at the earliest, back at the start after 2 s at the latest, R works any time | 15 |
 | E5 | Clean restart | Nothing is left behind, the glider is complete | 10 |
 | E6 | Performance | Shaders loaded in advance, no missed frame with vsync when first triggered, invisible and free without an explosion | 10 |
-| E7 | Only when energy hits 0 | Falling off the track stays as it is; a test triggers the explosion through real wall damage | 10 |
+| E7 | Only when it is over | At zero energy or after a fall (section L), never otherwise; a test triggers the explosion through real wall damage | 10 |
 
 ## F. Paint in white, black, blue and red
 
@@ -153,3 +153,14 @@ Knockout: everything stays the same on desktop, no forced rotation, nothing is m
 | P3.2 | No extra effort | The controls cost no layout work per frame, desktops stay just as fast | 20 |
 | P3.3 | Robust | Lost graphics, tab change, address bar, missing full screen, missing HDR formats | 20 |
 | P3.4 | Home screen | Icon, full screen without the browser bar, explained in the README | 15 |
+
+## L. Crash after flying off the track
+
+| No. | Criterion | Measurement | Points |
+| --- | --- | --- | --- |
+| L1 | Hits what is really there | No glider flies through a pillar, a building, an elevated road or the front of the landing deck (`tests/city.test.ts`) | 25 |
+| L2 | Every fall ends with a bang | Nobody freezes in mid-air or simply vanishes: whoever hits nothing explodes in free fall, 2.5 s after take-off at the latest | 20 |
+| L3 | Easy to see | The camera backs away from the impact, the explosion is in the frame and the camera does not get stuck inside a building | 20 |
+| L4 | Quick to go on | Fade-out after 1 s at the earliest, back in the race after 1.5 s, R works any time | 15 |
+| L5 | Same rules for everyone | Rivals crash and explode the same way; no successful jump changes | 10 |
+| L6 | Performance | No measurable drop against the last version, no missed frame at the first crash | 10 |

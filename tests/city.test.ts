@@ -8,6 +8,7 @@ import { ALLEY, type Road } from '../src/render/env/roads';
 import { PLUMB } from '../src/render/env/roadside';
 import { AIR, AIRY, type Solid } from '../src/render/env/solids';
 import { TYPES, TYPE_NAMES } from '../src/render/env/types';
+import { NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
 import { saltglassBarrage } from '../src/track/layout';
 import { Track } from '../src/track/track';
 
@@ -96,6 +97,51 @@ describe('Stadt', () => {
     // Näher als 40 m an der Lücke, sonst träfe es auch Spanten der Gegenrichtung
     const bad = city.solids.list.filter((q) => { if (q.kind !== 'spant') return false; const n = city.nearest(q.x, q.z); return n.d < 40 && city.corridor.inGap(n.s, -10); });
     expect(bad.length).toBe(0);
+  });
+});
+
+describe('Sturz in die Stadt', () => {
+  const gap = track.zones.find((z) => z.kind === 'gap')!;
+  /** Springt mit so viel km/h an der Querlage `lane` ab. Mit `solid` steht die Stadt im Weg. */
+  const jump = (kmh: number, lane: number, solid = true): ShipSim => {
+    const t = new Track(saltglassBarrage); if (solid) t.solid = (p) => city.solids.inside(p.x, p.y, p.z);
+    const sim = new ShipSim(t); sim.placeAt(gap.s0 - 12, lane, kmh / 3.6); let flown = false;
+    for (let i = 0; i < 600 && !sim.lost && !(flown && sim.grounded); i++) { sim.step({ ...NEUTRAL_INPUT, throttle: 1 }); flown ||= !sim.grounded; }
+    return sim;
+  };
+
+  it('endet am Pfeiler statt dahinter', () => {
+    const sim = jump(600, 0); expect(sim.lost).toBe(true); expect(sim.speed).toBe(0); expect(sim.pos.y).toBeGreaterThan(10);
+    const nose = sim.pos.clone().addScaledVector(sim.forward, 3.5); expect(city.solids.list.some((q) => q.kind === 'pfeiler' && Math.hypot(q.x - nose.x, q.z - nose.z) < 9)).toBe(true);
+  });
+
+  it('endet an der Landekante, wenn der Sprung knapp zu kurz ist', () => {
+    const sim = jump(690, 0); expect(sim.lost).toBe(true); expect(sim.speed).toBe(0);
+    expect(Math.abs(track.delta(gap.s1, sim.local.s))).toBeLessThan(3); expect(sim.local.h).toBeGreaterThan(-3.4); expect(sim.local.h).toBeLessThan(0);
+  });
+
+  it('endet sonst im freien Fall, mit Schwung', () => {
+    const sim = jump(450, 0.8); expect(sim.lost).toBe(true); expect(sim.speed).toBeGreaterThan(50);
+  });
+
+  it('endet auch neben der Strecke an der ersten Wand und nie später als nach zweieinhalb Sekunden', () => {
+    const t = new Track(saltglassBarrage); t.solid = (p) => city.solids.inside(p.x, p.y, p.z); const hits = new Set<string>(); let falls = 0; let longest = 0;
+    for (const from of [gap.s0 - 60, gap.s1 + 5, gap.s1 + 60, gap.s1 + 140, gap.s1 + 220]) for (const kmh of [300, 600, 1000]) for (const side of [-1, 1]) for (const push of [30, 50]) for (const brake of [0, 1]) {
+      const sim = new ShipSim(t); sim.placeAt(from, side * 0.5, kmh / 3.6); sim.push(0, side * push); const nose = new Vector3();
+      for (let i = 0; i < 700 && !sim.lost; i++) {
+        sim.step({ ...NEUTRAL_INPUT, throttle: 1, steer: side * 0.5, brake });
+        nose.copy(sim.pos).addScaledVector(sim.forward, 3); const inside = city.solids.inside(nose.x, nose.y, nose.z) && sim.local.h < -0.4;
+        if (inside) { expect(sim.lost).toBe(true); const wall = city.solids.list.find((q) => Math.abs((nose.x - q.x) * q.rx + (nose.z - q.z) * q.rz) < q.hx && Math.abs((nose.z - q.z) * q.rx - (nose.x - q.x) * q.rz) < q.hz && nose.y > q.y0 && nose.y < q.y1); hits.add(wall!.kind); }
+      }
+      if (sim.lost) { falls++; longest = Math.max(longest, sim.airTime); }
+    }
+    expect(falls).toBeGreaterThan(60); expect(hits.has('turm')).toBe(true); expect(longest).toBeLessThan(2.5);
+  });
+
+  it('ändert an keinem geglückten Sprung etwas', () => {
+    for (let kmh = 740; kmh <= 1140; kmh += 40) for (const lane of [-0.8, -0.4, 0, 0.4, 0.8]) {
+      const a = jump(kmh, lane); expect(a.lost, `${kmh} km/h, ${lane}`).toBe(false); expect(a.pos.toArray()).toEqual(jump(kmh, lane, false).pos.toArray());
+    }
   });
 });
 

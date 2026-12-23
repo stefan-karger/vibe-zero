@@ -67,9 +67,17 @@ async function player() {
   check('Platz stimmt mit der Strecke überein', (await page.evaluate(() => { const { race } = window.vibeZero; return race.order.every((r, i) => r.place === i + 1 && (i === 0 || race.order[i - 1].sim.distance >= r.sim.distance)); })));
 
   await page.evaluate(() => window.vibeZero.sim.lose('fall')); await page.waitForTimeout(500);
+  const shown = () => page.evaluate(() => { const { blast, ship, field } = window.vibeZero; return { bang: blast.active, ship: ship.visible, wrecks: field.wrecks.filter((w) => w.blast.active).length }; });
+  const boom = await shown();
+  check('ein Sturz endet mit einem Knall', boom.bang && !boom.ship);
   const back = await until(page, (x) => x.ghost > 0, 3000);
   check('nach einem Sturz geht es hinter der Lücke weiter', back.ok && back.v > 500 && back.energy > 70 && back.energy < 90 && back.phase === 'green', `${back.v.toFixed(0)} km/h, Energie ${back.energy.toFixed(0)}`);
   await until(page, (x) => x.hud.fade === 'false', 1000);
+  const whole = await shown();
+  check('danach ist der Gleiter wieder ganz', !whole.bang && whole.ship);
+  await page.evaluate(() => { const { ships } = window.vibeZero.field; ships[3].lose('fall'); ships[7].lose('fall'); }); await page.waitForTimeout(300);
+  const pair = await shown();
+  check('zwei gestürzte Gegner explodieren zugleich', pair.wrecks === 2 && !pair.bang && pair.ship);
 
   await page.evaluate(() => window.vibeZero.sim.damage(1000)); await page.waitForTimeout(150);
   const bang = await read(page);

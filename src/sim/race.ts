@@ -15,7 +15,7 @@ const ROW = 11;
 const LANE = 0.3;
 
 /** Sturz im Rennen: so lange weg, dann mit gebremstem Tempo hinter der Lücke zurück und kurz unberührbar. */
-const FALL = { away: 1.3, behindGap: 40, speed: 0.65, cost: 20, least: 10, ghost: 1.5 } as const;
+const FALL = { away: 1.5, behindGap: 40, speed: 0.65, cost: 20, least: 10, ghost: 1.5 } as const;
 
 /** Nach dem Ziel fahren alle gemütlich weiter, in m/s. Langsamer als 205 schafft niemand den Sprung. */
 export const CRUISE = 225;

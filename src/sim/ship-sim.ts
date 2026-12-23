@@ -31,6 +31,13 @@ export type SimEvent =
   | { type: 'lap'; time: number }
   | { type: 'lost'; reason: 'fall' | 'energy' };
 
+/** So dick ist die Fahrbahn samt Gleiter davor. */
+const DECK = 3.4;
+/** So weit ragt die Nase vor die Mitte. */
+const NOSE = 3;
+/** Wer neben oder unter der Strecke so lange gleitet, kommt nicht mehr zurück. In Sekunden. */
+const LONGEST_FALL = 2.4;
+
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const approach = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
@@ -494,13 +501,19 @@ export class ShipSim {
 
     const half = local.frame.width / 2;
     const overRoad = !track.zoneAt('gap', local.s) && Math.abs(local.u) <= half;
-    // Von oben kommend immer landen. Wer die Kante der Lücke zu tief erreicht, fliegt darunter durch.
+    // Von oben kommend immer landen. Wer die Kante der Lücke zu tief erreicht, landet nicht mehr.
     if (overRoad && local.h <= p.hoverHeight && (this.overRoad || local.h > -0.4)) {
       this.land();
       return;
     }
     this.overRoad = overRoad && local.h > p.hoverHeight;
-    if (this.pos.y < 0.5 || local.h < -70) this.lose('fall');
+    // Zu tief für die Landekante: Er prallt gegen ihre Stirn, weiter unten gegen das, was dort steht
+    const edge = overRoad && local.h <= -0.4 && local.h > -DECK;
+    const low = local.h < -0.4 || Math.abs(local.u) > half + 6;
+    if (edge || (low && track.solid?.(this.tmp.copy(this.pos).addScaledVector(this.forward, NOSE)))) {
+      this.vel.set(0, 0, 0);
+      this.lose('fall');
+    } else if (this.pos.y < 0.5 || local.h < -70 || (low && this.airTime > LONGEST_FALL)) this.lose('fall');
   }
 
   private land(): void {

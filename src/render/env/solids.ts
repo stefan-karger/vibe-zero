@@ -7,6 +7,9 @@ export type Kind = 'turm' | 'bahn' | 'pfeiler' | 'schiene' | 'mast' | 'spant' | 
 /** Umriss eines Bauteils: gedrehter Kasten, lokales x zeigt nach (rx, rz). `owner` = Bauwerk, zu dem es gehört. */
 export interface Solid { kind: Kind; owner: number; x: number; z: number; rx: number; rz: number; hx: number; hz: number; y0: number; y1: number }
 
+/** Massive Teile. Bögen, Masten und Schilder sind schmal, ihre Kästen aber groß. */
+export const MASSIVE: ReadonlySet<Kind> = new Set(['turm', 'bahn', 'steg', 'anbau', 'pfeiler']);
+
 const CELL = 48;
 /** So tief dürfen sich zwei Kästen berühren, ohne dass es auffällt. */
 const SKIN = 0.35;
@@ -75,6 +78,16 @@ export class Solids {
 
   /** Wie hit(), verlangt aber zusätzlich Luft zwischen Fahrbahnen, Schienen, Schildern und Masten verschiedener Bauwerke. */
   tight(a: Solid): boolean { const k = AIRY[a.kind]; return this.hit(a) !== null || (k !== undefined && this.near(a, AIR, k)); }
+
+  /** Steckt dieser Punkt in einem massiven Teil? */
+  inside(x: number, y: number, z: number): boolean {
+    const cell = this.cells.get((Math.floor(x / CELL) + 512) * 1024 + Math.floor(z / CELL) + 512);
+    if (cell) for (const i of cell) {
+      const b = this.list[i]!; const dx = x - b.x; const dz = z - b.z;
+      if (y > b.y0 && y < b.y1 && MASSIVE.has(b.kind) && Math.abs(dx * b.rx + dz * b.rz) < b.hx && Math.abs(dz * b.rx - dx * b.rz) < b.hz) return true;
+    }
+    return false;
+  }
 
   add(a: Solid): void {
     const i = this.list.push(a) - 1;

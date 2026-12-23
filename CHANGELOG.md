@@ -2,6 +2,19 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-23
+
+Falling off the track now ends with a bang.
+
+### Added
+
+- Gliders that miss the jump or slide over an open edge explode, yours as well as your rivals'. The camera backs away so you can see it.
+- Pillars, buildings, elevated roads and the front of the landing deck are solid for falling gliders. Before, they flew straight through and then froze in mid-air.
+
+### Changed
+
+- From the impact it takes 1.5 s until you go on (before: 1.3 s in a race, 1.1 s in a free run).
+
 ## [0.7.1] - 2026-12-23
 
 ### Changed

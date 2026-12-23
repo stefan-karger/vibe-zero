@@ -62,6 +62,8 @@ export class Track {
   readonly step: number;
   readonly zones: readonly Zone[];
   readonly startS: number;
+  /** Steckt dieser Punkt in etwas Massivem neben oder unter der Strecke? Kommt von der Umgebung, ohne sie ist alles frei. */
+  solid: ((at: Vector3) => boolean) | null = null;
   private readonly frames: TrackFrame[] = [];
   /** Bogenlänge an jedem Kontrollpunkt-Parameter, fein abgetastet. */
   private readonly sOfT: Float64Array;

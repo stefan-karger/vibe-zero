@@ -94,10 +94,13 @@ try {
   await page.keyboard.press('KeyR'); await page.waitForTimeout(100);
   const quick = await state();
   check('R bricht die Explosion ab', quick.age < 0 && quick.ship && !quick.blastSeen && quick.e > 99);
-  await page.evaluate(() => { window.vibeZero.sim.lose('fall'); }); await page.waitForTimeout(200);
-  const fall = await state();
-  check('Sturz bleibt ohne Explosion', fall.age < 0 && !fall.blastSeen);
-  await page.waitForTimeout(1400);
+  // Zu langsam in die Lücke: Aufprall am Pfeiler, danach sauber zurück an den Start
+  await page.evaluate(() => { const { sim } = window.vibeZero; const { track } = sim; sim.placeAt(track.wrap(track.zones.find((z) => z.kind === 'gap').s0 - 14), 0, 620 / 3.6); });
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(100); await page.keyboard.up('KeyW');
+  const crash = await until((x) => x.age > 0.08, 4000);
+  check('Sturz endet mit einem Knall am Pfeiler', crash.ok && !crash.ship && crash.blastSeen && crash.v < 1 && crash.e > 0, `nach ${crash.after} ms`);
+  const back = await until((x) => x.age < 0, 3000);
+  check('danach steht er wieder am Start', back.ok && back.after < 1900 && back.ship && !back.blastSeen && back.v < 1 && Math.abs(back.s - a.s) < 0.5, `${back.after} ms`);
 
   check('keine Fehler in der Konsole', errors.length === 0, errors.join(' | '));
 } finally {

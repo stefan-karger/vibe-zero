@@ -85,6 +85,7 @@ renderer.autoClear = false;
 const scene = new Scene();
 const track = new Track(saltglassBarrage);
 const environment = createEnvironment(scene, track);
+track.solid = environment.solid;
 const trackVisual = createTrackVisual(track);
 scene.add(trackVisual.object);
 
@@ -125,7 +126,7 @@ const field = new Field(track, course, fleet, rivalCount, pilot ? () => (seed = 
 const race = new Race(track, [...field.ships, sim]);
 const me = race.racers.at(-1)!;
 field.join(race);
-scene.add(field.wreck.blast.object);
+scene.add(...field.wrecks.map((w) => w.blast.object));
 /** Im Ziel übernimmt der Autopilot das Steuer. */
 const cruise = new Driver(sim, course, { speedLimit: CRUISE });
 const cruiseEyes = new Lookout(track, race, me, cruise);
@@ -196,13 +197,21 @@ let idleFor = 0;
 let roll = 0;
 let pitch = 0;
 
-/** Vom Unglück bis zur Abblende und zum Neustart, in Sekunden. Die Explosion bekommt Zeit, ein Sturz nicht. */
-const AFTER = { fall: { fade: 0.5, restart: 1.1 }, energy: { fade: 1.35, restart: 1.85 } } as const;
+/** Vom Unglück bis zur Abblende und zum Neustart, in Sekunden. Nach einem Sturz geht es schneller weiter als nach dem Aus. */
+const AFTER = { fall: { fade: 1.05, restart: 1.5 }, energy: { fade: 1.35, restart: 1.85 } } as const;
+let doom: keyof typeof AFTER = 'fall';
 
 function explode(): void {
   target.vel = wreck.vel;
   chase.bump(1);
   wreck.start(sim);
+}
+
+/** Nach der Explosion hängt die Kamera wieder am Gleiter. */
+function mend(): void {
+  blast.stop();
+  target.vel = sim.vel;
+  shipRoot.visible = true;
 }
 
 function shipQuaternion(out: Quaternion): Quaternion {
@@ -221,6 +230,8 @@ function say(text: string, seconds: number, more = '', best = false): void {
 /** Nach einem Sturz im Rennen geht es hinter der Lücke weiter, siehe Race. */
 function rejoin(): void {
   lostFor = 0;
+  if (!me.finish) say('', 0);
+  mend();
   view();
   hud.fade(false);
 }
@@ -264,9 +275,7 @@ function restart(fresh = true, rolling = false): void {
   lostFor = boostGlow = flash = wrongWayFor = roll = pitch = 0;
   say('', 0);
   alarm.reset();
-  blast.stop();
-  target.vel = sim.vel;
-  shipRoot.visible = true;
+  mend();
   view();
   hud.fade(false);
 }
@@ -328,9 +337,10 @@ function tick(): void {
         break;
       }
       case 'lost':
-        say(e.reason === 'fall' ? 'Off the track' : mode === 'race' ? 'Eliminated' : 'Out of energy', e.reason === 'fall' ? 1.6 : 2, mode === 'race' && e.reason === 'energy' ? 'Out of energy' : '');
+        if (!me.finish) say(e.reason === 'fall' ? 'Off the track' : mode === 'race' ? 'Eliminated' : 'Out of energy', e.reason === 'fall' ? 1.6 : 2, mode === 'race' && e.reason === 'energy' ? 'Out of energy' : '');
         lostFor = 1e-6;
-        if (e.reason === 'energy') explode();
+        doom = e.reason;
+        explode();
         break;
     }
   }
@@ -373,9 +383,9 @@ function draw(dt: number): void {
   target.normal.set(0, 1, 0).applyQuaternion(drawQuat);
   if (blast.active) {
     wreck.update(dt);
-    target.pos.copy(wreck.at.pos);
-    target.normal.copy(wreck.at.normal);
-    target.forward.copy(wreck.frame.tangent);
+    target.pos.copy(wreck.pos);
+    target.normal.copy(wreck.up);
+    target.forward.copy(wreck.ahead);
     shipRoot.visible = blast.age < BLAST.gone;
   }
   const speed = target.vel.length() / sim.params.maxSpeed;
@@ -391,7 +401,8 @@ function draw(dt: number): void {
   const nose = !sim.grounded ? Math.atan2(sim.vel.dot(sim.normal), sim.speed + 20) * 0.8 + input.brake * 0.12 : input.brake * -0.05 + boostGlow * 0.03;
   pitch += (nose - pitch) * ease;
   // Beim Rollen anheben, damit die Außenkante nicht in die Fahrbahn taucht
-  shipRoot.position.copy(target.pos).addScaledVector(target.normal, Math.abs(Math.sin(roll)) * 1.5);
+  // Bis der Blitz ihn überdeckt, bleibt er am Unfallort, auch wenn die Kamera schon zurückweicht
+  shipRoot.position.copy(blast.active ? blast.object.position : target.pos).addScaledVector(target.normal, Math.abs(Math.sin(roll)) * 1.5);
   shipRoot.quaternion.copy(drawQuat);
   shipRoot.rotateY(-sim.steer * sim.drift * 0.22);
   shipRoot.rotateX(pitch);
@@ -632,11 +643,11 @@ function advance(dt: number): void {
   if (lostFor > 0 && !sim.lost) rejoin();
   if (lostFor > 0) {
     lostFor += dt;
-    const after = AFTER[blast.active ? 'energy' : 'fall'];
-    if (lostFor > after.fade) hud.fade(true);
-    if (lostFor > after.restart && (mode === 'solo' || blast.active)) {
+    const after = AFTER[doom];
+    if (lostFor > after.fade && !me.finish) hud.fade(true); // im Ziel bliebe sonst das Ergebnis dunkel
+    if (lostFor > after.restart && (mode === 'solo' || doom === 'energy')) {
       if (climbing) climb(); // die Blende ist zu, niemand sieht es
-      restart(true, mode === 'solo' && nextChoice === 'solo' && !blast.active);
+      restart(true, mode === 'solo' && nextChoice === 'solo' && doom === 'fall');
     }
   }
 }

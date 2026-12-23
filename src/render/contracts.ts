@@ -46,4 +46,6 @@ export interface Environment {
   /** Führt das Licht am Gleiter nach. `at` = seine Lage auf der Strecke. */
   light(at: TrackLocal, dt: number): void;
   update(camera: PerspectiveCamera, dt: number, time: number): void;
+  /** Steckt dieser Punkt in einem Haus, einem Pfeiler oder einer Hochstraße? */
+  solid(at: Vector3): boolean;
 }
