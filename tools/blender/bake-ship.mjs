@@ -15,7 +15,7 @@ const quality = process.argv[3] ?? '1';
 const model = process.env.SHIP_MODEL ?? '/src/render/ship-model.ts';
 const NAMES = ['player', 'near', 'middle'];
 const here = import.meta.dirname; const target = resolve(process.env.SHIP_OUT ?? resolve(here, '../../src/render/ship')); mkdirSync(target, { recursive: true });
-const work = mkdtempSync(join(tmpdir(), 'keelburn-bake-'));
+const work = mkdtempSync(join(tmpdir(), 'limelight-bake-'));
 
 const browser = await chromium.launch({ channel: 'chrome' });
 try {

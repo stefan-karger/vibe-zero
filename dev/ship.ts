@@ -1,6 +1,6 @@
 // Drehteller für den Gleiter, mit der echten Render-Pipeline.
 // ?angle=<Grad> 0 = von vorn, 90 = rechte Seite, 180 = von hinten. Ohne angle dreht sich die Kamera.
-// ?pitch=<Grad>&dist=<m>&fov=<Grad>, dazu throttle, boost, brake, steer, lean, speed, roll=<Grad>, air=1
+// ?pitch=<Grad>&dist=<m>&fov=<Grad>, dazu throttle, boost, brake, steer, lean, speed, roll=<Grad>, air=1, alarm=1|2 mit pulse=0..1
 // ?fleet=<n> zeigt ein Feld aus n Gleitern, ?bg=neon|grey|black|white
 // ?flossen=0 blendet beim einzelnen Gleiter die Heckflossen aus
 // ?licht=links-magenta zeigt eine Lichtlage der Strecke: links, rechts oder oben mit magenta, cyan, violett oder amber, dazu dunkel,
@@ -79,6 +79,7 @@ const boost = num('boost', 0);
 const state: ShipVisualState = {
   throttle: num('throttle', 0.85), boost, brake: num('brake', 0), steer: num('steer', 0), lean: num('lean', 0),
   speed: num('speed', 0.85 + boost * 0.55), airborne: num('air', 0) > 0,
+  alarm: num('alarm', 0), pulse: num('pulse', 1),
 };
 
 const NEON: Record<string, readonly [number, number, number]> = { magenta: [0.17, 0.01, 0.13], cyan: [0.00, 0.12, 0.17], violett: [0.09, 0.02, 0.18], amber: [0.17, 0.09, 0.01] };

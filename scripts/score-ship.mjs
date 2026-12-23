@@ -1,4 +1,4 @@
-// Misst die Kriterien A1 bis A4 aus docs/GOALS.md an gerenderten Bildern des Gleiters (dev/ship.html).
+// Misst die Kriterien A1 bis A4 und G1 aus docs/GOALS.md an gerenderten Bildern des Gleiters (dev/ship.html).
 // BASE_URL=http://127.0.0.1:5188 node scripts/score-ship.mjs
 // Umriss: Jede Ansicht wird vor Weiß und vor Schwarz gerendert. Was sich dabei nicht ändert, ist Rumpf.
 import { chromium } from 'playwright-core';
@@ -10,7 +10,7 @@ const VIEWS = { heck: [180, 0], oben: [90, 89.9], front: [0, 0], seite: [90, 0],
 const url = (angle, pitch, fins, bg) => `${base}/dev/ship.html?angle=${angle}&pitch=${pitch}&dist=${DIST}&fov=${FOV}&bg=${bg}&bloom=0&plumes=0&info=0&throttle=0.85&flossen=${fins}`;
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
-const result = {};
+const result = {}; let shares = [];
 try {
   const jobs = Object.entries(VIEWS);
   await Promise.all([0, 1].map(async () => {
@@ -38,7 +38,7 @@ try {
         const w = a.width; const h = a.height; const n = w * h;
         const hull = new Uint8Array(n);
         let x0 = w, x1 = 0, y0 = h, y1 = 0, area = 0, sat = 0, shine = 0;
-        const lit = new Uint8Array(n); let paint = 0; let paintSat = 0;
+        const lit = new Uint8Array(n); let orange = 0;
         for (let i = 0; i < n; i++) {
           const o = i * 4;
           if (Math.abs(a.data[o] - b.data[o]) + Math.abs(a.data[o + 1] - b.data[o + 1]) + Math.abs(a.data[o + 2] - b.data[o + 2]) > 330) continue;
@@ -49,9 +49,9 @@ try {
           const s = max ? (max - min) / max : 0;
           sat += s;
           if (max > 215 && s < 0.4) shine++;
-          // Lack: alles außer Metall und Schacht, also deutlich farbig oder hell
-          if (max > 40 && (s > 0.35 || max > 150)) { paint++; paintSat += s; }
-          if (b.data[o + 2] > 200 && b.data[o + 1] > 150 && b.data[o] < b.data[o + 2]) lit[i] = 1; // Glut: hell und eisblau bis weiß
+          // Orange: kräftig, Farbton 15 bis 45 Grad
+          if (max > 90 && s > 0.6 && max === b.data[o] && b.data[o + 1] > b.data[o + 2]) { const hue = (60 * (b.data[o + 1] - b.data[o + 2])) / (max - min); if (hue > 15 && hue < 45) orange++; }
+          if (b.data[o + 2] > 200 && b.data[o + 1] > 150 && b.data[o] < b.data[o + 2] - 25) lit[i] = 1; // Glut: hell und eisblau, ein Glanzlicht auf Weiß zählt nicht
         }
         const bw = x1 - x0 + 1; const bh = y1 - y0 + 1;
         /** Zusammenhängende Gebiete ab `least` Pixeln. */
@@ -73,7 +73,7 @@ try {
         let twin = 0;
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (hull[y * w + x] && hull[y * w + x0 + x1 - x]) twin++;
         return {
-          bw, bh, fill: area / (bw * bh), sat: sat / area, shine: shine / area, area, twin: twin / area, mid: (x0 + x1) / 2, paint, paintSat,
+          bw, bh, fill: area / (bw * bh), sat: sat / area, shine: shine / area, area, twin: twin / area, mid: (x0 + x1) / 2, orange: orange / area,
           holes: regions((i) => !hull[i], 1).filter((r) => !r.border),
           bodies: regions((i) => hull[i] === 1, 4),
           jets: regions((i) => lit[i] === 1, 60).filter((r) => r.size > 0).sort((p, q) => q.size - p.size),
@@ -81,6 +81,37 @@ try {
       }, shots);
     }
   }));
+  // Anteile der vier Lacke: dasselbe Netz von fünf Seiten, je Bildpunkt zählt der vorderste Farbplatz
+  const page = await browser.newPage();
+  await page.goto(`${base}/dev/ship.html?info=0`, { waitUntil: 'load', timeout: 15000 });
+  shares = await page.evaluate(async (views) => {
+    const { createShipModel } = await import('/src/render/ship-model.ts');
+    const { geometry } = createShipModel().object.getObjectByName('hull');
+    const at = geometry.attributes.position; const id = geometry.attributes.aId; const index = geometry.index.array;
+    const W = 700; const SCALE = 80; const count = [0, 0, 0, 0, 0];
+    for (const [angle, pitch] of views) {
+      const a = (angle * Math.PI) / 180; const p = (pitch * Math.PI) / 180;
+      const eye = [Math.sin(a) * Math.cos(p), Math.sin(p), -Math.cos(a) * Math.cos(p)]; const side = [-Math.cos(a), 0, -Math.sin(a)];
+      const up = [eye[1] * side[2] - eye[2] * side[1], eye[2] * side[0] - eye[0] * side[2], eye[0] * side[1] - eye[1] * side[0]];
+      const dot = (d, i) => d[0] * at.getX(i) + d[1] * at.getY(i) + d[2] * at.getZ(i);
+      const depth = new Float32Array(W * W).fill(-1e9); const slot = new Uint8Array(W * W).fill(255);
+      for (let t = 0; t < index.length; t += 3) {
+        const [i, j, k] = [index[t], index[t + 1], index[t + 2]];
+        const q = [i, j, k].map((n) => [dot(side, n) * SCALE + W / 2, dot(up, n) * SCALE + W / 2, dot(eye, n)]);
+        const area = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]); if (Math.abs(area) < 1e-9) continue;
+        for (let y = Math.max(0, Math.ceil(Math.min(q[0][1], q[1][1], q[2][1]))); y <= Math.min(W - 1, Math.max(q[0][1], q[1][1], q[2][1])); y++) {
+          for (let x = Math.max(0, Math.ceil(Math.min(q[0][0], q[1][0], q[2][0]))); x <= Math.min(W - 1, Math.max(q[0][0], q[1][0], q[2][0])); x++) {
+            const u = ((x - q[0][0]) * (q[2][1] - q[0][1]) - (y - q[0][1]) * (q[2][0] - q[0][0])) / area; const v = ((q[1][0] - q[0][0]) * (y - q[0][1]) - (q[1][1] - q[0][1]) * (x - q[0][0])) / area;
+            if (u < 0 || v < 0 || u + v > 1) continue;
+            const z = q[0][2] + u * (q[1][2] - q[0][2]) + v * (q[2][2] - q[0][2]); const o = y * W + x;
+            if (z > depth[o]) { depth[o] = z; slot[o] = id.getX(i); }
+          }
+        }
+      }
+      for (const s of slot) if (s < 5) count[s]++;
+    }
+    const all = count[1] + count[2] + count[3] + count[4]; return count.slice(1).map((c) => (c / all) * 100);
+  }, [[0, 20], [180, 24], [90, 6], [270, 6], [180, 89.9]]);
 } finally { await browser.close(); }
 
 const { glatt, ...finned } = result;
@@ -96,8 +127,8 @@ row('A1', 'Durchblicke, alle vier Ansichten', all.reduce((s, v) => s + v.holes.l
 row('A1', 'Getrennte Teile im Umriss', all.reduce((s, v) => s + v.bodies.length - 1, 0), all.every((v) => v.bodies.length === 1), '0');
 row('A2', 'Breite zu Höhe ohne Heckflossen', (glatt.bw / glatt.bh).toFixed(2), glatt.bw / glatt.bh >= 2.4 && glatt.bw / glatt.bh <= 3.6, '2,4 bis 3,6');
 row('A2', 'Länge zu Breite (oben)', (oben.bw / oben.bh).toFixed(2), oben.bw / oben.bh >= 1.4 && oben.bw / oben.bh <= 2.1, '1,4 bis 2,1');
-const paintSat = all.reduce((s, v) => s + v.paintSat, 0) / all.reduce((s, v) => s + v.paint, 0);
-row('A3', 'Mittlere Sättigung der Lackflächen', paintSat.toFixed(3), paintSat >= 0.45, '>= 0,45');
+[['Weiß', 30, 45], ['Schwarz', 25, 40], ['Blau', 18, 30], ['Rot', 3, 8]].forEach(([name, low, high], i) => row('G1', `Anteil am Lack: ${name}`, `${shares[i].toFixed(1)} %`, shares[i] >= low && shares[i] <= high, `${low} bis ${high} %`));
+row('G1', 'Orange am Rumpf', `${(mean('orange') * 100).toFixed(2)} %`, mean('orange') < 0.002, '< 0,2 %');
 row('A3', 'Glanzlichter, Anteil am Rumpf', `${(mean('shine') * 100).toFixed(1)} %`, mean('shine') >= 0.005, '>= 0,5 % (eigene Schwelle)');
 // Düsen sind runde Leuchtflächen; Leuchtleisten und Glanzlichter im Glas zählen nicht.
 // Jede braucht ein gleich großes Gegenstück auf der anderen Seite. Die zwei größten sind die Haupttriebwerke.
