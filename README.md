@@ -2,6 +2,8 @@
 
 ![Der Gleiter Limelight in der Rolle über Saltglass, unter Leuchtbögen](docs/keelburn.jpg)
 
+**Im Browser spielen: https://stefan-karger.github.io/keelburn-play/**
+
 Anti-Grav-Racer im Browser: 1000 km/h Reisetempo, Wandfahrt, Rolle über Kopf, ein weiter Sprung über einen tiefen Platz, mitten durch eine Megacity zur blauen Stunde. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet.
 
 Prototyp mit einer Strecke, einem Gleiter und freiem Fahren. Kein Menü, keine Gegner, keine Musik.
@@ -78,6 +80,10 @@ Beim Start sammelt `env/glow.ts` das Licht aller Schilder, Masten und Bögen ent
 
 Der Rückspiegel ist eine zweite Kamera in ein kleines Bild. Er nimmt 30-mal pro Sekunde auf, nie in zwei Bildern hintereinander, und die Anzeige legt ihn auf dieselbe Wölbung wie Zahlen und Karte. `?spiegel=0` schaltet ihn ab.
 
+### Veröffentlichen
+
+Dieses Repo ist privat, GitHub Pages braucht beim jetzigen Tarif aber ein öffentliches. Deshalb liegt das fertig gebaute Spiel ohne Quellcode in [keelburn-play](https://github.com/stefan-karger/keelburn-play). `node scripts/publish.mjs` baut und zeigt, was sich ändern würde, mit `--push` geht es online.
+
 ### Eine Strecke ändern
 
 `src/track/layout.ts` enthält Kontrollpunkte mit Position, Rollwinkel, Breite und Wölbung. Zonen (Ladestreifen, Schubplatten, Lücken, offene Kanten) hängen am Index der Kontrollpunkte. `node scripts/plot-track.ts` zeichnet Grundriss, Höhe und Krümmung nach `.shots/track.svg`.
@@ -100,4 +106,4 @@ Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost,
 
 - Kein Ton, keine Touch-Steuerung.
 - Gegner gibt es nur als Lasttest, ohne Berührungen, Platzierung und Angriffe.
-- Beim Start wählt das Spiel die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Gemessen über eine ganze Runde ohne Bildtakt: allein im Schnitt 127 fps, mit 19 Gegnern 115 fps, in keinem Zwölftel der Strecke unter 108 fps. Mit Bildtakt fällt dabei höchstens ein Bild je Runde aus. Ohne Rückspiegel (`?spiegel=0`) sind es 132 und 124 fps.
+- Beim Start wählt das Spiel die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Gemessen über eine ganze Runde ohne Bildtakt: allein im Schnitt 122 fps, mit 19 Gegnern 110 fps, in keinem Zwölftel der Strecke unter 100 fps. Mit Bildtakt fiel dabei kein Bild aus. Ohne Rückspiegel (`?spiegel=0`) sind es 5 bis 9 fps mehr.

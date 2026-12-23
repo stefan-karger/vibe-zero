@@ -45,6 +45,7 @@ Hinweise aus der Hauptprüfung und dem Blindtest vom 23.12.2026. Keiner davon wa
 | Fahrspurlinie verschmilzt in Kurven mit dem Düsenstrahl | deutlich | Linie dicht am Gleiter abdunkeln oder den Strahl stärker blau färben |
 | Keine Warnpfeile vor zwei blinden Kuppen | etwas | Pfeiltafeln wie an den anderen Kurven |
 | Zeitanzeige vor sehr hellen Schildern (4,0 s) | etwas | Dunklen Saum der Ziffern verstärken |
+| Hänger von rund 750 ms kurz nach dem Losfahren, nur ohne Bildtakt (3 von 4 Starts) | nein | Mit Bildtakt in 6 Starts höchstens 20,6 ms je Bild. Vermutlich staut Chrome Bilder, nicht weiter untersucht |
 | Flossenwurzel und Flanken wirken in Nahaufnahme flach | nein | Übergang zum Rumpf ausformen, danach neu backen |
 
 ## Weitere Hinweise der Agenten

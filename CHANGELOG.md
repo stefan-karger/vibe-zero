@@ -2,7 +2,7 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
-## [Unveröffentlicht]
+## [0.3.0] - 2026-12-23
 
 Die Kritikpunkte aus der Bewertung von 0.2.0, einzeln umgesetzt und einzeln abgenommen.
 
@@ -14,7 +14,8 @@ Die Kritikpunkte aus der Bewertung von 0.2.0, einzeln umgesetzt und einzeln abge
 - Der Boost zündet spürbar: Der Gleiter reißt der Kamera davon, das Sichtfeld weitet sich, Luftstriche werden lang und blauweiß.
 - Bremsklappen und rotes Bremslicht am Gleiter, aufrechte Heckflossen.
 - Enge Häuserschlucht an der Stelle, an der die Strecke auf der Seite liegt.
-- `node scripts/perf.mjs --boost` misst mit zündendem Autopiloten.
+- `node scripts/perf.mjs --boost` misst mit zündendem Autopiloten, `node scripts/start.mjs --vsync` den Start im Normalbetrieb.
+- `node scripts/publish.mjs --push` stellt das gebaute Spiel online: https://stefan-karger.github.io/keelburn-play/
 
 ### Geändert
 
@@ -25,7 +26,7 @@ Die Kritikpunkte aus der Bewertung von 0.2.0, einzeln umgesetzt und einzeln abge
 - Klarlack, Carbon und Metall sind klar unterscheidbar, der Schriftzug KEELBURN ist auf beiden Seiten vollständig lesbar, Streifenkanten und Fugen sind ruhig.
 - Spiegelungen und Nassflecken auf der Fahrbahn haben weiche Ränder, Funken verblassen dicht vor der Kamera.
 - Das Spiel läuft auch, wenn der Browser den Speicher sperrt. Die Bestzeit gilt dann nur bis zum Neuladen.
-- Mehr Bild kostet Tempo: Auf einer Intel UHD 630 im Schnitt 127 fps statt 154, mit 19 Gegnern 115 statt 144. Der Start dauert rund 0,7 s länger.
+- Mehr Bild kostet Tempo: Auf einer Intel UHD 630 im Schnitt 122 fps statt 154, mit 19 Gegnern 110 statt 144. Der Start dauert rund 0,7 s länger.
 
 ### Entfernt
 

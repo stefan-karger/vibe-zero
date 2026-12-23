@@ -1,12 +1,12 @@
 // Misst die Bilder vom ersten bewegten Bild bis Sekunde 2 (Ziel C7), je Lauf in einer frischen Seite.
-// node scripts/start.mjs [--runs 3] [--rivals 0] [--level 4] [--trace]
+// node scripts/start.mjs [--runs 3] [--rivals 0] [--level 4] [--vsync] [--trace]
 import { chromium } from 'playwright-core';
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
 const level = arg('level', '');
 const browser = await chromium.launch({
   channel: 'chrome',
-  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'],
+  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.argv.includes('--vsync') ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit'])],
 });
 try {
   for (let run = 0; run < Number(arg('runs', 3)); run++) {
