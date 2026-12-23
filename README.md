@@ -36,6 +36,8 @@ Die Bestzeit bleibt im Browser gespeichert.
 Das Feld steht schon in der Startaufstellung, du bist Letzter von 20. Dein erstes Gas schaltet die Ampel am Tor ein: Drei Lampenpaare zünden von außen nach innen, bei Grün geht es über drei Runden.
 
 - Für die Gegner gelten dieselbe Fahrphysik und dieselben Regeln wie für dich. Sie warten nicht und holen nicht künstlich auf.
+- Gleiter stoßen aneinander. Ein Rempler kostet beide etwas Energie und wenig Tempo; wer dabei Seitenschub in Richtung des anderen gibt, teilt mehr aus und steckt weniger ein.
+- Dicht hinter einem anderen zieht dich der Windschatten mit, dann färbt sich die Tempoanzeige und das Wort „Windschatten“ erscheint. Die Gegner nutzen ihn auch.
 - Wer neben die Strecke stürzt, kommt hinter dem Sprung mit weniger Tempo und Energie zurück. Wer keine Energie mehr hat, scheidet aus.
 - Links und rechts wechseln in der Aufstellung und im Ziel zwischen Rennen und freier Fahrt.
 
@@ -84,7 +86,9 @@ npm run build    # statische Fassung in dist/, läuft auf jedem Webserver
 
 **Fahrphysik.** Am Boden hält ein Magnetfeld den Gleiter an der Fläche. Tempo und Nase liegen in der Tangentialebene, die Flächennormale wird in jedem Tick mitgeführt, deshalb kosten Wandfahrt und Rolle kein Tempo. Die Haftung dreht das Tempo in Richtung Nase, mit einer Obergrenze für die Querbeschleunigung: Im Boost trägt es den Gleiter weiter nach außen. In der Luft gilt ein Wurf mit einstellbarer Schwerkraft. Alle Stellschrauben stehen in `src/sim/params.ts`.
 
-**Gegner.** Beim Laden rechnet `src/sim/racing-line.ts` in rund 40 ms eine Ideallinie aus: möglichst wenig Krümmung und kurzer Weg, über alle Schubplatten, dazu eine zweite über die Ladestreifen. `src/sim/driver.ts` folgt ihr mit denselben Eingaben, die auch ein Mensch hat: Lenkung, Seitenschub, Gas und Boost. Er zündet, wenn die Bahn frei ist und der letzte Schub verbraucht, und holt sich Energie, sobald ein Ladestreifen genug bringt.
+**Gegner.** Beim Laden rechnet `src/sim/racing-line.ts` in rund 40 ms eine Ideallinie aus: möglichst wenig Krümmung und kurzer Weg, über alle Schubplatten, dazu eine zweite über die Ladestreifen. `src/sim/driver.ts` folgt ihr mit denselben Eingaben, die auch ein Mensch hat: Lenkung, Seitenschub, Gas und Boost. Er zündet, wenn die Bahn frei ist und der letzte Schub verbraucht, und holt sich Energie, sobald ein Ladestreifen genug bringt. `src/sim/traffic.ts` sind seine Augen: 20-mal je Sekunde wählt er unter 17 Spuren neben der Ideallinie die freieste, weicht aus, überholt oder geht vom Gas, wenn alles dicht ist.
+
+**Berührungen.** `src/sim/contact.ts` behandelt alle Gleiter als Kapseln in Streckenkoordinaten, also auf der Hauswand und in der Röhre genauso wie auf der Geraden. Stöße, Energieverlust und Windschatten gelten für alle gleich, der Spieler ist nur einer von 20.
 
 **Bild.** Die Szene wird in ein HDR-Ziel gerechnet, daraus entsteht in vier Stufen das Leuchten, und ein letzter Durchgang macht Kantenglättung, Tempo-Unschärfe und Farbumsetzung zusammen. Materialien geben lineares HDR aus: Alles ab Helligkeit 1 glüht. Dunst wird pro Eckpunkt gerechnet, die Stadt ist in wenige große Netze gebündelt.
 
@@ -100,7 +104,7 @@ npm run build    # statische Fassung in dist/, läuft auf jedem Webserver
 <summary><b>Prüfen und messen</b></summary>
 
 ```sh
-npm test                      # Physik, Strecke, Fahrer, Rennregeln, Qualitätsregler, Energiewarnung
+npm test                      # Physik, Strecke, Fahrer, Berührungen, Rennregeln, Qualitätsregler, Energiewarnung
 npm run build                 # Typprüfung und Produktions-Build
 node scripts/telemetry.ts     # Fahrwerte ohne Browser
 node scripts/e2e.mjs          # echte Tastendrücke in Chrome, braucht wie alles Folgende laufendes npm run dev
@@ -118,7 +122,6 @@ Nützliche URL-Parameter: `?auto` fährt die Ideallinie vor, `?auto=calm` folgt 
 ## Grenzen des Prototyps
 
 - Kein Ton, keine Touch-Steuerung.
-- Gegner fahren noch durcheinander hindurch, Berührungen und Angriffe fehlen.
 - Auf einer Intel UHD 630 rechnet das Spiel mit rund 85 % von 1080p. Über eine ganze Runde ohne Bildtakt gemessen: allein im Schnitt rund 117 fps, mit 19 Gegnern rund 100 fps.
 
 ## Rechte

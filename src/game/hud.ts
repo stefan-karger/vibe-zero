@@ -26,6 +26,8 @@ export interface HudState {
   /** Genug Energie für den nächsten Boost. */
   boostReady: boolean;
   recharging: boolean;
+  /** Im Windschatten eines anderen. */
+  draft: boolean;
   lap: number;
   lapTime: number;
   lastLap: number;
@@ -374,7 +376,7 @@ export class Hud {
       this.text(`place${i}`, String(r.place));
       this.text(`nr${i}`, r === me ? '25' : String(driver.number));
       this.text(`name${i}`, r === me ? 'Du' : driver.name);
-      this.text(`gap${i}`, r.out ? 'ausgeschieden' : !r.finish ? 'unterwegs' : r.place === 1 ? formatTime(r.finish) : `+${(r.finish - lead).toFixed(3)}`);
+      this.text(`gap${i}`, !r.finish ? (r.out ? 'ausgeschieden' : 'unterwegs') : r.place === 1 ? formatTime(r.finish) : `+${(r.finish - lead).toFixed(3)}`);
     });
   }
 
@@ -393,7 +395,7 @@ export class Hud {
       this.cache.set('bar', dash);
       this.bar.setAttribute('stroke-dasharray', dash);
     }
-    this.text('boost', s.boosting ? 'Boost aktiv' : s.boostReady ? 'Boost bereit' : 'Boost leer');
+    this.text('boost', s.boosting ? 'Boost aktiv' : s.draft ? 'Windschatten' : s.boostReady ? 'Boost bereit' : 'Boost leer');
     this.raceInfo(s);
     // Im Rennen zählt die ganze Zeit seit Grün, sie bleibt im Ziel stehen
     const clock = s.race ? s.me.finish || s.race.clock : s.lapTime;
@@ -406,6 +408,7 @@ export class Hud {
       this.text('detail', lost ? 'Taste R: zum Start' : s.detail);
     }
     this.flag('boosting', s.boosting);
+    this.flag('draft', s.draft && !s.boosting);
     this.flag('empty', !s.boosting && !s.boostReady);
     this.flag('recharging', s.recharging);
     // Der Takt geht nur ins DOM, solange gewarnt wird

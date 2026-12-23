@@ -112,3 +112,14 @@ Bildrate als K.-o. für alle Rennthemen: höchstens 3 % weniger als die letzte V
 | H3 | Boost und Laden sinnvoll | Gezündet nur auf freier Bahn; Ladestreifen, wenn Energie fehlt | 20 |
 | H4 | Sieht natürlich aus | Weiche Linien, kein Zittern; Seitenschub nie kürzer als 0,3 s | 20 |
 | H5 | Gleiche Regeln | Gleiche Physik, gleiche Kosten, nur Eingaben wie ein Mensch | 15 |
+
+## I. Aufeinander reagieren
+
+| Nr. | Kriterium | Messung | Punkte |
+| --- | --- | --- | --- |
+| I1 | Kein Durchfahren | Tiefste Überdeckung zweier Gleiter ≤ 0,3 m und kürzer als 0,1 s, auch im Boost, in der Röhre, an der Hauswand und in der Luft | 20 |
+| I2 | Faire Berührungen | Links wie rechts gleich, kein Kleben, kein Katapult, kein Dauerschaden; ein Stoß kostet höchstens 8 % Tempo | 20 |
+| I3 | Vorbeikommen | Steht oder kriecht jemand im Weg, fahren mindestens 95 % vorbei; Schnellere überholen Langsamere | 20 |
+| I4 | Windschatten | Spürbar, erkennbar, nicht übermächtig; allein auf der Strecke bleibt die Physik bitgleich | 15 |
+| I5 | Start ohne Massenunfall | In fünf Läufen kommt das Feld geordnet durch die erste Kurve, niemand scheidet dort aus | 15 |
+| I6 | Rempler sichtbar | Blitz, Funken, Ruck an Kamera und Gleiter, nicht aufdringlich | 10 |

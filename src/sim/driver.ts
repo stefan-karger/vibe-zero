@@ -27,6 +27,8 @@ export const TUNE = {
   boostBelow: 1.16, boostClear: 300,
   /** Krümmung, die im vollen Boost noch sicher geht, in 1/m. */
   boostBend: 1 / 450,
+  /** Spurwechsel: Tempo quer in m/s, wie rasch er es aufbaut in m/s². */
+  dodge: 15, dodgeRise: 55,
 };
 
 export function createCourse(track: Track): Course {
@@ -65,6 +67,14 @@ export class Driver {
   private readonly way = new Vector3();
   /** Abstand zur gewünschten Spur in Metern. */
   off = 0;
+  /** Ausweichen: Versatz neben der eigenen Spur, wohin er gleitet und wie schnell. */
+  shift = 0;
+  goal = 0;
+  private shiftRate = 0;
+  /** Vor ihm ist kein Platz: nicht schneller als das. */
+  hold = Infinity;
+  /** Jemand ist dicht voraus: jetzt nicht zünden. */
+  calm = false;
   private leaning = 0;
   private leanFor = 0;
   /** 0 = Ideallinie, 1 = Linie über die Ladestreifen. */
@@ -82,6 +92,18 @@ export class Driver {
   reset(): void {
     this.leaning = this.charging = this.wish = this.off = 0;
     this.leanFor = 1;
+    this.settle();
+  }
+
+  /** Nimmt die jetzige Querlage als Ausgangsspur, damit er nicht zur Linie reißt. */
+  settle(): void {
+    const { sim } = this;
+    this.limit = sim.local.frame.width / 2 - LINE_ROOM;
+    const d = sim.local.u - this.path(sim.local.s) - this.home();
+    this.shift = this.goal = Math.max(-12, Math.min(12, d));
+    this.shiftRate = 0;
+    this.hold = Infinity;
+    this.calm = false;
   }
 
   read(out: ShipInput, dt = 1 / 120): ShipInput {
@@ -99,10 +121,15 @@ export class Driver {
     }
     this.charging += Math.max(-dt * 2, Math.min(dt * 2, this.wish - this.charging));
 
-    // Gewünschte Spur: die Linie, um `offset` versetzt
+    // Weich auf die gewählte Spur gleiten
+    const rate = Math.max(-TUNE.dodge, Math.min(TUNE.dodge, (this.goal - this.shift) * 2.6));
+    this.shiftRate += Math.max(-TUNE.dodgeRise * dt, Math.min(TUNE.dodgeRise * dt, rate - this.shiftRate));
+    this.shift += this.shiftRate * dt;
+
+    // Gewünschte Spur: die Linie, um den Versatz daneben
     this.mix = this.charging * this.charging * (3 - 2 * this.charging);
     this.limit = sim.local.frame.width / 2 - LINE_ROOM;
-    const slope = (this.lane(s + 14) - this.lane(s - 14)) / 28;
+    const slope = (this.lane(s + 14) - this.lane(s - 14)) / 28 + this.shiftRate / v;
     const off = this.off = sim.local.u - this.lane(s);
     track.surface(sim.local.frame, sim.local.u, 0, surf);
     this.way.copy(sim.speed > 5 ? sim.vel : sim.forward).normalize();
@@ -110,7 +137,8 @@ export class Driver {
     const aside = this.blend(line.ease(s), charge.ease(s)) * (sim.local.u - this.blend(line.at(s), charge.at(s)));
     const ahead = s + v * TUNE.lead;
     const bendHere = this.blend(line.bend(s), charge.bend(s)) + aside;
-    const bendSoon = this.blend(line.bend(ahead), charge.bend(ahead)) + aside + this.detour(ahead);
+    const road = this.blend(line.bend(ahead), charge.bend(ahead)) + aside;
+    const bendSoon = road + this.detour(ahead);
     // Der Weg folgt der Nase mit Verzug. Gerechnet wird mit dem Winkel, der sich ohne neue Lenkung gleich einstellt
     const turning = sim.grounded ? (sim.lean * p.leanForce - sim.slip * p.grip) / v : 0;
     const angle = this.way.dot(surf.lateral) - slope + TUNE.foresee * (turning - v * bendHere);
@@ -120,12 +148,12 @@ export class Driver {
     const can = sim.turnRate(v);
     const need = want / can;
     // Seitenschub nur für die Kurve, nicht für kleine Korrekturen, und mit Abstand zwischen An und Aus. Sonst flattert er
-    const curve = (v * bendSoon) / can;
+    const curve = (v * road) / can;
     this.leanFor += dt;
     const against = curve * this.leaning < 0;
     const lean = !sim.grounded ? 0
       : Math.abs(curve) > TUNE.leanOn ? Math.sign(curve)
-        : Math.abs(need) > TUNE.leanMust ? Math.sign(need)
+        : Math.abs(need) > TUNE.leanMust && need * curve > 0 ? Math.sign(need)
           : Math.abs(curve) < TUNE.leanOff || against ? 0 : this.leaning;
     // Gegen die Kurve schiebt er keinen Augenblick länger, sonst mindestens eine kurze Weile
     if (lean !== this.leaning && (this.leanFor > TUNE.leanHold || against || !sim.grounded)) {
@@ -138,14 +166,15 @@ export class Driver {
     const helped = (want - sim.lean * p.leanYaw) / (can * (1 + p.leanTurn * sim.lean * Math.sign(want) * Math.min(1, Math.abs(sim.steer) * 2)));
     out.steer = Math.max(-1, Math.min(1, helped));
     out.drift = false;
-    out.brake = 0;
-    out.throttle = options.speedLimit !== undefined && sim.speed > options.speedLimit ? 0 : 1;
+    const top = Math.min(options.speedLimit ?? Infinity, this.hold);
+    out.throttle = sim.speed > top ? 0 : 1;
+    out.brake = sim.speed > this.hold + 5 ? Math.min(1, (sim.speed - this.hold - 5) / 30) : 0;
 
     // Boost, wenn die Bahn frei ist, der letzte Schub verbraucht und die Energie bis zum nächsten Streifen reicht
     const spare = sim.energy - p.boostCost - (options.reserve ?? 12);
     out.boost = Boolean(options.boost) && sim.grounded && !sim.boosting && spare > 0
       && sim.speed > p.maxSpeed * 0.55 && sim.speed < p.maxSpeed * TUNE.boostBelow
-      && course.clear(s) > TUNE.boostClear && Math.abs(need) < 0.6;
+      && course.clear(s) > TUNE.boostClear && Math.abs(need) < 0.6 && !this.calm && this.hold === Infinity && Math.abs(this.goal - this.shift) < 3;
     return out;
   }
 
@@ -153,24 +182,33 @@ export class Driver {
     return onLine + (onCharge - onLine) * this.mix;
   }
 
-  /** Gewünschte Querlage bei s. Der Versatz läuft weich aus, je näher die Linie der Bande auf seiner Seite kommt. */
+  /** Gewünschte Querlage bei s. */
   private lane(s: number): number {
+    return this.laneAt(s, this.shift, this.limit);
+  }
+
+  /** Eigene Spur neben der Linie. Wer lädt, bleibt eher auf dem Streifen. */
+  private home(): number {
+    return (this.options.offset ?? 0) * (1 - 0.6 * this.mix);
+  }
+
+  /** Querlage bei s mit dem Versatz `shift`. Er läuft weich aus, je näher die Linie der Bande auf seiner Seite kommt. */
+  laneAt(s: number, shift: number, limit: number): number {
     const u = this.path(s);
-    // Wer lädt, bleibt eher auf dem Streifen
-    const offset = (this.options.offset ?? 0) * (1 - 0.6 * this.mix);
+    const offset = this.home() + shift;
     if (!offset) return u;
-    const room = Math.max(0, this.limit - u * Math.sign(offset));
-    return u + (offset * room) / (room + Math.abs(offset));
+    const room = Math.max(0.01, limit - u * Math.sign(offset));
+    return u + offset / Math.hypot(1, offset / room);
   }
 
   /** Zusätzliche Krümmung der versetzten Spur gegenüber der Linie. */
   private detour(s: number): number {
-    if (!this.options.offset) return 0;
+    if (!this.options.offset && !this.shift) return 0;
     return (this.lane(s + 24) - 2 * this.lane(s) + this.lane(s - 24) - this.path(s + 24) + 2 * this.path(s) - this.path(s - 24)) / 576;
   }
 
   /** Linie ohne Versatz. */
-  private path(s: number): number {
+  path(s: number): number {
     const { line, charge } = this.course;
     return this.blend(line.at(s), charge.at(s));
   }

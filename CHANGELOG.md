@@ -11,6 +11,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Links und rechts wechseln in der Aufstellung und im Ziel zwischen Rennen und freier Fahrt. Im Ziel fährt der Autopilot weiter, R startet neu.
 - Nach einem Sturz geht es im Rennen hinter dem Sprung weiter, mit weniger Tempo und Energie. Ohne Energie ist das Rennen vorbei.
 - Die Gegner fahren eine berechnete Ideallinie mit Seitenschub, zünden den Boost auf freier Bahn und laden auf den grünen Feldern nach. Allein schaffen sie fliegend rund 35 Sekunden, ohne die Bande zu berühren. `?auto` zeigt es.
+- Gleiter fahren nicht mehr durcheinander hindurch: Rempler mit Blitz, Funken und Ruck, für alle nach denselben Regeln. Seitenschub in den Nachbarn macht sie stärker.
+- Windschatten: dicht hinter einem anderen bis zu 6 % mehr Spitze, zu sehen an Tempoanzeige und Luftstreifen.
+- Die Gegner schauen sich um, weichen aus, überholen und halten Abstand, wenn kein Platz ist. Wem die Energie ausgeht, der explodiert sichtbar.
 - Browsertest für den ganzen Ablauf (`node scripts/e2e-race.mjs`).
 
 ## [0.4.1] - 2026-12-23

@@ -25,6 +25,10 @@ export const LIMELIGHT = {
   /** Sperre, damit man eine Platte an der Kante nicht mehrfach auslöst. */
   dashCooldown: 0.35,
 
+  // Windschatten: im vollen Sog dicht hinter einem anderen
+  draftTop: 0.06,
+  draftThrust: 40,
+
   // Lenkung (rad/s Drehrate bei vollem Einschlag)
   turnLow: 2.1,
   turnHigh: 1.02,

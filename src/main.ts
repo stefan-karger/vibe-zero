@@ -5,11 +5,12 @@ import { formatTime, Hud, type HudState } from './game/hud';
 import { InputReader } from './game/input';
 import { DRIVERS } from './game/drivers';
 import { Field } from './game/field';
+import { Wreck } from './game/wreck';
 import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
 import { Sparks, SpeedStreaks } from './render/effects';
 import { createEnvironment } from './render/environment';
-import { BLAST, Explosion } from './render/explosion';
+import { BLAST } from './render/explosion';
 import { Pipeline } from './render/pipeline';
 import { fits, fullRatio, lastLevel, measureRefresh, pickLevel, QualityGovernor } from './render/quality';
 import { MIRROR_COLUMNS, RearView } from './render/rear-view';
@@ -19,11 +20,11 @@ import { shared } from './render/shading';
 import { createTrackVisual } from './render/track-mesh';
 import { Autopilot } from './sim/autopilot';
 import { createCourse, Driver } from './sim/driver';
-import { LIMELIGHT } from './sim/params';
 import { CRUISE, Race } from './sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from './sim/ship-sim';
+import { Lookout } from './sim/traffic';
 import { saltglassBarrage } from './track/layout';
-import { createFrame, createSurfacePoint, Track } from './track/track';
+import { Track } from './track/track';
 
 const BEST_KEY = 'vibe-zero.best.saltglass-barrage.v1';
 /** Bis 0.3.0 hieß das Spiel anders. Wer damals gefahren ist, behält seine Bestzeit. */
@@ -63,7 +64,8 @@ shipRoot.add(ship.object);
 scene.add(shipRoot);
 const streaks = new SpeedStreaks();
 const sparks = new Sparks();
-const blast = new Explosion(LIMELIGHT.hoverHeight);
+const wreck = new Wreck(track);
+const { blast } = wreck;
 scene.add(streaks.object, sparks.object, blast.object);
 
 const chase = new ChaseCamera();
@@ -89,8 +91,11 @@ const field = new Field(track, course, fleet, rivalCount);
 /** Der Spieler startet als Letzter: Überholen macht mehr Spaß als überholt zu werden, und in Kurve 1 fährt ihm niemand hinein. */
 const race = new Race(track, [...field.ships, sim]);
 const me = race.racers.at(-1)!;
+field.join(race);
+scene.add(field.wreck.blast.object);
 /** Im Ziel übernimmt der Autopilot das Steuer. */
 const cruise = new Driver(sim, course, { speedLimit: CRUISE });
+const cruiseEyes = new Lookout(track, race, me, cruise);
 const lights = new StartLights(track);
 scene.add(lights.object);
 
@@ -142,32 +147,11 @@ let pitch = 0;
 
 /** Vom Unglück bis zur Abblende und zum Neustart, in Sekunden. Die Explosion bekommt Zeit, ein Sturz nicht. */
 const AFTER = { fall: { fade: 0.5, restart: 1.1 }, energy: { fade: 1.35, restart: 1.85 } } as const;
-/** Nach der Explosion rollt der Blick auf der Strecke aus, statt bei 1000 km/h stehen zu bleiben. */
-const wreck = { s: 0, u: 0, speed: 0, frame: createFrame(), at: createSurfacePoint(), vel: new Vector3() };
 
 function explode(): void {
-  wreck.s = sim.local.s;
-  wreck.u = sim.local.u;
-  wreck.speed = sim.vel.dot(sim.local.frame.tangent);
   target.vel = wreck.vel;
   chase.bump(1);
-  blast.fire();
-}
-
-/** Schiebt die Unglücksstelle weiter und legt Blick und Explosion darauf. */
-function drift(dt: number): void {
-  const { frame, at } = wreck;
-  wreck.speed *= Math.exp(-4.5 * dt);
-  wreck.s += wreck.speed * dt;
-  track.surface(track.frameAt(wreck.s, frame), wreck.u, sim.params.hoverHeight, at);
-  wreck.vel.copy(frame.tangent).multiplyScalar(wreck.speed);
-  target.pos.copy(at.pos);
-  target.normal.copy(at.normal);
-  target.forward.copy(frame.tangent);
-  right.crossVectors(frame.tangent, at.normal);
-  blast.object.position.copy(at.pos);
-  blast.object.setRotationFromMatrix(basis.makeBasis(right, at.normal, back.copy(frame.tangent).negate()));
-  blast.update(dt);
+  wreck.start(sim);
 }
 
 function shipQuaternion(out: Quaternion): Quaternion {
@@ -233,7 +217,10 @@ function tick(): void {
   const wasDone = me.finish > 0;
   prevPos.copy(sim.pos);
   prevQuat.copy(currQuat);
-  if (me.finish) cruise.read(input);
+  if (me.finish) {
+    cruiseEyes.step(FIXED_DT);
+    cruise.read(input);
+  }
   else if (pilot) pilot.read(input);
   if (mode === 'race') {
     // Bis Grün steht alles still, nur die Triebwerke laufen hoch
@@ -252,6 +239,11 @@ function tick(): void {
       case 'wall':
         chase.bump(Math.min(0.9, e.impact / 60));
         flash = Math.min(0.5, flash + e.impact / 110);
+        break;
+      case 'hit':
+        chase.bump(Math.min(0.6, e.impact / 55));
+        flash = Math.min(0.4, flash + e.impact / 220);
+        roll += e.side * Math.min(0.35, e.impact / 90);
         break;
       case 'boost':
         chase.kick(1);
@@ -286,7 +278,7 @@ function tick(): void {
 const look = { blur: 0, flash: 0, rush: 0 };
 let hudIn = 0;
 const hudState: HudState = {
-  kmh: 0, energy: 0, maxEnergy: sim.params.maxEnergy, boosting: false, boostReady: true, recharging: false, lap: 1,
+  kmh: 0, energy: 0, maxEnergy: sim.params.maxEnergy, boosting: false, draft: false, boostReady: true, recharging: false, lap: 1,
   lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', detail: '', record: false, showHelp: false, x: 0, z: 0,
   alarm: 0, pulse: 0, race: null, me, fastest: 0, choice: null,
 };
@@ -297,6 +289,20 @@ let sparkIn = 0;
 let jet = 0;
 const jets = ship.nozzles.slice(0, 2);
 
+/** Funken und ein Ruck, wo sich seit dem letzten Bild zwei Gleiter berührt haben. */
+function clashes(): void {
+  const { contacts } = race;
+  for (let i = 0; i < contacts.touched; i++) {
+    const { a, b, impact, side } = contacts.touches[i]!;
+    field.jolt(a.id, side, impact);
+    field.jolt(b.id, -side, impact);
+    sparkAt.addVectors(a.sim.pos, b.sim.pos).multiplyScalar(0.5);
+    if (sparkAt.distanceToSquared(target.pos) > 400 ** 2) continue;
+    sparks.clash(sparkAt, a.sim.vel, a.sim.normal, impact);
+  }
+  contacts.touched = 0;
+}
+
 function draw(dt: number): void {
   const alpha = accumulator / FIXED_DT;
   target.pos.lerpVectors(prevPos, sim.pos, alpha);
@@ -304,7 +310,10 @@ function draw(dt: number): void {
   target.forward.set(0, 0, -1).applyQuaternion(drawQuat);
   target.normal.set(0, 1, 0).applyQuaternion(drawQuat);
   if (blast.active) {
-    drift(dt);
+    wreck.update(dt);
+    target.pos.copy(wreck.at.pos);
+    target.normal.copy(wreck.at.normal);
+    target.forward.copy(wreck.frame.tangent);
     shipRoot.visible = blast.age < BLAST.gone;
   }
   const speed = target.vel.length() / sim.params.maxSpeed;
@@ -351,8 +360,12 @@ function draw(dt: number): void {
     if (boosting) sparks.emit(sparkAt.copy(jets[jet ^= 1]!).applyQuaternion(shipRoot.quaternion).add(shipRoot.position), sim.vel, sim.normal, 0.92, 26);
   }
 
+  if (mode === 'race') clashes();
+
   chase.update(target, dt, time);
-  streaks.update(chase.camera.position, target.vel, speed, boostGlow);
+  // Im Windschatten zieht die Luft sichtbar dichter vorbei
+  const draft = blast.active ? 0 : sim.draft;
+  streaks.update(chase.camera.position, target.vel, speed + draft * 0.35, Math.max(boostGlow, draft * 0.7));
   environment.light(sim.local, dt);
   environment.update(chase.camera, dt, time);
   trackVisual.update(chase.camera);
@@ -374,6 +387,7 @@ function draw(dt: number): void {
     hudState.kmh = target.vel.length() * 3.6;
     hudState.energy = sim.energy;
     hudState.boosting = boosting;
+    hudState.draft = draft > 0.3;
     hudState.boostReady = sim.energy > sim.params.boostCost;
     hudState.x = target.pos.x;
     hudState.z = target.pos.z;

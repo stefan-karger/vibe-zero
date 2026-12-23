@@ -1,7 +1,10 @@
 import type { Track } from '../track/track';
+import { Contacts } from './contact';
 import type { ShipSim } from './ship-sim';
 
 export const LAPS = 3;
+/** Energie, die beim Ausrollen immer bleibt. Mehr nimmt auch die Bande auf einmal nicht. */
+const COOL_DOWN = 30;
 /** Drei Lampenpaare im festen Takt, danach Grün. In Sekunden. */
 const LAMP_EVERY = 0.85;
 const LIGHTS_TIME = LAMP_EVERY * 3 + 0.4;
@@ -47,6 +50,7 @@ export class Race {
   /** Nach Platz sortiert. */
   readonly order: Racer[];
   readonly laps: number;
+  readonly contacts: Contacts;
   private readonly track: Track;
   private readonly landing: number;
 
@@ -56,6 +60,7 @@ export class Race {
     this.laps = laps;
     this.racers = ships.map((sim, id) => ({ id, sim, place: id + 1, finish: 0, out: false, away: 0, ghost: 0 }));
     this.order = [...this.racers];
+    this.contacts = new Contacts(track, this.racers);
     this.landing = track.zones.find((z) => z.kind === 'gap')?.s1 ?? 0;
     this.lineUp();
   }
@@ -64,6 +69,7 @@ export class Race {
   lineUp(): void {
     this.phase = 'grid';
     this.clock = 0;
+    this.contacts.reset();
     this.racers.forEach((r, i) => {
       r.sim.reset();
       r.sim.placeAt(this.track.wrap(-POLE - i * (ROW / 2)), i % 2 ? LANE : -LANE, 0);
@@ -100,11 +106,15 @@ export class Race {
     const goal = this.laps * this.track.length;
     for (const r of this.racers) {
       const { sim } = r;
-      r.ghost = Math.max(0, r.ghost - dt);
+      // Die Schonzeit endet erst, wenn er in niemandem mehr steckt
+      if (r.ghost > 0 && (r.ghost > dt || !this.contacts.inside(r))) r.ghost = Math.max(0, r.ghost - dt);
+      // Nach dem Ziel scheidet niemand mehr aus
+      if (r.finish && !sim.lost) sim.energy = Math.max(sim.energy, COOL_DOWN);
       if (sim.lost && !r.out) this.fallen(r, dt);
       // Auf die Tausendstel genau: der Weg hinter der Linie zählt als Zeit zurück
       if (!r.finish && !r.out && sim.distance >= goal) r.finish = this.clock - Math.min(dt, (sim.distance - goal) / Math.max(1, sim.speed));
     }
+    this.contacts.step(dt);
     this.rank();
   }
 

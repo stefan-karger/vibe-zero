@@ -23,6 +23,7 @@ export const NEUTRAL_INPUT: Readonly<ShipInput> = {
 
 export type SimEvent =
   | { type: 'wall'; impact: number; side: number }
+  | { type: 'hit'; impact: number; side: number }
   | { type: 'takeoff' }
   | { type: 'land'; impact: number; airTime: number }
   | { type: 'boost' }
@@ -55,6 +56,8 @@ export class ShipSim {
   /** Geglätteter Lenkeinschlag und Seitenschub, auch für die Darstellung. */
   steer = 0;
   lean = 0;
+  /** 0..1, wie tief er im Windschatten steckt. Setzt das Rennen, allein bleibt es 0. */
+  draft = 0;
   /** 0..1, wie weit die Haftung gerade gelöst ist. */
   drift = 0;
   yawRate = 0;
@@ -110,7 +113,7 @@ export class ShipSim {
     this.grounded = true;
     this.hover = params.hoverHeight;
     this.steer = this.lean = this.drift = this.yawRate = this.hoverVel = 0;
-    this.boostLeft = this.dashLeft = this.airTime = 0;
+    this.boostLeft = this.dashLeft = this.airTime = this.draft = 0;
     this.sinceWall = 99;
     this.recharging = false;
     this.lost = false;
@@ -151,6 +154,55 @@ export class ShipSim {
     this.steer = this.lean = this.drift = this.yawRate = this.hoverVel = 0;
     this.boostLeft = this.dashLeft = this.airTime = 0;
     this.lost = false;
+  }
+
+  /** Tempo quer zur Strecke, positiv nach rechts. */
+  sideSpeed(): number {
+    return this.vel.dot(this.track.surface(this.local.frame, this.local.u, 0, this.surf).lateral);
+  }
+
+  /** Stoß entlang der Strecke und quer dazu, in m/s. */
+  push(along: number, aside: number): void {
+    this.track.surface(this.local.frame, this.local.u, 0, this.surf);
+    this.vel.addScaledVector(this.local.frame.tangent, along).addScaledVector(this.surf.lateral, aside);
+  }
+
+  /** Schiebt den Gleiter ein Stück beiseite, an der Bande ist Schluss. Ergebnis: wie weit er in die gewünschte Richtung kam. */
+  nudge(along: number, aside: number): number {
+    const want = Math.hypot(along, aside);
+    if (want < 1e-6) return 0;
+    const { track, local, surf } = this;
+    this.odometer += along;
+    if (!this.grounded) {
+      track.surface(local.frame, local.u, 0, surf);
+      this.pos.addScaledVector(local.frame.tangent, along).addScaledVector(surf.lateral, aside);
+      track.locate(this.pos, local.s, local);
+      return want;
+    }
+    track.frameAt(local.s + along, local.frame);
+    local.s = local.frame.s;
+    const from = local.u;
+    const limit = track.zoneAt('open', local.s) ? Infinity : Math.max(Math.abs(from), local.frame.width / 2 - this.params.halfWidth);
+    local.u = clamp(from + aside, -limit, limit);
+    track.surface(local.frame, local.u, local.h, surf);
+    this.pos.copy(surf.pos);
+    this.align(surf.normal);
+    return (along * along + (local.u - from) * aside) / want;
+  }
+
+  /** Dreht die Nase um den Anteil `part` von der Seite `side` weg, falls sie dorthin zeigt. */
+  turnAway(side: number, part: number): void {
+    const { lateral } = this.track.surface(this.local.frame, this.local.u, 0, this.surf);
+    const into = this.forward.dot(lateral) * side;
+    if (into <= 0) return;
+    this.forward.addScaledVector(lateral, -side * into * part);
+    this.forward.addScaledVector(this.normal, -this.forward.dot(this.normal)).normalize();
+  }
+
+  /** Berührung mit einem anderen Gleiter. `side`: wo er ist, -1 links, 1 rechts. */
+  hit(amount: number, impact: number, side: number): void {
+    this.events.push({ type: 'hit', impact, side });
+    this.damage(amount);
   }
 
   /** Weg seit der Ziellinie in Metern, über alle Runden. In der Aufstellung davor negativ. */
@@ -234,15 +286,16 @@ export class ShipSim {
   /** Aktuelles Tempolimit. Boost und Schubplatte heben es an, am Boden wie in der Luft. */
   private topSpeed(): number {
     const p = this.params;
-    if (this.boostLeft > 0) return p.maxSpeed * p.boostTopFactor;
-    if (this.dashLeft > 0) return p.maxSpeed * p.dashTopFactor;
-    return p.maxSpeed;
+    const top = p.maxSpeed * (1 + p.draftTop * this.draft);
+    if (this.boostLeft > 0) return top * p.boostTopFactor;
+    if (this.dashLeft > 0) return top * p.dashTopFactor;
+    return top;
   }
 
   private engine(vf: number, input: ShipInput, dt: number): number {
     const p = this.params;
     const top = this.topSpeed();
-    let thrust = p.thrust * input.throttle;
+    let thrust = (p.thrust + p.draftThrust * this.draft) * input.throttle;
     if (this.boostLeft > 0) thrust = p.boostThrust;
     else if (this.dashLeft > 0) thrust = Math.max(thrust, p.dashThrust);
     if (vf < top) {
@@ -350,11 +403,7 @@ export class ShipSim {
         this.events.push({ type: 'wall', impact: out, side });
       }
       // Nase von der Wand wegdrehen, sonst bohrt man sich bei Vollgas fest.
-      const into = this.forward.dot(surf.lateral) * side;
-      if (into > 0) {
-        this.forward.addScaledVector(surf.lateral, -side * into * 0.55);
-        this.forward.addScaledVector(this.normal, -this.forward.dot(this.normal)).normalize();
-      }
+      this.turnAway(side, 0.55);
       this.yawRate *= 0.4;
     }
     const v = this.vel.length();

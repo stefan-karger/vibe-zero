@@ -57,6 +57,7 @@ linearGradient stop:nth-child(3) { stop-opacity: 0; }
 [data-boosting='true'] .boost { fill: #05121f; stroke: none; translate: -0.6rem; }
 [data-boosting='true'] .chip { visibility: visible; }
 [data-empty='true'] .boost { fill: #9fb6c4; }
+[data-draft='true'] :is(.boost, .speed) { fill: var(--cyan); }
 [data-recharging='true'] .bar .full { stroke: var(--green); }
 .gauge .visor { transition: stroke-width 0.15s; }
 [data-recharging='true'] .gauge stop { stop-color: var(--green); }

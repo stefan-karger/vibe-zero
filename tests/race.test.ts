@@ -87,7 +87,9 @@ describe('Rennen', () => {
     expect(slow.ghost).toBeGreaterThan(1);
     expect(slow.sim.distance).toBeGreaterThan(gap.s1);
     expect(slow.sim.distance).toBeLessThan(gap.s1 + 500);
-    expect(slow.sim.energy).toBe(80);
+    // 20 Punkte Abzug, dazu höchstens ein paar für Berührungen im Pulk
+    expect(slow.sim.energy).toBeLessThanOrEqual(80);
+    expect(slow.sim.energy).toBeGreaterThan(70);
     expect(slow.out).toBe(false);
     expect(slow.sim.lap).toBe(1);
     expect(slow.place).toBe(3);
