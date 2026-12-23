@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Vector3, type BufferGeometry, type Mesh as ThreeMesh, type ShaderMaterial } from 'three';
+import { Vector3, type BufferGeometry } from 'three';
 import { buildBodies, solidAt } from '../src/render/desert/desert';
 import { CITY, Dunes } from '../src/render/desert/dunes';
 import { SUN } from '../src/render/desert/air';
-import { sandMesh } from '../src/render/desert/ground';
+import { sandTiles } from '../src/render/desert/ground';
 import type { Post } from '../src/render/desert/structures';
 import { duneShade, duneShadeAt } from '../src/render/desert/sunmap';
 import { TOWERS } from '../src/render/desert/towers';
@@ -46,7 +46,7 @@ beforeAll(() => {
   const close = new Set<number>(); for (const f of frames) for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) close.add((Math.floor(f.pos.x / 32) + i + 512) * 1024 + Math.floor(f.pos.z / 32) + k + 512);
   const near = (x: number, z: number, r: number): boolean => r > 16 || close.has((Math.floor(x / 32) + 512) * 1024 + Math.floor(z / 32) + 512);
   const b = buildBodies(track, dunes); posts = b.posts; built = new Triangles([b.city, b.rings, b.under].map((q) => q.geometry()), near);
-  tiles = sandMesh(track, dunes, null as unknown as ShaderMaterial).children.map((m) => (m as ThreeMesh).geometry); sandCount = tiles.reduce((n0, g) => n0 + g.attributes.position!.count, 0); sand = new Triangles(tiles, near);
+  tiles = sandTiles(track, dunes); sandCount = tiles.reduce((n0, g) => n0 + g.attributes.position!.count, 0); sand = new Triangles(tiles, near);
 }, 30000);
 
 /** Stellen, an denen auf den Bahnen der Gleiter und der Kamera etwas im Weg ist. Die Kamera schwebt höchstens sechs Meter über der Fahrbahn. */

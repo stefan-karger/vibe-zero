@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGFormat, ShaderMaterial, UnsignedByteType, type Texture } from 'three';
+import { BatchedMesh, BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGFormat, ShaderMaterial, UnsignedByteType, type Texture } from 'three';
 import type { Track } from '../../track/track';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
 import { BOUNCE, SKYLIGHT, SUN, SUNLIGHT } from './air';
@@ -10,7 +10,7 @@ const N = 32;
 const SIDE = N + 3;
 /** Kleinste Kachel in Metern, dann die Entfernung zur Strecke, bis zu der jede Größe gilt. */
 const LEAF = 256;
-const RANGE = [110, 320, 1300, 3200] as const;
+const RANGE = [70, 260, 1000, 2600] as const;
 /** Das ganze Feld: Mitte in Windrichtung und quer dazu, halbe Kante. */
 const FIELD = 8192;
 
@@ -59,35 +59,46 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
       void main() {
         float far = length(vView); vec3 v = vView / far;
         // Rippeln: nahe zu sehen, in der Ferne mittelt die Textur sie weg. An steilen Hängen rutscht der Sand und bleibt glatt
-        vec3 up = normalize(vN); vec2 lean = (texture2D(uRipple, vAt.xy / 34.0).rg * 2.0 - 1.0) * 0.21 * exp(-far / 220.0) * smoothstep(0.80, 0.96, up.y);
+        vec3 up = normalize(vN); vec2 grain = texture2D(uRipple, vAt.xy / 34.0).rg * 2.0 - 1.0; float flank = dot(up, SUN);
+        // Im Streiflicht flacher, sonst würden aus den Rippeln schwarze Streifen
+        vec2 lean = grain * exp(-far / 220.0) * smoothstep(0.80, 0.96, up.y) * mix(0.06, 0.21, smoothstep(0.10, 0.55, flank));
         vec3 n = normalize(up - vec3(${Dunes.wind[0].toFixed(4)}, 0.0, ${Dunes.wind[1].toFixed(4)}) * lean.x - vec3(${(-Dunes.wind[1]).toFixed(4)}, 0.0, ${Dunes.wind[0].toFixed(4)}) * lean.y);
         // Weit draußen, wo die Karte der Dünenschatten endet, gilt der Wert je Netzpunkt
-        vec2 q = abs(vDune.xy - 0.5); float lit = mix(duneLit(), vAt.w, smoothstep(0.46, 0.49, max(q.x, q.y)));
+        vec2 q = abs(vDune.xy - 0.5); float out_ = smoothstep(0.46, 0.49, max(q.x, q.y)); float above = duneAbove() * (1.0 - out_); float lit = mix(duneLit(above), vAt.w, out_);
         if (lit > 0.0) lit *= builtLit();
         // Tief stehende Sonne: Flächen, die sich ihr zuwenden, werden schnell hell, streifendes Licht bleibt weich
         float sun = max(dot(n, SUN), 0.0); sun = sun / (0.62 + 0.38 * sun);
         vec3 sand = mix(vec3(0.560, 0.262, 0.108), vec3(0.640, 0.345, 0.165), vAt.z);
         // Gegen die Sonne glimmt der Sand, weil jedes Korn nach vorn streut
         float toward = max(dot(-v, SUN), 0.0); toward *= toward; toward *= toward;
-        vec3 col = sand * (SUNLIGHT * sun * lit + ambient(n) * (0.80 + 0.20 * lit)) + SUNLIGHT * sand * toward * lit * 0.35 * (1.0 - max(dot(n, v), 0.0));
+        // Im Schatten leuchtet nur der Himmel: kühler, am Kamm noch heller, nach unten hin dunkler
+        vec3 shade = ambient(n) * mix(vec3(0.88, 1.00, 1.42) * mix(1.12, 0.66, smoothstep(0.0, 46.0, -above)) * (1.0 + 0.11 * grain.x * exp(-far / 260.0)), vec3(1.0), lit);
+        vec3 col = sand * (SUNLIGHT * sun * lit + shade) + SUNLIGHT * sand * toward * lit * 0.35 * (1.0 - max(dot(n, v), 0.0));
         gl_FragColor = vec4(applyFog(col, vFog), 1.0);
       }`,
   });
 }
 
-/** Netz des Dünenmeers: nahe der Strecke fein, zum Horizont hin grob. Jede Dünenkante liegt genau auf einer Netzlinie, sonst wäre sie gezackt. */
-export function sandMesh(track: Track, dunes: Dunes, material: ShaderMaterial): Group {
-  const group = new Group(); group.name = 'sand';
+/** Kacheln des Dünenmeers: nahe der Strecke fein, zum Horizont hin grob. Jede Dünenkante liegt genau auf einer Netzlinie, sonst wäre sie gezackt. */
+export function sandTiles(track: Track, dunes: Dunes): BufferGeometry[] {
+  const tiles: BufferGeometry[] = [];
   const spots: [number, number][] = []; for (let s = 0; s < track.length; s += 60) { const { x, z } = track.frameAt(s).pos; const [a, b] = turn(x, z); spots.push([a, b]); }
   const middle = turn(-125, 1275); const index = grid();
   const add = (a0: number, b0: number, size: number): void => {
     let d = Infinity; for (const [a, b] of spots) d = Math.min(d, Math.hypot(Math.max(a0 - a, 0, a - a0 - size), Math.max(b0 - b, 0, b - b0 - size)));
     const level = Math.log2(size / LEAF);
     if (level > 0 && (level > RANGE.length || d < RANGE[level - 1]!)) { const h = size / 2; for (const [i, k] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) add(a0 + i * h, b0 + k * h, h); return; }
-    const mesh = new Mesh(tile(dunes, a0, b0, size, d < 200, index), material); mesh.name = 'duenen'; mesh.renderOrder = 3; group.add(mesh); // nach allem, was ihn verdeckt, aber vor dem Himmel
+    tiles.push(tile(dunes, a0, b0, size, d < 200, index));
   };
   add(middle[0] - FIELD, middle[1] - FIELD, FIELD * 2);
-  return group;
+  return tiles;
+}
+
+/** Alle Kacheln in einem Netz: ein einziger Zeichenaufruf, und was die Kamera nicht sieht, bleibt trotzdem weg. */
+export function sandMesh(tiles: readonly BufferGeometry[], material: ShaderMaterial): BatchedMesh {
+  const mesh = new BatchedMesh(tiles.length, tiles.length * SIDE * SIDE, tiles.length * (SIDE - 1) * (SIDE - 1) * 6, material);
+  for (const t of tiles) mesh.addInstance(mesh.addGeometry(t));
+  mesh.name = 'sand'; mesh.frustumCulled = false; mesh.renderOrder = 3; return mesh; // nach allem, was ihn verdeckt, aber vor dem Himmel
 }
 
 /** Welt in Windrichtung (a) und quer dazu (b). */

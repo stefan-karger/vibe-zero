@@ -5,7 +5,7 @@ import { setAir } from '../shading';
 import { AFTERNOON } from './air';
 import { Dunes } from './dunes';
 import { facadeMaterial } from './facade';
-import { sandMaterial, sandMesh } from './ground';
+import { sandMaterial, sandMesh, sandTiles } from './ground';
 import { Body } from './kit';
 import { SunOnCraft } from './light';
 import { desertRoad } from './road';
@@ -25,7 +25,7 @@ export function createDesert(scene: Scene, track: Track): Environment {
   setAir(AFTERNOON);
   const root = new Group(); root.name = 'umgebung';
   const dunes = new Dunes(track); const sun = new SunMap(dunes);
-  const sand = sandMesh(track, dunes, sandMaterial(sun));
+  const sand = sandMesh(sandTiles(track, dunes), sandMaterial(sun));
   const facade = facadeMaterial(sun); const built = new Group(); built.name = 'bauwerke';
   const { city, rings, under, posts } = buildBodies(track, dunes);
   for (const [name, body] of Object.entries({ stadt: city, ringe: rings, stuetzen: under })) { const mesh = new Mesh(body.geometry(), facade); mesh.name = name; built.add(mesh); }
