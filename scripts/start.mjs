@@ -23,7 +23,7 @@ try {
       new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push([e.startTime, e.duration]))).observe({ entryTypes: ['longtask'] });
     });
     await page.goto(`${base}/?auto=calm&rivals=${arg('rivals', 0)}${level ? `&level=${level}` : ''}`, { waitUntil: 'load' });
-    await page.waitForFunction(() => window.keelburn, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.vibeZero, null, { timeout: 60000 });
     await page.waitForTimeout(2600);
     const r = await page.evaluate(() => ({ frames: window.__frames, long: window.__long }));
     const game = r.frames.filter((f) => f[2]); const from = game[0][0];

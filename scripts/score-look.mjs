@@ -16,7 +16,7 @@ const shoot = async (path, file, w = 1600, h = 900) => {
   page.on('pageerror', (e) => { failed++; console.log(`[${file}] ${e.message}`); });
   page.on('console', (m) => { if (m.type() === 'error') { failed++; console.log(`[${file}] ${m.text()}`); } });
   await page.goto(base + path, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.keelburn || document.readyState === 'complete');
+  await page.waitForFunction(() => window.vibeZero || document.readyState === 'complete');
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${out}/${file}.png` });
   await page.close();

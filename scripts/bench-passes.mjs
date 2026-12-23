@@ -7,10 +7,10 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   await page.goto(`${base}/?auto=calm&freeze&skip=${skip}&level=${level}`, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.keelburn, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.vibeZero, null, { timeout: 60000 });
   await page.waitForTimeout(500);
   const out = await page.evaluate(() => {
-    const { fx, scene, renderer, chase } = window.keelburn;
+    const { fx, scene, renderer, chase } = window.vibeZero;
     const gl = renderer.getContext(); const px = new Uint8Array(4);
     const flush = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     const time = (fn, n = 40) => {

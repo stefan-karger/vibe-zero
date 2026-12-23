@@ -1,4 +1,5 @@
 import type { Track } from '../track/track';
+import type { AlarmLevel } from './alarm';
 import { Minimap } from './minimap';
 import { trace, Visor, type Point } from './visor';
 
@@ -34,6 +35,9 @@ export interface HudState {
   /** Die Meldung gilt einer neuen Bestzeit. */
   record: boolean;
   showHelp: boolean;
+  /** Warnung bei wenig Energie und ihr Takt von 0 bis 1. */
+  alarm: AlarmLevel;
+  pulse: number;
   /** Lage auf der Karte in Weltkoordinaten. */
   x: number;
   z: number;
@@ -65,6 +69,7 @@ export class Hud {
   private readonly visor = new Visor();
   private readonly map: Minimap;
   private readonly bar: SVGPathElement;
+  private readonly gaugeBox: SVGSVGElement;
   private barLength = 1;
 
   constructor(root: HTMLElement, track: Track) {
@@ -86,6 +91,7 @@ export class Hud {
     });
     for (const e of root.querySelectorAll<HTMLElement | SVGElement>('[data-hud]')) this.slots.set(e.dataset.hud!, e);
     this.bar = root.querySelector<SVGPathElement>('.bar .full')!;
+    this.gaugeBox = root.querySelector<SVGSVGElement>('.gauge')!;
     this.map = new Minimap(root.querySelector<SVGElement>('.map')!, root.querySelector<HTMLElement>('.marker')!, this.visor, track);
     this.layout();
   }
@@ -153,6 +159,7 @@ export class Hud {
     this.barLength = this.bar.getTotalLength();
     this.cache.delete('bar');
     svg.querySelector('.chip')!.setAttribute('d', cell(X(17), X(5), Y(9.75), Y(7.7), 0));
+    svg.querySelector('.plate')!.setAttribute('d', cell(X(31.2), X(17.6), Y(9.85), Y(7.6), 0));
   }
 
   /** Punkt auf dem Rückspiegel, `down` rem unter der Oberkante. Beide Kanten laufen parallel, sonst würde er zum Keil. */
@@ -229,7 +236,7 @@ export class Hud {
     this.slots.get(name)!.textContent = value;
   }
 
-  private flag(name: string, on: boolean): void {
+  private flag(name: string, on: boolean | number): void {
     const v = String(on);
     if (this.cache.get(`flag:${name}`) === v) return;
     this.cache.set(`flag:${name}`, v);
@@ -255,7 +262,10 @@ export class Hud {
     this.flag('boosting', s.boosting);
     this.flag('empty', !s.boosting && !s.boostReady);
     this.flag('recharging', s.recharging);
-    this.flag('low', e < 0.25);
+    // Der Takt geht nur ins DOM, solange gewarnt wird
+    this.text('energy', s.alarm === 2 ? 'Energie kritisch' : s.alarm ? 'Energie niedrig' : 'Energie');
+    this.flag('alarm', s.alarm);
+    if (s.alarm) this.gaugeBox.style.setProperty('--pulse', s.pulse.toFixed(2));
     this.flag('hasBest', s.bestLap > 0);
     this.flag('hasLast', s.lastLap > 0);
     this.flag('record', s.record);

@@ -13,10 +13,10 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const t0 = Date.now();
   await page.goto(base, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.keelburn?.renderer.info.render.frame > 3, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.vibeZero?.renderer.info.render.frame > 3, null, { timeout: 30000 });
   console.log(`     erstes Bild nach ${Date.now() - t0} ms`);
   const read = () => page.evaluate(() => {
-    const { sim } = window.keelburn;
+    const { sim } = window.vibeZero;
     return { v: sim.speed * 3.6, e: sim.energy, u: sim.local.u, s: sim.local.s, boost: sim.boostLeft, lap: sim.lapTime, start: sim.track.startS };
   });
 
@@ -37,7 +37,7 @@ try {
   check('D lenkt nach rechts', d.u > c.u, `u ${c.u.toFixed(1)} -> ${d.u.toFixed(1)}`);
 
   const fps = await page.evaluate(() => new Promise((done) => {
-    const { renderer } = window.keelburn;
+    const { renderer } = window.vibeZero;
     const times = []; let last = performance.now(); const from = last;
     renderer.info.autoReset = false; renderer.info.reset();
     let calls = 0; let tris = 0;
@@ -45,7 +45,7 @@ try {
       times.push(now - last); last = now;
       calls = renderer.info.render.calls; tris = renderer.info.render.triangles; renderer.info.reset();
       if (now - from < 3000) requestAnimationFrame(loop);
-      else { renderer.info.autoReset = true; times.sort((x, y) => x - y); done({ level: window.keelburn.quality.level, median: times[times.length >> 1], p95: times[Math.floor(times.length * 0.95)], calls, tris }); }
+      else { renderer.info.autoReset = true; times.sort((x, y) => x - y); done({ level: window.vibeZero.quality.level, median: times[times.length >> 1], p95: times[Math.floor(times.length * 0.95)], calls, tris }); }
     };
     requestAnimationFrame(loop);
   }));
@@ -67,6 +67,37 @@ try {
   await page.waitForTimeout(150);
   const g = await read();
   check('R setzt zurück', g.v < 1 && Math.abs(g.s - a.s) < 0.5);
+
+  // Letzte Energie an der Bande verlieren: Warnung, Explosion, sauberer Neustart
+  const state = () => page.evaluate(() => {
+    const { sim, blast, ship, alarm, scene } = window.vibeZero;
+    return { age: blast.age, blastSeen: blast.object.visible, ship: ship.visible, level: alarm.level, e: sim.energy, v: sim.speed * 3.6, s: sim.local.s, warn: Boolean(document.querySelector("[data-alarm='1'], [data-alarm='2']")), objects: scene.children.length };
+  });
+  const until = async (test, ms) => { const from = Date.now(); let now = await state(); while (!test(now) && Date.now() - from < ms) { await page.waitForTimeout(15); now = await state(); } return { ...now, after: Date.now() - from, ok: test(now) }; };
+  const clean = await state();
+  check('volle Energie: keine Warnung, keine Explosion', clean.level === 0 && !clean.warn && clean.age < 0 && !clean.blastSeen && clean.ship);
+  await page.evaluate(() => { window.vibeZero.sim.energy = 30; });
+  await page.keyboard.down('KeyW'); await page.keyboard.down('KeyD');
+  const low = await until((x) => x.level > 0 && x.warn, 15000);
+  check('Bande kostet Energie bis zur Warnung', low.ok && low.age < 0, `bei ${low.e.toFixed(0)} nach ${low.after} ms`);
+  const bang = await until((x) => x.age >= 0, 25000);
+  check('Energie 0 löst die Explosion aus', bang.ok && bang.e === 0, `nach ${bang.after} ms`);
+  const gone = await until((x) => x.age > 0.08, 1000);
+  check('Gleiter ist nach dem Knall weg', !gone.ship && gone.blastSeen && gone.level === 0 && !gone.warn);
+  const again = await until((x) => x.age < 0, 4000);
+  await page.keyboard.up('KeyD'); await page.keyboard.up('KeyW');
+  check('nach höchstens 2 s wieder am Start', again.ok && gone.after + again.after < 2100, `${gone.after + again.after} ms`);
+  check('Neustart ist sauber', again.ship && !again.blastSeen && again.e > 99 && again.level === 0 && again.objects === clean.objects);
+  await page.evaluate(() => { const { sim } = window.vibeZero; sim.damage(1000); });
+  await until((x) => x.age > 0.2, 1000);
+  await page.keyboard.press('KeyR'); await page.waitForTimeout(100);
+  const quick = await state();
+  check('R bricht die Explosion ab', quick.age < 0 && quick.ship && !quick.blastSeen && quick.e > 99);
+  await page.evaluate(() => { window.vibeZero.sim.lose('fall'); }); await page.waitForTimeout(200);
+  const fall = await state();
+  check('Sturz bleibt ohne Explosion', fall.age < 0 && !fall.blastSeen);
+  await page.waitForTimeout(1400);
+
   check('keine Fehler in der Konsole', errors.length === 0, errors.join(' | '));
 } finally {
   await browser.close();

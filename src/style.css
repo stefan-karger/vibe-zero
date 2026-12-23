@@ -47,21 +47,31 @@ linearGradient stop:nth-child(3) { stop-opacity: 0; }
 .marker { position: absolute; left: 50%; top: 50%; will-change: transform; }
 .marker::before {
   content: ''; position: absolute; width: 1.3rem; height: 1.3rem; margin: -0.65rem; rotate: 45deg;
-  background: #ff8a24; border: max(1.5px, 0.16rem) solid #fff;
+  background: #1f66ff; border: max(2px, 0.2rem) solid #fff; box-shadow: 0 0 0 max(1px, 0.12rem) rgb(var(--night) / 0.8);
 }
 
 /* Zustände: eine Farbe je Bedeutung. Balken, Wort und Visierbogen wechseln gemeinsam */
 [data-boosting='true'] .bar .full { stroke: #fff; }
 [data-boosting='true'] .boost { fill: #05121f; stroke: none; translate: -0.6rem; }
 [data-boosting='true'] .chip { visibility: visible; }
-[data-empty='true'] .boost { fill: var(--hot); }
-[data-low='true'] .bar .full { stroke: var(--hot); }
+[data-empty='true'] .boost { fill: #9fb6c4; }
 [data-recharging='true'] .bar .full { stroke: var(--green); }
 .gauge .visor { transition: stroke-width 0.15s; }
-[data-low='true'] .gauge stop { stop-color: var(--hot); }
 [data-recharging='true'] .gauge stop { stop-color: var(--green); }
 [data-boosting='true'] .gauge stop { stop-color: #fff; }
-:is([data-boosting='true'], [data-low='true'], [data-recharging='true']) .gauge .visor { stroke-width: 0.28rem; }
+:is([data-boosting='true'], [data-recharging='true']) .gauge .visor { stroke-width: 0.28rem; }
+/* Wenig Energie: Schild über dem Rest im Balken, Balken und Bogen atmen im Takt mit den Lichtern am Gleiter. Erst Bernstein, dann Rot */
+.plate { visibility: hidden; }
+[data-alarm='1'] { --warn: var(--amber); }
+[data-alarm='2'] { --warn: var(--hot); }
+:is([data-alarm='1'], [data-alarm='2']) {
+  .plate { visibility: visible; fill: var(--warn); opacity: calc(0.55 + 0.45 * var(--pulse)); }
+  .energy { fill: #10060a; stroke: none; font-weight: 700; }
+  .bar .full { stroke: color-mix(in srgb, #fff calc(55% * var(--pulse)), var(--warn)); }
+  .bed { fill: color-mix(in srgb, var(--warn) calc(18% + 42% * var(--pulse)), rgb(var(--night) / 0.8)); }
+  .gauge stop { stop-color: var(--warn); }
+  .gauge .visor { stroke-width: calc(0.28rem + 0.3rem * var(--pulse)); transition: none; }
+}
 .best, .last { visibility: hidden; }
 [data-has-best='true'] .best, [data-has-last='true'] .last { visibility: visible; }
 [data-record='true'] :is(.best .label, .best .small, .call) { fill: var(--gold); }

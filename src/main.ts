@@ -1,5 +1,6 @@
 import { Group, Matrix4, NoToneMapping, type Object3D, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import './style.css';
+import { EnergyAlarm } from './game/alarm';
 import { formatTime, Hud, type HudState } from './game/hud';
 import { InputReader } from './game/input';
 import { Rivals } from './game/rivals';
@@ -7,6 +8,7 @@ import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
 import { Sparks, SpeedStreaks } from './render/effects';
 import { createEnvironment } from './render/environment';
+import { BLAST, Explosion } from './render/explosion';
 import { Pipeline } from './render/pipeline';
 import { LEVELS, measureRefresh, QualityGovernor } from './render/quality';
 import { MIRROR_COLUMNS, RearView } from './render/rear-view';
@@ -14,15 +16,18 @@ import { createShipFleet, createShipModel, shipTexturesReady } from './render/sh
 import { shared } from './render/shading';
 import { createTrackVisual } from './render/track-mesh';
 import { Autopilot } from './sim/autopilot';
+import { LIMELIGHT } from './sim/params';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from './sim/ship-sim';
 import { saltglassBarrage } from './track/layout';
-import { Track } from './track/track';
+import { createFrame, createSurfacePoint, Track } from './track/track';
 
-const BEST_KEY = 'keelburn.best.saltglass-barrage.v1';
+const BEST_KEY = 'vibe-zero.best.saltglass-barrage.v1';
+/** Bis 0.3.0 hieß das Spiel anders. Wer damals gefahren ist, behält seine Bestzeit. */
+const OLD_KEY = 'keelburn.best.saltglass-barrage.v1';
 /** Gesperrter Speicher (eingebettete Seite, strenger Datenschutz) wirft Fehler. Dann gilt die Bestzeit nur für diesen Besuch. */
 function loadBest(): number {
   try {
-    return Number(localStorage.getItem(BEST_KEY)) || 0;
+    return Number(localStorage.getItem(BEST_KEY) ?? localStorage.getItem(OLD_KEY)) || 0;
   } catch {
     return 0;
   }
@@ -54,14 +59,15 @@ shipRoot.add(ship.object);
 scene.add(shipRoot);
 const streaks = new SpeedStreaks();
 const sparks = new Sparks();
-scene.add(streaks.object, sparks.object);
+const blast = new Explosion(LIMELIGHT.hoverHeight);
+scene.add(streaks.object, sparks.object, blast.object);
 
 const chase = new ChaseCamera();
 const fx = new Pipeline(renderer, scene, chase.camera);
 fx.corners = 1;
 const rear = new RearView();
 /** Im Spiegel nicht zu sehen: der eigene Gleiter und was nur um die Kamera herum schwebt. */
-const notInMirror = [shipRoot, streaks.object, sparks.object];
+const notInMirror = [shipRoot, streaks.object, sparks.object, blast.object];
 
 const sim = new ShipSim(track);
 sim.bestLap = loadBest();
@@ -91,8 +97,12 @@ const target: CameraTarget = {
 };
 // Nur Darstellung: ?brems=1 zeigt Bremslicht und Klappen, die Simulation merkt davon nichts
 const shownBrake = Math.min(1, Math.max(0, Number(query.get('brems')) || 0));
+/** Nur in der Entwicklung, zum Prüfen der Warnung: ?energie=18 hält den Vorrat bei 18 Prozent, &takt=1 den Puls auf dem Gipfel, &takt=0 im Tal. */
+const heldEnergy = import.meta.env.DEV ? Number(query.get('energie')) || 0 : 0;
+const heldPulse = import.meta.env.DEV ? query.get('takt') : null;
 const visual: ShipVisualState = { throttle: 0, boost: 0, brake: 0, steer: 0, lean: 0, speed: 0, airborne: false };
 
+const alarm = new EnergyAlarm();
 let accumulator = 0;
 let time = 0;
 let boostGlow = 0;
@@ -107,6 +117,36 @@ let wrongWayFor = 0;
 let idleFor = 0;
 let roll = 0;
 let pitch = 0;
+
+/** Vom Unglück bis zur Abblende und zum Neustart, in Sekunden. Die Explosion bekommt Zeit, ein Sturz nicht. */
+const AFTER = { fall: { fade: 0.5, restart: 1.1 }, energy: { fade: 1.35, restart: 1.85 } } as const;
+/** Nach der Explosion rollt der Blick auf der Strecke aus, statt bei 1000 km/h stehen zu bleiben. */
+const wreck = { s: 0, u: 0, speed: 0, frame: createFrame(), at: createSurfacePoint(), vel: new Vector3() };
+
+function explode(): void {
+  wreck.s = sim.local.s;
+  wreck.u = sim.local.u;
+  wreck.speed = sim.vel.dot(sim.local.frame.tangent);
+  target.vel = wreck.vel;
+  chase.bump(1);
+  blast.fire();
+}
+
+/** Schiebt die Unglücksstelle weiter und legt Blick und Explosion darauf. */
+function drift(dt: number): void {
+  const { frame, at } = wreck;
+  wreck.speed *= Math.exp(-4.5 * dt);
+  wreck.s += wreck.speed * dt;
+  track.surface(track.frameAt(wreck.s, frame), wreck.u, sim.params.hoverHeight, at);
+  wreck.vel.copy(frame.tangent).multiplyScalar(wreck.speed);
+  target.pos.copy(at.pos);
+  target.normal.copy(at.normal);
+  target.forward.copy(frame.tangent);
+  right.crossVectors(frame.tangent, at.normal);
+  blast.object.position.copy(at.pos);
+  blast.object.setRotationFromMatrix(basis.makeBasis(right, at.normal, back.copy(frame.tangent).negate()));
+  blast.update(dt);
+}
 
 function shipQuaternion(out: Quaternion): Quaternion {
   right.crossVectors(sim.forward, sim.normal);
@@ -128,6 +168,10 @@ function restart(): void {
   accumulator = 0;
   lostFor = boostGlow = flash = wrongWayFor = roll = pitch = 0;
   say('', 0);
+  alarm.reset();
+  blast.stop();
+  target.vel = sim.vel;
+  shipRoot.visible = true;
   prevPos.copy(sim.pos);
   shipQuaternion(prevQuat);
   currQuat.copy(prevQuat);
@@ -176,6 +220,7 @@ function tick(): void {
       case 'lost':
         say(e.reason === 'fall' ? 'Von der Strecke gefallen' : 'Keine Energie mehr', 2);
         lostFor = 1e-6;
+        if (e.reason === 'energy') explode();
         break;
     }
   }
@@ -187,6 +232,7 @@ let hudIn = 0;
 const hudState: HudState = {
   kmh: 0, energy: 0, maxEnergy: sim.params.maxEnergy, boosting: false, boostReady: true, recharging: false, lap: 1,
   lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', detail: '', record: false, showHelp: false, x: 0, z: 0,
+  alarm: 0, pulse: 0,
 };
 const sparkAt = new Vector3();
 /** Zeit bis zum nächsten Stoß Funken. */
@@ -201,8 +247,13 @@ function draw(dt: number): void {
   drawQuat.slerpQuaternions(prevQuat, currQuat, alpha);
   target.forward.set(0, 0, -1).applyQuaternion(drawQuat);
   target.normal.set(0, 1, 0).applyQuaternion(drawQuat);
-  const speed = sim.speed / sim.params.maxSpeed;
-  boostGlow += ((sim.boosting ? 1 : 0) - boostGlow) * (1 - Math.exp(-(sim.boosting ? 14 : 3) * dt));
+  if (blast.active) {
+    drift(dt);
+    shipRoot.visible = blast.age < BLAST.gone;
+  }
+  const speed = target.vel.length() / sim.params.maxSpeed;
+  const boosting = sim.boosting && !blast.active;
+  boostGlow += ((boosting ? 1 : 0) - boostGlow) * (1 - Math.exp(-(boosting ? 14 : 3) * dt));
   target.speed = speed;
   target.boost = boostGlow;
   target.airborne = !sim.grounded;
@@ -226,12 +277,14 @@ function draw(dt: number): void {
   visual.lean = sim.lean;
   visual.speed = speed;
   visual.airborne = !sim.grounded;
+  visual.alarm = alarm.level;
+  visual.pulse = alarm.pulse;
   ship.update(visual, dt, time);
 
   // Funken an der Bande und beim Boost aus den großen Düsen, gleich viele je Sekunde bei jeder Bildrate
   sparks.update(time);
-  const scraping = sim.grounded && sim.sinceWall < 0.05 && sim.speed > 40;
-  sparkIn = scraping || sim.boosting ? sparkIn - dt : 0;
+  const scraping = !blast.active && sim.grounded && sim.sinceWall < 0.05 && sim.speed > 40;
+  sparkIn = scraping || boosting ? sparkIn - dt : 0;
   if (sparkIn < 0) {
     sparkIn = Math.max(0, sparkIn + 1 / 90);
     if (scraping) {
@@ -239,11 +292,11 @@ function draw(dt: number): void {
       sparkAt.copy(target.pos).addScaledVector(right, Math.sign(sim.local.u) * 2.3).addScaledVector(sim.normal, -0.6);
       sparks.emit(sparkAt, sim.vel, sim.normal, 0.74, 38);
     }
-    if (sim.boosting) sparks.emit(sparkAt.copy(jets[jet ^= 1]!).applyQuaternion(shipRoot.quaternion).add(shipRoot.position), sim.vel, sim.normal, 0.92, 26);
+    if (boosting) sparks.emit(sparkAt.copy(jets[jet ^= 1]!).applyQuaternion(shipRoot.quaternion).add(shipRoot.position), sim.vel, sim.normal, 0.92, 26);
   }
 
   chase.update(target, dt, time);
-  streaks.update(chase.camera.position, sim.vel, speed, boostGlow);
+  streaks.update(chase.camera.position, target.vel, speed, boostGlow);
   environment.light(sim.local, dt);
   environment.update(chase.camera, dt, time);
   trackVisual.update(chase.camera);
@@ -261,13 +314,15 @@ function draw(dt: number): void {
   hudIn -= dt;
   if (hudIn <= 0) {
     hudIn = 1 / 30;
-    hudState.kmh = sim.speed * 3.6;
+    hudState.kmh = target.vel.length() * 3.6;
     hudState.energy = sim.energy;
-    hudState.boosting = sim.boosting;
+    hudState.boosting = boosting;
     hudState.boostReady = sim.energy > sim.params.boostCost;
     hudState.x = target.pos.x;
     hudState.z = target.pos.z;
     hudState.recharging = sim.recharging;
+    hudState.alarm = alarm.level;
+    hudState.pulse = alarm.pulse;
     hudState.lap = sim.lap;
     hudState.lapTime = sim.lapTime;
     hudState.lastLap = sim.lastLap;
@@ -374,14 +429,18 @@ function advance(dt: number): void {
     accumulator -= FIXED_DT;
     tick();
   }
+  if (heldEnergy && lostFor === 0) sim.energy = (Math.min(100, heldEnergy) / 100) * sim.params.maxEnergy;
+  alarm.update(sim.energy / sim.params.maxEnergy, sim.recharging, dt);
+  if (heldPulse !== null && alarm.level) alarm.pulse = Number(heldPulse);
   if (messageLeft > 0 && (messageLeft -= dt) <= 0) message = '';
   idleFor = sim.speed < 1 && lostFor === 0 ? idleFor + dt : 0;
   const against = sim.speed > 20 && sim.vel.dot(sim.local.frame.tangent) < 0;
   wrongWayFor = against ? wrongWayFor + dt : 0;
   if (lostFor > 0) {
     lostFor += dt;
-    if (lostFor > 0.5) hud.fade(true);
-    if (lostFor > 1.1) restart();
+    const after = AFTER[blast.active ? 'energy' : 'fall'];
+    if (lostFor > after.fade) hud.fade(true);
+    if (lostFor > after.restart) restart();
   }
 }
 
@@ -396,6 +455,15 @@ const skip = Math.min(300, Number(query.get('skip')) || 0);
 for (let t = 0; t < skip; t += 1 / 60) {
   advance(1 / 60);
   if (t > skip - 1.5) draw(1 / 60);
+}
+// ?knall=0.35 zeigt die Explosion nach so vielen Sekunden
+if (import.meta.env.DEV && query.has('knall')) {
+  sim.energy = 0;
+  sim['lose']('energy');
+  for (let t = 0; t < Number(query.get('knall')); t += 1 / 120) {
+    advance(1 / 120);
+    draw(1 / 120);
+  }
 }
 
 let last = performance.now();
@@ -413,5 +481,7 @@ renderer.setAnimationLoop((now) => {
 });
 
 if (import.meta.env.DEV) {
-  Object.assign(window, { keelburn: { sim, renderer, chase, restart, quality, bench, levels: LEVELS.length, fx, scene, rear } });
+  /** Spielt bei &freeze eine feste Zeit weiter. */
+  const step = (seconds: number): void => { for (let t = 0; t < seconds - 1e-6; t += 1 / 120) { advance(1 / 120); draw(1 / 120); } };
+  Object.assign(window, { vibeZero: { sim, renderer, chase, restart, quality, bench, levels: LEVELS.length, fx, scene, rear, blast, alarm, ship: shipRoot, step } });
 }

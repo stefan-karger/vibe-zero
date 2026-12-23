@@ -16,6 +16,10 @@ export interface ShipVisualState {
   /** Tempo relativ zur Höchstgeschwindigkeit ohne Boost, im Boost bis etwa 1.45. */
   speed: number;
   airborne: boolean;
+  /** Warnung bei wenig Energie: 0 keine, 1 niedrig, 2 kritisch. */
+  alarm?: number;
+  /** Takt der Warnung, 0 im Tal bis 1 auf dem Gipfel. */
+  pulse?: number;
 }
 
 /**

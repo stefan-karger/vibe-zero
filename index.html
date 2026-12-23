@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Keelburn</title>
+    <title>Vibe Zero</title>
     <meta name="description" content="Anti-Grav-Racer im Browser: mit 1000 km/h durch eine Neon-Megacity." />
     <link rel="license" href="lizenzen.txt" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1430'/%3E%3Cpath d='M10 5v10a6 6 0 0 0 12 0V5M16 21v7' fill='none' stroke='%23ff8a24' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1430'/%3E%3Cpath d='M15.4 4v18l-9 3 3-10z' fill='%23fff'/%3E%3Cpath d='M16.6 4v18l9 3-3-10z' fill='%23266dff'/%3E%3Cpath d='M16 24v4' stroke='%237fefff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
   </head>
   <body>
     <canvas id="view"></canvas>
@@ -39,9 +39,10 @@
         <clipPath id="segments"><path /></clipPath>
         <path class="visor" stroke="url(#visor-rb)" />
         <path class="bed" />
+        <path class="plate" />
         <g class="bar" clip-path="url(#segments)"><path class="empty" /><path class="full" /></g>
         <path class="chip" />
-        <text class="label" data-at="30.6 8.3 start">Energie</text>
+        <text class="label energy" data-at="30.6 8.3 start" data-hud="energy">Energie</text>
         <text class="boost" data-at="5 8.3" data-hud="boost"></text>
         <text class="label" data-at="5 11.8">km/h</text>
         <text class="speed" data-at="9.6 11.8" data-hud="kmh">0</text>

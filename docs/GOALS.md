@@ -3,7 +3,7 @@
 Drei Ziele, jedes mit 100 Punkten. Zwei Prüfer bewerten unabhängig: Claude (baut) und Neon 4 High (prüft).
 **Fertig ist die Runde, wenn beide jedem Ziel mindestens 90 geben und alle K.-o.-Kriterien erfüllt sind.**
 
-Der Vergleichsmaßstab ist das Genre „futuristischer Hochgeschwindigkeits-Gleiter auf einer Arcade-Konsole der frühen 2000er“, nicht ein bestimmtes Spiel. Keelburn bleibt ein eigenes Werk: Wird etwas einer bekannten Vorlage zu ähnlich, ist das ein Fehler und kein Pluspunkt.
+Der Vergleichsmaßstab ist das Genre „futuristischer Hochgeschwindigkeits-Gleiter auf einer Arcade-Konsole der frühen 2000er“, nicht ein bestimmtes Spiel. Vibe Zero bleibt ein eigenes Werk: Wird etwas einer bekannten Vorlage zu ähnlich, ist das ein Fehler und kein Pluspunkt.
 
 Prüfbilder: `node scripts/score-look.mjs` erzeugt immer dieselben Ansichten nach `.shots/score/`.
 
@@ -56,3 +56,69 @@ Rechenzeit heißt Spielcode plus Zeit auf der Grafikkarte je Bild, beides addier
 | C7 | Kein Hänger beim Start | Erstes bewegtes Bild bis Sekunde 2: kein Bild über 50 ms | 5 |
 
 Teilpunkte: linear bis zur Hälfte des Zielwerts, darunter null.
+
+# Ziele Runde 4
+
+Fünf Themen mit je 100 Punkten, bewertet wie bisher von zwei Prüfern. Jedes Thema ist ein eigener Block: planen, bauen, prüfen, nachbessern, abnehmen, committen. **Abgenommen ist ein Block, wenn beide mindestens 90 geben und kein K.-o.-Kriterium verletzt ist.** Fahrphysik und Strecke bleiben unverändert.
+
+## D. Warnung bei wenig Energie
+
+| Nr. | Kriterium | Messung | Punkte |
+| --- | --- | --- | --- |
+| D1 | Sticht sofort ins Auge | Ab 25 % Restenergie an zwei Stellen zugleich sichtbar: in der Anzeige und am Gleiter. Ein Prüfer ohne Vorwissen nennt sie im Einzelbild am Pulsgipfel als Erstes oder Zweites; im Pulstal bleibt sie lesbar | 25 |
+| D2 | Eindeutig | Sagt, was fehlt. Auseinanderzuhalten in vier Vergleichsbildern: Vollbremsung, harter Bandentreffer, 20 % Energie, 8 % Energie beim Bremsen | 15 |
+| D3 | Steigert sich | Unter 10 % deutlich dringender als bei 25 % | 10 |
+| D4 | Stört nicht beim Fahren | Fahrbahn und nächste Kurve bleiben frei lesbar; weicher Puls bis 2,2 Hz, kein großflächiges Rot | 15 |
+| D5 | Kommt und geht sauber | Endet beim Laden sofort, flackert nicht an der Schwelle, nach dem Neustart weg | 10 |
+| D6 | Aus einem Guss | Formen und Farben der vorhandenen Anzeige, kein Aufkleber | 15 |
+| D7 | Leistung | Kein zusätzlicher Zeichenaufruf, ohne Warnung keine zusätzliche Arbeit, kein messbarer Rückgang in `perf.mjs` | 10 |
+
+## E. Explosion bei leerer Energie
+
+| Nr. | Kriterium | Messung | Punkte |
+| --- | --- | --- | --- |
+| E1 | Sofort als Explosion des Gleiters erkennbar | Schon im Bild nach 0,08 s; der Gleiter ist danach weg | 20 |
+| E2 | Wucht in Phasen | Blitz, Druckwelle, Trümmer und Glut klingen nacheinander ab, geprüft an Bildern nach 0,08, 0,35 und 0,9 s | 20 |
+| E3 | Passt zur Neon-Welt | Farben und Machart der übrigen Effekte, Licht fällt auf die Fahrbahn | 15 |
+| E4 | Kamera und Ablauf | Kamera gleitet aus, Abblende frühestens nach 1,25 s, nach höchstens 2 s wieder am Start, R geht jederzeit | 15 |
+| E5 | Sauberer Neustart | Nichts bleibt zurück, der Gleiter ist vollständig | 10 |
+| E6 | Leistung | Shader vorab geladen, beim ersten Auslösen mit Bildtakt kein verpasstes Bild, ohne Explosion unsichtbar und kostenlos | 10 |
+| E7 | Nur, wenn die Energie auf 0 fällt | Ein Sturz von der Strecke bleibt wie bisher; ein Test löst sie über echte Bandenschäden aus | 10 |
+
+## F. Umbenennung in Vibe Zero
+
+| Nr. | Kriterium | Messung | Punkte |
+| --- | --- | --- | --- |
+| F1 | Überall der neue Name | Der alte Name steht nur noch im Changelog und dort, wo alte Bestzeiten übernommen werden; auch Beschreibungen und Symbol passen | 25 |
+| F2 | Schriftzüge in Stadt und auf dem Gleiter | Jede Stelle bewusst entschieden, vollständig lesbar, nichts abgeschnitten | 25 |
+| F3 | Neue Adresse | Repo `vibe-zero`, Spiel unter `/vibe-zero/`, die alte Adresse führt dorthin | 20 |
+| F4 | Bestzeit bleibt | Wer schon gefahren ist, behält sie | 10 |
+| F5 | Eigene Wortmarke | Aufrecht und eckig wie die übrigen Schilder; nichts Kursives, Geteiltes oder Metallisches, das einem bekannten Logo ähnelt | 10 |
+| F6 | Nichts kaputt | Typprüfung, Tests, Browsertest, alle Prüfskripte laufen | 10 |
+
+## G. Lackierung in Weiß, Schwarz, Blau und Rot
+
+Maßgeblich sind drei Fotos echter Rennwagen, die der Nutzer am 23.12. geschickt hat. Sie geben Farben und Haltung vor, nicht Zeichen und Muster.
+
+| Nr. | Kriterium | Messung | Punkte |
+| --- | --- | --- | --- |
+| G1 | Farbverteilung | Anteil an den lackierten Flächen, ohne Glas, Carbon, Metall und Düsen: Weiß 30 bis 45 %, Schwarz 25 bis 40 %, Blau 18 bis 30 %, Rot 3 bis 8 %; kein Orange mehr (Nutzerwunsch: viel Schwarz, mehr Blau). Gemessen von `score-ship.mjs`, ersetzt dort die Sättigung aus A3 | 20 |
+| G2 | Haltung der Vorlagen | Große klare Flächen Weiß gegen Schwarz, Blau in kantigen Feldern, Rot nur als Akzent: Urteil neben den Fotos | 20 |
+| G3 | Lesbar bei Tempo | Hebt sich an 12 Streckenpunkten von Fahrbahn und Himmel ab; bei 96 px erkennt man vorn, hinten und Rolllage | 15 |
+| G4 | Handwerk | Saubere Kanten, kein Flimmern, Klarlack, Carbon und Metall unterscheidbar | 15 |
+| G5 | Aus einem Guss | Kartenmarke, Tastenhilfe und Symbol passen zu den neuen Farben; weißer Lack überstrahlt nicht | 10 |
+| G6 | Gegner unterscheidbar | Kein Gegner sieht dem Spieler ähnlich | 10 |
+| G7 | Eigenständig im Blindtest | Kein Prüfer nennt ein bekanntes Spielfahrzeug | 10 |
+| K.-o. | Keine Marken | Keine Logos, Schriftzüge oder Streifenfolgen eines Herstellers, die drei Farben nie als schräge Dreiergruppe nebeneinander, kein Pixelmosaik | – |
+
+## H. README und öffentliches Repo
+
+| Nr. | Kriterium | Messung | Punkte |
+| --- | --- | --- | --- |
+| H1 | Erster Bildschirm überzeugt | Name, Bild und Link zum Spielen ohne Scrollen | 15 |
+| H2 | Stadt- und Streckenplan | Strecke, Häuser, Straßen und Abschnitte, per Skript aus dem echten Stand erzeugt, bei Seitenbreite lesbar | 20 |
+| H3 | Gleiter rundum | Mindestens vier Ansichten in einem Bild, aktuelle Lackierung | 20 |
+| H4 | Text | Stimmt mit dem Stand überein, kurz, für Außenstehende verständlich, alle Links gehen | 20 |
+| H5 | Bereit für die Öffentlichkeit | Keine internen Notizen, die Fremde verwirren, Rechte klar benannt | 15 |
+| H6 | Lädt schnell | Alle Bilder zusammen höchstens 3 MB | 10 |
+| K.-o. | Nichts Privates | Keine privaten Angaben in Dateien und Verlauf | – |
