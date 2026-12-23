@@ -32,9 +32,17 @@ Bekannte Schwächen und Ideen, die bewusst offen sind. „Sichtbar“ heißt: f�
 | Hänger von rund 750 ms kurz nach dem Losfahren, nur ohne Bildtakt | nein | 3 von 4 Starts. Mit Bildtakt in 6 Starts höchstens 20,6 ms je Bild | Vermutlich staut Chrome Bilder, im Normalbetrieb nicht zu sehen |
 | Ungleichmäßige Rechenzeit | nein | p99 rund 25 ms ohne Bildtakt, 13,6 bis 14,1 ms mit | Ohne Bildtakt misst man vor allem, wie Chrome Bilder staut |
 
+## Smartphone
+
+| Punkt | Sichtbar | Was zu tun wäre | Warum nicht jetzt |
+| --- | --- | --- | --- |
+| Noch auf keinem echten Gerät gemessen | offen | iPhone und einfaches Android ausprobieren, vor allem auf Wärme und Bildrate nach zehn Minuten | Geprüft ist es im nachgestellten Handy mit gebremstem Prozessor, die Grafikkarte ist dort die eines Laptops. `?info` zeigt, was ein Gerät schafft |
+| Vibrieren nur bei Boost und Seitenschub, nur auf Android | etwas | Auch bei Bande und Rempler | iPhones erlauben es Webseiten nicht, und zu viel davon nervt |
+| Lenken durch Neigen | nein | Lagesensor auswerten | Braucht auf dem iPhone eine Freigabe und damit ein Menü |
+
 ## Gut zu wissen
 
-- **Gegner:** Alle haben dieselbe Form und kein Bremslicht, ihre Detailstufen wechseln hart. Solange sie nur ein Lasttest sind, reicht das.
+- **Gegner:** Alle haben dieselbe Form und kein Bremslicht, ihre Detailstufen wechseln hart. In der Fahrt fällt das kaum auf, unterscheiden lassen sie sich an der Farbe.
 - **Gebackene Texturen:** Sie gelten nur für genau eine Rumpfform. Nach jeder Formänderung muss `tools/blender/bake-ship.mjs` laufen.
 - **Fassaden:** Aus der Nähe wirken sie fleckig (rund 9 cm je Bildpunkt). Einzelheiten erscheinen erst ab etwa 400 m (`FINE_RANGE` in `kit.ts`).
 - **Gesimse und Balkonringe:** Sie fehlen im Abstandstest, ein Gesims kann deshalb durch ein Schild laufen.

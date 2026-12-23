@@ -2,6 +2,32 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.6.0] - 2026-12-23
+
+Vibe Zero läuft jetzt auch auf Smartphone und Tablet.
+
+### Neu
+
+- Steuerung mit den Fingern: Lenken und Seitenschub links mit einem Schieber, der unter dem Daumen entsteht, rechts Boost, Bremse und Drift. Gas gibt der Gleiter nach „Start“ selbst.
+- Das Spiel erkennt, womit gesteuert wird. Berührt jemand den Bildschirm, erscheinen die Felder, beim Tastendruck verschwinden sie, auch mitten in der Fahrt.
+- Eigene Anordnungen für hochkant und quer. Hochkant liegt das ganze Bild oben und das Bedienfeld darunter, die Kamera sieht weiter, damit die Strecke zu erkennen bleibt. Drehen geht jederzeit.
+- Aussparungen für Kamera und Wischleiste bleiben frei.
+- Vollbild auf Knopfdruck, wo der Browser es erlaubt. Vom Startbildschirm läuft das Spiel ohne Browserleiste und mit eigenem Symbol.
+- Mit Gamepad nennt die Hilfe im Stand dessen Tasten.
+- Browsertest nur mit Fingern (`scripts/e2e-touch.mjs`), Prüfung der Anzeigen auf elf Bildschirmgrößen (`scripts/score-phone.mjs`), Leistungsmessung mit nachgestelltem Handy (`perf.mjs --phone`).
+
+### Geändert
+
+- Handys rechnen höchstens zwei Bildpunkte je Punkt und Richtung und bei 120 Hz jedes zweite Bild. Das hält sie kühl und die Bildrate gleichmäßig.
+- Kann eine Grafikkarte das sparsame HDR-Format nicht, nimmt das Spiel ein anderes, statt schwarz zu bleiben.
+- Nimmt das System dem Spiel die Grafik weg, wartet es und macht danach weiter.
+- Ganz ohne 3D-Grafik erscheint ein Hinweis statt einer schwarzen Seite.
+- README neu geschrieben: erst spielen, dann Technik, mit Bildern vom Rennen und vom Handy.
+
+### Behoben
+
+- Nach einem Rennen blieb die Platzspalte der Ergebnisliste in der freien Fahrt stehen.
+
 ## [0.5.0] - 2026-12-23
 
 ### Neu
