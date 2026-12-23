@@ -182,9 +182,9 @@ Knockout: everything stays the same on desktop, no forced rotation, nothing is m
 | No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
 | N1 | A world of its own | Dunes and sky; towers only around start, finish and loop, more than half of the lap is over 700 m away from any building; no scenery from the first track, a different time of day | 20 |
-| N2 | A drive of its own | A pipe you race around on the outside and a loop, both drivable at any speed; a layout that cannot be mistaken for the first one (`tests/mirage.test.ts`) | 15 |
+| N2 | A drive of its own | A pipe you race around on the outside and a loop, both drivable at any speed. The closed pipe has no edge anywhere: down on the right means up again on the left, without a stop. A layout that cannot be mistaken for the first one (`tests/mirage.test.ts`) | 15 |
 | N3 | Nothing in the way, nothing floating | No tower, pillar, ring or dune touches the path of a glider or the camera, every pillar stands under its own road and in the sand (`tests/desert.test.ts`) | 20 |
 | N4 | Believable at second glance | Every tower has its own design, shadows fall where the sun puts them, no jagged edges, no repetition, every small part has a purpose | 20 |
-| N5 | The first track stays untouched | Pixel comparison with the last version: no difference | 10 |
+| N5 | The first track stays untouched | Pixel comparison with the last version: no difference, apart from the second recharge strip on the other side of the road (wanted, on both tracks) | 10 |
 | N6 | Performance | On average not slower than the first track, phone at 60 fps with 19 rivals, loads just as fast | 15 |
 | Knockout | Original | No replica of a real building, no brands | – |

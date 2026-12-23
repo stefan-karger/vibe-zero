@@ -94,6 +94,15 @@ describe('Außenröhre', () => {
     }
   });
 
+  it('bringt jeden, der lenkt, aus jeder Lage in höchstens zwei Sekunden einmal ganz herum', () => {
+    const pipe = track.zones.find((z) => z.kind === 'open' && isTube(track.frameAt(z.s0)))!;
+    for (const dir of [1, -1]) for (const lane of [0, 0.4, -0.4, 0.9]) for (let s = pipe.s0 + 5; s < pipe.s1 - 620; s += 60) {
+      const sim = new ShipSim(track); sim.placeAt(s, lane, 270); let u = sim.local.u; let turned = 0; let t = 0;
+      for (; t < 2 && turned < sim.local.frame.width; t += FIXED_DT) { sim.step({ ...FULL, steer: dir }); turned += aside(sim.local.frame, u, sim.local.u) * dir; u = sim.local.u; }
+      expect(turned, `s=${s.toFixed(0)} Spur ${lane} Richtung ${dir}`).toBeGreaterThanOrEqual(sim.local.frame.width);
+    }
+  });
+
   it('hat ihre Schubplatten unten, wo nur hinkommt, wer sich traut', () => {
     const plates = track.zones.filter((z) => z.kind === 'dash' && z.s0 > at('tubeIn') && z.s1 < at('tubeOut'));
     expect(plates).toHaveLength(4);

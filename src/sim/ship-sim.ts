@@ -99,6 +99,7 @@ export class ShipSim {
   private readonly right = new Vector3();
   private readonly tmp = new Vector3();
   private readonly prevNormal = new Vector3();
+  private readonly prevTangent = new Vector3();
   private readonly q = new Quaternion();
   private readonly surf = createSurfacePoint();
 
@@ -355,6 +356,7 @@ export class ShipSim {
 
     // Bewegen, neu projizieren, Tempo und Nase auf die neue Flächennormale mitnehmen
     this.prevNormal.copy(this.normal);
+    this.prevTangent.copy(local.frame.tangent);
     this.pos.addScaledVector(this.vel, dt);
     track.locate(this.pos, local.s, local);
     const half = local.frame.width / 2;
@@ -370,6 +372,7 @@ export class ShipSim {
     }
 
     track.surface(local.frame, local.u, 0, surf);
+    if (isTube(local.frame)) this.carryRound();
     const load = this.normalLoad(surf.normal, dt);
     const lift = (p.hoverHeight - local.h) * p.hoverSpring - this.hoverVel * p.hoverDamping - load * p.hoverLoad;
     this.hoverVel += lift * dt;
@@ -380,6 +383,20 @@ export class ShipSim {
     this.align(surf.normal);
 
     this.applyZones(local.u / half, dt);
+  }
+
+  /**
+   * Seitlich und unten an der Röhre bremst ihre eigene Kurve niemanden aus, der gerade herumkreiselt: Drückt sie gegen seine
+   * Richtung, führt sie ihn stattdessen mit. Sonst käme links nicht wieder hoch, wer rechts hinuntergeht. Oben lenkt man selbst.
+   */
+  private carryRound(): void {
+    const { local, surf } = this;
+    const share = Math.min(1, 1 - surf.normal.dot(local.frame.up));
+    const bend = this.tmp.subVectors(local.frame.tangent, this.prevTangent).dot(surf.lateral);
+    if (bend * this.vel.dot(surf.lateral) <= 0) return;
+    this.q.setFromAxisAngle(surf.normal, -bend * share);
+    this.vel.applyQuaternion(this.q);
+    this.forward.applyQuaternion(this.q);
   }
 
   /** Anpressung durch Krümmung in Fahrtrichtung: positiv in Senken, negativ auf Kuppen. */
