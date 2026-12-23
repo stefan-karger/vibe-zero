@@ -1612,7 +1612,7 @@ export function createShipModel(fins = true): ShipModel {
     glow.w = (0.35 + 0.9 * Math.min(speed, 1.45)) * (0.3 + 0.7 * ground);
     // Warnung: Schwebelicht, Positionslichter und Strahlmantel stehen in der Warnfarbe, nur ihre Helligkeit pulsiert (gemischt mit Eisblau würde Rot lila). Das Bremslicht bleibt frei
     const level = state.alarm ?? 0; const pulse = state.pulse ?? 0;
-    warn += ((level > 0 ? 1 : 0) - warn) * ease(12, dt);
+    warn += ((level > 0 ? 1 : 0) - warn) * ease(level > 0 ? 12 : 40, dt);
     if (level > 0) { const [r, g, b] = WARN[level - 1]!; const k = 0.35 + 0.65 * pulse; alarm.value.set(r * k, g * k, b * k, 0); }
     alarm.value.w = warn;
     glow.y = 1.5 + warn * 1.3 * pulse;

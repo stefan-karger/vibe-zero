@@ -1,9 +1,9 @@
 {
-  "name": "keelburn",
-  "version": "0.3.0",
+  "name": "vibe-zero",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
-  "description": "Anti-Grav-Racer im Browser. Boost verbrennt den eigenen Kiel.",
+  "description": "Anti-Grav-Racer im Browser: mit 1000 km/h durch eine Neon-Megacity. Der Boost verbrennt die eigene Energie.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

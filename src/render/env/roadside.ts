@@ -249,7 +249,7 @@ export function buildRoadside(city: City): void {
   for (const [t, sign] of [[6.9, -1], [8.1, -1], [9.3, -1], [11.1, 1], [28.9, -1], [30.2, -1], [32.9, -1], [34.3, -1], [35.9, -1], [37.3, 0], [39.2, -1], [41.6, -1], [44.0, -1], [46.6, -1], [48.1, -1], [51.9, -1], [54.3, -1], [56.9, -1]] as const) arch(city, S(t), city.district(S(t)), N.glass, sign);
   // Sechseckige Rahmen nur am Schleusenbecken und an der Schilderwand
   for (const t of [24.4, 25.6]) portal(city, S(t), city.district(S(t)), N.ice);
-  portal(city, S(66.2), city.district(S(67)), N.red, { sign: 2, grow: 3 });
+  portal(city, S(66.2), city.district(S(67)), N.red, { sign: 1, grow: 3 });
   // Frei hinter der Schilderwand: davor und dahinter steckte ein Schenkel im Bild in einer Schildsäule
   for (const t of [71.8, 72.2, 71.6, 72.4, 72.6]) if (portal(city, S(t), city.district(S(t)), N.amber)) break;
 

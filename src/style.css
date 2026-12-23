@@ -83,6 +83,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .call { font-size: 2.8rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
 .detail { font-size: 1.7rem; }
 [data-alert='true'] .message, [data-help='true'] .help { visibility: visible; }
+[data-warming='true'] .message { visibility: visible; opacity: 0.004; }
 .key { fill: rgb(var(--night) / 0.55); stroke: var(--cyan); stroke-width: max(1px, 0.1rem); }
 .help text { font-size: 1.35rem; }
 .help .fine { font-size: 1.1rem; fill: #c4e6ee; }

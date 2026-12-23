@@ -1,4 +1,4 @@
-Keelburn verwendet Three.js (https://threejs.org) unter der MIT-Lizenz:
+Vibe Zero verwendet Three.js (https://threejs.org) unter der MIT-Lizenz:
 
 The MIT License
 

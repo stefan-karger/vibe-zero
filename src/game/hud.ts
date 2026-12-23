@@ -71,6 +71,7 @@ export class Hud {
   private readonly bar: SVGPathElement;
   private readonly gaugeBox: SVGSVGElement;
   private barLength = 1;
+  private warming = true;
 
   constructor(root: HTMLElement, track: Track) {
     this.root = root;
@@ -94,6 +95,27 @@ export class Hud {
     this.gaugeBox = root.querySelector<SVGSVGElement>('.gauge')!;
     this.map = new Minimap(root.querySelector<SVGElement>('.map')!, root.querySelector<HTMLElement>('.marker')!, this.visor, track);
     this.layout();
+    this.warmUp();
+  }
+
+  /**
+   * Zeigt die große Meldung zu Beginn ein paar Bilder lang unsichtbar blass. Chrome übersetzt für sie eigene Zeichenprogramme,
+   * das kostet einmal rund 30 ms und fiele sonst mitten in die Fahrt.
+   */
+  private warmUp(): void {
+    const box = this.root.querySelector<SVGElement>('.message')!;
+    box.ariaHidden = 'true';
+    this.text('message', 'Keine Energie mehr');
+    this.text('detail', '0:12.345');
+    this.flag('warming', true);
+    let left = 12;
+    const next = (): void => {
+      if (left-- > 0) { requestAnimationFrame(next); return; }
+      this.warming = false;
+      this.flag('warming', false);
+      box.ariaHidden = null;
+    };
+    requestAnimationFrame(next);
   }
 
   /** Legt alles neu auf die Scheibe, nach jeder Änderung der Fenstergröße. */
@@ -257,8 +279,10 @@ export class Hud {
     this.text('last', formatTime(s.lastLap));
     this.text('best', formatTime(s.bestLap));
     const lost = s.wrongWay && !s.message;
-    this.text('message', lost ? 'Falsche Richtung' : s.message);
-    this.text('detail', lost ? 'Taste R: zum Start' : s.detail);
+    if (!this.warming) {
+      this.text('message', lost ? 'Falsche Richtung' : s.message);
+      this.text('detail', lost ? 'Taste R: zum Start' : s.detail);
+    }
     this.flag('boosting', s.boosting);
     this.flag('empty', !s.boosting && !s.boostReady);
     this.flag('recharging', s.recharging);

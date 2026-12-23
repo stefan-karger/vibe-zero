@@ -342,18 +342,22 @@ const LETTERS: Record<string, readonly (readonly number[])[]> = {
   B: [[0, 1.2, 0, 6, 3, 6, 4, 5, 4, 4, 3, 3, 1.2, 3], [0, 0, 3, 0, 3.7, 1, 3, 3]],
   R: [[0, 6, 0, 0, 3, 0, 4, 1, 4, 2, 3, 3, 1.2, 3], [2.4, 3.6, 4, 6]],
   E: [[4, 0, 0, 0], [0, 1.2, 0, 5, 1, 6, 4, 6], [1.2, 3, 3.6, 3]],
-  K: [[0, 0, 0, 6], [4, 0, 1.2, 3, 4, 6]],
-  U: [[0, 0, 0, 5, 1, 6, 3, 6, 4, 5, 4, 0]],
-  N: [[0, 6, 0, 0, 4, 6, 4, 0]],
+  I: [[2, 0, 2, 6]],
+  O: [[2, 0, 3, 0, 4, 1, 4, 5, 3, 6, 1, 6, 0, 5, 0, 1, 1, 0, 2.1, 0]],
+  V: [[0, 0, 0, 1.2, 2, 5.7, 4, 1.2, 4, 0]],
+  Z: [[0, 0, 4, 0, 4, 1, 0, 5, 0, 6, 4, 6]],
 };
+/** Breite eines Zeichens in Schritten. */
+const stepOf = (ch: string): number => (ch === 'I' ? 0.46 : ch === ' ' ? 0.5 : 1);
 
 function word(c: Ctx, text: string, cx: number, cy: number, w: number, h: number): void {
-  const n = text.length; const pitch = w / n;
+  const pitch = w / [...text].reduce((sum, ch) => sum + stepOf(ch), 0); let x = cx - w / 2;
   c.save(); c.lineCap = 'butt'; c.lineJoin = 'miter'; c.miterLimit = 2;
-  for (let i = 0; i < n; i++) {
-    c.save(); c.translate(cx - w / 2 + pitch * (i + 0.14), cy - h / 2); c.scale((pitch * 0.72) / 4, h / 6); c.lineWidth = 0.95;
-    for (const p of LETTERS[text[i]!]!) { c.beginPath(); c.moveTo(p[0]!, p[1]!); for (let k = 2; k < p.length; k += 2) c.lineTo(p[k]!, p[k + 1]!); c.stroke(); }
-    c.restore();
+  for (const ch of text) {
+    const step = pitch * stepOf(ch);
+    c.save(); c.translate(x + step / 2 - pitch * 0.36, cy - h / 2); c.scale((pitch * 0.72) / 4, h / 6); c.lineWidth = 0.95;
+    for (const p of LETTERS[ch] ?? []) { c.beginPath(); c.moveTo(p[0]!, p[1]!); for (let k = 2; k < p.length; k += 2) c.lineTo(p[k]!, p[k + 1]!); c.stroke(); }
+    c.restore(); x += step;
   }
   c.restore();
 }
@@ -475,10 +479,10 @@ function signs(all: Uint8Array): void {
       ink(0, (c) => { c.fillRect(0, k * 128 + 10, 512, 5); c.fillRect(0, k * 128 + 113, 512, 5); for (let i = 0; i < 3; i++) { minis(c, k + i * 4, 2, i * 170.67 + 126, k * 128 + 46, 36, 34); dashes(c, i * 2 + k, i * 170.67 + 92, k * 128 + 86, 68, 11); } });
     }
   });
-  // Wörter, vier Zeilen von oben: SALTGLASS, BARRAGE, KEELBURN, Zeichenband
+  // Wörter, vier Zeilen von oben: SALTGLASS, BARRAGE, VIBE ZERO, Zeichenband
   const w = new Layer(all, L.Words);
   for (let k = 0; k < 4; k++) w.rect(2, 0, k * 128 + 6, N, 116, 60);
-  P.paint(w, 0, 0.5, (c) => { word(c, 'SALTGLASS', 256, 64, 480, 74); word(c, 'BARRAGE', 256, 192, 470, 74); word(c, 'KEELBURN', 256, 320, 480, 74); for (let i = 0; i < 6; i++) glyph(c, 1 + i * 4, i * 80 + 56, 448, 76); });
+  P.paint(w, 0, 0.5, (c) => { word(c, 'SALTGLASS', 256, 64, 480, 74); word(c, 'BARRAGE', 256, 192, 470, 74); word(c, 'VIBE ZERO', 256, 320, 480, 74); for (let i = 0; i < 6; i++) glyph(c, 1 + i * 4, i * 80 + 56, 448, 76); });
   P.paint(w, 1, 0.4, (c) => { for (let k = 0; k < 4; k++) { c.fillRect(8, k * 128 + 10, 496, 5); c.fillRect(8, k * 128 + 113, 496, 5); } });
 
   // Schildwände: 2 x 2 Bilder einer kurzen Bewegung

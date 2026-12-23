@@ -112,7 +112,7 @@ export function buildSignWall(city: City): void {
           for (const x of [-7.2, 7.2]) b.style(steel).box(x, (foot + high) / 2, 1.3, 0.55, (high - foot) / 2, 0.55, { floor: false });
           for (const y of [-14, 6, high - 1]) b.style(steel).box(0, y, 1.3, 7.2, 0.45, 0.4, {});
           for (const [y0, y1] of [[-14, 6], [-34, -14]] as const) b.style(steel).beam(v3(-7.2, y0, 1.3), v3(7.2, y1, 1.3), 0.6, 0.6, 24);
-          if (kind === 0) { sign(L.WallA, 0, 12, 14.4, 21.6, 0, 0.25, 0.5, 0.75, 2.4); sign(L.Words, 0, 41, 14.4, 3.6, 0, 0.75 - (k % 3) * 0.25, 1, 0.25, calm); }
+          if (kind === 0) { sign(L.WallA, 0, 12, 14.4, 21.6, 0, 0.25, 0.5, 0.75, 2.4); sign(L.Words, 0, 41, 14.4, 3.6, 0, 0.75 - [0, 1, 3][k % 3]! * 0.25, 1, 0.25, calm); }
           if (kind === 1) { sign(L.WallB, 0, 21, 15, 15, 0.5 - left, 0.5, 0.5, 0.5, 2.4); sign(L.WallA, 2.2, 10.5, 10, 5, left, 0, 0.5, 0.25, calm); }
           if (kind === 2) { panel(b, board(0, 13, 15, 17), c, c2, [2, 5, 1][(k >> 2) % 3]!, 0.2); sign(L.Ticker, -2.2, 38, 10, 5, left, 0.75, 0.5, 0.25, calm); }
           if (kind === 3) { sign(L.WallA, 0, 22, 14, 21, 0.5, 0.25, 0.5, 0.75, 2.4); sign(L.WallB, 4, 11, 6, 6, left, 0, 0.5, 0.5, left ? calm : 0.9); }
