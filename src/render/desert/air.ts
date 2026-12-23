@@ -12,7 +12,7 @@ export const BOUNCE = [0.300, 0.165, 0.075] as const;
 
 /** Später Nachmittag in der Wüste: klare Luft, weiter Blick, am Horizont Staub. */
 export const AFTERNOON = {
-  high: [0.040, 0.128, 0.290], low: [0.560, 0.350, 0.210], mid: [0.150, 0.290, 0.430], cool: [0.480, 0.400, 0.370], warm: [1.020, 0.610, 0.290],
+  high: [0.034, 0.120, 0.285], low: [0.660, 0.425, 0.270], mid: [0.150, 0.310, 0.450], cool: [0.680, 0.500, 0.420], warm: [1.020, 0.610, 0.290],
   sun: [SUN.x / flat, SUN.z / flat], density: 0.000215, end: 5600, rise: 0.3,
   haze: [], tint: [0, 0, 0], hazeGain: 0,
   dip: { at: [0, 0, 1], by: 0 },

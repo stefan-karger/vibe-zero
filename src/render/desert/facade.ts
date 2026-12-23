@@ -33,18 +33,19 @@ export function facadeMaterial(sun: SunMap): ShaderMaterial {
       void main() {
         vec3 v = normalize(vView); vec3 n = normalize(vN); n *= sign(dot(n, v) + 1e-5); float lit = sunny();
         float nv = max(dot(n, v), 0.0); vec3 r = 2.0 * nv * n - v; float edge = 1.0 - nv; float fres = edge * edge; fres *= fres * edge;
-        vec3 sun = SUNLIGHT * max(dot(n, SUN), 0.0) * lit; float glint = max(dot(r, SUN), 0.0) * lit; vec3 col;
+        vec3 sun = SUNLIGHT * 0.62 * max(dot(n, SUN), 0.0) * lit; float glint = max(dot(r, SUN), 0.0) * lit; vec3 col;
         if (vSkin > 2.5) col = vCol * 2.6;
         else if (vSkin > 1.5) { glint *= glint; glint *= glint; glint *= glint; col = vCol * (sun * 0.55 + ambient(n) * 0.5 + around(r) * 0.75 + SUNLIGHT * glint * 1.2); }
         else if (vSkin > 0.5) {
           // Glas: dunkler Raum dahinter, davor spiegeln Himmel und Sand. Geschossdecken und Pfosten sind Stein
-          float slab = stripe(vUv.y, 0.17); float post = stripe(vUv.x, 0.09); vec2 cell = floor(vec2(vUv.x + 0.5, vUv.y + 0.5)); vec2 fw = fwidth(vUv); float fine = 1.0 - smoothstep(0.25, 0.8, max(fw.x, fw.y));
-          float room = hash(cell); float blind = step(0.72, room) * fine; float lamp = step(0.93, hash(cell + 7.0)) * fine;
-          vec3 inside = vCol * 0.16 + blind * vec3(0.16, 0.13, 0.10) + lamp * vec3(0.75, 0.42, 0.14) + (1.0 - fine) * vec3(0.05, 0.036, 0.022);
+          float slab = stripe(vUv.y, 0.12); float post = stripe(vUv.x, 0.07); vec2 cell = floor(vec2(vUv.x + 0.5, vUv.y + 0.5)); vec2 fw = fwidth(vUv); float fine = 1.0 - smoothstep(0.25, 0.8, max(fw.x, fw.y));
+          float room = hash(cell); float blind = step(0.86, room) * fine; float lamp = step(0.93, hash(cell + 7.0)) * fine;
+          vec3 inside = vCol * 0.10 + blind * vec3(0.10, 0.085, 0.065) + lamp * vec3(0.75, 0.42, 0.14) + (1.0 - fine) * vec3(0.05, 0.036, 0.022);
           float spot = glint * glint; spot *= spot; spot *= spot; spot *= spot; spot *= spot; spot *= spot;
-          vec3 tilt = around(normalize(r + (hash(cell + 3.0) - 0.5) * 0.05 * fine));
-          vec3 glass = inside * (0.5 + 0.5 * lit) + tilt * mix(vCol * 1.5, vec3(1.0), 0.25 + 0.75 * fres) * (0.38 + 0.62 * fres) + SUNLIGHT * spot * 3.0;
-          vec3 stone = vec3(0.70, 0.61, 0.50) * (sun + ambient(n) * 1.2);
+          // Von weit unten gesehen spiegelt die Fassade vor allem den Himmel, nicht den Horizont
+          vec3 tilt = around(normalize(r + vec3(0.0, 0.20, 0.0) + (hash(cell + 3.0) - 0.5) * 0.025 * fine));
+          vec3 glass = inside * (0.5 + 0.5 * lit) + tilt * mix(vCol, vec3(1.0), 0.75 * fres) * (0.85 + 0.15 * fres) + SUNLIGHT * spot * 3.0;
+          vec3 stone = vec3(0.56, 0.50, 0.43) * (sun + ambient(n) * 1.2);
           col = mix(glass, stone, max(slab, post * 0.8));
         } else col = vCol * (sun + ambient(n) * 1.2);
         gl_FragColor = vec4(applyFog(col, vFog), 1.0);

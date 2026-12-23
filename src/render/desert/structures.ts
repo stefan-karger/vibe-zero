@@ -1,10 +1,11 @@
-import { Vector3 } from 'three';
+import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
 import { LOOP, MIRAGE } from '../../track/mirage';
 import { isTube, type Track } from '../../track/track';
 import type { Dunes } from './dunes';
 import { Body, Skin, type Look } from './kit';
 
-const PALE: Look = { skin: Skin.Stone, color: [0.84, 0.79, 0.71] };
+const PALE: Look = { skin: Skin.Stone, color: [0.66, 0.60, 0.52] };
 const GOLD: Look = { skin: Skin.Gold, color: [0.80, 0.47, 0.17] };
 const DARK: Look = { skin: Skin.Stone, color: [0.05, 0.05, 0.055] };
 const CYAN: Look = { skin: Skin.Light, color: [0.10, 0.85, 0.95] };
@@ -70,6 +71,8 @@ export function cradle(b: Body, track: Track, dunes: Dunes): void {
   for (const t of [0.35, 0.5, 0.65]) { const f = track.frameAt(s0 + (s1 - s0) * t); const at = (x: number): Vector3 => f.pos.clone().addScaledVector(f.up, -3.2).addScaledVector(f.right, x * (f.width / 2 + 1)); b.beam(at(-1), at(1), f.tangent, 5, 2, GOLD); }
 }
 
+const SIGN = { wide: 34, high: 2.9 } as const;
+
 /** Starttor: zwei schlanke Blätter und ein Balken, an dem die Ampel hängt. */
 export function gate(b: Body, track: Track, dunes: Dunes): void {
   const f = track.frameAt(0); const w = f.width / 2 + 8; const at = (x: number, y: number, z = 0): Vector3 => f.pos.clone().addScaledVector(f.right, x).addScaledVector(UP, y).addScaledVector(f.tangent, z - 1.6);
@@ -77,5 +80,18 @@ export function gate(b: Body, track: Track, dunes: Dunes): void {
     const foot = at(side * (w + 3), 0); const deep = dunes.height(foot.x, foot.z) - foot.y - 6;
     b.skin([[deep, 3, 5, 2.4], [6, 1.6, 4.2, 2.0], [24, 0, 3.4, 1.6], [33, -1.5, 3.0, 1.2], [41, -6, 1.4, 0.8]].map(([y, x, d, t]) => [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([i, k]) => at(side * (w + x!) + i! * t!, y!, k! * d!))), PALE, { smooth: false });
   }
-  b.beam(at(-w - 0.5, 26.4), at(w + 0.5, 26.4), f.tangent, 4.2, 3.4, PALE); b.beam(at(-w + 1, 24.55), at(w - 1, 24.55), f.tangent, 3.0, 0.4, WARM); b.beam(at(-w - 0.5, 28.4), at(w + 0.5, 28.4), f.tangent, 4.8, 0.6, GOLD);
+  b.beam(at(-w - 0.5, 27.2), at(w + 0.5, 27.2), f.tangent, 4.2, 5.0, PALE); b.beam(at(-SIGN.wide / 2 - 0.6, 27.2, -2.0), at(SIGN.wide / 2 + 0.6, 27.2, -2.0), f.tangent, 0.7, SIGN.high + 0.8, DARK); b.beam(at(-w + 1, 24.55), at(w - 1, 24.55), f.tangent, 3.0, 0.4, WARM); b.beam(at(-w - 0.5, 30.0), at(w + 0.5, 30.0), f.tangent, 4.8, 0.6, GOLD);
+}
+
+/** Leuchtschrift auf dem Balken des Starttors, zum Feld hin. */
+export function gateSign(track: Track, text: string): Mesh {
+  const canvas = document.createElement('canvas'); canvas.width = 2048; canvas.height = Math.round((2048 * SIGN.high) / SIGN.wide); const c = canvas.getContext('2d')!;
+  c.fillStyle = '#000'; c.fillRect(0, 0, canvas.width, canvas.height); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${canvas.height * 0.78}px Bahnschrift, 'DIN Alternate', 'Segoe UI', system-ui, sans-serif`; c.letterSpacing = '26px'; c.fillText(text.toUpperCase(), canvas.width / 2, canvas.height * 0.54, canvas.width * 0.96);
+  const map = new CanvasTexture(canvas); map.colorSpace = NoColorSpace; map.minFilter = LinearMipmapLinearFilter; map.magFilter = LinearFilter; map.anisotropy = 4;
+  const f = track.frameAt(0); const mesh = new Mesh(new PlaneGeometry(SIGN.wide, SIGN.high), new ShaderMaterial({
+    name: 'schild', uniforms: { uAir: shared.uAir, uText: { value: map } },
+    vertexShader: `${FOG_VERTEX} varying vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vFog = fogAt(w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `${FOG_FRAGMENT} uniform sampler2D uText; varying vec2 vUv; void main() { gl_FragColor = vec4(applyFog(mix(vec3(0.020, 0.022, 0.028), vec3(2.4, 1.35, 0.50), texture2D(uText, vUv).r), vFog), 1.0); }`,
+  }));
+  mesh.name = 'schild'; mesh.position.copy(f.pos).addScaledVector(UP, 27.2).addScaledVector(f.tangent, -1.6 - 2.0 - 0.42); mesh.lookAt(mesh.position.clone().sub(f.tangent)); return mesh;
 }
