@@ -13,10 +13,12 @@ const RISE = 0.80;
 /** Platz unter der Fahrbahn und Böschung daneben. */
 const CLEAR = 6;
 const SLOPE = 0.62;
+/** So weit in der Höhe ist die Kante zwischen Düne und Böschung gerundet. */
+const ROUND = 15;
 /** So weit wirkt die Fahrbahn auf den Sand. */
 const REACH = 190;
 /** Raster für die Böschung, in Metern. */
-const GRID = 14;
+const GRID = 12;
 
 /** Mitte der Türme. Dort ist der Sand flach. */
 export const CITY = { x: -520, z: -170, inner: 480, outer: 1250, level: 20 } as const;
@@ -77,17 +79,19 @@ export class Dunes {
     return base * wild + CITY.level * (1 - wild) + (size * shape * far + fine) * (0.10 + 0.90 * wild);
   }
 
-  /** Oberkante, die die Fahrbahn an dieser Stelle zulässt. */
+  /** Oberkante, die die Fahrbahn an dieser Stelle zulässt. Rund interpoliert, sonst zeigte das streifende Licht das Raster. */
   private cap(x: number, z: number): number {
-    const u = (x - this.x0) / GRID; const v = (z - this.z0) / GRID; const i = Math.floor(u); const k = Math.floor(v); if (i < 0 || k < 0 || i >= this.nx - 1 || k >= this.nz - 1) return 1e4;
-    const { top, nx } = this; const a = top[k * nx + i]!; const b = top[k * nx + i + 1]!; const c = top[(k + 1) * nx + i]!; const d = top[(k + 1) * nx + i + 1]!; const p = u - i;
-    const lo = a + (b - a) * p; return lo + (c + (d - c) * p - lo) * (v - k);
+    const u = (x - this.x0) / GRID; const v = (z - this.z0) / GRID; const i = Math.round(u); const k = Math.round(v); if (i < 1 || k < 1 || i >= this.nx - 1 || k >= this.nz - 1) return 1e4;
+    const p = u - i; const q = v - k; const a0 = 0.5 * (0.5 - p) ** 2; const a1 = 0.75 - p * p; const a2 = 0.5 * (0.5 + p) ** 2; const { top, nx } = this; const o = k * nx + i;
+    const row = (at: number): number => top[at - 1]! * a0 + top[at]! * a1 + top[at + 1]! * a2;
+    return row(o - nx) * 0.5 * (0.5 - q) ** 2 + row(o) * (0.75 - q * q) + row(o + nx) * 0.5 * (0.5 + q) ** 2;
   }
 
   /** Höhe des Sands. `near` = false überspringt die Fahrbahn, wenn sie sicher weit weg ist. */
   height(x: number, z: number, near = true): number {
     const y = this.free(x, z); if (!near) return y; const top = this.cap(x, z);
-    return y < top ? y : top;
+    // Weicher Übergang zwischen Düne und Böschung
+    const d = y - top; if (d <= -ROUND) return y; if (d >= ROUND) return top; const k = (d + ROUND) / (2 * ROUND); return y + (top - y) * k - ROUND * k * (1 - k);
   }
 
   /** Entfernung bis zum Kamm der Reihe, längs des Winds. Positiv = der Kamm liegt in Windrichtung voraus. */

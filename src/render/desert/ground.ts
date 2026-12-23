@@ -9,8 +9,8 @@ import { SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './sunmap';
 const N = 32;
 const SIDE = N + 3;
 /** Kleinste Kachel in Metern, dann die Entfernung zur Strecke, bis zu der jede Größe gilt. */
-const LEAF = 512;
-const RANGE = [260, 1300, 3200] as const;
+const LEAF = 256;
+const RANGE = [110, 320, 1300, 3200] as const;
 /** Das ganze Feld: Mitte in Windrichtung und quer dazu, halbe Kante. */
 const FIELD = 8192;
 
@@ -25,8 +25,8 @@ function rippleTexture(): Texture {
   const n = 256; const h = new Float32Array(n * n); const data = new Uint8Array(n * n * 2); const T = Math.PI * 2;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const u = x / n; const v = y / n;
-    const bend = 0.55 * Math.sin(T * (v * 2 + 0.13)) + 0.38 * Math.sin(T * (v * 5 + u + 0.4)) + 0.25 * Math.sin(T * (v * 3 - u * 2)) + 0.16 * Math.sin(T * (v * 11 + u * 3 + 0.7));
-    const p = u * 15 + bend; const f = p - Math.floor(p); const full = 0.65 + 0.35 * Math.sin(T * (v * 3 + u * 2 + 0.2)) * Math.sin(T * (u * 3 - v + 0.6));
+    const bend = 0.42 * Math.sin(T * (v * 2 + 0.13)) + 0.22 * Math.sin(T * (v * 5 + u + 0.4)) + 0.16 * Math.sin(T * (v * 3 - u * 2)) + 0.07 * Math.sin(T * (v * 11 + u * 3 + 0.7));
+    const p = u * 21 + bend; const f = p - Math.floor(p); const full = 0.65 + 0.35 * Math.sin(T * (v * 3 + u * 2 + 0.2)) * Math.sin(T * (u * 3 - v + 0.6));
     h[y * n + x] = (f < 0.68 ? f / 0.68 : (1 - f) / 0.32) * full;
   }
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -56,14 +56,16 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
       void main() {
         float far = length(vView); vec3 v = vView / far;
         vec2 at = vec2(dot(vAt.xz, ${`vec2(${Dunes.wind.map((x) => x.toFixed(6)).join(', ')})`}), dot(vAt.xz, ${`vec2(${(-Dunes.wind[1]).toFixed(6)}, ${Dunes.wind[0].toFixed(6)})`}));
-        // Rippeln in zwei Größen. In der Ferne mittelt die Textur sie weg
-        vec2 small = texture2D(uRipple, at / 34.0).rg * 2.0 - 1.0; vec2 wide = texture2D(uRipple, at.yx / 310.0 + 0.37).rg * 2.0 - 1.0;
-        vec3 up = normalize(vN); vec2 lean = small * 0.34 * exp(-far / 260.0) + wide.yx * 0.10;
+        // Rippeln: nahe zu sehen, in der Ferne mittelt die Textur sie weg. An steilen Hängen rutscht der Sand und bleibt glatt
+        vec3 up = normalize(vN); vec2 lean = (texture2D(uRipple, at / 34.0).rg * 2.0 - 1.0) * 0.21 * exp(-far / 220.0) * smoothstep(0.80, 0.96, up.y);
         vec3 n = normalize(up - vec3(${Dunes.wind[0].toFixed(4)}, 0.0, ${Dunes.wind[1].toFixed(4)}) * lean.x - vec3(${(-Dunes.wind[1]).toFixed(4)}, 0.0, ${Dunes.wind[0].toFixed(4)}) * lean.y);
-        float lit = min(vAt.w, sunny());
+        float patch_ = sin(at.x / 83.0 + 1.7 * sin(at.y / 141.0)) * sin(at.y / 117.0 + 1.3 * sin(at.x / 190.0));
+        // Im Blickfeld der Aufnahme gilt sie allein, sie ist schärfer als das Netz
+        vec2 q = abs(vSun.xy - 0.5); float lit = mix(sunny(), vAt.w, smoothstep(0.47, 0.495, max(q.x, q.y)));
         // Tief stehende Sonne: Flächen, die sich ihr zuwenden, werden schnell hell, streifendes Licht bleibt weich
-        float sun = max(dot(n, SUN), 0.0); sun = sun / (0.62 + 0.38 * sun);
-        vec3 sand = mix(vec3(0.560, 0.262, 0.108), vec3(0.640, 0.345, 0.165), clamp(0.35 + 0.35 * wide.x + vAt.y * 0.008, 0.0, 1.0));
+        // Wo sie fast an der Fläche entlangstreift, zählt die Schattenkante nicht mehr, dort wäre sie gezackt
+        float sun = max(dot(n, SUN), 0.0); lit *= smoothstep(0.03, 0.26, dot(up, SUN)); sun = sun / (0.62 + 0.38 * sun);
+        vec3 sand = mix(vec3(0.560, 0.262, 0.108), vec3(0.640, 0.345, 0.165), clamp(0.35 + 0.22 * patch_ + vAt.y * 0.008, 0.0, 1.0));
         // Gegen die Sonne glimmt der Sand, weil jedes Korn nach vorn streut
         float toward = max(dot(-v, SUN), 0.0); toward *= toward; toward *= toward;
         vec3 col = sand * (SUNLIGHT * sun * lit + ambient(n) * (0.80 + 0.20 * lit)) + SUNLIGHT * sand * toward * lit * 0.35 * (1.0 - max(dot(n, v), 0.0));

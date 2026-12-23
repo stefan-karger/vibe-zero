@@ -40,7 +40,7 @@ export function facadeMaterial(sun: SunMap): ShaderMaterial {
           // Glas: dunkler Raum dahinter, davor spiegeln Himmel und Sand. Geschossdecken und Pfosten sind Stein
           float slab = stripe(vUv.y, 0.12); float post = stripe(vUv.x, 0.07); vec2 cell = floor(vec2(vUv.x + 0.5, vUv.y + 0.5)); vec2 fw = fwidth(vUv); float fine = 1.0 - smoothstep(0.25, 0.8, max(fw.x, fw.y));
           float room = hash(cell); float blind = step(0.86, room) * fine; float lamp = step(0.93, hash(cell + 7.0)) * fine;
-          vec3 inside = vCol * 0.10 + blind * vec3(0.10, 0.085, 0.065) + lamp * vec3(0.75, 0.42, 0.14) + (1.0 - fine) * vec3(0.05, 0.036, 0.022);
+          vec3 inside = vCol * 0.10 + blind * vec3(0.05, 0.043, 0.034) + lamp * vec3(0.75, 0.42, 0.14) + (1.0 - fine) * vec3(0.05, 0.036, 0.022);
           float spot = glint * glint; spot *= spot; spot *= spot; spot *= spot; spot *= spot; spot *= spot;
           // Von weit unten gesehen spiegelt die Fassade vor allem den Himmel, nicht den Horizont
           vec3 tilt = around(normalize(r + vec3(0.0, 0.20, 0.0) + (hash(cell + 3.0) - 0.5) * 0.025 * fine));

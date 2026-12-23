@@ -37,8 +37,9 @@ function roadMaterial(map: SunMap, tile: number): ShaderMaterial {
           vec3 n = normalize(vN); float sun = max(dot(n, SUN), 0.0) * lit;
           vec3 light = SUNLIGHT * sun * 1.5 + ambient(n) * 1.3;
           // Vom Wind hereingewehter Sand liegt an den Rändern, aber nur, wo er liegen bleibt
-          float side = abs(vUv.x * 2.0 - 1.0); float patch_ = texture2D(uMap, vec2(vUv.x * 0.31, vUv.y * 0.19 + 0.3)).g;
-          float drift = smoothstep(0.80, 1.06, side + (patch_ - 0.42) * 1.3) * smoothstep(0.55, 0.9, n.y) * 0.75;
+          float side = abs(vUv.x * 2.0 - 1.0); float y = vUv.y + step(0.5, vUv.x) * 3.7;
+          float tongue = sin(y * 0.83) + sin(y * 2.17 + 1.3) + 0.6 * sin(y * 5.3 + vUv.x * 9.0) + 0.3 * sin(y * 13.7 - vUv.x * 21.0);
+          float drift = smoothstep(0.0, 0.10, side - 0.985 + 0.045 * max(tongue, -0.5) + (t.g - 0.04) * 0.5) * smoothstep(0.55, 0.9, n.y) * 0.7;
           vec3 base = mix(t.rgb * 1.7 + vec3(0.020, 0.016, 0.012), vec3(0.50, 0.29, 0.14), drift);
           col = base * light;
           // Flach gesehen glänzt der Asphalt: der Himmel überall, die Sonne auf der Seite, auf der sie steht
