@@ -41,6 +41,9 @@ const LONGEST_FALL = 2.4;
 const ROLLING = -0.6;
 /** So schnell dreht dieser Rand Tempo und Nase nach vorn, in 1/s. */
 const LIP_TURN = 10;
+/** Auf der Röhre: Sinus des größten Winkels zwischen Nase und Achse, und wie schnell zurückdreht, wer steiler hineinkommt. */
+const MAX_WIND = 0.9;
+const UNWIND = 5;
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const approach = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -288,11 +291,25 @@ export class ShipSim {
     target += this.lean * p.leanYaw;
     target *= scale;
     if (input.brake > 0 && this.grounded) target *= 1 + 0.18 * input.brake;
+    if (this.grounded && isTube(this.local.frame)) target = this.windRound(target, speed);
     this.yawRate += (target - this.yawRate) * approach(p.yawResponse, dt);
     this.q.setFromAxisAngle(this.normal, -this.yawRate * dt);
     this.forward.applyQuaternion(this.q);
     this.forward.addScaledVector(this.normal, -this.forward.dot(this.normal)).normalize();
     this.right.crossVectors(this.forward, this.normal);
+  }
+
+  /**
+   * Auf der Röhre wird aus gehaltenem Lenken eine Schraube nach vorn, höchstens eine Umrundung je Sekunde. Ohne diese Grenze
+   * stellte sich der Gleiter quer, liefe auf der Stelle im Kreis, und weder Auge noch Kamera kämen hinterher.
+   */
+  private windRound(rate: number, speed: number): number {
+    const { frame } = this.local;
+    const angle = Math.atan2(this.forward.dot(this.surf.lateral), this.forward.dot(frame.tangent));
+    const limit = Math.asin(Math.min(MAX_WIND, frame.width / Math.max(speed, 1)));
+    const share = Math.abs(angle) / limit;
+    if (rate * angle > 0) rate *= clamp((1 - share) * 3, 0, 1);
+    return rate - Math.sign(angle) * Math.max(0, Math.abs(angle) - limit) * UNWIND;
   }
 
   /** Aktuelles Tempolimit. Boost und Schubplatte heben es an, am Boden wie in der Luft. */

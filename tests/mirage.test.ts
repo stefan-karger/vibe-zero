@@ -4,7 +4,8 @@ import { createCourse, Driver } from '../src/sim/driver';
 import { Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../src/sim/ship-sim';
 import { LOOP, MIRAGE, mirageMeridian } from '../src/track/mirage';
-import { aside, isTube, Track } from '../src/track/track';
+import { ChaseCamera, type CameraTarget } from '../src/render/chase-camera';
+import { aside, createFrame, isTube, Track } from '../src/track/track';
 
 const track = new Track(mirageMeridian);
 const at = (name: keyof typeof MIRAGE): number => track.sAtT(MIRAGE[name]);
@@ -80,14 +81,20 @@ describe('Außenröhre', () => {
         const sim = new ShipSim(track); sim.placeAt(s, 0, 270 * Math.max(0.2, way.throttle!));
         const input: ShipInput = { ...NEUTRAL_INPUT, ...way, steer: (way.steer ?? 0) * dir, leanRight: Boolean(way.leanRight) && dir > 0, leanLeft: Boolean(way.leanRight) && dir < 0 };
         let turned = 0; const was = sim.pos.clone(); let u = 0;
+        // Erst sammeln, dann prüfen: Eine Prüfung je Tick kostet mehr als die Fahrt selbst
+        const seen: string[] = []; let slower = 0; let jump = 0;
         for (let t = 0; t < 5 && rolling(sim.local.frame); t += FIXED_DT) {
           const v = sim.speed; was.copy(sim.pos); sim.step(input);
           if (!rolling(sim.local.frame)) break;
-          expect(sim.events.map((e) => e.type).filter((e) => e !== 'dash'), `s=${sim.local.s.toFixed(0)}`).toEqual([]); sim.events.length = 0;
-          expect(sim.speed, `Tempo bei s=${sim.local.s.toFixed(0)}`).toBeGreaterThan(v * 0.98 - 0.1);
-          if (isTube(sim.local.frame)) { expect(sim.pos.distanceTo(was) - v * FIXED_DT, `Sprung bei s=${sim.local.s.toFixed(0)}`).toBeLessThan(0.1); turned += aside(sim.local.frame, u, sim.local.u); }
+          for (const e of sim.events) if (e.type !== 'dash') seen.push(`${e.type} bei s=${sim.local.s.toFixed(0)}`);
+          sim.events.length = 0;
+          slower = Math.max(slower, v * 0.98 - 0.1 - sim.speed);
+          if (isTube(sim.local.frame)) { jump = Math.max(jump, sim.pos.distanceTo(was) - v * FIXED_DT); turned += aside(sim.local.frame, u, sim.local.u); }
           u = sim.local.u;
         }
+        expect(seen).toEqual([]);
+        expect(slower, `Tempoverlust von s=${s.toFixed(0)} aus`).toBe(0);
+        expect(jump, `Sprung von s=${s.toFixed(0)} aus`).toBeLessThan(0.1);
         round = Math.max(round, (turned * dir) / sim.local.frame.width);
       }
       expect(round, JSON.stringify(way)).toBeGreaterThan(1);
@@ -100,6 +107,30 @@ describe('Außenröhre', () => {
       const sim = new ShipSim(track); sim.placeAt(s, lane, 270); let u = sim.local.u; let turned = 0; let t = 0;
       for (; t < 2 && turned < sim.local.frame.width; t += FIXED_DT) { sim.step({ ...FULL, steer: dir }); turned += aside(sim.local.frame, u, sim.local.u) * dir; u = sim.local.u; }
       expect(turned, `s=${s.toFixed(0)} Spur ${lane} Richtung ${dir}`).toBeGreaterThanOrEqual(sim.local.frame.width);
+    }
+  });
+
+  it('macht aus gehaltenem Lenken eine Schraube nach vorn, und die Kamera bleibt draußen über dem Gleiter', () => {
+    const pipe = track.zones.find((z) => z.kind === 'open' && isTube(track.frameAt(z.s0)))!;
+    for (const speed of [80, 270, 380]) for (const steer of [1, -1]) for (const lean of [false, true]) for (let s = pipe.s0 - 60; s < pipe.s1 - 800; s += 130) {
+      const sim = new ShipSim(track); sim.placeAt(s, 0, speed);
+      const target: CameraTarget = { pos: sim.pos, forward: sim.forward, normal: sim.normal, vel: sim.vel, speed: 1, boost: 0, airborne: false, round: false };
+      const chase = new ChaseCamera(); chase.snap(target);
+      const eye = { s, u: 0, h: 0, frame: createFrame() };
+      const input = { ...FULL, throttle: speed < 100 ? 0.3 : 1, steer, leanLeft: lean && steer < 0, leanRight: lean && steer > 0 };
+      const from = sim.local.s; let way = 0; let low = Infinity; let tilt = 0;
+      for (let k = 0; k < 240; k++) {
+        sim.step(input); way += sim.speed * FIXED_DT;
+        if (k % 2) continue;
+        target.round = isTube(sim.local.frame);
+        chase.update(target, FIXED_DT * 2, 0);
+        if (!target.round) continue;
+        track.locate(chase.camera.position, sim.local.s, eye);
+        low = Math.min(low, eye.h); tilt = Math.max(tilt, chase.up.angleTo(sim.normal));
+      }
+      expect(low).toBeGreaterThan(2.5);
+      expect(tilt).toBeLessThan(0.75);
+      expect((sim.local.s - from) / way).toBeGreaterThan(speed < 100 ? 0.4 : 0.8);
     }
   });
 

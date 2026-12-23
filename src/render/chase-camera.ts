@@ -9,6 +9,8 @@ export interface CameraTarget {
   speed: number;
   boost: number;
   airborne: boolean;
+  /** Fährt auf der Röhre: Wer dort kreiselt, dreht sich so schnell, dass die Kamera sonst schräg hinterherhinge. */
+  round?: boolean;
 }
 
 const approach = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -28,11 +30,14 @@ export class ChaseCamera {
   /** Zündstoß des Boosts: `push` klingt ab, `recoil` läuft ihm weich hinterher. */
   private push = 0;
   private recoil = 0;
+  /** 0 … 1: wie eng sie dem Gleiter um die Röhre folgt. */
+  private cling = 0;
 
   snap(t: CameraTarget): void {
     this.fwd.copy(t.forward);
     this.up.copy(t.normal);
     this.stretch = 0;
+    this.cling = t.round ? 1 : 0;
     this.shake = this.push = this.recoil = 0;
     this.update(t, 0, 0);
   }
@@ -58,8 +63,9 @@ export class ChaseCamera {
     this.want.copy(t.forward);
     const v = t.vel.length();
     if (v > 15) this.want.multiplyScalar(0.62).addScaledVector(t.vel, 0.38 / v).normalize();
-    this.fwd.lerp(this.want, approach(t.airborne ? 6 : 11, dt)).normalize();
-    this.up.lerp(t.normal, approach(t.airborne ? 5 : 10, dt)).normalize();
+    this.cling += ((t.round ? 1 : 0) - this.cling) * approach(5, dt);
+    this.fwd.lerp(this.want, approach((t.airborne ? 6 : 11) + 10 * this.cling, dt)).normalize();
+    this.up.lerp(t.normal, approach((t.airborne ? 5 : 10) + 12 * this.cling, dt)).normalize();
     this.stretch += (t.boost - this.stretch) * approach(t.boost > this.stretch ? 6 : 2.2, dt);
     this.shake *= Math.exp(-6 * dt);
     this.recoil += (this.push - this.recoil) * approach(11, dt);

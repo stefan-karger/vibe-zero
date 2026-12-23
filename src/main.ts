@@ -28,7 +28,7 @@ import { createCourse, Driver } from './sim/driver';
 import { CRUISE, Race } from './sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from './sim/ship-sim';
 import { Lookout } from './sim/traffic';
-import { Track } from './track/track';
+import { isTube, Track } from './track/track';
 import { WORLDS } from './worlds';
 
 const query = new URLSearchParams(location.search);
@@ -456,6 +456,7 @@ function draw(dt: number): void {
   target.speed = speed;
   target.boost = boostGlow;
   target.airborne = !sim.grounded;
+  target.round = sim.grounded && isTube(sim.local.frame);
 
   const ease = 1 - Math.exp(-9 * dt);
   const bank = -(sim.steer * 0.3 * Math.min(1, speed * 1.4) + sim.lean * 0.34);
