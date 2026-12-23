@@ -173,7 +173,8 @@ export function farGlow(track: Track, city: City, atlas: Uint8Array, size: numbe
       const dx = spots[i]! - pos.x; const dy = spots[i + 1]! - pos.y; const dz = spots[i + 2]! - pos.z;
       const a = dx * t.x + dy * t.y + dz * t.z; if (a < 90) continue; const s = (dx * r.x + dy * r.y + dz * r.z) / a; if (Math.abs(s) > wide) continue;
       const e = (dx * u.x + dy * u.y + dz * u.z) / a; if (e < 0.01 || e > tall) continue;
-      const d2 = dx * dx + dy * dy + dz * dz; const w = (1 / d2) * Math.exp(-Math.sqrt(d2) / 900) * 40; const at = ((s / wide + 1) / 2) * rows - 0.5;
+      const d2 = dx * dx + dy * dy + dz * dz; const side = Math.min(1, (wide - Math.abs(s)) / 0.3); // läuft zum Rand der Tafel hin aus
+      const w = (1 / d2) * Math.exp(-Math.sqrt(d2) / 900) * 40 * side * side * (3 - 2 * side); const at = ((s / wide + 1) / 2) * rows - 0.5;
       for (let j = Math.ceil(at - 1.6); j <= at + 1.6; j++) {
         if (j < 1 || j > rows - 2) continue; const k = w * (1 - Math.abs(j - at) / 1.6); const o = j * 4; const [cr, cg, cb] = [spots[i + 3]! * k, spots[i + 4]! * k, spots[i + 5]! * k];
         row[o]! += cr; row[o + 1]! += cg; row[o + 2]! += cb; row[o + 3]! += (cr + cg + cb) * e;
@@ -199,10 +200,16 @@ export const GLOW_GLSL = /* glsl */ `
     float U = road.x + side; vec2 bow = 0.5 * ray.x * ray.x * road.yz;
     // Seitenwand: In der Kurve wandert die Fahrbahn unter dem Strahl weg, deshalb eine quadratische Gleichung
     float g = ray.y < 0.0 ? -1.0 : 1.0; float d = U - g * u; float q = ray.y * ray.y - 4.0 * g * bow.x * d;
+    // Knapp an der inneren Wand vorbei springt der Treffer weit nach außen, ebenso an einer Kuppe von der Decke zur Wand.
+    // Rauer Asphalt mittelt darüber, hier läuft das Licht zu beiden Seiten des Sprungs weich aus
+    float touch = abs(q) / max(ray.y * ray.y, 1e-6); float inner = 2.0 * d / max(abs(ray.y), 1e-4);
     if (q < 0.0) { g = -g; d = U - g * u; q = ray.y * ray.y - 4.0 * g * bow.x * d; }
     float t = 2.0 * d / max(g * ray.y + sqrt(max(q, 0.0)), 1e-4);
     float c = ray.z * ray.z - 4.0 * bow.y * top;
-    float roof = c > 0.0 ? 2.0 * top / (ray.z + sqrt(c)) : 1e5;
+    float rise = 2.0 * top / max(ray.z + sqrt(max(c, 0.0)), 1e-4); float roof = c > 0.0 ? rise : 1e5;
+    float crest = c / max(ray.z * ray.z, 1e-6);
+    float soft = mix(1.0, smoothstep(0.0, 0.4, touch), max(smoothstep(0.0, 0.4, rise / inner - 1.0), smoothstep(0.0, 0.4, -crest)))
+      * mix(1.0, smoothstep(0.0, 0.4, abs(crest)), smoothstep(0.0, 0.4, t / rise - 1.0));
     float p; if (roof < t) { t = roof; p = (u + ray.y * t - bow.x * t * t) / U; } else p = g * (2.0 - clamp((ray.z - bow.y * t) * t / top, 0.0, 1.0));
     float far = abs(ahead + ray.x * t);
     float level = clamp(log2(max(far, 1.0) / ${GLOW.near.toFixed(1)}), 0.0, ${(GLOW.levels - 1).toFixed(1)}); float k = min(floor(level), ${(GLOW.levels - 2).toFixed(1)});
@@ -212,7 +219,7 @@ export const GLOW_GLSL = /* glsl */ `
     vec2 two = vec2((x * 0.5 - 1.0) * w + 1.0 + (k + 1.0) * ${(GAP / GLOW.columns).toFixed(8)}, y + ${GLOW.rows.toFixed(1)});
     const vec2 size = vec2(1.0, ${(1 / TOTAL).toFixed(8)});
     vec3 a = mix(texture2D(uGlow, one * size).rgb, texture2D(uGlow, two * size).rgb, level - k);
-    return a * a * ${GLOW.peak.toFixed(1)};
+    return a * a * soft * ${GLOW.peak.toFixed(1)};
   }
   vec3 glowFar(float s, vec3 ray) {
     if (ray.x < 0.05) return vec3(0.0);

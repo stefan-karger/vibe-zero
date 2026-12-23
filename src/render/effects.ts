@@ -126,6 +126,8 @@ export class Sparks {
           vC = mix(vec3(3.6, 1.5, 0.35), vec3(1.4, 2.6, 4.0), step(0.5, fract(aSeed.w * 7.0))) * max(left, 0.0) * (1.0 - aSlot.y);
           // Hinten hängt der Schweif von einer Hundertstelsekunde Flug. Erloschene Funken liegen außerhalb des Bilds
           gl_Position = left > 0.0 ? projectionMatrix * viewMatrix * vec4(at.xyz + v * (age - 0.011 * aSlot.y), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+          // Dicht vor der Kamera verblassen, sonst zieht ein einzelner Funke einen Strich quer durchs Bild
+          vC *= smoothstep(2.0, 6.0, gl_Position.w);
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vC;

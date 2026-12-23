@@ -115,21 +115,39 @@ function roadTexture(): DataTexture {
       draw(y);
       if (y + h > H) draw(y - H);
     };
-    // Ausgebesserte Platten, dunkle sind feucht und spiegeln stärker
+    // Dunkle Stellen sind feucht und spiegeln stärker. Ineinander gelegte Schichten lassen ihren Rand weich auslaufen,
+    // eine harte Kante sähe in der Spiegelung wie ein aufgeklebtes Rechteck aus
+    const layers = 10;
     for (let i = 0; i < 26; i++) {
-      const w = 50 + rnd() * 130;
-      const h = 120 + rnd() * 330;
+      const w = 75 + rnd() * 165;
+      const h = 190 + rnd() * 400;
       const x = rnd() * W - w / 2;
-      c.fillStyle = ['rgb(18 20 30 / 0.5)', 'rgb(74 78 92 / 0.28)', 'rgb(26 28 40 / 0.45)'][i % 3]!;
-      wrapped(rnd() * H, h, (y) => c.fillRect(x, y, w, h));
+      const [tone, alpha] = ([['18 20 30', 0.5], ['74 78 92', 0.28], ['26 28 40', 0.45]] as const)[i % 3]!;
+      c.fillStyle = `rgb(${tone} / ${1 - (1 - alpha) ** (1 / layers)})`;
+      wrapped(rnd() * H, h, (y) => {
+        for (let k = 0; k < layers; k++) {
+          const size = 0.5 * (1 - (0.75 * k) / layers);
+          c.beginPath();
+          c.ellipse(x + w / 2, y + h / 2, w * size, h * size, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+      });
     }
     // Abrieb in Fahrtrichtung
     for (let i = 0; i < 900; i++) {
       const h = 40 + rnd() * 260;
       const x = rnd() * W;
       const w = 1 + rnd() * 2.5;
-      c.fillStyle = rnd() < 0.55 ? 'rgb(12 13 20 / 0.16)' : 'rgb(150 156 176 / 0.07)';
-      wrapped(rnd() * H, h, (y) => c.fillRect(x, y, w, h));
+      const [tone, alpha] = rnd() < 0.55 ? ['12 13 20', 0.2] : ['150 156 176', 0.09];
+      wrapped(rnd() * H, h, (y) => {
+        const fade = c.createLinearGradient(0, y, 0, y + h);
+        fade.addColorStop(0, `rgb(${tone} / 0)`);
+        fade.addColorStop(0.4, `rgb(${tone} / ${alpha})`);
+        fade.addColorStop(0.6, `rgb(${tone} / ${alpha})`);
+        fade.addColorStop(1, `rgb(${tone} / 0)`);
+        c.fillStyle = fade;
+        c.fillRect(x, y, w, h);
+      });
     }
     // Verblasste Farbflächen quer zur Fahrt
     for (const [x, y, w, h, a] of [[176, 90, 92, 150, 0.12], [262, 610, 80, 120, 0.09], [392, 380, 96, 190, 0.1], [28, 700, 88, 170, 0.09]] as const) {

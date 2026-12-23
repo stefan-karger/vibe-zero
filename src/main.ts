@@ -19,6 +19,19 @@ import { saltglassBarrage } from './track/layout';
 import { Track } from './track/track';
 
 const BEST_KEY = 'keelburn.best.saltglass-barrage.v1';
+/** Gesperrter Speicher (eingebettete Seite, strenger Datenschutz) wirft Fehler. Dann gilt die Bestzeit nur für diesen Besuch. */
+function loadBest(): number {
+  try {
+    return Number(localStorage.getItem(BEST_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+function saveBest(seconds: number): void {
+  try {
+    localStorage.setItem(BEST_KEY, String(seconds));
+  } catch { /* siehe loadBest */ }
+}
 const query = new URLSearchParams(location.search);
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -51,7 +64,7 @@ const rear = new RearView();
 const notInMirror = [shipRoot, streaks.object, sparks.object];
 
 const sim = new ShipSim(track);
-sim.bestLap = Number(localStorage.getItem(BEST_KEY)) || 0;
+sim.bestLap = loadBest();
 const reader = new InputReader();
 const pilot = query.has('auto') ? new Autopilot(sim, { boost: query.get('auto') !== 'calm' }) : null;
 const input: ShipInput = { ...NEUTRAL_INPUT };
@@ -157,7 +170,7 @@ function tick(): void {
         const gap = bestBefore > 0 ? `\u2003${e.time < bestBefore ? '\u2212' : '+'}${Math.abs(e.time - bestBefore).toFixed(3)}` : '';
         say(best ? 'Bestzeit' : `Runde ${sim.lap - 1}`, 2.5, formatTime(e.time) + gap, best);
         bestBefore = sim.bestLap;
-        if (!pilot && best) localStorage.setItem(BEST_KEY, String(e.time));
+        if (!pilot && best) saveBest(e.time);
         break;
       }
       case 'lost':
