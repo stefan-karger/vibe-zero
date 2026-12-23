@@ -1,4 +1,4 @@
-import type { Track } from '../track/track';
+import { aside, type Track } from '../track/track';
 import type { Racer } from './race';
 
 /** Ein Gleiter als Kapsel in Streckenkoordinaten: 4,2 m breit, 7,3 m lang, vorn und hinten rund. */
@@ -140,7 +140,7 @@ export class Contacts {
     for (const o of this.ring) {
       const other = o.racer;
       if (other === r || other.out || other.sim.lost) continue;
-      if (Math.abs(this.track.delta(r.sim.local.s, other.sim.local.s)) < REACH && Math.abs(r.sim.local.u - other.sim.local.u) < 2 * RADIUS) return true;
+      if (Math.abs(this.track.delta(r.sim.local.s, other.sim.local.s)) < REACH && Math.abs(aside(r.sim.local.frame, r.sim.local.u, other.sim.local.u)) < 2 * RADIUS) return true;
     }
     return false;
   }
@@ -149,10 +149,10 @@ export class Contacts {
     const a = back.racer.sim;
     const b = front.racer.sim;
     if (gap < DRAFT.near - 3 || b.speed < DRAFT.speed || a.speed < DRAFT.speed) return;
-    const aside = Math.abs(b.local.u - a.local.u);
-    if (aside > DRAFT.aside || Math.abs(b.local.h - a.local.h) > 3) return;
+    const apart = Math.abs(aside(a.local.frame, a.local.u, b.local.u));
+    if (apart > DRAFT.aside || Math.abs(b.local.h - a.local.h) > 3) return;
     const near = 1 - Math.max(0, gap - DRAFT.near) / (DRAFT.far - DRAFT.near);
-    back.draft = Math.max(back.draft, near * Math.min(1, (DRAFT.aside - aside) / 1.2));
+    back.draft = Math.max(back.draft, near * Math.min(1, (DRAFT.aside - apart) / 1.2));
   }
 
   private measure(b: Body): void {
@@ -168,7 +168,7 @@ export class Contacts {
     const p = a.sim;
     const q = b.sim;
     if (Math.abs(p.local.h - q.local.h) > TALL) return false;
-    const du = q.local.u - p.local.u;
+    const du = aside(p.local.frame, p.local.u, q.local.u);
     const ds = Math.max(0, gap - SEGMENT);
     const far = Math.hypot(ds, du);
     if (far >= 2 * RADIUS) return false;
@@ -185,14 +185,14 @@ export class Contacts {
 
   /** Wo `b` neben `a` ist: 1 = rechts. */
   private static side(a: Racer, b: Racer): number {
-    return Math.sign(b.sim.local.u - a.sim.local.u) || (a.id < b.id ? 1 : -1);
+    return Math.sign(aside(a.sim.local.frame, a.sim.local.u, b.sim.local.u)) || (a.id < b.id ? 1 : -1);
   }
 
   /** `a` hinten, `b` vorn, `gap` Meter dazwischen. */
   private meet(a: Body, b: Body, gap: number): void {
     const p = a.racer.sim;
     const q = b.racer.sim;
-    const du = q.local.u - p.local.u;
+    const du = aside(p.local.frame, p.local.u, q.local.u);
     const side = Contacts.side(a.racer, b.racer);
     if (!Contacts.part(a.racer, b.racer, gap)) return;
     this.met++;

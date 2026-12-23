@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { createFrame, createSurfacePoint, type Track } from '../track/track';
+import { createFrame, createSurfacePoint, isTube, type Track } from '../track/track';
 import { LIMELIGHT } from './params';
 
 /** Stützpunkte der Linie in Metern Abstand. */
@@ -167,6 +167,7 @@ function findLine(track: Track, road: Road, recharge: boolean): RacingLine {
       if (!weight) continue;
       const middle = Math.round((z.s0 + z.s1) / 2 / h) % n;
       const centre = ((z.u0 + z.u1) / 2) * road.half[middle]!;
+      if (Math.abs(centre) > road.limit[middle]!) continue; // unten an der Röhre, dort fährt nur der Spieler
       const twin = track.zones.some((o) => o !== z && o.kind === z.kind && o.s0 === z.s0 && Math.abs(((o.u0 + o.u1) / 2) * road.half[middle]! - u[middle]!) < Math.abs(centre - u[middle]!));
       if (twin || (pass === 0 && track.zones.some((o) => o !== z && o.kind === z.kind && o.s0 === z.s0))) continue;
       // Einen Tick vor und hinter der Zone schon auf der Spur sein
@@ -179,7 +180,7 @@ function findLine(track: Track, road: Road, recharge: boolean): RacingLine {
     }
     // Ohne Banden Abstand zur Kante halten, und vom Absprung bis hinter die Landung geradeaus fahren
     for (const z of track.zones) {
-      if (z.kind !== 'open') continue;
+      if (z.kind !== 'open' || isTube(track.frameAt((z.s0 + z.s1) / 2))) continue;
       const plate = track.zones.find((o) => o.kind === 'dash' && track.wrap(z.s0 - o.s1) < 300);
       const share = plate ? Math.abs(plate.u0 + plate.u1) / 2 : 0;
       for (let i = Math.floor((z.s0 - 150) / h); i <= Math.ceil((z.s1 + 140) / h); i++) {

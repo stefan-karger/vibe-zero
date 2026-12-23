@@ -8,6 +8,8 @@
 export interface ControlPoint {
   p: readonly [number, number, number];
   roll: number;
+  /** Lage der Fahrbahn als Vektor statt über `roll`. Nur so geht es auch senkrecht und über Kopf. Dann brauchen ihn alle Punkte. */
+  up?: readonly [number, number, number];
   /** Fahrbahnbreite in Metern. */
   width: number;
   /** Wölbung des Querschnitts in Grad über die Breite. 0 = flach, 180 = Halbröhre. */

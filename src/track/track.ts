@@ -55,6 +55,15 @@ export function createSurfacePoint(): SurfacePoint {
   return { pos: new Vector3(), normal: new Vector3(), lateral: new Vector3() };
 }
 
+/** Ist die Fahrbahn hier rundherum geschlossen? Dann hat sie keinen Rand, von dem man fallen könnte. */
+export const isTube = (frame: TrackFrame): boolean => Math.abs(frame.curl) > 2 * Math.PI - 0.02;
+
+/** Wie weit `to` rechts von `from` liegt, beides Querlagen. In der Röhre zählt der kürzere Weg herum. */
+export function aside(frame: TrackFrame, from: number, to: number): number {
+  const d = to - from;
+  return isTube(frame) ? d - frame.width * Math.round(d / frame.width) : d;
+}
+
 export class Track {
   readonly name: string;
   readonly length: number;
@@ -79,6 +88,7 @@ export class Track {
     const rolls = layout.points.map((p) => p.roll);
     const widths = layout.points.map((p) => p.width);
     const curls = layout.points.map((p) => p.curl);
+    const ups = layout.points.every((p) => p.up) ? [0, 1, 2].map((k) => layout.points.map((p) => p.up![k]!)) : null;
 
     const fine = 200;
     this.tSamples = n * fine;
@@ -114,10 +124,15 @@ export class Track {
         evalClosed(ys, t + e) - evalClosed(ys, t - e),
         evalClosed(zs, t + e) - evalClosed(zs, t - e),
       ).normalize();
-      const roll = evalClosed(rolls, t, layout.rollPerLap) * DEG;
-      const flatRight = new Vector3().crossVectors(f.tangent, WORLD_UP).normalize();
-      const flatUp = new Vector3().crossVectors(flatRight, f.tangent);
-      f.up.copy(flatUp).multiplyScalar(Math.cos(roll)).addScaledVector(flatRight, Math.sin(roll));
+      if (ups) {
+        f.up.set(evalClosed(ups[0]!, t), evalClosed(ups[1]!, t), evalClosed(ups[2]!, t));
+        f.up.addScaledVector(f.tangent, -f.up.dot(f.tangent)).normalize();
+      } else {
+        const roll = evalClosed(rolls, t, layout.rollPerLap) * DEG;
+        const flatRight = new Vector3().crossVectors(f.tangent, WORLD_UP).normalize();
+        const flatUp = new Vector3().crossVectors(flatRight, f.tangent);
+        f.up.copy(flatUp).multiplyScalar(Math.cos(roll)).addScaledVector(flatRight, Math.sin(roll));
+      }
       f.right.crossVectors(f.tangent, f.up);
       f.width = evalClosed(widths, t);
       f.curl = evalClosed(curls, t) * DEG;

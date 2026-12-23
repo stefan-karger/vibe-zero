@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { Contacts } from '../src/sim/contact';
+import { createCourse, Driver } from '../src/sim/driver';
+import { Race } from '../src/sim/race';
+import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../src/sim/ship-sim';
+import { LOOP, MIRAGE, mirageMeridian } from '../src/track/mirage';
+import { isTube, Track } from '../src/track/track';
+
+const track = new Track(mirageMeridian);
+const at = (name: keyof typeof MIRAGE): number => track.sAtT(MIRAGE[name]);
+const FULL: ShipInput = { ...NEUTRAL_INPUT, throttle: 1 };
+
+/** Setzt einen Gleiter an eine Stelle und fährt bis zur nächsten. Liefert, was unterwegs geschah. */
+function drive(from: number, to: number, lane: number, read: (sim: ShipSim) => ShipInput, each: (sim: ShipSim) => void = () => {}) {
+  const sim = new ShipSim(track);
+  sim.placeAt(from, lane, 270);
+  const seen: string[] = [];
+  let hardest = 0;
+  for (let t = 0; t < 12 && !sim.lost && track.delta(sim.local.s, to) > 0; t += FIXED_DT) {
+    sim.step(read(sim));
+    each(sim);
+    for (const e of sim.events) { seen.push(e.type); if (e.type === 'wall') hardest = Math.max(hardest, e.impact); }
+    sim.events.length = 0;
+  }
+  return { sim, seen, hardest };
+}
+
+describe('Looping', () => {
+  it('führt einmal ganz über Kopf und legt die Ausfahrt frei neben die Einfahrt', () => {
+    let top = 0; let turned = 1;
+    for (let s = at('loopIn'); s < at('loopOut'); s += 5) { const f = track.frameAt(s); top = Math.max(top, f.pos.y); turned = Math.min(turned, f.up.y); }
+    expect(turned).toBeLessThan(-0.99);
+    const [a, b] = [track.frameAt(at('loopIn')), track.frameAt(at('loopOut'))];
+    expect(top - a.pos.y).toBeGreaterThan(LOOP.radius * 1.9);
+    expect(Math.abs(b.pos.clone().sub(a.pos).dot(a.right))).toBeGreaterThan(a.width + 8);
+  });
+
+  it('hält jeden auf der Fahrbahn, auch langsam', () => {
+    for (const speed of [60, 150, 270, 390]) {
+      const sim = new ShipSim(track);
+      const driver = new Driver(sim, createCourse(track), { speedLimit: speed });
+      sim.placeAt(at('loopIn') - 60, 0, speed);
+      driver.reset();
+      driver.goal = 0;
+      const input = { ...NEUTRAL_INPUT };
+      for (let t = 0; t < 40 && track.delta(sim.local.s, at('loopOut') + 40) > 0; t += FIXED_DT) sim.step(driver.read(input));
+      expect(sim.grounded && !sim.lost).toBe(true);
+      expect(track.delta(sim.local.s, at('loopOut'))).toBeLessThan(0);
+    }
+  });
+});
+
+describe('Außenröhre', () => {
+  it('ist zwischen Ein- und Ausgang rundherum geschlossen', () => {
+    for (const z of track.zones.filter((o) => o.kind === 'open' && o.s1 < at('bridge'))) for (let s = z.s0; s < z.s1; s += 10) expect(isTube(track.frameAt(s))).toBe(true);
+  });
+
+  it('lässt sich ganz umrunden, ohne Rand und ohne Sturz', () => {
+    const sides = new Set<number>(); let before = 0; let round = 0;
+    // Schräg zur Fahrtrichtung um die Röhre herum
+    const across = (sim: ShipSim): ShipInput => ({ ...FULL, steer: Math.max(-1, Math.min(1, (0.45 - sim.sideSpeed() / Math.max(50, sim.speed)) * 4)) });
+    const r = drive(track.zones.find((z) => z.kind === 'open')!.s0 + 5, at('tubeOut') - 80, 0, across, (sim) => {
+      sides.add(Math.floor((sim.local.u / sim.local.frame.width + 0.5) * 8));
+      if (Math.abs(sim.local.u - before) > sim.local.frame.width / 2) round++;
+      before = sim.local.u;
+    });
+    expect(r.seen).not.toContain('wall');
+    expect(r.seen).not.toContain('takeoff');
+    expect(sides.size).toBeGreaterThanOrEqual(8);
+    expect(round).toBeGreaterThan(0);
+  });
+
+  it('hat ihre Schubplatten unten, wo nur hinkommt, wer sich traut', () => {
+    const plates = track.zones.filter((z) => z.kind === 'dash' && z.s0 > at('tubeIn') && z.s1 < at('tubeOut'));
+    expect(plates).toHaveLength(4);
+    for (const z of plates) {
+      const f = track.frameAt((z.s0 + z.s1) / 2);
+      expect(track.surface(f, ((z.u0 + z.u1) / 4) * f.width).normal.y).toBeLessThan(-0.8);
+      expect(drive(z.s0 - 20, z.s1 + 20, (z.u0 + z.u1) / 2, () => FULL).seen).toContain('dash');
+    }
+  });
+
+  it('entlässt auch den, der unten fährt, ohne harten Schlag auf die flache Fahrbahn', () => {
+    for (const lane of [-0.99, -0.8, 0.8, 0.99]) {
+      const r = drive(at('tubeOut') - 100, at('tubeOut') + 470, lane, () => FULL);
+      expect(r.sim.lost).toBe(false);
+      expect(r.hardest).toBeLessThan(25);
+    }
+  });
+
+  it('kennt an der Naht keinen Abstand: Links und rechts davon stößt man aneinander', () => {
+    const ships = [new ShipSim(track), new ShipSim(track)];
+    const race = new Race(track, ships);
+    const s = at('tubeMid'); const half = track.frameAt(s).width / 2;
+    ships[0]!.placeAt(s, 1 - 1 / half, 200);
+    ships[1]!.placeAt(s, -1 + 1 / half, 200);
+    new Contacts(track, race.racers).step(FIXED_DT);
+    expect(ships.some((o) => o.events.some((e) => e.type === 'hit')) || ships[0]!.local.u !== half - 1).toBe(true);
+  });
+});
+
+describe('Brücke ohne Banden', () => {
+  it('lässt fallen, wer über den Rand fährt, und setzt ihn dort wieder ein, wo er war', () => {
+    const z = track.zones.filter((o) => o.kind === 'open').at(-1)!;
+    const sim = new ShipSim(track);
+    const race = new Race(track, [sim]);
+    race.start();
+    for (let t = 0; t < 4; t += FIXED_DT) race.step(FIXED_DT);
+    sim.placeAt(z.s0 + 100, 0.7, 250);
+    let fell = 0;
+    for (let t = 0; t < 9 && !(fell && !sim.lost); t += FIXED_DT) {
+      sim.step({ ...FULL, steer: sim.lost ? 0 : 0.6 });
+      race.step(FIXED_DT);
+      if (sim.lost && !fell) fell = sim.local.s;
+    }
+    expect(fell).toBeGreaterThan(z.s0);
+    expect(sim.lost).toBe(false);
+    expect(Math.abs(track.delta(sim.local.s, fell))).toBeLessThan(20);
+    expect(sim.grounded).toBe(true);
+  });
+});
+
+describe('Fahrer auf Mirage Meridian', () => {
+  it('fährt drei Runden schnell, ohne Berührung und mit Energiereserve', () => {
+    const sim = new ShipSim(track);
+    const driver = new Driver(sim, createCourse(track), { boost: true });
+    driver.reset();
+    driver.goal = 0;
+    const input = { ...NEUTRAL_INPUT }; const times: number[] = []; let walls = 0; let least = 100;
+    for (let t = 0; t < 180 && times.length < 3 && !sim.lost; t += FIXED_DT) {
+      sim.step(driver.read(input));
+      least = Math.min(least, sim.energy);
+      for (const e of sim.events) { if (e.type === 'lap') times.push(e.time); if (e.type === 'wall') walls++; }
+      sim.events.length = 0;
+    }
+    expect(times).toHaveLength(3);
+    expect(Math.max(...times.slice(1))).toBeLessThan(47);
+    expect(walls).toBe(0);
+    expect(least).toBeGreaterThan(8);
+  });
+});

@@ -52,7 +52,8 @@ export class Race {
   readonly laps: number;
   readonly contacts: Contacts;
   private readonly track: Track;
-  private readonly landing: number;
+  /** Hier geht es hinter dem Sprung weiter. Ohne Sprung dort, wo man die Strecke verlassen hat. */
+  private readonly landing: number | null;
   /** Startaufstellung: wer auf welchem Platz steht. */
   private grid: readonly number[];
 
@@ -63,7 +64,7 @@ export class Race {
     this.order = [...this.racers];
     this.grid = this.racers.map((r) => r.id);
     this.contacts = new Contacts(track, this.racers);
-    this.landing = track.zones.find((z) => z.kind === 'gap')?.s1 ?? 0;
+    this.landing = track.zones.find((z) => z.kind === 'gap')?.s1 ?? null;
     this.lineUp();
   }
 
@@ -130,7 +131,7 @@ export class Race {
     r.away += dt;
     if (r.away < FALL.away) return;
     const { sim } = r;
-    const s = this.track.wrap(this.landing + FALL.behindGap);
+    const s = this.landing === null ? sim.local.s : this.track.wrap(this.landing + FALL.behindGap);
     // Wer erst dahinter von der Fahrbahn rutscht, kommt dort wieder herauf und gewinnt nichts
     sim.recover(this.track.delta(s, sim.local.s) > 0 ? sim.local.s : s, 0, sim.params.maxSpeed * FALL.speed, FALL.cost, FALL.least, r.away);
     r.away = 0;

@@ -1,11 +1,16 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { saltglassBarrage } from '../src/track/layout';
+import { mirageMeridian } from '../src/track/mirage';
 import { createFrame, Track, type TrackLocal } from '../src/track/track';
 
-const track = new Track(saltglassBarrage);
+const TRACKS = [
+  { track: new Track(saltglassBarrage), apart: 60 },
+  // Ein- und Ausfahrt des Loopings liegen nebeneinander
+  { track: new Track(mirageMeridian), apart: 54 },
+];
 
-describe('Strecke', () => {
+describe.each(TRACKS)('Strecke $track.name', ({ track, apart }) => {
   it('ist geschlossen, auch in Lage und Rollwinkel', () => {
     const a = track.frameAt(track.length - 0.01);
     const b = track.frameAt(0.01);
@@ -24,7 +29,7 @@ describe('Strecke', () => {
     }
   });
 
-  it('locate() ist die Umkehrung von surface(), auch in der Halbröhre', () => {
+  it('locate() ist die Umkehrung von surface(), auch in Halbröhre, Röhre und Looping', () => {
     const out: TrackLocal = { s: 0, u: 0, h: 0, frame: createFrame() };
     for (let s = 5; s < track.length; s += 97) {
       const f = track.frameAt(s);
@@ -46,6 +51,6 @@ describe('Strecke', () => {
     for (const a of pts) for (const b of pts) {
       if (Math.abs(track.delta(a.s, b.s)) > 300) min = Math.min(min, a.p.distanceTo(b.p));
     }
-    expect(min).toBeGreaterThan(60);
+    expect(min).toBeGreaterThan(apart);
   });
 });
