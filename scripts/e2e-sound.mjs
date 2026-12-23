@@ -1,0 +1,303 @@
+// Prüft den Ton in Chrome: Musik erst nach dem Start, M und das Symbol am Handy, Merken, verdeckter Tab, die Naht der Schleife
+// und ob jeder Klang im richtigen Augenblick kommt. Braucht laufendes npm run dev. node scripts/e2e-sound.mjs [keys|gamepad|effects|recipes|silent|seam|early|touch]
+import { chromium } from 'playwright-core';
+
+const base = process.env.BASE_URL ?? 'http://localhost:5188';
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+let failed = 0;
+const check = (name, ok, more = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FEHL'} ${name}${more ? `  (${more})` : ''}`); };
+
+/** Hört Musik und Geräusche am Ausgang getrennt mit und zählt die Abrufe des Stücks. */
+async function open(options, before = () => {}, search = '') {
+  const context = await browser.newContext(options);
+  await context.addInitScript(before);
+  await context.addInitScript(() => {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to === this.context.destination && this.context instanceof AudioContext) {
+        const ear = this.context.createAnalyser();
+        connect.call(this, ear);
+        window[this instanceof DynamicsCompressorNode ? 'noises' : 'ear'] = ear;
+      }
+      return connect.call(this, to, ...rest);
+    };
+  });
+  const page = await context.newPage();
+  const seen = { songs: 0, errors: [] };
+  page.on('request', (r) => { if (r.url().includes('.mp3') && r.resourceType() === 'fetch') seen.songs++; });
+  page.on('pageerror', (e) => seen.errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') seen.errors.push(m.text()); });
+  await page.goto(`${base}/${search}`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.vibeZero);
+  return { page, seen };
+}
+/** Lautstärke am Ausgang. Angehalten: null. */
+const level = (page, what = 'ear') => page.evaluate((what) => {
+  const ear = window[what];
+  if (!ear || ear.context.state !== 'running') return null;
+  const data = new Float32Array(ear.fftSize);
+  ear.getFloatTimeDomainData(data);
+  return Math.sqrt(data.reduce((s, v) => s + v * v, 0) / data.length);
+}, what);
+const until = async (page, test, ms) => {
+  for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(50)) if (await test()) return true;
+  return false;
+};
+const plays = (page, ms = 8000) => until(page, async () => (await level(page)) > 0.005, ms);
+const quiet = (page) => until(page, async () => (await level(page)) === null, 2000);
+
+async function keys() {
+  const { page, seen } = await open({ viewport: { width: 1280, height: 720 } });
+  await page.waitForTimeout(1000);
+  check('Tastatur: vor dem Start wird nichts geladen', seen.songs === 0);
+  const told = (state) => page.locator('.help .loud, .help .mute').evaluateAll((list) => list.filter((e) => getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility === 'visible').map((e) => e.textContent).join()).then((t) => t === state);
+  const on = await told('on');
+  await page.keyboard.press('KeyM');
+  const off = await told('off');
+  await page.keyboard.press('KeyM');
+  check('Tastatur: im Stand zeigt die Hilfe, ob sie an ist', on && off && await told('on'));
+  await page.keyboard.down('KeyW');
+  check('Tastatur: nach dem Start spielt sie', await plays(page), `${seen.songs} Abruf`);
+  await page.keyboard.press('KeyM');
+  const said = await until(page, async () => (await page.textContent('[data-hud=message]')) === 'Sound off', 2000);
+  check('Tastatur: M hält sie an und sagt es', await quiet(page) && said);
+  await page.keyboard.press('KeyM');
+  check('Tastatur: M schaltet sie wieder ein', await plays(page) && seen.songs === 1);
+  await page.keyboard.press('KeyR');
+  await page.waitForTimeout(800);
+  check('Tastatur: nach R spielt sie weiter, ohne neu zu laden', await plays(page) && seen.songs === 1);
+  const hide = (hidden) => page.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+  await hide(true);
+  check('Tastatur: im verdeckten Tab ist Ruhe', await quiet(page));
+  await hide(false);
+  check('Tastatur: danach geht es weiter', await plays(page));
+  await page.keyboard.press('KeyM');
+  await page.keyboard.up('KeyW');
+  await page.reload();
+  await page.waitForFunction(() => window.vibeZero);
+  const before = seen.songs;
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(1500);
+  check('Tastatur: „aus“ gilt nach dem Neuladen und spart den Abruf', seen.songs === before);
+  await page.keyboard.press('KeyM');
+  check('Tastatur: M holt sie dann nach', await plays(page));
+  check('Tastatur: keine Fehler', seen.errors.length === 0, seen.errors.join(' | '));
+}
+
+/** Mit Gamepad ändert M nichts an der Anordnung, und ohne Tastendruck geht der Ton trotzdem an. */
+async function gamepad() {
+  const { page, seen } = await open({ viewport: { width: 960, height: 540 } }, () => {
+    const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    window.pad = pad;
+    navigator.getGamepads = () => [pad];
+  });
+  await record(page);
+  await page.waitForTimeout(1000);
+  for (const [button, pressed] of [[14, true], [14, false]]) { await page.evaluate(([b, p]) => { window.pad.buttons[b] = { pressed: p, value: Number(p) }; }, [button, pressed]); await page.waitForTimeout(150); }
+  const [picked, all] = await heard(page, 'pick');
+  check('Gamepad: die Auswahl ist schon vor dem Start zu hören', picked && (await page.evaluate(() => window.started)) > 0, all);
+  await page.evaluate(() => { window.pad.buttons[0] = { pressed: true, value: 1 }; });
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => { window.devices = []; new MutationObserver(() => window.devices.push(document.querySelector('#game').dataset.device)).observe(document.querySelector('#game'), { attributeFilter: ['data-device'] }); });
+  check('Gamepad: die Datei ist da', seen.songs === 1);
+  await page.keyboard.press('KeyM');
+  const said = await until(page, async () => (await page.textContent('[data-hud=message]')) === 'Sound off', 2000);
+  const still = await quiet(page);
+  const devices = await page.evaluate(() => window.devices);
+  check('Gamepad: M schaltet aus, ohne alles neu anzuordnen', said && still && devices.length === 0, `Meldung ${said}, still ${still}, Wechsel ${devices.join()}`);
+  await page.keyboard.press('KeyM');
+  check('Gamepad: und wieder ein', await plays(page));
+  check('Gamepad: keine Fehler', seen.errors.length === 0, seen.errors.join(' | '));
+}
+
+async function touch(name, viewport) {
+  const { page, seen } = await open({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
+  await record(page);
+  await page.waitForTimeout(1500);
+  const other = await page.evaluate(() => [...document.querySelectorAll('[data-pad]')].map((e) => e.dataset.pad).find((p) => p === 'easy' || p === 'hard'));
+  await page.touchscreen.tap(...(await middle(page, `[data-pad=${other}]`)));
+  const [picked, all] = await heard(page, 'pick');
+  check(`${name}: schon das erste Antippen ist zu hören`, picked && (await page.evaluate(() => window.started)) > 0, all);
+  await page.touchscreen.tap(...(await middle(page, '.go')));
+  check(`${name}: nach „Start“ spielt sie`, await plays(page));
+  const spot = await middle(page, '.sound');
+  check(`${name}: das Symbol liegt frei`, await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-pad]')?.dataset.pad === 'sound', spot));
+  await page.touchscreen.tap(...spot);
+  check(`${name}: das Symbol hält sie an und ist durchgestrichen`, await quiet(page) && await page.isVisible('.sound .mute:not(.under)') && !(await page.isVisible('.sound .loud:not(.under)')));
+  await page.touchscreen.tap(...spot);
+  check(`${name}: und schaltet sie wieder ein`, await plays(page));
+  check(`${name}: keine Fehler`, seen.errors.length === 0, seen.errors.join(' | '));
+}
+const middle = async (page, name) => { const b = await page.locator(name).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+
+/** Die erste Berührung ist „Start“: Sie öffnet den Ton erst beim Loslassen, da brennt die erste Lampe schon. */
+async function direct() {
+  const { page } = await open({ viewport: { width: 390, height: 750 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, undefined, '?rivals=3&class=medium');
+  await record(page);
+  await page.waitForTimeout(1500);
+  const [x, y] = await middle(page, '.go');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  await page.waitForTimeout(120);
+  const closed = await page.evaluate(() => window.started === 0 && window.vibeZero.race.lamps === 1);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const [, order] = await heard(page, 'go');
+  check('Handy, gleich „Start“: alle drei Lampen und Go sind zu hören', closed && order === 'lamp,lamp,lamp,go' && (await page.evaluate(() => window.started)) === 4, order);
+}
+
+/** Schreibt mit, welcher Klang verlangt wird und wie viele wirklich beginnen. */
+const record = (page) => page.evaluate(async () => {
+  const { Soundscape } = await import('/src/game/soundscape.ts');
+  const { play } = Soundscape.prototype; const { start } = AudioBufferSourceNode.prototype;
+  window.played = []; window.started = 0;
+  Soundscape.prototype.play = function (name, ...rest) { window.played.push(name); return play.call(this, name, ...rest); };
+  AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop) window.started++; return start.apply(this, a); };
+});
+/** Wartet auf diese Klänge. Ergebnis: ob alle kamen, und was in der Zeit alles kam. */
+const heard = async (page, ...names) => [
+  await until(page, () => page.evaluate((n) => n.every((x) => window.played.includes(x)), names), 6000),
+  await page.evaluate(() => window.played.splice(0).join()),
+];
+
+/** Vor dem Start oder gleich danach ausgeschaltet: Es bleibt still, nichts staut sich, und M holt den Ton zurück. */
+async function early(name, first) {
+  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, '?rivals=3&class=medium');
+  await record(page);
+  await page.waitForTimeout(1500);
+  await first(page);
+  const before = await page.evaluate(() => window.started);
+  await until(page, () => page.evaluate(() => window.vibeZero.race.phase === 'green'), 10000);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(700);
+  const during = await page.evaluate(() => window.started);
+  check(`${name}: es bleibt still und staut sich nichts`, during === before && (await level(page, 'noises')) === null, `${during - before} begonnen`);
+  await page.keyboard.press('KeyM');
+  check(`${name}: M holt den Ton zurück`, await until(page, async () => (await level(page, 'noises')) > 0.005, 4000));
+  const after = await page.evaluate(() => window.started);
+  check(`${name}: dabei bricht nichts los`, after - during <= 1, `${after - during} begonnen`);
+  check(`${name}: keine Fehler`, seen.errors.length === 0, seen.errors.join(' | '));
+}
+
+/** Browser ohne Web Audio: Das Spiel läuft trotzdem. */
+async function silent() {
+  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, () => { delete window.AudioContext; delete window.OfflineAudioContext; }, '?rivals=0');
+  await page.keyboard.down('KeyW');
+  const drives = await until(page, () => page.evaluate(() => window.vibeZero.sim.speed > 50), 6000);
+  await page.keyboard.press('KeyM'); await page.keyboard.press('KeyM');
+  check('Ohne Web Audio: es fährt sich trotzdem, ohne Fehler', drives && seen.errors.length === 0, seen.errors.join(' | '));
+}
+
+/** Fährt die Ereignisse ab. */
+async function effects() {
+  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, '?rivals=3&class=medium');
+  await record(page);
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft');
+  check('Klänge: Auswahl', ...(await heard(page, 'pick')));
+  await page.keyboard.down('KeyW');
+  const [lit, order] = await heard(page, 'lamp', 'go');
+  check('Klänge: drei Lampen, dann Go', lit && order.endsWith('lamp,lamp,lamp,go'), order);
+  await page.waitForTimeout(600);
+  check('Klänge: das Triebwerk läuft', (await level(page, 'noises')) > 0.005);
+  await page.keyboard.press('Space');
+  check('Klänge: Boost', ...(await heard(page, 'boost')));
+  await page.evaluate(() => { const { sim, field } = window.vibeZero; const gap = sim.track.zones.find((z) => z.kind === 'gap'); sim.placeAt(gap.s0 - 40, 0, 900 / 3.6); field.ships[0].placeAt(gap.s0 - 14, 0.5, 600 / 3.6); });
+  check('Klänge: Landung, und ein Gegner explodiert', ...(await heard(page, 'land', 'blast')));
+  await page.evaluate(() => { const { sim } = window.vibeZero; sim.placeAt(150, 0.6, 700 / 3.6); sim.push(0, 60); });
+  check('Klänge: Bande', ...(await heard(page, 'wall')));
+  await page.evaluate(() => { const { sim } = window.vibeZero; sim.placeAt(700, 0, 100); sim.hit(1, 30, 1); sim.energy = 20; });
+  check('Klänge: Rempler und Warnung', ...(await heard(page, 'hit', 'warn')));
+  await page.evaluate(() => { const { sim } = window.vibeZero; sim.placeAt(700, 0, 100); sim.energy = 5; });
+  check('Klänge: letzte Warnung', ...(await heard(page, 'danger')));
+  await page.evaluate(() => { const { sim } = window.vibeZero; sim.energy = 90; sim.lose('fall'); });
+  check('Klänge: Explosion', ...(await heard(page, 'blast')));
+  await until(page, () => page.evaluate(() => !window.vibeZero.sim.lost), 6000);
+  await page.evaluate(() => { const { sim } = window.vibeZero; const pad = sim.track.zones.find((z) => z.kind === 'dash'); sim.placeAt(pad.s0 - 20, (pad.u0 + pad.u1) / 2, 150); });
+  check('Klänge: Schubplatte', ...(await heard(page, 'dash')));
+  // Drei Runden im Zeitraffer: immer kurz vor die Linie
+  const line = () => page.evaluate(() => { const { sim } = window.vibeZero; window.played.length = 0; sim.energy = 90; sim.odometer = sim.nextLine - 60; sim.placeAt(sim.track.length - 60, 0, 200); sim.odometer = sim.nextLine - 60; });
+  await page.evaluate(() => { window.vibeZero.sim.bestLap = 1; });
+  await line();
+  check('Klänge: Runde', ...(await heard(page, 'lap')));
+  await line();
+  check('Klänge: letzte Runde', ...(await heard(page, 'best')));
+  await line();
+  check('Klänge: Ziel', ...(await heard(page, 'finish')));
+  // Was bei ausgeschaltetem Ton geschieht, darf beim Einschalten nicht auf einmal losbrechen
+  await page.keyboard.press('KeyM'); await quiet(page);
+  const late = await page.evaluate(async () => { const n = window.started; const { sim } = window.vibeZero; for (let i = 0; i < 6; i++) { sim.hit(1, 30, 1); await new Promise((r) => setTimeout(r, 60)); } return [window.played.splice(0).length, window.started - n]; });
+  check('Klänge: ausgeschaltet sammelt sich nichts an', late[0] >= 5 && late[1] === 0, `${late[0]} verlangt, ${late[1]} begonnen`);
+  check('Klänge: keine Fehler', seen.errors.length === 0, seen.errors.join(' | '));
+}
+
+/** Rechnet alle Klänge aus: keiner fehlt, verzerrt oder endet mit einem Knacken. */
+async function recipes() {
+  const { page } = await open({ viewport: { width: 640, height: 360 } });
+  const bad = await page.evaluate(async () => {
+    const { SOUNDS, cook, noise } = await import('/src/game/sounds.ts');
+    const out = [];
+    for (const rate of [48000, 32000]) for (const name of SOUNDS) {
+      const data = (await cook(name, noise(new OfflineAudioContext(1, 1, rate)))).getChannelData(0);
+      let peak = 0; let sum = 0; for (const v of data) { peak = Math.max(peak, Math.abs(v)); sum += v; }
+      const end = Math.max(...data.slice(-Math.round(rate / 200)).map(Math.abs));
+      if (!(peak > 0.15 && peak <= 1 && end < 0.005 && Math.abs(sum / data.length) < 0.005)) out.push(`${name} bei ${rate}: Spitze ${peak.toFixed(2)}, Ende ${end.toFixed(4)}`);
+    }
+    return out;
+  });
+  check('Klänge: alle sauber ausgerechnet', bad.length === 0, bad.join(' | '));
+  // Neustart eine halbe Sekunde nach einer Explosion: Sie verklingt, und was danach kommt, ist wieder zu hören
+  const [blast, rest, lamp] = await page.evaluate(async () => {
+    const { Stock } = await import('/src/game/sounds.ts'); const { Soundscape } = await import('/src/game/soundscape.ts');
+    const rate = 48000; const stock = new Stock(rate); await stock.fill();
+    const context = new OfflineAudioContext(1, 2 * rate, rate); const sounds = new Soundscape(context, context.destination, stock);
+    sounds.play('blast');
+    void context.suspend(0.5).then(() => { sounds.hush(); void context.resume(); });
+    void context.suspend(1.2).then(() => { sounds.play('lamp'); void context.resume(); });
+    const data = (await context.startRendering()).getChannelData(0);
+    return [[0.3, 0.5], [0.9, 1.2], [1.2, 1.4]].map(([from, to]) => Math.sqrt(data.slice(from * rate, to * rate).reduce((s, v) => s + v * v, 0) / ((to - from) * rate)));
+  });
+  check('Klänge: nach R verklingt die Explosion, die Lampen sind zu hören', blast > 0.05 && rest < blast / 100 && lamp > 0.02, [blast, rest, lamp].map((v) => v.toFixed(4)).join(' '));
+}
+
+/** Spielt die Schleife im Browser ab und vergleicht den Sprung mit der Stelle, an die er führt: Rechts der Naht muss es klingen wie dort. */
+async function seam() {
+  const { page } = await open({ viewport: { width: 640, height: 360 } });
+  const r = await page.evaluate(async () => {
+    const { NEON_VELOCITY: song } = await import('/src/game/music.ts');
+    const rate = 48000;
+    const buffer = await new OfflineAudioContext(2, 1, rate).decodeAudioData(await (await fetch(song.url)).arrayBuffer());
+    const offline = new OfflineAudioContext(2, rate * 4, rate);
+    const source = Object.assign(offline.createBufferSource(), { buffer, loop: true, loopStart: song.from, loopEnd: song.to });
+    source.connect(offline.destination);
+    source.start(0, song.to - 2);
+    const out = (await offline.startRendering()).getChannelData(0);
+    const data = buffer.getChannelData(0);
+    const compare = (a, b, n) => { let ab = 0, aa = 0, bb = 0; for (let i = 0; i < n; i++) { const p = out[a + i], q = data[b + i]; ab += p * q; aa += p * p; bb += q * q; } return ab / Math.sqrt(aa * bb); };
+    // Größter Sprung von einem Abtastwert zum nächsten, an der Naht und in den Sekunden darum herum
+    const step = (from, to) => { let m = 0; for (let i = from; i < to; i++) m = Math.max(m, Math.abs(out[i + 1] - out[i])); return m; };
+    return {
+      seconds: buffer.duration, after: compare(2 * rate, Math.round(song.from * rate), rate), twin: compare(2 * rate - 4800, Math.round(song.from * rate) - 4800, 4800),
+      jump: step(2 * rate - 5, 2 * rate + 5), usual: step(0, 4 * rate - 2),
+    };
+  });
+  check('Naht: Datei reicht über das Schleifenende hinaus', r.seconds > 144.2, `${r.seconds.toFixed(2)} s`);
+  check('Naht: nach dem Sprung läuft es weiter wie an der Zielstelle', r.after > 0.99, r.after.toFixed(4));
+  check('Naht: schon davor klingen beide Stellen gleich', r.twin > 0.95, r.twin.toFixed(4));
+  check('Naht: kein Knacken', r.jump < r.usual, `${r.jump.toFixed(3)}, größter Sprung im Umfeld ${r.usual.toFixed(3)}`);
+}
+
+const parts = {
+  keys, gamepad, effects, recipes, silent, seam,
+  early: () => Promise.all([
+    early('Früh aus, vor dem Start', async (page) => { await page.keyboard.press('KeyM'); await page.keyboard.down('KeyW'); }),
+    early('Früh aus, gleich danach', async (page) => { await page.keyboard.down('KeyW'); await page.waitForTimeout(120); await page.keyboard.press('KeyM'); }),
+  ]),
+  touch: () => Promise.all([direct(), touch('Handy hochkant', { width: 390, height: 750 }), touch('Handy quer', { width: 844, height: 390 })]),
+};
+const only = process.argv[2];
+try {
+  await Promise.all(Object.entries(parts).filter(([name]) => !only || name === only).map(([, run]) => run()));
+} finally {
+  await browser.close();
+}
+console.log(failed ? `${failed} Fehler` : 'alles in Ordnung');
+process.exitCode = failed ? 1 : 0;

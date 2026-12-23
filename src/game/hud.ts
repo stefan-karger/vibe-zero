@@ -19,11 +19,11 @@ const SEGMENTS = 20;
 const KEYS: Record<'keys' | 'pad', readonly (readonly [string, string, string?])[]> = {
   keys: [
     ['W', 'Throttle'], ['S', 'Brake', 'Air: glide'], ['A D', 'Steer'], ['Q E', 'Strafe'], ['Shift', 'Drift', 'Air: dive'],
-    ['Space', 'Boost', 'burns energy'], ['M', 'Music', 'on/off'], ['R', 'Restart', 'Pad: Start'],
+    ['Space', 'Boost', 'burns energy'], ['M', 'Sound', 'on/off'], ['R', 'Restart', 'Pad: Start'],
   ],
   pad: [
     ['A', 'Throttle'], ['B', 'Brake', 'Air: glide'], ['Stick', 'Steer'], ['LB RB', 'Strafe'], ['Y', 'Drift', 'Air: dive'],
-    ['X', 'Boost', 'burns energy'], ['M', 'Music', 'on/off'], ['Start', 'Restart'],
+    ['X', 'Boost', 'burns energy'], ['M', 'Sound', 'on/off'], ['Start', 'Restart'],
   ],
 };
 /** Hinweise in Worten, je nach Eingabe. */

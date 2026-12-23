@@ -1,8 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Music } from '../src/game/music';
+import { Speaker } from '../src/game/speaker';
 
 const SONG = { url: 'stueck.mp3', from: 10, to: 30 };
 const settled = (): Promise<void> => new Promise((done) => setTimeout(done));
+/** Eine Eingabe öffnet den Ton, dann geht es los. */
+function begin(speaker = new Speaker()): Speaker {
+  const music = new Music(SONG, speaker);
+  speaker.free();
+  music.start();
+  return speaker;
+}
 
 /** Gerade so viel Browser, wie die Musik anfasst. */
 function browser(): { fetches: string[]; contexts: FakeContext[]; doc: EventTarget & { hidden: boolean }; store: Map<string, string>; online: { value: boolean } } {
@@ -34,30 +42,79 @@ class FakeContext {
   async suspend(): Promise<void> { this.state = 'suspended'; }
 }
 
-describe('Musik', () => {
+describe('Musik und Lautsprecher', () => {
   let b: ReturnType<typeof browser>;
   beforeEach(() => { b = browser(); });
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it('öffnet den Ton schon bei der ersten Eingabe, aber nicht, solange sie aus ist', async () => {
-    const music = new Music(SONG);
-    music.toggle();
+    const speaker = new Speaker();
+    speaker.toggle();
     window.dispatchEvent(new Event('pointerup'));
     expect(b.contexts).toHaveLength(0);
-    music.toggle();
+    speaker.toggle();
     expect(b.contexts).toHaveLength(1);
   });
 
   it('achtet nicht auf die Tastenwiederholung', async () => {
-    new Music(SONG).start();
+    begin();
     await settled();
     const resume = vi.spyOn(b.contexts[0]!, 'resume');
+    b.contexts[0]!.state = 'suspended'; // wie nach einem Anruf
     window.dispatchEvent(Object.assign(new Event('keydown'), { repeat: true }));
     expect(resume).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('keydown'));
+    window.dispatchEvent(new Event('keydown')); // läuft schon wieder
+    expect(resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('öffnet den Ton nicht, wenn die erste Taste M ist', () => {
+    const speaker = new Speaker();
+    window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyM' }));
+    speaker.toggle();
+    window.dispatchEvent(new Event('keydown'));
+    expect(b.contexts).toHaveLength(0);
+    expect(speaker.live).toBe(false);
+  });
+
+  it('sagt, ob etwas herauskommt: gleich nach dem Öffnen ja, ausgeschaltet nie, ohne Freigabe nur kurz', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const speaker = new Speaker();
+    expect(speaker.live).toBe(false);
+    speaker.free();
+    b.contexts[0]!.state = 'suspended'; // der Browser lässt sich Zeit
+    expect(speaker.live).toBe(true);
+    speaker.toggle();
+    expect(speaker.live).toBe(false);
+    speaker.toggle();
+    b.contexts[0]!.state = 'suspended';
+    expect(speaker.live).toBe(true);
+    now.mockReturnValue(1600);
+    expect(speaker.live).toBe(false);
+    b.contexts[0]!.state = 'running';
+    expect(speaker.live).toBe(true);
+    b.doc.hidden = true;
+    expect(speaker.live).toBe(false);
+  });
+
+  it('holt die Musik nach, wenn der Ton erst nach dem Start aufgeht, und auch, wenn er schon offen war', async () => {
+    const first = new Speaker();
+    new Music(SONG, first).start();
+    await settled();
+    expect(b.fetches).toHaveLength(0);
+    window.dispatchEvent(new Event('pointerup'));
+    await settled();
+    expect(b.fetches).toHaveLength(1);
+    const second = new Speaker();
+    const music = new Music(SONG, second);
+    second.free();
+    music.start();
+    await settled();
+    expect(b.fetches).toHaveLength(2);
   });
 
   it('lädt erst mit dem Start und nur einmal, dann läuft sie in der Schleife', async () => {
-    const music = new Music(SONG);
+    const music = new Music(SONG, new Speaker());
     window.dispatchEvent(new Event('keydown'));
     await settled();
     expect(b.fetches).toEqual([]);
@@ -71,14 +128,13 @@ describe('Musik', () => {
   });
 
   it('merkt sich „aus“ und lädt dann gar nicht erst', async () => {
-    const music = new Music(SONG);
-    music.start();
+    const speaker = begin();
     await settled();
-    music.toggle();
+    speaker.toggle();
     expect(b.contexts[0]!.state).toBe('suspended');
-    const later = new Music(SONG);
+    const later = new Speaker();
     expect(later.muted).toBe(true);
-    later.start();
+    begin(later);
     await settled();
     expect(b.fetches).toHaveLength(1);
     later.toggle();
@@ -87,15 +143,25 @@ describe('Musik', () => {
   });
 
   it('bleibt still, wenn sie beim Laden ausgeschaltet wird', async () => {
-    const music = new Music(SONG);
-    music.start();
-    music.toggle();
+    const speaker = begin();
+    speaker.toggle();
     await settled();
     expect(b.contexts[0]!.state).toBe('suspended');
   });
 
+  it('meldet sich nur, solange er an ist, und immer mit derselben Ausgabe', () => {
+    const speaker = new Speaker(); const seen: unknown[] = [];
+    speaker.listen((context) => seen.push(context));
+    window.dispatchEvent(new Event('keydown'));
+    window.dispatchEvent(new Event('keydown'));
+    expect(seen).toEqual([b.contexts[0], b.contexts[0]]);
+    speaker.toggle();
+    window.dispatchEvent(new Event('keydown'));
+    expect(seen).toHaveLength(2);
+  });
+
   it('schweigt, solange der Tab verdeckt ist', async () => {
-    new Music(SONG).start();
+    begin();
     await settled();
     b.doc.hidden = true;
     b.doc.dispatchEvent(new Event('visibilitychange'));
@@ -107,7 +173,7 @@ describe('Musik', () => {
 
   it('versucht es nach einem Netzfehler wieder, aber nicht pausenlos', async () => {
     b.online.value = false;
-    new Music(SONG).start();
+    begin();
     await settled();
     expect(b.contexts[0]!.source.started).toBe(0);
     b.online.value = true;

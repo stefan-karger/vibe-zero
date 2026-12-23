@@ -29,7 +29,7 @@ Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to in
 | Drift, dive in the air | Shift or Q+E | Y or LB+RB |
 | Boost | Space | X |
 | Restart | R | Start (Menu) |
-| Music on and off | M | |
+| Sound on and off | M | |
 
 ### Phone and tablet
 
@@ -44,7 +44,7 @@ Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to in
 | Brake | small button, glides in the air |
 | Drift | small button while steering |
 | Restart | round arrow |
-| Music on and off | speaker |
+| Sound on and off | speaker |
 
 On Android a short buzz confirms boost and strafe. Landscape shows more of the track, portrait keeps the whole picture above your thumbs. Rotate whenever you like, even mid-race. The game notices what you are using: touch the screen and the controls appear, press a key and they are gone.
 
@@ -130,7 +130,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 | `src/track/` | Track definition, B-spline, queries such as "which surface is below this point" |
 | `src/sim/` | Physics, handling values, racing line, drivers, collisions, race rules. No rendering, deterministic, 120 ticks per second |
 | `src/render/` | Road, gliders, camera, effects, image pipeline, quality control; the city is in `env/` |
-| `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, music, the field of rivals |
+| `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, music and sounds, the field of rivals |
 | `scripts/` | Telemetry, performance, scoring of glider, city and phone layout, browser tests, pictures for this page |
 | `tools/blender/` | Bakes the detail textures of the glider, only needed if you change it |
 | `dev/` | Viewers for the glider and the environment |
@@ -148,6 +148,8 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 **Collisions.** `src/sim/contact.ts` treats all gliders as capsules in track coordinates, so it works on the wall and in the half-pipe just like on a straight. Impacts, energy loss and slipstream are the same for everyone; the player is simply one of 20.
 
 **Music.** `src/game/music.ts` loads the track in the background after the first start; the game never waits for it. After the intro it loops over 50 bars. The seam is baked into the MP3 file and sits exactly on the beat.
+
+**Sounds.** There are no recordings. `src/game/sounds.ts` holds a small recipe of tones and noise for every impact, boost and signal; the browser renders them once, right after loading, while you are still on the grid. Engine, wind, scraping and recharging in `src/game/soundscape.ts` run all the time and only change pitch and volume. All signals use the notes E, B and F sharp, which fit the music anywhere.
 
 **Any screen.** `src/game/stage.ts` measures the stage and picks one of three layouts: desktop, landscape, portrait. All displays sit on a curved visor and have a fixed place in each layout (`data-at-tall`, `data-at-flat` in `index.html`). On narrow screens the camera widens its view so you can still read the track. `src/game/touch.ts` turns fingers into the same inputs as keyboard and gamepad.
 
@@ -170,7 +172,7 @@ npm run build                 # type check and production build
 node scripts/telemetry.ts     # driving data without a browser
 node scripts/e2e.mjs          # free run with real key presses in Chrome; like everything below it needs npm run dev to be running
 node scripts/e2e-race.mjs     # a race from the lights to the finish
-node scripts/e2e-music.mjs    # music: loading, muting, remembering and the seam of the loop
+node scripts/e2e-sound.mjs    # music and sounds: loading, muting, the seam of the loop, every sound at the right moment
 node scripts/e2e-touch.mjs portrait   # a lap with fingers only, then every control. Also: landscape
 node scripts/perf.mjs --rivals 19 --level 2   # performance over a lap, --vsync counts missed frames, --boost uses the boost
 node scripts/perf.mjs --rivals 19 --phone 390x750 --cpu 4 --vsync   # the same on an emulated phone
@@ -186,7 +188,7 @@ A few URL parameters help with development. You need none of them to play: `?aut
 
 ## Limits of the prototype
 
-- One track, one glider, music but no sound effects yet.
+- One track, one glider.
 - No racing against other people.
 - On iPhones, full screen only works from the home screen. Safari does not allow anything else.
 - The frame rate was measured on integrated Intel graphics (UHD 630): around 120 frames per second on desktop with all 19 rivals, a steady 60 on an emulated phone. It has not been measured on real phones yet.

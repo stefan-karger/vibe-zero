@@ -63,7 +63,7 @@ export class TouchPads {
     root.addEventListener('pointerdown', (e) => this.down(e));
     root.addEventListener('pointermove', (e) => { if (this.fingers.get(e.pointerId) === 'steer') this.drag(e.clientX); });
     // Am Fenster, falls der Browser den Finger nicht festhält und er außerhalb loslässt
-    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) window.addEventListener(end, (e) => this.up(e.pointerId));
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) window.addEventListener(end, (e) => this.up(e.pointerId, end === 'pointerup'));
     // Vollbild gibt es erst beim Loslassen, vorher zählt es für den Browser nicht als Absicht
     find('.whole').addEventListener('pointerup', () => { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); });
     const app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)');
@@ -106,7 +106,6 @@ export class TouchPads {
       navigator.vibrate?.(12);
     } else if (pad === 'brake') this.held = true;
     else if (pad === 'reset') this.resetEdge = true;
-    else if (CHOICES.includes(pad as Choice)) this.choice = pad as Choice;
   }
 
   /** Legt die Schiene unter den Daumen. */
@@ -132,12 +131,15 @@ export class TouchPads {
     this.knob.style.transform = `translateX(${(u * REACH).toFixed(1)}px)`;
   }
 
-  private up(id: number): void {
+  /** `lifted`: der Finger ging weg, nichts hat ihn unterbrochen. */
+  private up(id: number, lifted = false): void {
     const pad = this.fingers.get(id);
     if (!pad) return;
     this.fingers.delete(id);
     this.root.querySelector(`[data-pad='${pad}']`)!.classList.remove('held');
     if (pad === 'brake') this.held = this.drifting = false;
+    // Gewählt wird beim Loslassen, erst dann gibt der Browser den Ton dazu frei
+    if (lifted && CHOICES.includes(pad as Choice)) this.choice = pad as Choice;
     if (pad !== 'steer') return;
     this.steer = this.lean = 0;
     this.zone.dataset.lean = '0';

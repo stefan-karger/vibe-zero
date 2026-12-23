@@ -31,6 +31,8 @@ export class Field {
   readonly wrecks: readonly [Wreck, Wreck];
   /** Startaufstellung nach Können und Tagesform, der Spieler steht dahinter. */
   readonly grid: number[] = [];
+  /** Meldet jede Explosion eines Gegners. */
+  onBang: (sim: ShipSim) => void = () => {};
   private latest = 0;
   private readonly all: Rival[] = [];
   private readonly dice: () => number;
@@ -126,7 +128,10 @@ export class Field {
     for (let i = 0; i < this.all.length; i++) {
       const r = this.all[i]!;
       const { sim, prev } = r;
-      if (sim.lost && !r.gone) this.wrecks[(this.latest ^= 1) as 0 | 1].start(sim);
+      if (sim.lost && !r.gone) {
+        this.wrecks[(this.latest ^= 1) as 0 | 1].start(sim);
+        this.onBang(sim);
+      }
       r.gone = sim.lost;
       const want = sim.boosting ? 2 : race.phase === 'green' ? r.input.throttle : revs;
       r.power += (want - r.power) * Math.min(1, dt * 8);

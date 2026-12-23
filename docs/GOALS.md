@@ -164,3 +164,15 @@ Knockout: everything stays the same on desktop, no forced rotation, nothing is m
 | L4 | Quick to go on | Fade-out after 1 s at the earliest, back in the race after 1.5 s, R works any time | 15 |
 | L5 | Same rules for everyone | Rivals crash and explode the same way; no successful jump changes | 10 |
 | L6 | Performance | No measurable drop against the last version, no missed frame at the first crash | 10 |
+
+## M. Sound effects
+
+| No. | Criterion | Measurement | Points |
+| --- | --- | --- | --- |
+| M1 | Every event can be heard | Lights, boost, boost pad, wall, rival, landing, explosion, lap, warning: at least 7 dB above music and engine in one third of an octave | 25 |
+| M2 | The right sound at the right moment | `node scripts/e2e-sound.mjs` triggers each event and listens | 20 |
+| M3 | The engine tells you what you are doing | Pitch follows speed, louder with throttle and boost, different in the air, silent after an explosion | 15 |
+| M4 | Nothing hurts or annoys | No clipping together with the music, no clicks, the engine stays at or below the level of the music | 15 |
+| M5 | One switch | M or the speaker turns everything off and on, the browser remembers it, silence while the tab is hidden | 10 |
+| M6 | Performance | No download, no measurable drop against the last version, no missed frame when a sound starts | 15 |
+| Knockout | Original | No recordings, nothing that resembles the sounds of a particular game | – |

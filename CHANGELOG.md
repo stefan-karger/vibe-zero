@@ -2,6 +2,21 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-23
+
+You can now hear what you are doing.
+
+### Added
+
+- Engine, wind, boost, boost pads, recharging, scraping along the wall, impacts, landing and explosions have sounds. So do the start lights, every lap, the finish and the low energy warning.
+- You hear the closest rival on the side where it is, and its pitch drops as it passes.
+- All sounds are generated in the browser. There are no recordings and nothing extra to download.
+
+### Changed
+
+- M and the speaker icon turn off all sound, not just the music.
+- The music is slightly quieter, so there is room for the sounds.
+
 ## [0.8.0] - 2026-12-23
 
 Falling off the track now ends with a bang.

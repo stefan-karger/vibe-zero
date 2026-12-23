@@ -8,6 +8,9 @@ import { Field } from './game/field';
 import { Stage } from './game/stage';
 import { TouchPads } from './game/touch';
 import { Music, NEON_VELOCITY } from './game/music';
+import { Stock } from './game/sounds';
+import { Soundscape, type Drive } from './game/soundscape';
+import { Speaker } from './game/speaker';
 import { Wreck } from './game/wreck';
 import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
@@ -139,6 +142,9 @@ let choice: Choice = rivalCount === 0 ? 'solo' : CHOICES.includes(wanted) ? want
 let mode: 'solo' | 'race' = choice === 'solo' ? 'solo' : 'race';
 /** Gilt ab dem nächsten Start. */
 let nextChoice: Choice = choice;
+/** So viele Startlampen brennen schon, und seit wann die letzte. */
+let lamps = 0;
+let litAt = -1;
 /** Steht noch in der Aufstellung und wartet auf Gas. */
 let waiting = true;
 
@@ -161,23 +167,38 @@ const heldPulse = import.meta.env.DEV ? query.get('takt') : null;
 const visual: ShipVisualState = { throttle: 0, boost: 0, brake: 0, steer: 0, lean: 0, speed: 0, airborne: false };
 
 const alarm = new EnergyAlarm();
-// Entpackt belegt das Stück 55 MB, am Handy mit weniger Höhen 37
-const music = new Music(NEON_VELOCITY, stage.phone ? 32_000 : undefined);
-const musicButton = game.querySelector<HTMLElement>('.music')!;
-function showMusic(): void {
-  game.dataset.muted = String(music.muted);
-  musicButton.ariaPressed = String(!music.muted);
+// Entpackt belegt die Musik 55 MB, am Handy mit weniger Höhen 37
+const speaker = new Speaker(stage.phone ? 32_000 : undefined);
+const stock = new Stock(stage.phone ? 32_000 : 48_000);
+const music = new Music(NEON_VELOCITY, speaker);
+/** Geräusche gibt es, sobald der Browser Ton erlaubt. */
+let sounds: Soundscape | null = null;
+speaker.listen((context) => {
+  if (!sounds) {
+    sounds = new Soundscape(context, context.destination, stock, () => speaker.live);
+    // Am Touchscreen startet der Finger beim Aufsetzen, der Ton öffnet erst beim Loslassen. Die erste Lampe kommt dann nach
+    if (lamps === 1 && time - litAt < 0.4) sounds.play('lamp');
+  }
+  void stock.fill();
+});
+/** Gamepad und Autopilot lösen keine Eingabe aus, auf die der Lautsprecher hört. Am Touchscreen öffnet ihn das Loslassen. */
+const openSound = (): void => { if (stage.device !== 'touch') speaker.free(); };
+const soundButton = game.querySelector<HTMLElement>('.sound')!;
+function showSound(): void {
+  game.dataset.muted = String(speaker.muted);
+  soundButton.ariaPressed = String(!speaker.muted);
 }
-function toggleMusic(): void {
-  music.toggle();
-  showMusic();
+function toggleSound(): void {
+  speaker.toggle();
+  showSound();
+  hudIn = 0; // was sich im Stillen geändert hat, soll gleich stimmen
   // Im Stand steht es in der Tastenhilfe, am Touchscreen zeigt es das Symbol
-  if (!hudState.showHelp && stage.device !== 'touch') say(music.muted ? 'Music off' : 'Music on', 1.2);
+  if (!hudState.showHelp && stage.device !== 'touch') say(speaker.muted ? 'Sound off' : 'Sound on', 1.2);
 }
 // M zählt nicht als Wechsel zur Tastatur, sonst ordnete sich mit Gamepad mitten in der Fahrt alles zweimal neu
-window.addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleMusic(); });
-musicButton.addEventListener('pointerup', toggleMusic);
-showMusic();
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleSound(); });
+soundButton.addEventListener('pointerup', toggleSound);
+showSound();
 let accumulator = 0;
 let time = 0;
 let boostGlow = 0;
@@ -205,6 +226,7 @@ function explode(): void {
   target.vel = wreck.vel;
   chase.bump(1);
   wreck.start(sim);
+  sounds?.play('blast');
 }
 
 /** Nach der Explosion hängt die Kamera wieder am Gleiter. */
@@ -271,7 +293,7 @@ function restart(fresh = true, rolling = false): void {
   if (mode === 'solo') field.hide();
   else field.unhide();
   Object.assign(input, NEUTRAL_INPUT);
-  accumulator = fastest = 0;
+  accumulator = fastest = lamps = 0;
   lostFor = boostGlow = flash = wrongWayFor = roll = pitch = 0;
   say('', 0);
   alarm.reset();
@@ -299,9 +321,13 @@ function tick(): void {
       sim.step(input);
       field.step(race);
     }
-    const before = race.phase;
     race.step(FIXED_DT);
-    if (race.phase === 'green' && before === 'lights') say('Go', 0.9);
+    if (race.lamps > lamps) {
+      lamps = race.lamps;
+      litAt = time;
+      sounds?.play(race.phase === 'green' ? 'go' : 'lamp');
+      if (race.phase === 'green') say('Go', 0.9);
+    }
   } else if (!waiting) sim.step(input);
   input.boost = false;
   shipQuaternion(currQuat);
@@ -309,28 +335,35 @@ function tick(): void {
     switch (e.type) {
       case 'wall':
         chase.bump(Math.min(0.9, e.impact / 60));
+        sounds?.play('wall', 0.3 + e.impact / 50, e.side * 0.5, 1.1 - Math.min(0.25, e.impact / 200));
         flash = Math.min(0.5, flash + e.impact / 110);
         break;
       case 'hit':
         chase.bump(Math.min(0.6, e.impact / 55));
+        sounds?.play('hit', 0.35 + e.impact / 40, e.side * 0.6);
         flash = Math.min(0.4, flash + e.impact / 220);
         roll += e.side * Math.min(0.35, e.impact / 90);
         break;
       case 'boost':
         chase.kick(1);
+        sounds?.play('boost');
         break;
       case 'dash':
         chase.kick(0.8);
+        sounds?.play('dash');
         break;
       case 'land':
         chase.bump(Math.min(0.6, e.impact / 130));
+        sounds?.play('land', 0.35 + e.impact / 90);
         break;
       case 'lap': {
         const best = e.time <= sim.bestLap;
         if (!wasDone) fastest = fastest ? Math.min(fastest, e.time) : e.time;
         const gap = bestBefore > 0 ? `\u2003${e.time < bestBefore ? '\u2212' : '+'}${Math.abs(e.time - bestBefore).toFixed(3)}` : '';
         const last = mode === 'race' && sim.lap === race.laps;
-        if (mode === 'race' && sim.lap > race.laps) say('', 0); // im Ziel spricht das Ergebnis
+        const over = mode === 'race' && sim.lap > race.laps;
+        if (!wasDone) sounds?.play(over ? 'finish' : best || last ? 'best' : 'lap');
+        if (over) say('', 0); // im Ziel spricht das Ergebnis
         else say(best ? 'Best lap' : last ? 'Final lap' : `Lap ${sim.lap - 1}`, 2.5, formatTime(e.time) + gap, best);
         bestBefore = sim.bestLap;
         if (!pilot && best) saveBest(e.time);
@@ -346,6 +379,34 @@ function tick(): void {
   }
   sim.events.length = 0;
 }
+
+const drive: Drive = { alive: true, speed: 0, throttle: 0, boost: 0, airborne: false, draft: 0, scraping: false, recharging: false, rival: 0, side: 0, doppler: 1 };
+const toward = new Vector3();
+/** Sucht den Gegner, der am lautesten zu hören ist: den nächsten. Beim Vorbeiziehen fällt seine Tonhöhe. */
+function listen(): void {
+  let near = Infinity;
+  drive.rival = 0;
+  if (mode !== 'race') return;
+  for (const other of field.ships) {
+    const d = other.pos.distanceToSquared(target.pos);
+    if (other.lost || d >= near) continue;
+    near = d;
+    toward.copy(other.pos);
+    drive.doppler = other.vel.length();
+    right.copy(other.vel);
+  }
+  if (near > 120 ** 2) return;
+  toward.sub(target.pos).normalize();
+  const closing = -toward.dot(right.sub(target.vel));
+  drive.doppler = Math.max(0.6, Math.min(1.5, (0.75 + drive.doppler / 900) * (1 + closing / 260)));
+  drive.side = Math.max(-0.8, Math.min(0.8, toward.dot(right.crossVectors(chase.fwd, chase.up))));
+  drive.rival = (race.phase === 'green' ? 1 : 0.4) / (1 + near / 14 ** 2);
+}
+field.onBang = (other) => {
+  toward.subVectors(other.pos, target.pos);
+  const far = toward.length();
+  sounds?.play('blast', 0.9 / (1 + (far / 55) ** 2), toward.dot(right.crossVectors(chase.fwd, chase.up)) / Math.max(far, 12), 1.15);
+};
 
 const look = { blur: 0, flash: 0, rush: 0 };
 let hudIn = 0;
@@ -457,6 +518,18 @@ function draw(dt: number): void {
   hudIn -= dt;
   if (hudIn <= 0) {
     hudIn = 1 / 30;
+    if (sounds) {
+      listen();
+      drive.alive = !blast.active;
+      drive.speed = speed;
+      drive.throttle = input.throttle;
+      drive.boost = boostGlow;
+      drive.airborne = !sim.grounded;
+      drive.draft = draft;
+      drive.scraping = scraping;
+      drive.recharging = sim.recharging && !blast.active;
+      sounds.drive(drive);
+    }
     hudState.kmh = target.vel.length() * 3.6;
     hudState.energy = sim.energy;
     hudState.boosting = boosting;
@@ -611,11 +684,19 @@ function advance(dt: number): void {
     pads.go = !waiting; // wer mitten in der Fahrt zum Finger wechselt, behält das Gas
     arrange();
   }
-  if (reader.takeReset()) restart();
+  if (reader.takeReset()) {
+    sounds?.hush();
+    restart();
+  }
   const pick = reader.takePick();
   const tapped = reader.takeChoice();
   if ((pick || tapped) && rivalCount > 0 && (waiting || (me.finish && stage.layout === 'wide'))) {
+    const before = nextChoice;
     nextChoice = tapped ?? CHOICES[Math.max(0, Math.min(CHOICES.length - 1, CHOICES.indexOf(nextChoice) + pick))]!;
+    if (nextChoice !== before) {
+      openSound();
+      sounds?.play('pick');
+    }
     try { localStorage.setItem(CHOICE_KEY, nextChoice); } catch { /* ohne Speicher gilt sie bis zum Neuladen */ }
     if (waiting && nextChoice !== choice) restart(false);
   }
@@ -624,7 +705,10 @@ function advance(dt: number): void {
   if (waiting && throttle > 0.1) {
     waiting = false;
     driven = true;
-    if (!pilot || query.has('music')) music.start();
+    if (!pilot || query.has('sound')) {
+      openSound();
+      music.start();
+    }
     if (mode === 'race') race.start();
   }
   pads.stand = waiting ? 'wait' : me.finish > 0 && mode === 'race' ? 'done' : 'run';
@@ -634,7 +718,9 @@ function advance(dt: number): void {
     tick();
   }
   if (heldEnergy && lostFor === 0) sim.energy = (Math.min(100, heldEnergy) / 100) * sim.params.maxEnergy;
+  const calm = alarm.level;
   alarm.update(sim.energy / sim.params.maxEnergy, sim.recharging, dt);
+  if (alarm.level > calm) sounds?.play(alarm.level === 2 ? 'danger' : 'warn');
   if (heldPulse !== null && alarm.level) alarm.pulse = Number(heldPulse);
   if (messageLeft > 0 && (messageLeft -= dt) <= 0) message = '';
   idleFor = sim.speed < 1 && lostFor === 0 && (mode === 'solo' || waiting) ? idleFor + dt : 0;
@@ -657,6 +743,7 @@ restart();
 // Bei langsamer Leitung geht es nach zwei Sekunden auch ohne die Detailtexturen los
 await Promise.race([shipTexturesReady(), new Promise((done) => setTimeout(done, 2000))]);
 warmUp();
+if (!speaker.muted) void stock.fill();
 
 // Für Screenshots und Tests: ?auto&skip=20 spult vor, &freeze hält das Bild an.
 const skip = Math.min(300, Number(query.get('skip')) || 0);
