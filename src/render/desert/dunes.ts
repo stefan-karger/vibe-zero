@@ -10,7 +10,7 @@ const [WX, WZ] = [Math.cos(WIND), Math.sin(WIND)];
 /** Abstand der Reihen und Anteil der flachen Luvseite daran. Der Rest ist die Leeseite, so steil, wie Sand liegen bleibt. */
 const ROW = 430;
 const RISE = 0.80;
-/** Platz unter der Fahrbahn und Böschung daneben. */
+/** Platz unter der Fahrbahn und Böschung daneben. Wo sich die Fahrbahn zur Röhre krümmt, fährt man auch darunter: dort vier Meter mehr. */
 const CLEAR = 6;
 const SLOPE = 0.62;
 /** So weit in der Höhe ist die Kante zwischen Düne und Böschung gerundet. */
@@ -49,7 +49,7 @@ export class Dunes {
       track.frameAt((i / n) * track.length, f); const half = f.width / 2; const tube = Math.abs(f.curl) > 3; const { x, y, z } = f.pos;
       // Die Röhre reicht um ihren Durchmesser tiefer, die flache Fahrbahn mit ihrer tieferen Kante
       const r = tube ? f.width / Math.abs(f.curl) : half; const low = y - (tube ? r * (isTube(f) ? 2 : 1 - Math.cos(f.curl / 2)) : 2.5 + Math.abs(f.right.y) * half);
-      road.set([x, z, low - CLEAR, r * Math.hypot(f.right.x, f.right.z) + 7], i * 4); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      road.set([x, z, low - CLEAR - 4 * Math.min(1, Math.abs(f.curl)), r * Math.hypot(f.right.x, f.right.z) + 7], i * 4); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
     }
     this.x0 = x0 - REACH - GRID; this.z0 = z0 - REACH - GRID; this.nx = Math.ceil((x1 - x0 + 2 * REACH) / GRID) + 3; this.nz = Math.ceil((z1 - z0 + 2 * REACH) / GRID) + 3;
     this.top = new Float32Array(this.nx * this.nz).fill(1e4); const m = Math.ceil(REACH / GRID);

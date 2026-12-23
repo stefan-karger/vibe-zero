@@ -60,11 +60,10 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
         vec3 up = normalize(vN); vec2 lean = (texture2D(uRipple, at / 34.0).rg * 2.0 - 1.0) * 0.21 * exp(-far / 220.0) * smoothstep(0.80, 0.96, up.y);
         vec3 n = normalize(up - vec3(${Dunes.wind[0].toFixed(4)}, 0.0, ${Dunes.wind[1].toFixed(4)}) * lean.x - vec3(${(-Dunes.wind[1]).toFixed(4)}, 0.0, ${Dunes.wind[0].toFixed(4)}) * lean.y);
         float patch_ = sin(at.x / 83.0 + 1.7 * sin(at.y / 141.0)) * sin(at.y / 117.0 + 1.3 * sin(at.x / 190.0));
-        // Im Blickfeld der Aufnahme gilt sie allein, sie ist schärfer als das Netz
-        vec2 q = abs(vSun.xy - 0.5); float lit = mix(sunny(), vAt.w, smoothstep(0.47, 0.495, max(q.x, q.y)));
+        // Weit draußen, wo die Karte der Dünenschatten endet, gilt der Wert je Netzpunkt
+        vec2 q = abs(vDune.xy - 0.5); float lit = builtLit() * mix(duneLit(), vAt.w, smoothstep(0.46, 0.49, max(q.x, q.y)));
         // Tief stehende Sonne: Flächen, die sich ihr zuwenden, werden schnell hell, streifendes Licht bleibt weich
-        // Wo sie fast an der Fläche entlangstreift, zählt die Schattenkante nicht mehr, dort wäre sie gezackt
-        float sun = max(dot(n, SUN), 0.0); lit *= smoothstep(0.03, 0.26, dot(up, SUN)); sun = sun / (0.62 + 0.38 * sun);
+        float sun = max(dot(n, SUN), 0.0); sun = sun / (0.62 + 0.38 * sun);
         vec3 sand = mix(vec3(0.560, 0.262, 0.108), vec3(0.640, 0.345, 0.165), clamp(0.35 + 0.22 * patch_ + vAt.y * 0.008, 0.0, 1.0));
         // Gegen die Sonne glimmt der Sand, weil jedes Korn nach vorn streut
         float toward = max(dot(-v, SUN), 0.0); toward *= toward; toward *= toward;
