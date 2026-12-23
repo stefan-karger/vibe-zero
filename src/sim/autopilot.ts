@@ -5,6 +5,8 @@ import type { ShipInput, ShipSim } from './ship-sim';
 export interface AutopilotOptions {
   /** Boostet auf Geraden, solange Energie da ist. */
   boost?: boolean;
+  /** So viel Energie behält er dabei mindestens, ohne Angabe 45. */
+  reserve?: number;
   /** Obergrenze für das Tempo, undefined = Vollgas. */
   speedLimit?: number;
   /** Gewünschte Querlage als Anteil der halben Fahrbahnbreite, -1..1. */
@@ -45,7 +47,7 @@ export class Autopilot {
     const limited = options.speedLimit !== undefined && v > options.speedLimit;
     out.throttle = limited ? 0 : 1;
     out.brake = 0;
-    out.boost = Boolean(options.boost) && sim.grounded && !sim.boosting && sim.energy > 45
+    out.boost = Boolean(options.boost) && sim.grounded && !sim.boosting && sim.energy > (options.reserve ?? 45)
       && Math.abs(want) < 0.25 && v > sim.params.maxSpeed * 0.8;
     return out;
   }

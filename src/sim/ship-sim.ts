@@ -139,6 +139,25 @@ export class ShipSim {
     this.odometer = this.track.delta(0, f.s);
   }
 
+  /** Setzt einen Gestürzten wieder auf die Strecke. Die Runde läuft weiter, `away` Sekunden Pause zählen mit. */
+  recover(s: number, lane: number, speed: number, cost: number, least: number, away: number): void {
+    const way = this.odometer + this.track.delta(this.local.s, s);
+    this.placeAt(s, lane, speed);
+    this.odometer = way;
+    this.lapTime += away;
+    this.energy = Math.max(Math.min(this.energy, least), this.energy - cost);
+    this.grounded = this.overRoad = true;
+    this.hover = this.local.h = this.params.hoverHeight;
+    this.steer = this.lean = this.drift = this.yawRate = this.hoverVel = 0;
+    this.boostLeft = this.dashLeft = this.airTime = 0;
+    this.lost = false;
+  }
+
+  /** Weg seit der Ziellinie in Metern, über alle Runden. In der Aufstellung davor negativ. */
+  get distance(): number {
+    return this.odometer;
+  }
+
   get speed(): number {
     return this.vel.length();
   }
@@ -186,7 +205,8 @@ export class ShipSim {
     this.updateLap(sBefore, dt);
   }
 
-  private turnRate(speed: number): number {
+  /** Größte Drehrate in rad/s bei diesem Tempo, ohne Seitenschub. */
+  turnRate(speed: number): number {
     const p = this.params;
     const k = clamp(speed / p.maxSpeed, 0, 1);
     let rate = p.turnLow + (p.turnHigh - p.turnLow) * k * (2 - k);

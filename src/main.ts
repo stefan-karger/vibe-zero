@@ -3,7 +3,8 @@ import './style.css';
 import { EnergyAlarm } from './game/alarm';
 import { formatTime, Hud, type HudState } from './game/hud';
 import { InputReader } from './game/input';
-import { Rivals } from './game/rivals';
+import { DRIVERS } from './game/drivers';
+import { Field } from './game/field';
 import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
 import { Sparks, SpeedStreaks } from './render/effects';
@@ -13,10 +14,12 @@ import { Pipeline } from './render/pipeline';
 import { fits, fullRatio, lastLevel, measureRefresh, pickLevel, QualityGovernor } from './render/quality';
 import { MIRROR_COLUMNS, RearView } from './render/rear-view';
 import { createShipFleet, createShipModel, shipTexturesReady } from './render/ship-model';
+import { StartLights } from './render/start-lights';
 import { shared } from './render/shading';
 import { createTrackVisual } from './render/track-mesh';
 import { Autopilot } from './sim/autopilot';
 import { LIMELIGHT } from './sim/params';
+import { CRUISE, Race } from './sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from './sim/ship-sim';
 import { saltglassBarrage } from './track/layout';
 import { createFrame, createSurfacePoint, Track } from './track/track';
@@ -75,14 +78,26 @@ const reader = new InputReader();
 const pilot = query.has('auto') ? new Autopilot(sim, { boost: query.get('auto') !== 'calm' }) : null;
 const input: ShipInput = { ...NEUTRAL_INPUT };
 
-// Lasttest: ?rivals=19 lässt weitere Gleiter mit voller Physik um den Spieler herum fahren
-const rivalCount = Math.min(40, Number(query.get('rivals')) || 0);
-let rivals: Rivals | null = null;
-if (rivalCount > 0) {
-  const fleet = createShipFleet(rivalCount);
-  scene.add(fleet.object);
-  rivals = new Rivals(track, fleet, rivalCount);
-}
+// Gegner. ?rivals=7 ändert ihre Zahl, ?rivals=0 heißt freie Fahrt. Mit Autopilot nur auf Wunsch, für Bilder und Messungen
+const rivalCount = Math.min(40, Math.max(0, Number(query.get('rivals') ?? (pilot ? 0 : DRIVERS.length)) || 0));
+const fleet = createShipFleet(Math.max(1, rivalCount));
+scene.add(fleet.object);
+const field = new Field(track, fleet, rivalCount);
+/** Der Spieler startet als Letzter: Überholen macht mehr Spaß als überholt zu werden, und in Kurve 1 fährt ihm niemand hinein. */
+const race = new Race(track, [...field.ships, sim]);
+const me = race.racers.at(-1)!;
+/** Im Ziel übernimmt der Autopilot das Steuer. */
+const cruise = new Autopilot(sim, { speedLimit: CRUISE });
+const lights = new StartLights(track);
+scene.add(lights.object);
+
+/** Freie Fahrt oder Rennen, gewählt mit links und rechts in der Aufstellung und im Ziel. */
+type Mode = 'solo' | 'race';
+let mode: Mode = rivalCount > 0 ? 'race' : 'solo';
+/** Gilt ab dem nächsten Start. */
+let nextMode: Mode = mode;
+/** Steht noch in der Aufstellung und wartet auf Gas. */
+let waiting = true;
 
 // Darstellung zwischen zwei Physik-Ticks
 const prevPos = new Vector3();
@@ -113,6 +128,10 @@ let record = false;
 let messageLeft = 0;
 let lostFor = 0;
 let wrongWayFor = 0;
+/** Schon einmal losgefahren, die Tasten sind bekannt. */
+let driven = false;
+/** Schnellste Runde seit dem letzten Start. */
+let fastest = 0;
 /** So lange steht der Gleiter schon, nach ein paar Sekunden erscheint die Tastenhilfe wieder. */
 let idleFor = 0;
 let roll = 0;
@@ -161,17 +180,15 @@ function say(text: string, seconds: number, more = '', best = false): void {
   messageLeft = seconds;
 }
 
-function restart(): void {
-  sim.reset();
-  rivals?.reset();
-  Object.assign(input, NEUTRAL_INPUT);
-  accumulator = 0;
-  lostFor = boostGlow = flash = wrongWayFor = roll = pitch = 0;
-  say('', 0);
-  alarm.reset();
-  blast.stop();
-  target.vel = sim.vel;
-  shipRoot.visible = true;
+/** Nach einem Sturz im Rennen geht es hinter der Lücke weiter, siehe Race. */
+function rejoin(): void {
+  lostFor = 0;
+  view();
+  hud.fade(false);
+}
+
+/** Setzt Kamera und Zwischenstände ohne Übergang auf den Gleiter. */
+function view(): void {
   prevPos.copy(sim.pos);
   shipQuaternion(prevQuat);
   currQuat.copy(prevQuat);
@@ -179,6 +196,27 @@ function restart(): void {
   target.forward.copy(sim.forward);
   target.normal.copy(sim.normal);
   chase.snap(target);
+  rear.due = true;
+}
+
+function restart(): void {
+  mode = nextMode;
+  waiting = true;
+  race.lineUp();
+  field.reset();
+  // Freie Fahrt beginnt am festen Startpunkt, das Feld steht dann nicht da
+  if (mode === 'solo') sim.reset();
+  if (mode === 'solo') field.hide();
+  else field.unhide();
+  Object.assign(input, NEUTRAL_INPUT);
+  accumulator = fastest = 0;
+  lostFor = boostGlow = flash = wrongWayFor = roll = pitch = 0;
+  say('', 0);
+  alarm.reset();
+  blast.stop();
+  target.vel = sim.vel;
+  shipRoot.visible = true;
+  view();
   hud.fade(false);
 }
 
@@ -187,11 +225,21 @@ const hud = new Hud(document.querySelector<HTMLElement>('#hud')!, track);
 let bestBefore = sim.bestLap;
 
 function tick(): void {
+  const wasDone = me.finish > 0;
   prevPos.copy(sim.pos);
   prevQuat.copy(currQuat);
-  if (pilot) pilot.read(input);
-  sim.step(input);
-  rivals?.step(sim);
+  if (me.finish) cruise.read(input);
+  else if (pilot) pilot.read(input);
+  if (mode === 'race') {
+    // Bis Grün steht alles still, nur die Triebwerke laufen hoch
+    if (race.phase === 'green') {
+      sim.step(input);
+      field.step(race);
+    }
+    const before = race.phase;
+    race.step(FIXED_DT);
+    if (race.phase === 'green' && before === 'lights') say('Los', 0.9);
+  } else if (!waiting) sim.step(input);
   input.boost = false;
   shipQuaternion(currQuat);
   for (const e of sim.events) {
@@ -211,14 +259,17 @@ function tick(): void {
         break;
       case 'lap': {
         const best = e.time <= sim.bestLap;
+        if (!wasDone) fastest = fastest ? Math.min(fastest, e.time) : e.time;
         const gap = bestBefore > 0 ? `\u2003${e.time < bestBefore ? '\u2212' : '+'}${Math.abs(e.time - bestBefore).toFixed(3)}` : '';
-        say(best ? 'Bestzeit' : `Runde ${sim.lap - 1}`, 2.5, formatTime(e.time) + gap, best);
+        const last = mode === 'race' && sim.lap === race.laps;
+        if (mode === 'race' && sim.lap > race.laps) say('', 0); // im Ziel spricht das Ergebnis
+        else say(best ? 'Bestzeit' : last ? 'Letzte Runde' : `Runde ${sim.lap - 1}`, 2.5, formatTime(e.time) + gap, best);
         bestBefore = sim.bestLap;
         if (!pilot && best) saveBest(e.time);
         break;
       }
       case 'lost':
-        say(e.reason === 'fall' ? 'Von der Strecke gefallen' : 'Keine Energie mehr', 2);
+        say(e.reason === 'fall' ? 'Von der Strecke gefallen' : mode === 'race' ? 'Ausgeschieden' : 'Keine Energie mehr', e.reason === 'fall' ? 1.6 : 2, mode === 'race' && e.reason === 'energy' ? 'Keine Energie mehr' : '');
         lostFor = 1e-6;
         if (e.reason === 'energy') explode();
         break;
@@ -232,7 +283,7 @@ let hudIn = 0;
 const hudState: HudState = {
   kmh: 0, energy: 0, maxEnergy: sim.params.maxEnergy, boosting: false, boostReady: true, recharging: false, lap: 1,
   lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', detail: '', record: false, showHelp: false, x: 0, z: 0,
-  alarm: 0, pulse: 0,
+  alarm: 0, pulse: 0, race: null, me, fastest: 0, choice: null,
 };
 const sparkAt = new Vector3();
 /** Zeit bis zum nächsten Stoß Funken. */
@@ -300,14 +351,15 @@ function draw(dt: number): void {
   environment.light(sim.local, dt);
   environment.update(chase.camera, dt, time);
   trackVisual.update(chase.camera);
-  rivals?.place(alpha, dt);
+  if (mode === 'race') field.place(race, alpha, dt, race.phase === 'lights' ? 0.55 + 0.45 * Math.sin(time * 9) ** 2 : 0.2);
+  lights.update(mode === 'race' ? race.lamps : 0, mode === 'race' && race.phase === 'green' ? race.clock : mode === 'race' ? -1 : 99);
   shared.uTime.value = time;
   if (rear.tick(dt)) {
     rear.aim(target.pos, chase.fwd, chase.up);
-    rivals?.show(rear.camera, time);
+    if (mode === 'race') field.show(rear.camera, time);
     rear.capture(renderer, scene, notInMirror);
   }
-  rivals?.show(chase.camera, time);
+  if (mode === 'race') field.show(chase.camera, time);
   flash *= Math.exp(-5 * dt);
 
   // Das HUD ist DOM. 30 Aktualisierungen pro Sekunde reichen dem Auge und entlasten das Layout.
@@ -331,7 +383,10 @@ function draw(dt: number): void {
     hudState.message = message;
     hudState.detail = detail;
     hudState.record = record && message !== '';
-    hudState.showHelp = !pilot && (!reader.used || idleFor > 4);
+    hudState.showHelp = !pilot && waiting && (!driven || idleFor > 4);
+    hudState.race = mode === 'race' ? race : null;
+    hudState.fastest = fastest;
+    hudState.choice = !pilot && rivalCount > 0 && (waiting || (mode === 'race' && me.finish > 0)) ? nextMode : null;
     hud.update(hudState);
   }
   look.blur = Math.min(0.2, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.14);
@@ -445,6 +500,18 @@ function advance(dt: number): void {
     input.boost ||= boostHeld;
   }
   if (reader.takeReset()) restart();
+  const pick = reader.takePick();
+  if (pick && rivalCount > 0 && (waiting || me.finish)) {
+    nextMode = pick < 0 ? 'solo' : 'race';
+    if (waiting && nextMode !== mode) restart();
+  }
+  // Kein Menü: Gas geben und los. Im Rennen beginnt damit die Ampel
+  const throttle = pilot ? 1 : input.throttle;
+  if (waiting && throttle > 0.1) {
+    waiting = false;
+    driven = true;
+    if (mode === 'race') race.start();
+  }
   accumulator += dt;
   while (accumulator >= FIXED_DT) {
     accumulator -= FIXED_DT;
@@ -454,14 +521,15 @@ function advance(dt: number): void {
   alarm.update(sim.energy / sim.params.maxEnergy, sim.recharging, dt);
   if (heldPulse !== null && alarm.level) alarm.pulse = Number(heldPulse);
   if (messageLeft > 0 && (messageLeft -= dt) <= 0) message = '';
-  idleFor = sim.speed < 1 && lostFor === 0 ? idleFor + dt : 0;
+  idleFor = sim.speed < 1 && lostFor === 0 && (mode === 'solo' || waiting) ? idleFor + dt : 0;
   const against = sim.speed > 20 && sim.vel.dot(sim.local.frame.tangent) < 0;
   wrongWayFor = against ? wrongWayFor + dt : 0;
+  if (lostFor > 0 && !sim.lost) rejoin();
   if (lostFor > 0) {
     lostFor += dt;
     const after = AFTER[blast.active ? 'energy' : 'fall'];
     if (lostFor > after.fade) hud.fade(true);
-    if (lostFor > after.restart) {
+    if (lostFor > after.restart && (mode === 'solo' || blast.active)) {
       if (climbing) climb(); // die Blende ist zu, niemand sieht es
       restart();
     }
@@ -532,5 +600,7 @@ renderer.setAnimationLoop((now) => {
 if (import.meta.env.DEV) {
   /** Spielt bei &freeze eine feste Zeit weiter. */
   const step = (seconds: number): void => { for (let t = 0; t < seconds - 1e-6; t += 1 / 120) { advance(1 / 120); draw(1 / 120); } };
-  Object.assign(window, { vibeZero: { sim, renderer, chase, restart, quality, bench, levels: quality.last + 1, fx, scene, rear, blast, alarm, ship: shipRoot, step } });
+  /** Wie step, aber ohne zu zeichnen: ein ganzes Rennen in Sekundenbruchteilen. */
+  const run = (seconds: number): void => { for (let t = 0; t < seconds - 1e-6; t += 1 / 120) advance(1 / 120); };
+  Object.assign(window, { vibeZero: { sim, renderer, chase, restart, quality, bench, levels: quality.last + 1, fx, scene, rear, race, field, me, blast, alarm, ship: shipRoot, step, run } });
 }

@@ -2,6 +2,16 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Neu
+
+- Rennen gegen 19 Gegner über drei Runden: Startaufstellung, Platz und Runde in der Anzeige, Gegner auf der Streckenkarte, Zieleinlauf auf die Tausendstel und Ergebnisliste. Für alle gelten dieselbe Fahrphysik und dieselben Regeln, niemand wird künstlich herangeholt.
+- Startampel am Tor und in der Anzeige: Drei Lampenpaare zünden von außen nach innen, bei Grün geht es los.
+- Links und rechts wechseln in der Aufstellung und im Ziel zwischen Rennen und freier Fahrt. Im Ziel fährt der Autopilot weiter, R startet neu.
+- Nach einem Sturz geht es im Rennen hinter dem Sprung weiter, mit weniger Tempo und Energie. Ohne Energie ist das Rennen vorbei.
+- Browsertest für den ganzen Ablauf (`node scripts/e2e-race.mjs`).
+
 ## [0.4.1] - 2026-12-23
 
 ### Behoben

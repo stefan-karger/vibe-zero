@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { Autopilot } from '../src/sim/autopilot';
+import { CRUISE, Race } from '../src/sim/race';
+import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
+import { saltglassBarrage } from '../src/track/layout';
+import { Track } from '../src/track/track';
+
+const track = new Track(saltglassBarrage);
+
+function field(count: number, limits: (i: number) => number, laps = 3) {
+  const cars = Array.from({ length: count }, (_, i) => {
+    const sim = new ShipSim(track);
+    return { sim, pilot: new Autopilot(sim, { speedLimit: limits(i), lane: ((i % 5) - 2) * 0.2 }), input: { ...NEUTRAL_INPUT } };
+  });
+  const race = new Race(track, cars.map((c) => c.sim), laps);
+  const tick = () => {
+    if (race.phase === 'green') for (const c of cars) { c.sim.step(c.pilot.read(c.input)); c.sim.events.length = 0; }
+    race.step(FIXED_DT);
+  };
+  const run = (seconds: number) => { for (let i = 0; i < Math.round(seconds / FIXED_DT); i++) tick(); };
+  return { cars, race, tick, run };
+}
+
+describe('Rennen', () => {
+  it('stellt alle ohne Überschneidung hinter der Linie auf', () => {
+    const { race } = field(20, () => 278);
+    for (const a of race.racers) {
+      expect(a.sim.distance).toBeLessThan(-10);
+      expect(track.zoneAt('gap', a.sim.local.s)).toBeUndefined();
+      for (const b of race.racers) if (a !== b) expect(a.sim.pos.distanceTo(b.sim.pos)).toBeGreaterThan(9);
+    }
+  });
+
+  it('gibt erst nach drei Lampen frei, vorher bewegt sich niemand', () => {
+    const { race, tick, run } = field(4, () => 278);
+    run(1);
+    expect(race.phase).toBe('grid');
+    race.start();
+    const seen: number[] = [];
+    let ticks = 0;
+    while (race.phase !== 'green') {
+      if (seen.at(-1) !== race.lamps) seen.push(race.lamps);
+      expect(race.racers.every((r) => r.sim.speed === 0)).toBe(true);
+      tick();
+      ticks++;
+    }
+    expect(seen).toEqual([1, 2, 3]);
+    expect(ticks * FIXED_DT).toBeGreaterThan(2.5);
+    expect(ticks * FIXED_DT).toBeLessThan(4);
+    expect(race.clock).toBe(0);
+    run(1);
+    expect(race.racers.every((r) => r.sim.speed > 50)).toBe(true);
+  });
+
+  it('platziert nach Weg, im Ziel nach Zeit, und misst genauer als ein Tick', () => {
+    const { race, cars, run } = field(6, (i) => 200 + i * 12, 1);
+    race.start();
+    run(20);
+    const way = race.order.map((r) => r.sim.distance);
+    expect(way).toEqual([...way].sort((a, b) => b - a));
+    run(50);
+    expect(race.racers.every((r) => r.finish > 0)).toBe(true);
+    expect(race.order.map((r) => r.id)).toEqual([5, 4, 3, 2, 1, 0]);
+    const times = race.order.map((r) => r.finish);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(race.order.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(times.some((t) => Math.abs(t / FIXED_DT - Math.round(t / FIXED_DT)) > 0.01)).toBe(true);
+    // Der Zieleinlauf bleibt, auch wenn jemand danach stehen bleibt
+    cars[5]!.pilot.options.speedLimit = 0;
+    run(10);
+    expect(race.order[0]!.id).toBe(5);
+  });
+
+  it('setzt Gestürzte hinter der Lücke zurück, mit Zeitverlust, Energieabzug und Schonzeit', () => {
+    const { race, tick } = field(3, (i) => (i === 2 ? 150 : 278)); // die Mitte trifft keine Schubplatte
+    race.start();
+    const gap = track.zones.find((z) => z.kind === 'gap')!;
+    const slow = race.racers[2]!;
+    let left = 60 / FIXED_DT;
+    while (!slow.sim.lost && left-- > 0) tick();
+    const lostAt = race.clock;
+    const lapAt = slow.sim.lapTime;
+    while (slow.sim.lost && left-- > 0) tick();
+    expect(left).toBeGreaterThan(0);
+    expect(race.clock - lostAt).toBeGreaterThan(1);
+    expect(slow.sim.lapTime - lapAt).toBeCloseTo(race.clock - lostAt, 1); // die Pause zählt zur Rundenzeit
+    expect(slow.ghost).toBeGreaterThan(1);
+    expect(slow.sim.distance).toBeGreaterThan(gap.s1);
+    expect(slow.sim.distance).toBeLessThan(gap.s1 + 500);
+    expect(slow.sim.energy).toBe(80);
+    expect(slow.out).toBe(false);
+    expect(slow.sim.lap).toBe(1);
+    expect(slow.place).toBe(3);
+  });
+
+  it('wer ohne Energie ist, scheidet aus und liegt hinten', () => {
+    const { race, run } = field(3, () => 278);
+    race.start();
+    run(8);
+    race.order[0]!.sim['damage'](1000);
+    const gone = race.order[0]!;
+    run(4);
+    expect(gone.out).toBe(true);
+    expect(gone.place).toBe(3);
+    expect(gone.sim.lost).toBe(true);
+  });
+
+  it('nach dem Ziel fahren alle weiter, ohne in die Lücke zu fallen', () => {
+    for (const lane of [-0.3, 0, 0.3]) {
+      const sim = new ShipSim(track);
+      sim.placeAt(track.length - 20, lane, sim.params.maxSpeed);
+      const pilot = new Autopilot(sim, { speedLimit: CRUISE, lane });
+      const input = { ...NEUTRAL_INPUT };
+      for (let i = 0; i < 60 / FIXED_DT; i++) sim.step(pilot.read(input));
+      expect(sim.lost).toBe(false);
+      expect(sim.distance).toBeGreaterThan(track.length);
+    }
+  });
+
+  it('beginnt nach dem Aufstellen wieder von vorn', () => {
+    const { race, run } = field(3, () => 278, 1);
+    race.start();
+    run(60);
+    race.lineUp();
+    expect(race.phase).toBe('grid');
+    expect(race.lamps).toBe(0);
+    for (const r of race.racers) expect([r.finish, r.place, r.sim.speed, r.sim.energy, r.out]).toEqual([0, r.id + 1, 0, 100, false]);
+  });
+});

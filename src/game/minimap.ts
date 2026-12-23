@@ -1,3 +1,4 @@
+import type { Race, Racer } from '../sim/race';
 import type { Track } from '../track/track';
 import { trace, type Point, type Visor } from './visor';
 
@@ -5,6 +6,10 @@ import { trace, type Point, type Visor } from './visor';
 const SIZE = 15.2;
 const LEFT = 5;
 const BOTTOM = 5.4;
+/** Farben der Gegner auf der Karte und in der Ergebnisliste, passend zu den Lackierungen. */
+export const PAINTS = ['#f5c02a', '#ff7a2a', '#6fdc4c', '#a56bff', '#2ec4cf', '#e0393f', '#ff6fa8', '#cdb27a'] as const;
+/** Die Punkte der Gegner wandern so oft je Sekunde weiter. */
+const DOT_RATE = 15;
 
 /**
  * Grundriss der Strecke auf der Visierscheibe. Die Linie wird nur bei neuer Fenstergröße gezeichnet, danach
@@ -19,11 +24,19 @@ export class Minimap {
   private readonly visor: Visor;
   private readonly svg: SVGElement;
   private readonly marker: HTMLElement;
+  private readonly dots: HTMLCanvasElement;
+  private readonly pen: CanvasRenderingContext2D;
+  private left = 0;
+  private top = 0;
+  private skip = 0;
+  private empty = true;
   private last = '';
 
-  constructor(svg: SVGElement, marker: HTMLElement, visor: Visor, track: Track, samples = 260) {
+  constructor(svg: SVGElement, marker: HTMLElement, dots: HTMLCanvasElement, visor: Visor, track: Track, samples = 260) {
     this.svg = svg;
     this.marker = marker;
+    this.dots = dots;
+    this.pen = dots.getContext('2d')!;
     this.visor = visor;
     for (let i = 0; i < samples; i++) {
       const p = track.frameAt((i / samples) * track.length).pos;
@@ -51,9 +64,49 @@ export class Minimap {
     for (const name of ['casing', 'road']) this.svg.querySelector(`.${name}`)!.setAttribute('d', line);
     this.svg.querySelector('.finish')!.setAttribute('d', trace(this.finish.map(([x, z]) => this.at(x, z))));
     this.last = '';
+    // Leinwand für die Punkte, gerade so groß wie die Karte
+    const { visor, dots } = this;
+    const ends = this.points.map(([x, z]) => this.at(x, z));
+    const pad = visor.rem;
+    this.left = Math.min(...ends.map((p) => p[0])) - pad;
+    this.top = Math.min(...ends.map((p) => p[1])) - pad;
+    const width = Math.max(...ends.map((p) => p[0])) + pad - this.left;
+    const height = Math.max(...ends.map((p) => p[1])) + pad - this.top;
+    const fine = Math.min(2, window.devicePixelRatio);
+    dots.width = Math.ceil(width * fine);
+    dots.height = Math.ceil(height * fine);
+    Object.assign(dots.style, { left: `${visor.width / 2 + this.left}px`, top: `${visor.height / 2 + this.top}px`, width: `${width}px`, height: `${height}px` });
+    this.pen.setTransform(fine, 0, 0, fine, -this.left * fine, -this.top * fine);
+    this.empty = true;
   }
 
-  update(x: number, z: number): void {
+  /** Alle Gegner in einem Zug auf eine kleine Leinwand. Einzelne Elemente wären je eine eigene Ebene für den Browser. */
+  private drawDots(race: Race | null, me: Racer): void {
+    if (!race && this.empty) return;
+    const { pen, dots } = this;
+    pen.clearRect(this.left, this.top, dots.width, dots.height);
+    this.empty = race === null;
+    if (!race) return;
+    const r = this.visor.rem * 0.34;
+    for (const c of race.racers) {
+      if (c === me || c.out) continue;
+      const { pos } = c.sim;
+      const [x, y] = this.at(pos.x, pos.z);
+      pen.fillStyle = PAINTS[c.id % PAINTS.length]!;
+      pen.strokeStyle = 'rgb(5 10 24 / 0.85)';
+      pen.lineWidth = r * 0.7;
+      pen.beginPath();
+      pen.arc(x, y, r, 0, 7);
+      pen.stroke();
+      pen.fill();
+    }
+  }
+
+  update(x: number, z: number, race: Race | null, me: Racer): void {
+    if (++this.skip >= 30 / DOT_RATE) {
+      this.skip = 0;
+      this.drawDots(race, me);
+    }
     const [px, py] = this.at(x, z);
     const t = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
     if (t === this.last) return;

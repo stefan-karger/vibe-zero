@@ -19,6 +19,7 @@
         <path class="visor" stroke="url(#visor-lt)" />
         <text class="label" data-at="5 7.4">Runde</text>
         <text class="lap" data-at="10.8 7.4" data-hud="lap">1</text>
+        <g class="place"><text class="label" data-at="20.4 7.4">Platz</text><text class="rank" data-at="20.2 11.6"><tspan data-hud="place"></tspan><tspan class="of" data-hud="starters"></tspan></text></g>
         <text class="time" data-at="4.8 11.3" data-hud="time"></text>
         <g class="best"><text class="label" data-at="5 14.1">Beste</text><text class="small" data-at="11 14.1" data-hud="best"></text></g>
         <g class="last"><text class="label" data-at="5 16.2">Letzte</text><text class="small" data-at="11 16.2" data-hud="last"></text></g>
@@ -33,6 +34,7 @@
         <path class="visor" stroke="url(#visor-lb)" />
         <path class="casing" /><path class="road" /><path class="finish" />
       </svg>
+      <canvas class="dots"></canvas>
       <i class="marker"></i>
       <svg class="gauge" data-corner="rb 46 20" role="group" aria-label="Tempo und Energie">
         <linearGradient id="visor-rb" gradientUnits="userSpaceOnUse"><stop offset="0" /><stop offset="0.45" /><stop offset="1" /></linearGradient>
@@ -52,6 +54,17 @@
         <ellipse fill="url(#soft)" />
         <text class="call" data-hud="message"></text>
         <text class="detail" data-hud="detail"></text>
+      </svg>
+      <svg class="center lamps" data-corner="mt 44 9 9.5" role="img" aria-label="Startampel"></svg>
+      <svg class="center results" data-corner="mm 64 27 -19" role="status" aria-label="Ergebnis">
+        <ellipse fill="url(#soft)" />
+        <text class="call" data-hud="result"></text>
+        <text class="detail" data-hud="resultDetail"></text>
+        <g></g>
+      </svg>
+      <svg class="center choice" data-corner="mt 60 7 1" role="note" aria-label="Auswahl">
+        <ellipse fill="url(#soft)" />
+        <text class="solo">Freie Fahrt</text><text class="race">Rennen</text><path class="arrows" /><text class="fine" data-hud="choiceHint"></text>
       </svg>
       <svg class="center help" data-corner="mm 84 13 -1.6" role="note" aria-label="Tasten">
         <ellipse fill="url(#soft)" />

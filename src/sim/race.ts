@@ -1,0 +1,147 @@
+import type { Track } from '../track/track';
+import type { ShipSim } from './ship-sim';
+
+export const LAPS = 3;
+/** Drei Lampenpaare im festen Takt, danach Grün. In Sekunden. */
+const LAMP_EVERY = 0.85;
+const LIGHTS_TIME = LAMP_EVERY * 3 + 0.4;
+
+/** Aufstellung: versetzte Zweierreihen, Platz 1 steht so weit vor der Linie. */
+const POLE = 20;
+const ROW = 11;
+const LANE = 0.3;
+
+/** Sturz im Rennen: so lange weg, dann mit gebremstem Tempo hinter der Lücke zurück und kurz unberührbar. */
+const FALL = { away: 1.3, behindGap: 40, speed: 0.65, cost: 20, least: 10, ghost: 1.5 } as const;
+
+/** Nach dem Ziel fahren alle gemütlich weiter, in m/s. Langsamer als 205 schafft niemand den Sprung. */
+export const CRUISE = 225;
+
+/** grid = Aufstellung, lights = Ampel läuft, green = Rennen. */
+export type RacePhase = 'grid' | 'lights' | 'green';
+
+export interface Racer {
+  readonly id: number;
+  readonly sim: ShipSim;
+  /** Ab 1. */
+  place: number;
+  /** Rennzeit im Ziel in Sekunden, 0 = noch unterwegs. */
+  finish: number;
+  /** Ausgeschieden, weil die Energie alle ist. */
+  out: boolean;
+  /** Sekunden seit dem Sturz, 0 = auf der Strecke. */
+  away: number;
+  /** Restzeit nach dem Zurücksetzen, in der niemand ihn berührt. */
+  ghost: number;
+}
+
+/**
+ * Ein Rennen: Aufstellung, Ampel, Platzierung, Ziel. Für alle gelten dieselben Regeln, der Spieler ist nur einer der Teilnehmer.
+ * Läuft im Takt der Physik und weiß nichts von Darstellung oder Eingabe.
+ */
+export class Race {
+  phase: RacePhase = 'grid';
+  /** Sekunden seit Grün, während der Ampel negativ. */
+  clock = 0;
+  readonly racers: readonly Racer[];
+  /** Nach Platz sortiert. */
+  readonly order: Racer[];
+  readonly laps: number;
+  private readonly track: Track;
+  private readonly landing: number;
+
+  /** Die Reihenfolge der Gleiter ist die Startaufstellung. */
+  constructor(track: Track, ships: readonly ShipSim[], laps = LAPS) {
+    this.track = track;
+    this.laps = laps;
+    this.racers = ships.map((sim, id) => ({ id, sim, place: id + 1, finish: 0, out: false, away: 0, ghost: 0 }));
+    this.order = [...this.racers];
+    this.landing = track.zones.find((z) => z.kind === 'gap')?.s1 ?? 0;
+    this.lineUp();
+  }
+
+  /** Alle zurück in die Aufstellung. */
+  lineUp(): void {
+    this.phase = 'grid';
+    this.clock = 0;
+    this.racers.forEach((r, i) => {
+      r.sim.reset();
+      r.sim.placeAt(this.track.wrap(-POLE - i * (ROW / 2)), i % 2 ? LANE : -LANE, 0);
+      r.place = i + 1;
+      r.finish = r.away = r.ghost = 0;
+      r.out = false;
+      this.order[i] = r;
+    });
+  }
+
+  /** Schaltet die Ampel ein. */
+  start(): void {
+    if (this.phase !== 'grid') return;
+    this.phase = 'lights';
+    this.clock = -LIGHTS_TIME;
+  }
+
+  /** Brennende Lampenpaare, 0 bis 3. Bei Grün sind es 4. */
+  get lamps(): number {
+    if (this.phase === 'grid') return 0;
+    return this.phase === 'green' ? 4 : Math.min(3, 1 + Math.floor((this.clock + LIGHTS_TIME) / LAMP_EVERY));
+  }
+
+  /** Nach jedem Tick der Gleiter aufrufen. Gefahren werden darf nur bei `green`. */
+  step(dt: number): void {
+    if (this.phase === 'grid') return;
+    this.clock += dt;
+    if (this.phase === 'lights') {
+      if (this.clock < 0) return;
+      this.phase = 'green';
+      this.clock = 0;
+      return;
+    }
+    const goal = this.laps * this.track.length;
+    for (const r of this.racers) {
+      const { sim } = r;
+      r.ghost = Math.max(0, r.ghost - dt);
+      if (sim.lost && !r.out) this.fallen(r, dt);
+      // Auf die Tausendstel genau: der Weg hinter der Linie zählt als Zeit zurück
+      if (!r.finish && !r.out && sim.distance >= goal) r.finish = this.clock - Math.min(dt, (sim.distance - goal) / Math.max(1, sim.speed));
+    }
+    this.rank();
+  }
+
+  private fallen(r: Racer, dt: number): void {
+    if (r.sim.energy <= 0) {
+      r.out = true;
+      return;
+    }
+    r.away += dt;
+    if (r.away < FALL.away) return;
+    const { sim } = r;
+    const s = this.track.wrap(this.landing + FALL.behindGap);
+    // Wer erst dahinter von der Fahrbahn rutscht, kommt dort wieder herauf und gewinnt nichts
+    sim.recover(this.track.delta(s, sim.local.s) > 0 ? sim.local.s : s, 0, sim.params.maxSpeed * FALL.speed, FALL.cost, FALL.least, r.away);
+    r.away = 0;
+    r.ghost = FALL.ghost;
+  }
+
+  /** Wer im Ziel ist, liegt nach Zeit vorn, dann zählt der Weg, Ausgeschiedene kommen zuletzt. */
+  private static ahead(a: Racer, b: Racer): boolean {
+    if (a.finish || b.finish) return a.finish > 0 && (b.finish === 0 || a.finish < b.finish);
+    if (a.out !== b.out) return b.out;
+    return a.sim.distance > b.sim.distance;
+  }
+
+  /** Einsortieren statt sort(): Die Liste ist fast immer schon richtig, und es entsteht kein Müll. */
+  private rank(): void {
+    const { order } = this;
+    for (let i = 1; i < order.length; i++) {
+      const r = order[i]!;
+      let k = i;
+      while (k > 0 && Race.ahead(r, order[k - 1]!)) {
+        order[k] = order[k - 1]!;
+        k--;
+      }
+      order[k] = r;
+    }
+    for (let i = 0; i < order.length; i++) order[i]!.place = i + 1;
+  }
+}

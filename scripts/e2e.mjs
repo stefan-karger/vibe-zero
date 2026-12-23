@@ -1,4 +1,5 @@
 // Spielt mit echten Tastendrücken gegen den laufenden Dev-Server und misst die Bildrate.
+// Freie Fahrt, das Rennen prüft e2e-race.mjs.
 // node scripts/e2e.mjs   (BASE_URL überschreibt die Adresse)
 import { chromium } from 'playwright-core';
 
@@ -12,7 +13,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const t0 = Date.now();
-  await page.goto(base, { waitUntil: 'load' });
+  await page.goto(`${base}/?rivals=0`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.vibeZero?.renderer.info.render.frame > 3, null, { timeout: 30000 });
   console.log(`     erstes Bild nach ${Date.now() - t0} ms`);
   const read = () => page.evaluate(() => {

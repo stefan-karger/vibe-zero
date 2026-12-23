@@ -50,6 +50,8 @@ linearGradient stop:nth-child(3) { stop-opacity: 0; }
   background: #1f66ff; border: max(2px, 0.2rem) solid #fff; box-shadow: 0 0 0 max(1px, 0.12rem) rgb(var(--night) / 0.8);
 }
 
+.dots { position: absolute; }
+
 /* Zustände: eine Farbe je Bedeutung. Balken, Wort und Visierbogen wechseln gemeinsam */
 [data-boosting='true'] .bar .full { stroke: #fff; }
 [data-boosting='true'] .boost { fill: #05121f; stroke: none; translate: -0.6rem; }
@@ -84,6 +86,30 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .detail { font-size: 1.7rem; }
 [data-alert='true'] .message, [data-help='true'] .help { visibility: visible; }
 [data-warming='true'] .message { visibility: visible; opacity: 0.004; }
+.rank { font-size: 4.6rem; font-weight: 700; stroke-width: 0.5rem; }
+.of { font-size: 2.2rem; fill: #b9d3dd; }
+.place { visibility: hidden; }
+[data-race='true'] .place { visibility: visible; }
+/* Startampel: unbelegte Lampen nur als Umriss, dann Bernstein, bei Grün alle zugleich */
+.lamps path { fill: rgb(var(--night) / 0.6); stroke: rgb(127 239 255 / 0.5); stroke-width: max(1px, 0.12rem); stroke-linejoin: round; }
+:is([data-lamps='1'], [data-lamps='2'], [data-lamps='3'], [data-lamps='4']) .lamps { visibility: visible; }
+:is([data-lamps='1'], [data-lamps='2'], [data-lamps='3']) .p1, :is([data-lamps='2'], [data-lamps='3']) .p2, [data-lamps='3'] .p3 { fill: var(--amber); stroke: #ffe2b8; }
+[data-lamps='4'] .lamps path { fill: var(--green); stroke: #f1ffdc; }
+[data-done='true'] .results { visibility: visible; }
+[data-won='true'] .results .call { fill: var(--gold); }
+.results .call { font-size: 3.6rem; }
+.results g text { font-size: 1.7rem; }
+.results .nr { fill: #a9c4d0; font-size: 1.35rem; }
+.results .gap { font-weight: 500; }
+.results .me text { fill: var(--cyan); font-weight: 700; }
+.results rect { fill: #1f66ff; }
+[data-paint='0'] rect { fill: #f5c02a; } [data-paint='1'] rect { fill: #ff7a2a; } [data-paint='2'] rect { fill: #6fdc4c; } [data-paint='3'] rect { fill: #a56bff; }
+[data-paint='4'] rect { fill: #2ec4cf; } [data-paint='5'] rect { fill: #e0393f; } [data-paint='6'] rect { fill: #ff6fa8; } [data-paint='7'] rect { fill: #cdb27a; }
+#hud:not([data-choice='none']) .choice { visibility: visible; }
+.choice text { font-size: 1.9rem; fill: #8fa9b6; letter-spacing: 0.04em; text-transform: uppercase; }
+.choice .fine { font-size: 1.3rem; fill: #c4e6ee; text-transform: none; letter-spacing: 0; }
+.arrows { fill: var(--cyan); }
+[data-choice='solo'] .solo, [data-choice='race'] .race { fill: #fff; font-weight: 700; }
 .key { fill: rgb(var(--night) / 0.55); stroke: var(--cyan); stroke-width: max(1px, 0.1rem); }
 .help text { font-size: 1.35rem; }
 .help .fine { font-size: 1.1rem; fill: #c4e6ee; }

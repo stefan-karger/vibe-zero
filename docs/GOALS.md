@@ -88,3 +88,17 @@ Teilpunkte: linear bis zur Hälfte des Zielwerts, darunter null.
 | F6 | Gegner unterscheidbar | Kein Gegner sieht dem Spieler ähnlich | 10 |
 | F7 | Eigenständig im Blindtest | Niemand nennt ein bekanntes Spielfahrzeug | 10 |
 | K.-o. | Keine Marken | Keine Logos, Schriftzüge oder Streifenfolgen eines Herstellers, die drei Farben nie als schräge Dreiergruppe nebeneinander, kein Pixelmosaik | – |
+
+## G. Rennen
+
+Bildrate als K.-o. für alle Rennthemen: höchstens 3 % weniger als die letzte Version mit `?rivals=19` bei gleicher Auflösung, im Wechsel gemessen; mit Bildtakt kein durch das Spiel verpasstes Bild; Spiellogik für 20 Gleiter höchstens 0,25 ms je Bild.
+
+| Nr. | Kriterium | Messung | Punkte |
+| --- | --- | --- | --- |
+| G1 | Fairer Start | Ampel klar lesbar, höchstens 4 s, niemand bewegt sich vor Grün, eigener Entwurf | 20 |
+| G2 | Regeln stimmen | Platzierung, Runden, Zieleinlauf und Zeiten auf die Tausendstel, Ausgeschiedene hinten; mit Tests ohne Browser belegt | 20 |
+| G3 | Keine Tricks | Gegner fahren mit derselben Physik; ein Sturz kostet Zeit, Tempo und Energie, die Pause zählt zur Rundenzeit | 15 |
+| G4 | Anzeige | Platz und Runde sofort lesbar, Ergebnis verständlich, Gegner auf der Karte, nichts überladen | 20 |
+| G5 | Ablauf ohne Menü | Laden, Gas, Rennen, Ergebnis, R; freie Fahrt bleibt mit einem Tastendruck erreichbar | 15 |
+| G6 | Sauberer Neustart | Nichts bleibt aus dem vorigen Rennen stehen, keine Fehler (`node scripts/e2e-race.mjs`) | 10 |
+| K.-o. | Kein Gummiband | Kein Gegner richtet sein Tempo nach dem Spieler oder wird versetzt, außer nach eigenem Sturz | – |

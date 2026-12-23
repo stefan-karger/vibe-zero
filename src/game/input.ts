@@ -21,6 +21,8 @@ export class InputReader {
   private resetEdge = false;
   private padBoost = false;
   private padReset = false;
+  private pick: -1 | 0 | 1 = 0;
+  private padPick: -1 | 0 | 1 = 0;
 
   constructor(target: Window = window) {
     target.addEventListener('keydown', (e) => {
@@ -32,6 +34,8 @@ export class InputReader {
       this.held.add(e.code);
       if (action === 'boost') this.boostEdge = true;
       if (action === 'reset') this.resetEdge = true;
+      if (action === 'left') this.pick = -1;
+      if (action === 'right') this.pick = 1;
     });
     target.addEventListener('keyup', (e) => this.held.delete(e.code));
     target.addEventListener('blur', () => this.held.clear());
@@ -63,6 +67,9 @@ export class InputReader {
       }
       if (b(14)) out.steer = -1;
       if (b(15)) out.steer = 1;
+      const pick = x < -0.5 || b(14) ? -1 : x > 0.5 || b(15) ? 1 : Math.abs(x) < 0.3 ? 0 : this.padPick;
+      if (pick && pick !== this.padPick) this.pick = pick;
+      this.padPick = pick;
       out.throttle = Math.max(out.throttle, b(0) ? 1 : 0, pad.buttons[7]?.value ?? 0);
       out.brake = Math.max(out.brake, b(1) ? 1 : 0, pad.buttons[6]?.value ?? 0);
       out.leanLeft ||= b(4);
@@ -75,6 +82,13 @@ export class InputReader {
       if (b(0) || Math.abs(x) > 0.3) this.used = true;
     }
     return out;
+  }
+
+  /** Ein Druck nach links oder rechts zählt genau einmal, für die Auswahl in der Aufstellung. */
+  takePick(): -1 | 0 | 1 {
+    const p = this.pick;
+    this.pick = 0;
+    return p;
   }
 
   takeReset(): boolean {

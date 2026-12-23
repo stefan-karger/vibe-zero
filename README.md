@@ -6,7 +6,7 @@
 
 Mit 1000 km/h durch eine Neon-Megacity zur blauen Stunde: Wandfahrt, Rolle über Kopf, ein weiter Sprung über einen tiefen Platz. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet. Ist er leer, ist die Fahrt vorbei, mit einem Knall.
 
-Ein Prototyp mit einer Strecke, einem Gleiter und freiem Fahren, gebaut mit [Three.js](https://threejs.org). Kein Menü: Gas geben und los. Am besten in einem Desktop-Browser mit Tastatur oder Gamepad.
+Ein Prototyp mit einer Strecke und einem Gleiter, als Rennen gegen 19 Gegner oder in freier Fahrt, gebaut mit [Three.js](https://threejs.org). Kein Menü: Gas geben und los. Am besten in einem Desktop-Browser mit Tastatur oder Gamepad.
 
 ![Vier Augenblicke einer Runde: Boost auf dem Boulevard, Sprung, Zufahrt zur Arkologie, Schräglage um die Arkologie](docs/fahrt.jpg)
 
@@ -20,7 +20,7 @@ Ein Prototyp mit einer Strecke, einem Gleiter und freiem Fahren, gebaut mit [Thr
 | Seitenschub | Q/E | LB/RB |
 | Drift, in der Luft schneller sinken | Shift oder Q+E | Y oder LB+RB |
 | Boost | Leertaste | X |
-| Zum Startpunkt | R | Menütaste |
+| Neu starten | R | Menütaste |
 
 - Seitenschub in Kurvenrichtung verengt den Bogen, dagegen öffnet er ihn.
 - Drift dreht am stärksten, rutscht aber und kostet Tempo.
@@ -30,6 +30,14 @@ Ein Prototyp mit einer Strecke, einem Gleiter und freiem Fahren, gebaut mit [Thr
 - Unter einem Viertel der Energie warnen Anzeige und Gleiter in Bernstein, unter einem Zehntel in Rot.
 
 Die Bestzeit bleibt im Browser gespeichert.
+
+### Das Rennen
+
+Das Feld steht schon in der Startaufstellung, du bist Letzter von 20. Dein erstes Gas schaltet die Ampel am Tor ein: Drei Lampenpaare zünden von außen nach innen, bei Grün geht es über drei Runden.
+
+- Für die Gegner gelten dieselbe Fahrphysik und dieselben Regeln wie für dich. Sie warten nicht und holen nicht künstlich auf.
+- Wer neben die Strecke stürzt, kommt hinter dem Sprung mit weniger Tempo und Energie zurück. Wer keine Energie mehr hat, scheidet aus.
+- Links und rechts wechseln in der Aufstellung und im Ziel zwischen Rennen und freier Fahrt.
 
 ### Unscharf oder ruckelig?
 
@@ -63,9 +71,9 @@ npm run build    # statische Fassung in dist/, läuft auf jedem Webserver
 | Pfad | Inhalt |
 | --- | --- |
 | `src/track/` | Streckendefinition, B-Spline, Abfragen wie „welche Fläche liegt unter diesem Punkt“ |
-| `src/sim/` | Fahrphysik, Fahrwerte, Autopilot. Ohne Rendering, deterministisch, 120 Ticks pro Sekunde |
+| `src/sim/` | Fahrphysik, Fahrwerte, Autopilot, Rennregeln. Ohne Rendering, deterministisch, 120 Ticks pro Sekunde |
 | `src/render/` | Fahrbahn, Gleiter, Kamera, Effekte, Bildpipeline, Qualitätsregler; die Stadt liegt in `env/` |
-| `src/game/` | Eingabe, gewölbte Anzeige mit Streckenkarte, Energiewarnung, Lasttest mit Gegnern |
+| `src/game/` | Eingabe, gewölbte Anzeige mit Streckenkarte, Energiewarnung, das Feld der Gegner |
 | `scripts/` | Telemetrie, Leistungsmessung, Bewertung von Gleiter und Stadt, Browsertest, Bilder für diese Seite |
 | `tools/blender/` | Backt die Detailtexturen des Gleiters, nur zum Ändern nötig |
 | `dev/` | Ansichtsseiten für Gleiter und Umgebung |
@@ -90,24 +98,25 @@ npm run build    # statische Fassung in dist/, läuft auf jedem Webserver
 <summary><b>Prüfen und messen</b></summary>
 
 ```sh
-npm test                      # Physik, Strecke, Qualitätsregler, Energiewarnung
+npm test                      # Physik, Strecke, Rennregeln, Qualitätsregler, Energiewarnung
 npm run build                 # Typprüfung und Produktions-Build
 node scripts/telemetry.ts     # Fahrwerte ohne Browser
 node scripts/e2e.mjs          # echte Tastendrücke in Chrome, braucht wie alles Folgende laufendes npm run dev
+node scripts/e2e-race.mjs     # ein Rennen von der Ampel bis ins Ziel
 node scripts/perf.mjs --rivals 0,19 --level 2   # Leistung über eine Runde, --vsync zählt verpasste Bilder, --boost zündet
 node scripts/score-ship.mjs   # Form und Lack des Gleiters gegen docs/GOALS.md
 node scripts/score-world.mjs  # Stadt und Strecke gegen docs/GOALS.md
 node scripts/pictures.mjs     # alle Bilder dieser Seite, braucht zusätzlich ImageMagick
 ```
 
-Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost, `?auto&skip=20&freeze` spult 20 Sekunden vor und hält das Bild an, `?rivals=19` startet den Lasttest mit 19 weiteren Gleitern.
+Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost, `?auto&skip=20&freeze` spult 20 Sekunden vor und hält das Bild an, `?rivals=7` ändert die Zahl der Gegner, mit `?auto` sind es sonst keine.
 
 </details>
 
 ## Grenzen des Prototyps
 
 - Kein Ton, keine Touch-Steuerung.
-- Gegner gibt es nur als Lasttest, ohne Berührungen, Platzierung und Angriffe.
+- Gegner fahren noch durcheinander hindurch, Berührungen und Angriffe fehlen.
 - Auf einer Intel UHD 630 rechnet das Spiel mit rund 85 % von 1080p. Über eine ganze Runde ohne Bildtakt gemessen: allein im Schnitt rund 117 fps, mit 19 Gegnern rund 100 fps.
 
 ## Rechte

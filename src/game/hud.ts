@@ -1,5 +1,7 @@
+import type { Race, Racer } from '../sim/race';
 import type { Track } from '../track/track';
 import type { AlarmLevel } from './alarm';
+import { DRIVERS } from './drivers';
 import { Minimap } from './minimap';
 import { trace, Visor, type Point } from './visor';
 
@@ -41,7 +43,17 @@ export interface HudState {
   /** Lage auf der Karte in Weltkoordinaten. */
   x: number;
   z: number;
+  /** Laufendes Rennen, null in der freien Fahrt. */
+  race: Race | null;
+  me: Racer;
+  /** Schnellste Runde dieses Rennens. */
+  fastest: number;
+  /** Auswahl für den nächsten Start, null = gerade nicht möglich. */
+  choice: 'solo' | 'race' | null;
 }
+
+/** Zeilen der Ergebnisliste: die ersten fünf, dazu bei Bedarf der Spieler. */
+const ROWS = 6;
 
 /** Fläche des Rückspiegels auf dem Bildschirm. */
 export interface MirrorShape {
@@ -71,6 +83,9 @@ export class Hud {
   private readonly bar: SVGPathElement;
   private readonly gaugeBox: SVGSVGElement;
   private barLength = 1;
+  private rows: SVGGElement[] = [];
+  /** Stand der Ergebnisliste, damit sie nur bei neuen Zieleinläufen neu geschrieben wird. */
+  private resultAt = -1;
   private warming = true;
 
   constructor(root: HTMLElement, track: Track) {
@@ -93,7 +108,7 @@ export class Hud {
     for (const e of root.querySelectorAll<HTMLElement | SVGElement>('[data-hud]')) this.slots.set(e.dataset.hud!, e);
     this.bar = root.querySelector<SVGPathElement>('.bar .full')!;
     this.gaugeBox = root.querySelector<SVGSVGElement>('.gauge')!;
-    this.map = new Minimap(root.querySelector<SVGElement>('.map')!, root.querySelector<HTMLElement>('.marker')!, this.visor, track);
+    this.map = new Minimap(root.querySelector<SVGElement>('.map')!, root.querySelector<HTMLElement>('.marker')!, root.querySelector<HTMLCanvasElement>('.dots')!, this.visor, track);
     this.layout();
     this.warmUp();
   }
@@ -158,6 +173,9 @@ export class Hud {
       if (corner === 'rt') this.mirrorFrame(svg);
       if (svg.classList.contains('help')) this.help(svg, y0 - visor.height / 2);
       if (svg.classList.contains('message')) this.message(svg, y0 - visor.height / 2);
+      if (svg.classList.contains('lamps')) this.lampRow(svg, y0 - visor.height / 2);
+      if (svg.classList.contains('results')) this.resultTable(svg, y0 - visor.height / 2);
+      if (svg.classList.contains('choice')) this.choiceRow(svg, y0 - visor.height / 2);
     }
     this.map.layout();
   }
@@ -223,6 +241,63 @@ export class Hud {
     place('.detail', { x: 0, y: y0 + 8.2 * rem });
   }
 
+  /** Startampel wie am Tor: drei Paare Pfeile, die zur Mitte zeigen. */
+  private lampRow(svg: SVGSVGElement, y0: number): void {
+    const { rem } = this.visor;
+    const h = 1.75 * rem;
+    const w = 1.5 * rem;
+    svg.replaceChildren(...[15.2, 9.6, 4].flatMap((at, k) => [-1, 1].map((side) => {
+      const p = document.createElementNS(SVG, 'path');
+      const x = side * at * rem;
+      const y = this.visor.bend(x, y0 + 4 * rem)[1];
+      // Pfeil aus zwei schrägen Balken, die Spitze zeigt zur Mitte
+      const point = (u: number, v: number): Point => [x - side * u * w, y + v * h];
+      p.setAttribute('d', `${trace([point(0.85, 0), point(-0.35, -1), point(-1.25, -1), point(-0.05, 0), point(-1.25, 1), point(-0.35, 1)])}Z`);
+      p.setAttribute('class', `p${k + 1}`);
+      return p;
+    })));
+  }
+
+  /** Ergebnis: Überschrift und eine Liste ohne Kasten, Platz, Nummer, Name und Zeit in Spalten. */
+  private resultTable(svg: SVGSVGElement, y0: number): void {
+    const { rem } = this.visor;
+    const set = (e: Element, at: Record<string, number | string>): void => { for (const [k, v] of Object.entries(at)) e.setAttribute(k, typeof v === 'number' ? v.toFixed(1) : v); };
+    set(svg.querySelector('ellipse')!, { rx: 31 * rem, ry: 13.5 * rem, cy: y0 + 13.5 * rem });
+    set(svg.querySelector('.call')!, { x: 0, y: y0 + 4.4 * rem });
+    set(svg.querySelector('.detail')!, { x: 0, y: y0 + 7.4 * rem });
+    const g = svg.querySelector('g')!;
+    g.replaceChildren(...Array.from({ length: ROWS }, (_, i) => {
+      const row = document.createElementNS(SVG, 'g');
+      const y = y0 + (11 + i * 2.6 + (i === ROWS - 1 ? 0.7 : 0)) * rem;
+      const chip = document.createElementNS(SVG, 'rect');
+      set(chip, { x: -13.4 * rem, y: y - 1.15 * rem, width: 0.5 * rem, height: 1.3 * rem });
+      row.append(chip);
+      ([['place', -15, 'end'], ['nr', -9.6, 'end'], ['name', -8.4, 'start'], ['gap', 17, 'end']] as const).forEach(([name, x, anchor]) => {
+        const t = document.createElementNS(SVG, 'text');
+        set(t, { x: x * rem, y, class: name });
+        t.style.textAnchor = anchor;
+        this.slots.set(`${name}${i}`, t);
+        this.cache.delete(`${name}${i}`);
+        row.append(t);
+      });
+      return row;
+    }));
+    this.rows = [...g.children] as SVGGElement[];
+    this.resultAt = -1;
+  }
+
+  private choiceRow(svg: SVGSVGElement, y0: number): void {
+    const { rem } = this.visor;
+    const place = (name: string, at: Record<string, number>): void => { for (const [k, v] of Object.entries(at)) svg.querySelector(name)!.setAttribute(k, v.toFixed(1)); };
+    const y = y0 + 2.6 * rem;
+    place('ellipse', { rx: 26 * rem, ry: 3.4 * rem, cy: y0 + 2.8 * rem });
+    place('.solo', { x: -7 * rem, y });
+    place('.race', { x: 7 * rem, y });
+    place('.fine', { x: 0, y: y + 2 * rem });
+    const tip = (x: number, dir: number): string => `${trace([[x, y - 1.35 * rem], [x + dir * 0.9 * rem, y - 0.55 * rem], [x, y + 0.25 * rem]])}Z`;
+    svg.querySelector('.arrows')!.setAttribute('d', tip(-14.6 * rem, -1) + tip(14.6 * rem, 1));
+  }
+
   private help(svg: SVGSVGElement, y0: number): void {
     const { rem } = this.visor;
     const shade = svg.querySelector('ellipse')!;
@@ -258,7 +333,52 @@ export class Hud {
     this.slots.get(name)!.textContent = value;
   }
 
-  private flag(name: string, on: boolean | number): void {
+  /** Platz, Runde, Ampel, Ergebnis und Auswahl. */
+  private raceInfo(s: HudState): void {
+    const { race, me } = s;
+    this.flag('race', race !== null);
+    this.text('lap', race ? `${Math.min(s.lap, race.laps)}/${race.laps}` : String(s.lap));
+    if (race) {
+      this.text('place', String(me.place));
+      this.text('starters', `/${race.racers.length}`);
+    }
+    // Die Ampel bleibt nach Grün kurz stehen, dann ist sie weg
+    const lamps = !race ? 0 : race.phase !== 'green' ? race.lamps : race.clock < 0.9 ? 4 : 0;
+    this.flag('lamps', lamps);
+    this.flag('choice', s.choice ?? 'none');
+    const done = race !== null && me.finish > 0;
+    this.text('choiceHint', done ? 'R: noch einmal' : s.choice === 'race' ? `Gas: Start gegen ${(race?.racers.length ?? 20) - 1} Gegner` : 'Gas: losfahren');
+    this.flag('done', done);
+    if (done) this.results(race, me, s.fastest);
+    else this.resultAt = -1;
+  }
+
+  private results(race: Race, me: Racer, fastest: number): void {
+    // Neu schreiben, wenn jemand ankommt oder ausscheidet
+    let state = me.place;
+    for (let i = 0; i < race.order.length; i++) state += race.order[i]!.finish ? 100 : race.order[i]!.out ? 10000 : 0;
+    if (state === this.resultAt) return;
+    this.resultAt = state;
+    const lead = race.order[0]!.finish;
+    this.flag('won', me.place === 1);
+    this.text('result', me.place === 1 ? 'Sieg' : `Platz ${me.place}`);
+    this.text('resultDetail', `Zeit ${formatTime(me.finish)}\u2003Beste Runde ${formatTime(fastest)}`);
+    this.rows.forEach((row, i) => {
+      const last = i === ROWS - 1;
+      const r = last ? me : race.order[i];
+      row.style.display = !r || (last && me.place < ROWS) ? 'none' : '';
+      if (!r) return;
+      const driver = DRIVERS[r.id % DRIVERS.length]!;
+      row.classList.toggle('me', r === me);
+      row.dataset.paint = r === me ? 'me' : String(r.id % 8);
+      this.text(`place${i}`, String(r.place));
+      this.text(`nr${i}`, r === me ? '25' : String(driver.number));
+      this.text(`name${i}`, r === me ? 'Du' : driver.name);
+      this.text(`gap${i}`, r.out ? 'ausgeschieden' : !r.finish ? 'unterwegs' : r.place === 1 ? formatTime(r.finish) : `+${(r.finish - lead).toFixed(3)}`);
+    });
+  }
+
+  private flag(name: string, on: boolean | number | string): void {
     const v = String(on);
     if (this.cache.get(`flag:${name}`) === v) return;
     this.cache.set(`flag:${name}`, v);
@@ -274,8 +394,10 @@ export class Hud {
       this.bar.setAttribute('stroke-dasharray', dash);
     }
     this.text('boost', s.boosting ? 'Boost aktiv' : s.boostReady ? 'Boost bereit' : 'Boost leer');
-    this.text('lap', String(s.lap));
-    this.text('time', s.lapTime > 0 ? formatTime(s.lapTime) : '0:00.000');
+    this.raceInfo(s);
+    // Im Rennen zählt die ganze Zeit seit Grün, sie bleibt im Ziel stehen
+    const clock = s.race ? s.me.finish || s.race.clock : s.lapTime;
+    this.text('time', clock > 0 ? formatTime(clock) : '0:00.000');
     this.text('last', formatTime(s.lastLap));
     this.text('best', formatTime(s.bestLap));
     const lost = s.wrongWay && !s.message;
@@ -296,7 +418,7 @@ export class Hud {
     this.flag('wrong', lost);
     this.flag('help', s.showHelp);
     this.flag('alert', !s.showHelp && (s.wrongWay || s.message !== ''));
-    this.map.update(s.x, s.z);
+    this.map.update(s.x, s.z, s.race, s.me);
   }
 
   fade(on: boolean): void {
