@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, ShaderMaterial } from 'three';
 import type { Track } from '../track/track';
-import { FOG_FRAGMENT, FOG_VERTEX } from './shading';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from './shading';
 
 /** Abstand der drei Paare von der Mitte und Höhe über der Fahrbahn, in Metern. Sie hängen unter der Schrift am Starttor. */
 const ACROSS = [14.2, 9, 3.8] as const;
@@ -52,7 +52,7 @@ export class StartLights {
     g.applyMatrix4(new Matrix4().makeBasis(f.right, f.up, f.tangent.clone().negate()).setPosition(f.pos.clone().addScaledVector(f.tangent, -1.6)));
     this.object = new Mesh(g, new ShaderMaterial({
       name: 'ampel',
-      uniforms: { uLamps: this.lamps, uGo: this.go },
+      uniforms: { uAir: shared.uAir, uLamps: this.lamps, uGo: this.go },
       vertexShader: /* glsl */ `
         attribute float aPair; uniform float uLamps; uniform float uGo; varying vec3 vC;
         ${FOG_VERTEX}

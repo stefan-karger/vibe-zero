@@ -2,7 +2,7 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, Group, LineSegments, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial,
   Vector3, ZeroFactor,
 } from 'three';
-import { FOG_FRAGMENT, FOG_VERTEX } from './shading';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from './shading';
 
 /** Zeiten in Sekunden seit dem Knall. */
 export const BLAST = {
@@ -102,7 +102,7 @@ function shards(uniforms: Uniforms): Mesh {
   const set = (name: string, data: number[], size: number): void => { g.setAttribute(name, new BufferAttribute(new Float32Array(data), size)); };
   set('position', pos, 3); set('normal', nrm, 3); set('aFrom', from, 3); set('aPush', push, 3); set('aColor', color, 4); set('aSpin', spin, 4);
   return new Mesh(g, new ShaderMaterial({
-    name: 'truemmer', uniforms, side: DoubleSide,
+    name: 'truemmer', uniforms: { ...uniforms, uAir: shared.uAir }, side: DoubleSide,
     vertexShader: /* glsl */ `
       attribute vec3 aFrom; attribute vec3 aPush; attribute vec4 aColor; attribute vec4 aSpin;
       varying vec3 vN; varying vec4 vC; varying vec3 vP; ${FOG_VERTEX} ${FLIGHT}

@@ -1476,7 +1476,7 @@ function hullMaterial(schemes: readonly (readonly P3[])[], own: number, shade: I
     vertexShader: HULL_VERTEX, fragmentShader: HULL_FRAGMENT, // Three.js setzt USE_INSTANCING nur im Vertex-Shader, deshalb ein eigener Schalter für die Flotte
     defines: { ...(shade ? { BAKED: 1 } : {}), ...(own ? {} : { FLEET: 1 }) },
     uniforms: {
-      uFrame: shared.uFrame, uShine: shared.uShine, uOpen: shared.uOpen,
+      uAir: shared.uAir, uFrame: shared.uFrame, uShine: shared.uShine, uOpen: shared.uOpen,
       uSky: { value: reflectionTexture() }, uDrawing: { value: drawingTexture() }, uOwn: { value: own },
       uPaint: { value: schemes.flatMap((s) => s.map((c) => new Vector3(...c))) },
       uGlow: { value: new Vector4(1, 1.5, 0, 0.8) },
@@ -1587,7 +1587,7 @@ function plumeGeometry(jets: readonly Jet[], round: number): BufferGeometry {
 
 function plumeMaterial(power: IUniform, time: IUniform<number>, alarm: IUniform<Vector4>): ShaderMaterial {
   return new ShaderMaterial({
-    vertexShader: PLUME_VERTEX, fragmentShader: PLUME_FRAGMENT, uniforms: { uPower: power, uTime: time, uAlarm: alarm },
+    vertexShader: PLUME_VERTEX, fragmentShader: PLUME_FRAGMENT, uniforms: { uAir: shared.uAir, uPower: power, uTime: time, uAlarm: alarm },
     blending: AdditiveBlending, transparent: true, depthWrite: false,
   });
 }

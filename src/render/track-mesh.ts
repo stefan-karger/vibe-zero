@@ -201,7 +201,7 @@ function trackMaterial(track: Track, tile: number): ShaderMaterial {
   return new ShaderMaterial({
     name: 'fahrbahn',
     side: DoubleSide,
-    uniforms: { uMap: { value: roadTexture() }, uGlow: shared.uGlow, uFar: shared.uFar, uLap: { value: 1 / track.length } },
+    uniforms: { uAir: shared.uAir, uMap: { value: roadTexture() }, uGlow: shared.uGlow, uFar: shared.uFar, uLap: { value: 1 / track.length } },
     vertexShader: /* glsl */ `
       ${FOG_VERTEX}
       attribute vec4 aCol; attribute vec3 aRoad;

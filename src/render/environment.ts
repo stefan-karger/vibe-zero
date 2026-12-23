@@ -7,10 +7,12 @@ import { BLOCK, buildCity } from './env/build';
 import { farGlow, gatherGlow, glowTexture } from './env/glow';
 import { CraftLight } from './env/light';
 import { cityMaterial, groundMaterial, hologramMaterial, skyMaterial, streakMaterial } from './env/materials';
-import { FOG, shared } from './shading';
+import { DUSK } from './env/air';
+import { setAir, shared } from './shading';
 
 /** Baut Saltglass, die senkrechte Megastadt rund um die Strecke. */
 export function createEnvironment(scene: Scene, track: Track): Environment {
+  setAir(DUSK);
   const root = new Group();
   root.name = 'umgebung';
   const atlas = createAtlas();
@@ -40,7 +42,7 @@ export function createEnvironment(scene: Scene, track: Track): Environment {
 
   return {
     light(at, dt) { craft.update(at, dt); },
-    update(camera) { city.cull(camera.position.x, camera.position.z, FOG.end); },
+    update(camera) { city.cull(camera.position.x, camera.position.z, DUSK.end); },
     solid(at) { return city.solids.inside(at.x, at.y, at.z); },
   };
 }

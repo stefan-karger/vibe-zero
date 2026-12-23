@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Sphere, Vector3 } from 'three';
 import { TILE, type LayerId } from './atlas';
 import type { RGB } from './palette';
-import { DUSK } from '../shading';
+import { DUSK } from './air';
 
 /** Straßenniveau der Stadt. Die Strecke liegt 190 bis 320 m darüber. */
 export const GROUND = -180;

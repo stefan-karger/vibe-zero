@@ -1,12 +1,13 @@
 import { AdditiveBlending, BackSide, DoubleSide, ShaderMaterial, type DataArrayTexture } from 'three';
-import { FOG, FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
+import { DUSK } from './air';
 import { L } from './atlas';
 
 /** Ein Material für alle festen Teile: ein Textur-Zugriff, alles andere aus den Eckpunkten. */
 export function cityMaterial(atlas: DataArrayTexture): ShaderMaterial {
   return new ShaderMaterial({
     name: 'stadt',
-    uniforms: { uTime: shared.uTime, uAtlas: { value: atlas } },
+    uniforms: { uAir: shared.uAir, uTime: shared.uTime, uAtlas: { value: atlas } },
     vertexShader: /* glsl */ `
       uniform float uTime;
       attribute vec4 aBody; attribute vec4 aA; attribute vec4 aB; attribute vec4 aFx;
@@ -53,7 +54,7 @@ export function cityMaterial(atlas: DataArrayTexture): ShaderMaterial {
 export function groundMaterial(atlas: DataArrayTexture, block: number): ShaderMaterial {
   return new ShaderMaterial({
     name: 'grund',
-    uniforms: { uTime: shared.uTime, uAtlas: { value: atlas } },
+    uniforms: { uAir: shared.uAir, uTime: shared.uTime, uAtlas: { value: atlas } },
     vertexShader: /* glsl */ `
       varying vec2 vUv; varying vec3 vTint;
       ${FOG_VERTEX}
@@ -81,7 +82,7 @@ export function groundMaterial(atlas: DataArrayTexture, block: number): ShaderMa
 export function skyMaterial(atlas: DataArrayTexture): ShaderMaterial {
   return new ShaderMaterial({
     name: 'himmel',
-    uniforms: { uAtlas: { value: atlas } },
+    uniforms: { uAir: shared.uAir, uAtlas: { value: atlas } },
     side: BackSide,
     depthWrite: false,
     vertexShader: /* glsl */ `
@@ -89,7 +90,7 @@ export function skyMaterial(atlas: DataArrayTexture): ShaderMaterial {
       ${FOG_VERTEX}
       void main() {
         vec3 d = normalize(position);
-        vec3 w = cameraPosition + d * ${FOG.end.toFixed(1)};
+        vec3 w = cameraPosition + d * ${DUSK.end.toFixed(1)};
         vFog = vec4(0.0);
         vCol = fogColor(w);
         vUv = vec2(uv.x * 4.0, d.y * 1.9);
@@ -113,7 +114,7 @@ export function skyMaterial(atlas: DataArrayTexture): ShaderMaterial {
 export function hologramMaterial(atlas: DataArrayTexture): ShaderMaterial {
   return new ShaderMaterial({
     name: 'hologramm',
-    uniforms: { uTime: shared.uTime, uAtlas: { value: atlas } },
+    uniforms: { uAir: shared.uAir, uTime: shared.uTime, uAtlas: { value: atlas } },
     side: DoubleSide, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: /* glsl */ `
       uniform float uTime;
@@ -170,7 +171,7 @@ export function streakMaterial(): ShaderMaterial {
           b = a - dir * aLook.x;
         }
         // Zu weit weg oder hinter der Kamera: gleich verwerfen. Dunst dämpft nur, deshalb reicht sein Anteil
-        float dist = distance(a, cameraPosition) * ${FOG.density.toFixed(6)};
+        float dist = distance(a, cameraPosition) * ${DUSK.density.toFixed(6)};
         float keep = exp(-dist * dist - 0.35 * dist);
         if (keep < 0.06) return;
         vec4 ca = projectionMatrix * (viewMatrix * vec4(a, 1.0));
