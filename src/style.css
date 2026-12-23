@@ -88,5 +88,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .help text { font-size: 1.35rem; }
 .help .fine { font-size: 1.1rem; fill: #c4e6ee; }
 
+.info { position: fixed; left: 50%; bottom: 0.4rem; translate: -50%; width: max-content; max-width: 96vw; padding: 0.2rem 0.8rem; background: rgb(var(--night) / 0.8); font: 1.2rem ui-monospace, monospace; text-align: center; }
+
 .curtain { position: absolute; inset: 0; background: #070a18; opacity: 0; transition: opacity 0.45s; visibility: hidden; }
 [data-fade='true'] .curtain { opacity: 1; visibility: visible; }

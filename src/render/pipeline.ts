@@ -40,10 +40,14 @@ export class Pipeline {
   bloom = 0.85;
   /** Dunkle Bildecken als Grund für die Anzeige, 0 bis 1. Ansichtsseiten ohne Anzeige lassen sie aus. */
   corners = 0;
+  /** Nachschärfen, 0 = aus. */
+  sharp = 0;
   private readonly renderer: WebGLRenderer;
   private readonly scene: Scene;
   private readonly camera: PerspectiveCamera;
   private readonly hdr = hdrTarget(true);
+  /** Abstand der Abtastpunkte für die erste Stufe des Leuchtens, in Bildpunkten. */
+  private wide = 1;
   private readonly down: WebGLRenderTarget[] = [];
   private readonly quad: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly quadCamera = new Camera();
@@ -92,7 +96,7 @@ export class Pipeline {
       }`, src(), true);
     this.final = pass(/* glsl */ `
       uniform sampler2D tSrc; uniform sampler2D tBloom;
-      uniform vec2 uPx; uniform float uBloom; uniform float uBlur; uniform float uFlash; uniform float uRush; uniform float uCorners;
+      uniform vec2 uPx; uniform float uBloom; uniform float uBlur; uniform float uFlash; uniform float uRush; uniform float uCorners; uniform float uSharp;
       varying vec2 vUv;
       const vec3 LUMA = vec3(0.299, 0.587, 0.114);
       ${GRADE}
@@ -106,7 +110,7 @@ export class Pipeline {
         float r = smoothstep(0.18, 0.8, length(d));
         vec3 raw = texture2D(tSrc, vUv).rgb;
         vec3 c = squash(raw);
-        float amount = r * uBlur;
+        float amount = r * uBlur; float gain = 1.0;
         if (amount > 0.006) {
           float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           // Lange Wege brauchen mehr Schritte, sonst zeichnet sich das Punktmuster ab
@@ -131,8 +135,13 @@ export class Pipeline {
             float w = dot(expand(wide), LUMA); w = w / (w + 0.18);
             c = w < lo || w > hi ? near : wide;
           }
+          // Nachschärfen gegen das weiche Hochrechnen im Browser, nur über die Helligkeit: Sie liegt vom Glätten schon vor, und
+          // Farben fransen nicht aus. An harten Kanten weniger, sonst entstehen Säume, und zum unscharfen Rand hin auslaufend.
+          float crisp = uSharp * (1.0 - smoothstep(0.25, 0.7, hi - lo)) * (1.0 - amount / 0.006);
+          gain = clamp(1.0 + (m - (a + b + e + f) * 0.25) / max(m, 0.08) * crisp, 0.5, 1.5);
         }
-        c = grade(expand(c));
+        // Erst nach der Tonwertkurve, davor würden Leuchtkanten ins Weiße kippen
+        c = min(grade(expand(c)) * gain, 1.0);
         vec3 glow = texture2D(tBloom, vUv).rgb * uBloom;
         c = 1.0 - (1.0 - c) * (1.0 - glow / (1.0 + glow));
         c *= 1.0 - 0.34 * r * r;
@@ -145,7 +154,7 @@ export class Pipeline {
         c = mix(c, vec3(0.020, 0.040, 0.094), dark * corner.z * uCorners);
         c += vec3(0.75, 0.10, 0.05) * uFlash * r;
         gl_FragColor = vec4(c, 1.0);
-      }`, { ...src(), tBloom: { value: null }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFlash: { value: 0 }, uRush: { value: 0 }, uCorners: { value: 0 } });
+      }`, { ...src(), tBloom: { value: null }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFlash: { value: 0 }, uRush: { value: 0 }, uCorners: { value: 0 }, uSharp: { value: 0 } });
 
     this.quad = new Mesh(g, this.final);
     this.quad.frustumCulled = false;
@@ -159,7 +168,10 @@ export class Pipeline {
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
     this.hdr.setSize(w, h);
-    this.down.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2))));
+    // Ab etwa 1440p eine Stufe gröber beginnen, sonst würde das Leuchten auf 4K nur halb so breit
+    const from = h >= 1400 ? 3 : 2;
+    this.wide = from - 1;
+    this.down.forEach((t, i) => t.setSize(Math.max(2, w >> (i + from)), Math.max(2, h >> (i + from))));
   }
 
   private draw(material: ShaderMaterial, from: WebGLRenderTarget, to: WebGLRenderTarget | null, spread: number): void {
@@ -177,7 +189,7 @@ export class Pipeline {
     renderer.setRenderTarget(this.hdr);
     renderer.render(this.scene, this.camera);
     renderer.autoClear = false;
-    this.draw(this.first, this.hdr, down[0]!, 1);
+    this.draw(this.first, this.hdr, down[0]!, this.wide);
     for (let i = 1; i < down.length; i++) this.draw(this.shrink, down[i - 1]!, down[i]!, 1);
     for (let i = down.length - 1; i > 0; i--) this.draw(this.grow, down[i]!, down[i - 1]!, 1);
     const u = this.final.uniforms;
@@ -187,6 +199,7 @@ export class Pipeline {
     u.uFlash!.value = look.flash;
     u.uRush!.value = look.rush;
     u.uCorners!.value = this.corners;
+    u.uSharp!.value = this.sharp;
     this.draw(this.final, this.hdr, null, 1);
   }
 }

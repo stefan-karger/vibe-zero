@@ -10,7 +10,7 @@ import { Sparks, SpeedStreaks } from './render/effects';
 import { createEnvironment } from './render/environment';
 import { BLAST, Explosion } from './render/explosion';
 import { Pipeline } from './render/pipeline';
-import { LEVELS, measureRefresh, QualityGovernor } from './render/quality';
+import { fits, fullRatio, lastLevel, measureRefresh, pickLevel, QualityGovernor } from './render/quality';
 import { MIRROR_COLUMNS, RearView } from './render/rear-view';
 import { createShipFleet, createShipModel, shipTexturesReady } from './render/ship-model';
 import { shared } from './render/shading';
@@ -350,9 +350,16 @@ const mirror = query.get('spiegel') !== '0';
 function resize(): void {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const ratio = Math.min(window.devicePixelRatio, quality.current.scale);
+  const full = fullRatio(w, h, window.devicePixelRatio);
+  quality.last = lastLevel(h * full);
+  if (forced === null) quality.level = Math.min(quality.level, quality.last);
+  const { scale } = quality.current;
+  const ratio = full * scale;
+  // Was der Browser hochrechnet, wird weich. Dagegen hilft Nachschärfen, bei voller Auflösung reicht ein Hauch
+  fx.sharp = 0.25 + 0.7 * Math.min(1, (1 - scale) / 0.3);
   fx.resize(w, h, ratio);
   streaks.resize(w * ratio, h * ratio);
+  sparks.resize(h * ratio);
   rear.place(mirror ? hud.mirrorShape(MIRROR_COLUMNS) : null, ratio);
   chase.camera.aspect = w / h;
   chase.camera.updateProjectionMatrix();
@@ -383,7 +390,7 @@ function bench(level: number, rounds = 4): number {
     return (performance.now() - from) / count;
   };
   run(4);
-  const ms = Math.min(...Array.from({ length: rounds }, () => run(6)));
+  const ms = Math.min(...Array.from({ length: rounds }, () => run(5)));
   quality.level = before;
   resize();
   return ms;
@@ -408,11 +415,25 @@ function warmUp(): void {
     o.frustumCulled = culled;
   }
   if (forced === null) {
-    // Feiner als der Bildschirm bringt nichts: Solche Stufen wären alle gleich groß
-    while (LEVELS[quality.level + 1]!.scale >= window.devicePixelRatio) quality.level++;
-    while (quality.level < LEVELS.length - 1 && bench(quality.level) > quality.budget) quality.level++;
+    quality.level = pickLevel(bench, quality.goal, quality.last);
     quality.settle();
   }
+  resize();
+}
+
+/**
+ * Beim Laden hat der Rechner noch anderes zu tun, die erste Messung fällt leicht zu schlecht aus. Darum probiert das Spiel
+ * im Stand und hinter der Abblende die nächstfeinere Stufe, etwa eine Zehntelsekunde lang, bis eine nicht mehr passt.
+ */
+let climbing = forced === null;
+let climbIn = 1.5;
+function climb(): void {
+  const next = quality.level - 1;
+  climbing = next >= 0 && !quality.lowered && fits(bench(next, 2), next, quality.goal);
+  climbIn = 1.5;
+  if (!climbing) return;
+  quality.level = next;
+  quality.settle();
   resize();
 }
 
@@ -440,7 +461,10 @@ function advance(dt: number): void {
     lostFor += dt;
     const after = AFTER[blast.active ? 'energy' : 'fall'];
     if (lostFor > after.fade) hud.fade(true);
-    if (lostFor > after.restart) restart();
+    if (lostFor > after.restart) {
+      if (climbing) climb(); // die Blende ist zu, niemand sieht es
+      restart();
+    }
   }
 }
 
@@ -466,6 +490,24 @@ if (import.meta.env.DEV && query.has('knall')) {
   }
 }
 
+// ?info zeigt, was der Rechner leistet. Ein Foto davon sagt mehr als „ruckelt“ oder „unscharf“.
+const report = query.has('info') ? createReport() : null;
+function createReport(): (ms: number) => void {
+  const line = document.body.appendChild(document.createElement('output'));
+  line.className = 'info';
+  const gl = renderer.getContext();
+  const names = gl.getExtension('WEBGL_debug_renderer_info');
+  const chip = String(gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  let frames = 0; let sum = 0; let worst = 0;
+  return (ms) => {
+    frames++; sum += ms; worst = Math.max(worst, ms);
+    if (sum < 1000) return;
+    const full = fullRatio(innerWidth, innerHeight, devicePixelRatio);
+    line.textContent = `Bildschirm ${Math.round(innerWidth * devicePixelRatio)} × ${Math.round(innerHeight * devicePixelRatio)}, Skalierung ${Math.round(devicePixelRatio * 100)} % | gerechnet ${canvas.width} × ${canvas.height} (${Math.round((canvas.width / (innerWidth * full)) * 100)} %) | ${Math.round((1000 * frames) / sum)} Bilder/s, längstes ${worst.toFixed(0)} ms | ${chip}`;
+    frames = sum = worst = 0;
+  };
+}
+
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -475,7 +517,14 @@ renderer.setAnimationLoop((now) => {
     draw(0);
     return;
   }
-  if (forced === null && quality.push(now - before)) resize();
+  if (forced === null) {
+    climbIn = idleFor > 0 ? climbIn - dt : 1.5;
+    if (climbing && climbIn < 0) {
+      climb();
+      last = performance.now();
+    } else if (quality.push(now - before)) resize();
+  }
+  report?.(now - before);
   advance(dt);
   draw(dt);
 });
@@ -483,5 +532,5 @@ renderer.setAnimationLoop((now) => {
 if (import.meta.env.DEV) {
   /** Spielt bei &freeze eine feste Zeit weiter. */
   const step = (seconds: number): void => { for (let t = 0; t < seconds - 1e-6; t += 1 / 120) { advance(1 / 120); draw(1 / 120); } };
-  Object.assign(window, { vibeZero: { sim, renderer, chase, restart, quality, bench, levels: LEVELS.length, fx, scene, rear, blast, alarm, ship: shipRoot, step } });
+  Object.assign(window, { vibeZero: { sim, renderer, chase, restart, quality, bench, levels: quality.last + 1, fx, scene, rear, blast, alarm, ship: shipRoot, step } });
 }

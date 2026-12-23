@@ -31,6 +31,13 @@ Ein Prototyp mit einer Strecke, einem Gleiter und freiem Fahren, gebaut mit [Thr
 
 Die Bestzeit bleibt im Browser gespeichert.
 
+### Unscharf oder ruckelig?
+
+Das Spiel wählt beim Start die feinste Auflösung, die der Grafikchip flüssig schafft, auf 4K-Bildschirmen bis zu echten 3840 × 2160. Reicht die Leistung nicht, rechnet es gröber und schärft nach.
+
+- **Laptop mit zwei Grafikchips:** Chrome und Edge nehmen unter Windows meist den sparsamen. Unter „Einstellungen › System › Bildschirm › Grafik“ den Browser auf „Hohe Leistung“ stellen und neu starten.
+- **Was passiert gerade?** [`?info`](https://stefan-karger.github.io/vibe-zero/?info) hinter der Adresse zeigt Bildschirm, gerechnete Auflösung, Bildrate und Grafikchip.
+
 ## Die Strecke: Saltglass Barrage
 
 [![Plan von Stadt und Strecke mit allen Gebäuden, Straßen und den acht Abschnitten](docs/stadtplan.webp)](docs/stadtplan.webp)
@@ -87,7 +94,7 @@ npm test                      # Physik, Strecke, Qualitätsregler, Energiewarnun
 npm run build                 # Typprüfung und Produktions-Build
 node scripts/telemetry.ts     # Fahrwerte ohne Browser
 node scripts/e2e.mjs          # echte Tastendrücke in Chrome, braucht wie alles Folgende laufendes npm run dev
-node scripts/perf.mjs --rivals 0,19 --level 3   # Leistung über eine Runde, --vsync zählt verpasste Bilder, --boost zündet
+node scripts/perf.mjs --rivals 0,19 --level 2   # Leistung über eine Runde, --vsync zählt verpasste Bilder, --boost zündet
 node scripts/score-ship.mjs   # Form und Lack des Gleiters gegen docs/GOALS.md
 node scripts/score-world.mjs  # Stadt und Strecke gegen docs/GOALS.md
 node scripts/pictures.mjs     # alle Bilder dieser Seite, braucht zusätzlich ImageMagick
@@ -101,7 +108,7 @@ Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost,
 
 - Kein Ton, keine Touch-Steuerung.
 - Gegner gibt es nur als Lasttest, ohne Berührungen, Platzierung und Angriffe.
-- Das Spiel wählt beim Start die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Über eine ganze Runde ohne Bildtakt gemessen: allein im Schnitt rund 117 fps, mit 19 Gegnern rund 100 fps.
+- Auf einer Intel UHD 630 rechnet das Spiel mit rund 85 % von 1080p. Über eine ganze Runde ohne Bildtakt gemessen: allein im Schnitt rund 117 fps, mit 19 Gegnern rund 100 fps.
 
 ## Rechte
 

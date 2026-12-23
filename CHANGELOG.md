@@ -2,6 +2,19 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.4.1] - 2026-12-23
+
+### Behoben
+
+- Auf 4K-Bildschirmen war das Bild weich. Das Spiel nutzt jetzt bei jeder Skalierung bis zu echten 3840 × 2160 Bildpunkten, vorher waren es bei 200 % höchstens drei Viertel davon je Richtung.
+- Fiel die Messung beim Laden zu schlecht aus, blieb die Auflösung für immer niedrig. Jetzt probiert das Spiel im Stand die nächstfeinere Stufe.
+- Reicht die Leistung nicht für die volle Auflösung, schärft das Spiel nach. Das kostet keine messbare Zeit.
+- Leuchten, Tempostreifen und Funken sehen bei jeder Auflösung gleich stark aus.
+
+### Neu
+
+- `?info` hinter der Adresse zeigt Bildschirm, gerechnete Auflösung, Bildrate und Grafikchip.
+
 ## [0.4.0] - 2026-12-23
 
 Das Spiel heißt jetzt **Vibe Zero** (bis 0.3.0 Keelburn) und läuft unter https://stefan-karger.github.io/vibe-zero/. Alte Bestzeiten bleiben erhalten.

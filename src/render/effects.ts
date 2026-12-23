@@ -47,7 +47,7 @@ export class SpeedStreaks {
           vec2 way = (b.xy / b.w - a.xy / a.w) * uSize; vec2 side = vec2(-way.y, way.x) / max(length(way), 0.001);
           vec4 at = mix(a, b, aEnd.x);
           // Breite in Bildpunkten: im Boost 5 cm, sonst genau einer
-          float wide = max(1.0, uRush * 0.05 * projectionMatrix[1][1] * 0.5 * uSize.y / a.w);
+          float wide = max(max(1.0, uSize.y / 1080.0), uRush * 0.05 * projectionMatrix[1][1] * 0.5 * uSize.y / a.w);
           at.xy += side * aEnd.y * wide / uSize * at.w;
           gl_Position = at;
         }`,
@@ -94,6 +94,8 @@ export class Sparks {
   /** Je Stoß: Tempo der Funken und Streuung in m/s. */
   private readonly vel = new Float32Array(BURSTS * 4);
   private readonly now = { value: 0 };
+  /** Linien sind immer einen Bildpunkt breit. Auf feinen Bildschirmen gleicht mehr Licht das aus. */
+  private readonly gain = { value: 1 };
   private next = 0;
   private until = 0;
 
@@ -114,16 +116,16 @@ export class Sparks {
     g.setAttribute('aSlot', new BufferAttribute(slot, 2));
     this.object = new LineSegments(g, new ShaderMaterial({
       name: 'funken',
-      uniforms: { uNow: this.now, uAt: { value: this.at }, uVel: { value: this.vel } },
+      uniforms: { uNow: this.now, uGain: this.gain, uAt: { value: this.at }, uVel: { value: this.vel } },
       vertexShader: /* glsl */ `
-        uniform float uNow; uniform vec4 uAt[${BURSTS}]; uniform vec4 uVel[${BURSTS}];
+        uniform float uNow; uniform float uGain; uniform vec4 uAt[${BURSTS}]; uniform vec4 uVel[${BURSTS}];
         attribute vec4 aSeed; attribute vec2 aSlot; varying vec3 vC;
         void main() {
           vec4 at = uAt[int(aSlot.x)]; vec4 vel = uVel[int(aSlot.x)];
           float age = uNow - at.w;
           float left = 1.0 - age / (${LIFE} * (0.6 + 0.4 * aSeed.w));
           vec3 v = vel.xyz + aSeed.xyz * vel.w;
-          vC = mix(vec3(3.6, 1.5, 0.35), vec3(1.4, 2.6, 4.0), step(0.5, fract(aSeed.w * 7.0))) * max(left, 0.0) * (1.0 - aSlot.y);
+          vC = mix(vec3(3.6, 1.5, 0.35), vec3(1.4, 2.6, 4.0), step(0.5, fract(aSeed.w * 7.0))) * max(left, 0.0) * (1.0 - aSlot.y) * uGain;
           // Hinten hängt der Schweif von einer Hundertstelsekunde Flug. Erloschene Funken liegen außerhalb des Bilds
           gl_Position = left > 0.0 ? projectionMatrix * viewMatrix * vec4(at.xyz + v * (age - 0.011 * aSlot.y), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
           // Dicht vor der Kamera verblassen, sonst zieht ein einzelner Funke einen Strich quer durchs Bild
@@ -135,6 +137,11 @@ export class Sparks {
       blending: AdditiveBlending, transparent: true, depthWrite: false,
     }));
     this.object.frustumCulled = false;
+  }
+
+  /** Höhe des gerechneten Bilds in Bildpunkten. */
+  resize(height: number): void {
+    this.gain.value = Math.min(2, Math.max(1, height / 1080));
   }
 
   /** Ein Stoß Funken. `keep` ist der Anteil des Tempos, den sie behalten, `spread` ihre Streuung in m/s. */

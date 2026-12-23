@@ -10,7 +10,7 @@ const RATE = 30;
 /** Spalten des Netzes, damit der Spiegel der Wölbung des Visiers folgt. */
 export const MIRROR_COLUMNS = 24;
 /** Breiter als so viele Pixel wird das Spiegelbild nie aufgenommen. */
-const MAX_WIDTH = 480;
+const MAX_WIDTH = 720;
 
 /**
  * Rückspiegel: eine zweite Kamera schaut nach hinten und zeichnet mit halber Fernsicht in ein kleines Ziel.

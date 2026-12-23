@@ -1,14 +1,56 @@
 export interface QualityLevel {
-  /** Renderauflösung relativ zu CSS-Pixeln, zusätzlich durch devicePixelRatio begrenzt. */
+  /** Anteil der echten Bildpunkte je Richtung, 1 = so fein wie der Bildschirm. */
   scale: number;
 }
 
-export const LEVELS: readonly QualityLevel[] = [
-  { scale: 1.5 }, { scale: 1.25 }, { scale: 1 }, { scale: 0.85 }, { scale: 0.7 }, { scale: 0.6 }, { scale: 0.5 },
-];
+export const LEVELS: readonly QualityLevel[] = [1, 0.92, 0.85, 0.77, 0.7, 0.63, 0.56, 0.5, 0.45, 0.4, 0.35].map((scale) => ({ scale }));
 
-/** Renderzeit in ms, die beim Start höchstens anfallen darf. Lässt Luft für Gegner, Ton und Spitzen. */
+/** Feiner als 4K wird nie gerechnet, gröber als diese Höhe auch nicht. */
+const MOST_PIXELS = 3840 * 2160;
+const LEAST_HEIGHT = 540;
+
+/** Echte Bildpunkte je CSS-Pixel bei voller Auflösung. */
+export function fullRatio(width: number, height: number, devicePixelRatio: number): number {
+  return Math.min(devicePixelRatio, Math.sqrt(MOST_PIXELS / Math.max(1, width * height)));
+}
+
+/** Gröbste Stufe, die auf diesem Bildschirm noch ansehnlich ist. `height` in echten Bildpunkten. */
+export function lastLevel(height: number): number {
+  let i = LEVELS.length - 1;
+  while (i > 0 && height * LEVELS[i]!.scale < LEAST_HEIGHT - 1) i--;
+  return i;
+}
+
+/** Passt eine Stufe mit so vielen ms je Bild ins Budget? */
+export function fits(ms: number, level: number, period: number): boolean {
+  const coarse = Math.min(1, Math.max(0, (0.85 - LEVELS[level]!.scale) / 0.35));
+  return ms <= Math.min(START_BUDGET + (START_BUDGET_COARSE - START_BUDGET) * coarse, period * 0.9);
+}
+
+/**
+ * Feinste Stufe, die ins Budget passt. Die Kosten wachsen fast genau mit der Zahl der Bildpunkte: Zwei Messungen auf groben
+ * Stufen sagen die übrigen voraus, das erspart einer schwachen Grafikkarte die Messung in voller Auflösung. Die Vorhersage
+ * wird nachgemessen. `measure` liefert ms je Bild einer Stufe.
+ */
+export function pickLevel(measure: (level: number) => number, period: number, last: number): number {
+  const area = (i: number): number => LEVELS[i]!.scale ** 2;
+  if (last === 0) return 0;
+  const second = Math.max(0, last - 3);
+  const low = measure(last);
+  if (!fits(low, last, period)) return last;
+  const perArea = Math.max(1e-6, (measure(second) - low) / (area(second) - area(last)));
+  let level = 0;
+  while (level < last && !fits(low + perArea * (area(level) - area(last)), level, period)) level++;
+  while (level < last && level !== second && !fits(measure(level) / 1.04, level, period)) level++;
+  return level;
+}
+
+/**
+ * Renderzeit in ms, die beim Start höchstens anfallen darf. Lässt Luft für Ton und Spitzen. Auf feinen Bildschirmen mit
+ * schwacher Grafik etwas mehr: Unter der halben Auflösung fällt jeder fehlende Bildpunkt auf.
+ */
 const START_BUDGET = 8;
+const START_BUDGET_COARSE = 10;
 
 const WINDOW = 45;
 const RETRY_AFTER = 1200;
@@ -31,15 +73,17 @@ export class QualityGovernor {
 
   /** Angestrebte Bildzeit in ms. */
   readonly goal: number;
-  readonly budget: number;
   private readonly tooSlow: number;
   private readonly smooth: number;
+  /** Gröbste erlaubte Stufe, hängt vom Bildschirm ab. */
+  last = LEVELS.length - 1;
+  /** Während der Fahrt musste schon einmal eine Stufe herunter. */
+  lowered = false;
 
   /** `period` ist der Bildtakt des Bildschirms in ms. Schneller als 60 Hz ist kein Ziel. */
   constructor(start = 1, period = 1000 / 60) {
     this.level = start;
     this.goal = Math.max(1000 / 60, period);
-    this.budget = Math.min(START_BUDGET, this.goal * 0.9);
     this.tooSlow = this.goal * 1.17;
     this.smooth = this.goal * 1.06;
   }
@@ -65,20 +109,23 @@ export class QualityGovernor {
       this.locked = false;
       this.baseline = null;
     }
-    if (median > this.tooSlow && this.level === LEVELS.length - 1 && this.baseline && median > this.baseline.ms * 0.9) {
+    if (median > this.tooSlow && this.level >= this.last && this.baseline && median > this.baseline.ms * 0.9) {
       this.level = this.baseline.level;
       this.locked = true;
       return true;
     }
-    if (median > this.tooSlow && this.level < LEVELS.length - 1) {
+    if (median > this.tooSlow && this.level < this.last) {
+      this.lowered = true;
       this.baseline ??= { level: this.level, ms: median };
       if (this.raisedTo === this.level) this.ceiling = this.level + 1;
-      this.level += median > 34 && this.level < LEVELS.length - 2 ? 2 : 1;
+      // Je weiter daneben, desto größer der Schritt. Etwas zaghaft, denn der Bildtakt rundet die Zeiten auf.
+      const aim = LEVELS[this.level]!.scale * Math.sqrt(this.goal / median) * 1.15;
+      do this.level++; while (this.level < this.last && LEVELS[this.level]!.scale > aim);
       this.smoothFrames = 0;
       return true;
     }
     this.smoothFrames = median < this.smooth ? this.smoothFrames + WINDOW : 0;
-    if (this.smoothFrames >= RETRY_AFTER && this.level > Math.max(1, this.ceiling)) {
+    if (this.smoothFrames >= RETRY_AFTER && this.level > this.ceiling) {
       this.level--;
       this.raisedTo = this.level;
       this.smoothFrames = 0;
