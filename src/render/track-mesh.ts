@@ -3,7 +3,7 @@ import {
   LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, RepeatWrapping, RGBAFormat, ShaderMaterial, Sphere, UnsignedByteType, Vector3,
   type PerspectiveCamera,
 } from 'three';
-import { createFrame, createSurfacePoint, type Track, type TrackFrame, type Zone } from '../track/track';
+import { createFrame, createSurfacePoint, isTube, type SurfacePoint, type Track, type TrackFrame, type Zone } from '../track/track';
 import { GLOW_GLSL } from './env/glow';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from './shading';
 
@@ -24,15 +24,23 @@ export const AMBER = 0xff8a24;
  */
 interface ProfilePoint { u: number; h: number; x: number; color: readonly [number, number, number]; tex: number }
 
-const linear = (hex: number, gain = 1): [number, number, number] => {
+export const linear = (hex: number, gain = 1): [number, number, number] => {
   const c = new Color(hex);
   return [c.r * gain, c.g * gain, c.b * gain];
 };
-const CONCRETE = linear(0x6b7080);
-const CONCRETE_TOP = linear(0x8a92a6);
-const CONCRETE_BACK = linear(0x33384a);
-const UNDER = linear(0x12141f);
-const UNDER_EDGE = linear(0x3a4056);
+/** Aussehen der Fahrbahn: Farben von Bandenfuß, Unterseite und Kante, das Material und was es an jedem Punkt noch wissen will. */
+export interface RoadLook {
+  concrete: Rgb; top: Rgb; back: Rgb; under: Rgb; edge: Rgb;
+  extra(half: number, spot: SurfacePoint, bow: { lateral: number; normal: number }): Rgb;
+  material(track: Track, tile: number): ShaderMaterial;
+}
+type Rgb = readonly [number, number, number];
+/** Nasser Asphalt bei Nacht. Für die Spiegelung zählen halbe Breite und Krümmung quer und senkrecht. */
+const NIGHT: RoadLook = {
+  concrete: linear(0x6b7080), top: linear(0x8a92a6), back: linear(0x33384a), under: linear(0x12141f), edge: linear(0x3a4056),
+  extra: (half, _, bow) => [half, bow.lateral, bow.normal],
+  material: (track, tile) => trackMaterial(track, tile),
+};
 const WARNING = linear(AMBER, 2.4);
 
 class Strip {
@@ -40,8 +48,11 @@ class Strip {
   readonly nrm: number[] = [];
   readonly uv: number[] = [];
   readonly col: number[] = [];
-  /** Halbe Breite und Krümmung quer und senkrecht, für die Spiegelung. */
+  /** Drei Werte je Punkt, siehe RoadLook.extra. */
   readonly road: number[] = [];
+  private readonly extra: RoadLook['extra'];
+
+  constructor(extra: RoadLook['extra']) { this.extra = extra; }
   readonly idx: number[] = [];
 
   /** Zieht ein Profil von s0 bis s1. */
@@ -63,7 +74,7 @@ class Strip {
         this.nrm.push(sp.normal.x, sp.normal.y, sp.normal.z);
         this.uv.push(p.x, s / tile);
         this.col.push(p.color[0], p.color[1], p.color[2], p.tex);
-        this.road.push(f.width / 2, bow.lateral, bow.normal);
+        this.road.push(...this.extra(f.width / 2, sp, bow));
       }
     }
     for (let i = 0; i < rings - 1; i++) {
@@ -88,7 +99,7 @@ class Strip {
 }
 
 /** Fahrbahntextur: rgb = Farbe, a = Leuchtkraft. Eine einzige Textur, ein Zugriff pro Pixel. */
-function roadTexture(): DataTexture {
+export function roadTexture(): DataTexture {
   const W = 512;
   const H = 1024;
   const layer = (draw: (c: CanvasRenderingContext2D) => void): Uint8ClampedArray => {
@@ -345,8 +356,10 @@ function zoneMaterial(kind: 'dash' | 'recharge'): ShaderMaterial {
   });
 }
 
+const plain = (): Rgb => [0, 0, 0];
+
 function zoneMesh(track: Track, zones: readonly Zone[], kind: 'dash' | 'recharge'): Mesh {
-  const strip = new Strip();
+  const strip = new Strip(plain);
   for (const z of zones) {
     if (z.kind !== kind) continue;
     const from = strip.uv.length;
@@ -362,7 +375,7 @@ function zoneMesh(track: Track, zones: readonly Zone[], kind: 'dash' | 'recharge
 
 /** Glas über dem Bandenfuß, überall dort, wo die Strecke Banden hat. */
 function glassMesh(track: Track, parts: readonly number[]): Mesh {
-  const strip = new Strip();
+  const strip = new Strip(plain);
   for (let k = 0; k + 1 < parts.length; k++) {
     const a = parts[k]!;
     const b = parts[k + 1]!;
@@ -390,17 +403,17 @@ export interface TrackVisual {
   update(camera: PerspectiveCamera): void;
 }
 
-export function createTrackVisual(track: Track): TrackVisual {
+export function createTrackVisual(track: Track, look: RoadLook = NIGHT): TrackVisual {
   const object = new Group();
   object.name = 'strecke';
   const tile = track.length / Math.round(track.length / TILE);
-  const material = trackMaterial(track, tile);
+  const material = look.material(track, tile);
   const cuts = track.zones.filter((z) => z.kind === 'gap' || z.kind === 'open').flatMap((z) => [z.s0, z.s1]);
   const chunks: { mesh: Mesh; sphere: Sphere }[] = [];
   const count = Math.round(track.length / CHUNK);
 
   for (let c = 0; c < count; c++) {
-    const strip = new Strip();
+    const strip = new Strip(look.extra);
     const parts = split((c * track.length) / count, ((c + 1) * track.length) / count, cuts);
     for (let k = 0; k + 1 < parts.length; k++) {
       const a = parts[k]!;
@@ -412,11 +425,13 @@ export function createTrackVisual(track: Track): TrackVisual {
       strip.sweep(track, a, b, tile, (half, f) => Array.from({ length: lanes + 1 }, (_, i) => ({
         u: ((i / lanes) * 2 - 1) * half, h: 0, x: i / lanes, color: [f.tangent.x, f.tangent.y, f.tangent.z] as const, tex: 1 + 0.49 * Math.min(1, Math.abs(f.curl) / 1.2),
       })), curl > 0.05 ? STEP / 2 : STEP);
+      // Rundherum geschlossen gibt es weder Unterseite noch Rand
+      if (isTube(track.frameAt(mid))) continue;
       const bottom = curl > 0.05 ? 8 : 1;
       strip.sweep(track, a, b, tile, (half) => [
-        { u: -half - 0.9, h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
-        ...Array.from({ length: bottom + 1 }, (_, i) => ({ u: ((i / bottom) * 2 - 1) * 0.8 * half, h: -2.4, x: 0, color: UNDER, tex: 0 })),
-        { u: half + 0.9, h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
+        { u: -half - 0.9, h: -0.9, x: 0, color: look.edge, tex: 0 },
+        ...Array.from({ length: bottom + 1 }, (_, i) => ({ u: ((i / bottom) * 2 - 1) * 0.8 * half, h: -2.4, x: 0, color: look.under, tex: 0 })),
+        { u: half + 0.9, h: -0.9, x: 0, color: look.edge, tex: 0 },
       ]);
       const open = track.zoneAt('open', mid) !== undefined;
       for (const side of [-1, 1]) {
@@ -425,19 +440,19 @@ export function createTrackVisual(track: Track): TrackVisual {
           strip.sweep(track, a, b, tile, (half) => [
             { u: side * (half - 1.1), h: 0.05, x: 0, color: WARNING, tex: 0 },
             { u: side * half, h: 0.4, x: 0, color: WARNING, tex: 0 },
-            { u: side * (half + 0.25), h: 0.4, x: 0, color: UNDER_EDGE, tex: 0 },
-            { u: side * (half + 0.9), h: -0.9, x: 0, color: UNDER_EDGE, tex: 0 },
+            { u: side * (half + 0.25), h: 0.4, x: 0, color: look.edge, tex: 0 },
+            { u: side * (half + 0.9), h: -0.9, x: 0, color: look.edge, tex: 0 },
           ]);
           continue;
         }
         strip.sweep(track, a, b, tile, (half) => [
-          { u: side * half, h: 0, x: 0, color: CONCRETE, tex: 2 },
-          { u: side * (half + 0.5), h: 1.0, x: 1, color: CONCRETE, tex: 2 },
+          { u: side * half, h: 0, x: 0, color: look.concrete, tex: 2 },
+          { u: side * (half + 0.5), h: 1.0, x: 1, color: look.concrete, tex: 2 },
         ]);
         strip.sweep(track, a, b, tile, (half) => [
-          { u: side * (half + 0.5), h: 1.0, x: 0, color: CONCRETE_TOP, tex: 0 },
-          { u: side * (half + 1.25), h: 1.0, x: 0, color: CONCRETE, tex: 0 },
-          { u: side * (half + 0.9), h: -0.9, x: 0, color: CONCRETE_BACK, tex: 0 },
+          { u: side * (half + 0.5), h: 1.0, x: 0, color: look.top, tex: 0 },
+          { u: side * (half + 1.25), h: 1.0, x: 0, color: look.concrete, tex: 0 },
+          { u: side * (half + 0.9), h: -0.9, x: 0, color: look.back, tex: 0 },
         ]);
       }
     }

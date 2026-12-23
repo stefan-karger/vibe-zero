@@ -1,0 +1,119 @@
+import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGFormat, ShaderMaterial, UnsignedByteType, type Texture } from 'three';
+import type { Track } from '../../track/track';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
+import { BOUNCE, SKYLIGHT, SUN, SUNLIGHT } from './air';
+import { Dunes } from './dunes';
+import { SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './sunmap';
+
+/** Felder je Kachel und Kante. Jede Kachel hat gleich viele, nahe Kacheln sind kleiner. */
+const N = 32;
+const SIDE = N + 3;
+/** Kleinste Kachel in Metern, dann die Entfernung zur Strecke, bis zu der jede Größe gilt. */
+const LEAF = 512;
+const RANGE = [260, 1300, 3200] as const;
+/** Das ganze Feld: Mitte in Windrichtung und quer dazu, halbe Kante. */
+const FIELD = 8192;
+
+const v3 = (c: readonly number[]): string => `vec3(${c.map((x) => x.toFixed(4)).join(', ')})`;
+export const DAYLIGHT = /* glsl */ `
+  const vec3 SUN = ${v3([SUN.x, SUN.y, SUN.z])}; const vec3 SUNLIGHT = ${v3(SUNLIGHT)}; const vec3 SKYLIGHT = ${v3(SKYLIGHT)}; const vec3 BOUNCE = ${v3(BOUNCE)};
+  /** Himmel von oben, Widerschein des Sands von unten. */
+  vec3 ambient(vec3 n) { return mix(BOUNCE, SKYLIGHT, 0.5 + 0.5 * n.y); }`;
+
+/** Sandrippeln als Neigung in zwei Richtungen, nahtlos. Der Wind legt sie quer, Störungen gabeln sie. */
+function rippleTexture(): Texture {
+  const n = 256; const h = new Float32Array(n * n); const data = new Uint8Array(n * n * 2); const T = Math.PI * 2;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = x / n; const v = y / n;
+    const bend = 0.55 * Math.sin(T * (v * 2 + 0.13)) + 0.38 * Math.sin(T * (v * 5 + u + 0.4)) + 0.25 * Math.sin(T * (v * 3 - u * 2)) + 0.16 * Math.sin(T * (v * 11 + u * 3 + 0.7));
+    const p = u * 15 + bend; const f = p - Math.floor(p); const full = 0.65 + 0.35 * Math.sin(T * (v * 3 + u * 2 + 0.2)) * Math.sin(T * (u * 3 - v + 0.6));
+    h[y * n + x] = (f < 0.68 ? f / 0.68 : (1 - f) / 0.32) * full;
+  }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = h[y * n + ((x + 1) % n)]! - h[y * n + ((x + n - 1) % n)]!; const dy = h[((y + 1) % n) * n + x]! - h[((y + n - 1) % n) * n + x]!;
+    data[(y * n + x) * 2] = Math.round(127.5 + 127 * Math.max(-1, Math.min(1, dx * 2.4))); data[(y * n + x) * 2 + 1] = Math.round(127.5 + 127 * Math.max(-1, Math.min(1, dy * 2.4)));
+  }
+  const t = new DataTexture(data, n, n, RGFormat, UnsignedByteType); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  return t;
+}
+
+export function sandMaterial(sun: SunMap): ShaderMaterial {
+  return new ShaderMaterial({
+    name: 'sand',
+    uniforms: { uAir: shared.uAir, uRipple: { value: rippleTexture() }, ...sun.uniforms },
+    vertexShader: /* glsl */ `
+      attribute vec4 aLook; // Normale und Sonne
+      varying vec3 vN; varying vec4 vAt; varying vec3 vView;
+      ${FOG_VERTEX} ${SUNMAP_VERTEX}
+      void main() {
+        vN = aLook.xyz; vSun = sunAt(position, vN); vAt = vec4(position, aLook.w); vView = cameraPosition - position; vFog = fogAt(position);
+        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uRipple;
+      varying vec3 vN; varying vec4 vAt; varying vec3 vView;
+      ${FOG_FRAGMENT} ${DAYLIGHT} ${SUNMAP_FRAGMENT}
+      void main() {
+        float far = length(vView); vec3 v = vView / far;
+        vec2 at = vec2(dot(vAt.xz, ${`vec2(${Dunes.wind.map((x) => x.toFixed(6)).join(', ')})`}), dot(vAt.xz, ${`vec2(${(-Dunes.wind[1]).toFixed(6)}, ${Dunes.wind[0].toFixed(6)})`}));
+        // Rippeln in zwei Größen. In der Ferne mittelt die Textur sie weg
+        vec2 small = texture2D(uRipple, at / 34.0).rg * 2.0 - 1.0; vec2 wide = texture2D(uRipple, at.yx / 310.0 + 0.37).rg * 2.0 - 1.0;
+        vec3 up = normalize(vN); vec2 lean = small * 0.34 * exp(-far / 260.0) + wide.yx * 0.10;
+        vec3 n = normalize(up - vec3(${Dunes.wind[0].toFixed(4)}, 0.0, ${Dunes.wind[1].toFixed(4)}) * lean.x - vec3(${(-Dunes.wind[1]).toFixed(4)}, 0.0, ${Dunes.wind[0].toFixed(4)}) * lean.y);
+        float lit = min(vAt.w, sunny());
+        // Tief stehende Sonne: Flächen, die sich ihr zuwenden, werden schnell hell, streifendes Licht bleibt weich
+        float sun = max(dot(n, SUN), 0.0); sun = sun / (0.62 + 0.38 * sun);
+        vec3 sand = mix(vec3(0.560, 0.262, 0.108), vec3(0.640, 0.345, 0.165), clamp(0.35 + 0.35 * wide.x + vAt.y * 0.008, 0.0, 1.0));
+        // Gegen die Sonne glimmt der Sand, weil jedes Korn nach vorn streut
+        float toward = max(dot(-v, SUN), 0.0); toward *= toward; toward *= toward;
+        vec3 col = sand * (SUNLIGHT * sun * lit + ambient(n) * (0.80 + 0.20 * lit)) + SUNLIGHT * sand * toward * lit * 0.35 * (1.0 - max(dot(n, v), 0.0));
+        gl_FragColor = vec4(applyFog(col, vFog), 1.0);
+      }`,
+  });
+}
+
+/** Netz des Dünenmeers: nahe der Strecke fein, zum Horizont hin grob. Jede Dünenkante liegt genau auf einer Netzlinie, sonst wäre sie gezackt. */
+export function sandMesh(track: Track, dunes: Dunes, material: ShaderMaterial): Group {
+  const group = new Group(); group.name = 'sand';
+  const spots: [number, number][] = []; for (let s = 0; s < track.length; s += 60) { const { x, z } = track.frameAt(s).pos; const [a, b] = turn(x, z); spots.push([a, b]); }
+  const middle = turn(-125, 1275); const index = grid();
+  const add = (a0: number, b0: number, size: number): void => {
+    let d = Infinity; for (const [a, b] of spots) d = Math.min(d, Math.hypot(Math.max(a0 - a, 0, a - a0 - size), Math.max(b0 - b, 0, b - b0 - size)));
+    const level = Math.log2(size / LEAF);
+    if (level > 0 && (level > RANGE.length || d < RANGE[level - 1]!)) { const h = size / 2; for (const [i, k] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) add(a0 + i * h, b0 + k * h, h); return; }
+    const mesh = new Mesh(tile(dunes, a0, b0, size, d < 200, index), material); mesh.name = 'duenen'; group.add(mesh);
+  };
+  add(middle[0] - FIELD, middle[1] - FIELD, FIELD * 2);
+  return group;
+}
+
+/** Welt in Windrichtung (a) und quer dazu (b). */
+const turn = (x: number, z: number): [number, number] => [x * Dunes.wind[0] + z * Dunes.wind[1], z * Dunes.wind[0] - x * Dunes.wind[1]];
+
+function grid(): BufferAttribute {
+  const idx = new Uint16Array((SIDE - 1) * (SIDE - 1) * 6); let q = 0;
+  for (let k = 0; k < SIDE - 1; k++) for (let i = 0; i < SIDE - 1; i++) { const a = k * SIDE + i; idx.set([a, a + SIDE, a + 1, a + 1, a + SIDE, a + SIDE + 1], q); q += 6; }
+  return new BufferAttribute(idx, 1);
+}
+
+function tile(dunes: Dunes, a0: number, b0: number, size: number, near: boolean, index: BufferAttribute): BufferGeometry {
+  const cell = size / N; const pos = new Float32Array(SIDE * SIDE * 3); const look = new Int8Array(SIDE * SIDE * 4); const [wx, wz] = Dunes.wind; const E = 0.6; const along = new Float64Array(SIDE);
+  for (let k = 0; k < SIDE; k++) {
+    // Der äußere Ring hängt als Schürze nach unten und deckt die Fugen zwischen groben und feinen Kacheln
+    const b = b0 + Math.max(0, Math.min(N, k - 1)) * cell;
+    for (let i = 0; i < SIDE; i++) along[i] = a0 + Math.max(0, Math.min(N, i - 1)) * cell;
+    // Kämme: die zwei Netzpunkte daneben rücken bis dicht an die Kante, einer auf jede Seite
+    for (let a = a0; a < a0 + size;) {
+      const x = a * wx - b * wz; const z = a * wz + b * wx; const t = dunes.crest(x, z); const c = a + t; if (t <= 0) { a += 90; continue; } if (c >= a0 + size) break;
+      const i = Math.floor((c - a0) / cell) + 1; if (i > 1) along[i] = c - 0.9; if (i + 1 < SIDE - 2) along[i + 1] = c + 0.9;
+      a = c + 90;
+    }
+    for (let i = 0; i < SIDE; i++) {
+      const a = along[i]!; const x = a * wx - b * wz; const z = a * wz + b * wx; const y = dunes.height(x, z, near); const o = k * SIDE + i; const rim = i === 0 || k === 0 || i === SIDE - 1 || k === SIDE - 1;
+      const dx = (dunes.height(x + E, z, near) - dunes.height(x - E, z, near)) / (2 * E); const dz = (dunes.height(x, z + E, near) - dunes.height(x, z - E, near)) / (2 * E); const l = Math.hypot(dx, 1, dz);
+      pos.set([x, rim ? y - cell * 0.6 : y, z], o * 3); look.set([(-dx / l) * 127, 127 / l, (-dz / l) * 127, 127 * dunes.lit(x, z, y, near)], o * 4);
+    }
+  }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('aLook', new BufferAttribute(look, 4, true)); g.setIndex(index); g.computeBoundingSphere();
+  return g;
+}

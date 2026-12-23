@@ -15,7 +15,6 @@ import { Wreck } from './game/wreck';
 import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
 import { Sparks, SpeedStreaks } from './render/effects';
-import { createEnvironment } from './render/environment';
 import { BLAST } from './render/explosion';
 import { chooseHdr, Pipeline } from './render/pipeline';
 import { fits, fullRatio, lastLevel, measureRefresh, pickLevel, QualityGovernor } from './render/quality';
@@ -29,16 +28,18 @@ import { createCourse, Driver } from './sim/driver';
 import { CRUISE, Race } from './sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from './sim/ship-sim';
 import { Lookout } from './sim/traffic';
-import { saltglassBarrage } from './track/layout';
 import { Track } from './track/track';
+import { WORLDS } from './worlds';
 
-const BEST_KEY = 'vibe-zero.best.saltglass-barrage.v1';
+const query = new URLSearchParams(location.search);
+/** ?track=mirage legt die Strecke fest. */
+const world = WORLDS.find((w) => w.id === query.get('track')) ?? WORLDS[0]!;
 /** Bis 0.3.0 hieß das Spiel anders. Wer damals gefahren ist, behält seine Bestzeit. */
 const OLD_KEY = 'keelburn.best.saltglass-barrage.v1';
 /** Gesperrter Speicher (eingebettete Seite, strenger Datenschutz) wirft Fehler. Dann gilt die Bestzeit nur für diesen Besuch. */
 function loadBest(): number {
   try {
-    return Number(localStorage.getItem(BEST_KEY) ?? localStorage.getItem(OLD_KEY)) || 0;
+    return Number(localStorage.getItem(world.bestKey) ?? (world === WORLDS[0] ? localStorage.getItem(OLD_KEY) : null)) || 0;
   } catch {
     return 0;
   }
@@ -56,10 +57,9 @@ function loadChoice(): Choice {
 
 function saveBest(seconds: number): void {
   try {
-    localStorage.setItem(BEST_KEY, String(seconds));
+    localStorage.setItem(world.bestKey, String(seconds));
   } catch { /* siehe loadBest */ }
 }
-const query = new URLSearchParams(location.search);
 
 const game = document.querySelector<HTMLElement>('#game')!;
 const pads = new TouchPads(game);
@@ -86,11 +86,12 @@ renderer.toneMapping = NoToneMapping;
 renderer.autoClear = false;
 
 const scene = new Scene();
-const track = new Track(saltglassBarrage);
-const environment = createEnvironment(scene, track);
+const track = new Track(world.layout);
+const environment = world.build(scene, track);
 track.solid = environment.solid;
-const trackVisual = createTrackVisual(track);
+const trackVisual = createTrackVisual(track, environment.road);
 scene.add(trackVisual.object);
+environment.bake?.(renderer, trackVisual.object);
 
 const ship = createShipModel();
 const shipRoot = new Group();
@@ -803,6 +804,7 @@ canvas.addEventListener('webglcontextrestored', () => {
   lost = false;
   expectBack();
   document.querySelector('.sorry')?.remove();
+  environment.bake?.(renderer, trackVisual.object);
   shifted = true;
 });
 document.addEventListener('visibilitychange', expectBack);

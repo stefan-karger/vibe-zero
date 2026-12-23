@@ -1,5 +1,6 @@
-import type { Matrix4, Object3D, PerspectiveCamera, Vector3 } from 'three';
+import type { Matrix4, Object3D, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import type { TrackLocal } from '../track/track';
+import type { RoadLook } from './track-mesh';
 
 /** Alles, was das Gleitermodell pro Bild über den Zustand der Simulation wissen muss. */
 export interface ShipVisualState {
@@ -43,6 +44,10 @@ export interface ShipFleet {
 }
 
 export interface Environment {
+  /** Aussehen der Fahrbahn, ohne Angabe nasser Asphalt bei Nacht. */
+  road?: RoadLook;
+  /** Nimmt einmal auf, was sich nie ändert, sobald alles steht: vor dem ersten Bild und wenn die Grafikkarte alles vergessen hat. */
+  bake?(renderer: WebGLRenderer, road: Object3D): void;
   /** Führt das Licht am Gleiter nach. `at` = seine Lage auf der Strecke. */
   light(at: TrackLocal, dt: number): void;
   update(camera: PerspectiveCamera, dt: number, time: number): void;
