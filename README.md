@@ -109,7 +109,7 @@ Ein Rundkurs von rund 12 km durch die Megacity Saltglass, eine Runde dauert gut 
 
 ![Der Gleiter Limelight in sechs Ansichten: vorn schräg, hinten schräg, Seite, oben, vorn, hinten](docs/gleiter.jpg)
 
-Startnummer 25, ein ausgewogener Allrounder in Weiß, Schwarz und Blau mit roten Akzenten: eine Spitze, Glaskanzel in der Mitte, zwei runde Haupttriebwerke und Bremsklappen, die sich beim Fahren bewegen.
+Startnummer 25, ein ausgewogener Allrounder in Weiß, Schwarz und Blau mit roten Akzenten: vorn eine gerade Schneide, Glaskanzel in der Mitte, zwei runde Haupttriebwerke und Bremsklappen, die sich beim Fahren bewegen.
 
 ## Selbst bauen
 

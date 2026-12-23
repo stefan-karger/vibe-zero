@@ -2,6 +2,12 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.6.1] - 2026-12-23
+
+### Geändert
+
+- Der eigene Gleiter hat vorn eine kantige, gerade Schneide statt der Spitze. Die Gegner behalten ihre spitze Nase.
+
 ## [0.6.0] - 2026-12-23
 
 Vibe Zero läuft jetzt auch auf Smartphone und Tablet.

@@ -8,8 +8,8 @@ import { FOG_FRAGMENT, FOG_VERTEX, shared } from './shading';
 
 /*
  * "Limelight": die Form ist streng symmetrisch, nur die Lackierung ist geteilt. Ein schlanker Rumpf mit langer facettierter Glaskanzel, hinten zwei
- * schwere Triebwerksgondeln, die über breite Schultern fest mit ihm verwachsen sind. Vorn gibt es nur eine
- * Spitze: Vor der Kanzel löst sich je eine scharfe, gepfeilte Vorderkante aus der Bugflanke, läuft in einer Linie
+ * schwere Triebwerksgondeln, die über breite Schultern fest mit ihm verwachsen sind. Vorn endet er in einer
+ * geraden Schneide: Vor der Kanzel löst sich je eine scharfe, gepfeilte Vorderkante aus der Bugflanke, läuft in einer Linie
  * bis zur Außenecke der Gondel und teilt als Trennblech ihren Einlauf. Hinter der Kanzel liegt ein dunkler Maschinenrücken.
  *
  * Jeder Körper ist ein Zug aus wenigen ebenen Flächen mit schmalen Fasen, die das Licht fangen.
@@ -59,6 +59,8 @@ const BRUSHED = skin([0.52, 0.53, 0.56], 0.66, 4);
 const SHEET = skin([0.31, 0.32, 0.345], 0.60, 4);
 /** Sichtcarbon: Unterseite, Maschinenrücken und Schächte. Dunkel und seidig, das Gewebe zeichnet der Shader. */
 const DARK = skin([0.030, 0.032, 0.037], 0.10, 4.5);
+/** Stirn der Schneide: matt, sonst spiegelt die schmale Fläche nur die Bahn. */
+const EDGE = skin([0.140, 0.145, 0.165], 0.03, 4.5);
 /** Düsenlamellen: Metall, das nach hinten anläuft. Die Farbe je Punkt kommt aus `temper`. */
 const HOT: Skin = { ...METAL };
 /** Anlassfarben von kalt (Wurzel) nach heiß (Mündung): grau, strohgelb, purpur, blau. */
@@ -616,13 +618,22 @@ const EDGE_STRIP: readonly P2[] = [[1.05, -2.0], [1.05, -0.96], [1.72, 0.44]];
 /** Hinterkante der Einlauflippe. */
 const LIP = (x: number): number => 0.36 + (x - 0.7) * 0.067;
 
-const NOSE = -3.80;
 const TAIL = 3.22;
 /** Rumpfquerschnitt rechts: Kiel, breiteste Stelle, Schulter, Deckkante. Je Zeile: z, x und y der vier Ecken. */
-const HULL: readonly (readonly number[])[] = [
-  [NOSE, 0.030, -0.335, 0.050, -0.308, 0.040, -0.284, 0.024, -0.274],
+type Rows = readonly (readonly number[])[];
+/** Nase des Spielers: ein Meißel mit gerader Schneide. */
+const CHISEL: Rows = [
+  [-3.70, 0.135, -0.350, 0.200, -0.318, 0.190, -0.268, 0.135, -0.250],
+  [-3.40, 0.205, -0.385, 0.305, -0.285, 0.262, -0.180, 0.170, -0.150],
+  [-2.90, 0.280, -0.425, 0.440, -0.228, 0.375, -0.066, 0.250, -0.004],
+];
+/** Nase der Gegner: läuft spitz zu. */
+const SPIKE: Rows = [
+  [-3.80, 0.030, -0.335, 0.050, -0.308, 0.040, -0.284, 0.024, -0.274],
   [-3.40, 0.165, -0.385, 0.265, -0.280, 0.222, -0.188, 0.150, -0.150],
   [-2.90, 0.265, -0.425, 0.430, -0.228, 0.365, -0.072, 0.258, -0.010],
+];
+const BODY: Rows = [
   [-2.30, 0.34, -0.45, 0.56, -0.18, 0.48, 0.03, 0.345, 0.11],
   [-1.20, 0.39, -0.49, 0.67, -0.12, 0.575, 0.17, 0.41, 0.25],
   [0.0, 0.46, -0.50, 0.78, -0.07, 0.675, 0.27, 0.475, 0.345],
@@ -630,7 +641,10 @@ const HULL: readonly (readonly number[])[] = [
   [2.2, 0.48, -0.47, 0.80, -0.02, 0.68, 0.34, 0.50, 0.42],
   [TAIL, 0.40, -0.38, 0.62, -0.03, 0.55, 0.27, 0.42, 0.345],
 ];
-const hullAt = range(1, 8, 7).map((c) => curve(HULL.map((r): P2 => [r[0]!, r[c]!])));
+const lines = (nose: Rows): ((z: number) => number)[] => range(1, 8, 7).map((c) => curve([...nose, ...BODY].map((r): P2 => [r[0]!, r[c]!])));
+const PLAYER_HULL = lines(CHISEL); const FLEET_HULL = lines(SPIKE);
+/** Der Rumpf, an dem gerade gebaut wird. buildShip stellt um. */
+let hullAt = PLAYER_HULL;
 const half = (z: number): P2[] => [0, 2, 4, 6].map((c): P2 => [hullAt[c]!(z), hullAt[c + 1]!(z)]);
 /** Höhe des Decks auf der Mittellinie. */
 const deckY = (z: number): number => hullAt[7]!(z);
@@ -641,14 +655,30 @@ const whole = (right: readonly P2[], z: number): P3[] => [...right.map(([x, y]):
 type Level = 0 | 1 | 2 | 3;
 const pick = <T>(level: Level, ...of: readonly T[]): T => of[Math.min(level, of.length - 1)]!;
 
+/** Wie weit die Stirn der Schneide hinter ihrer Oberkante liegt: Ecken schräg gekappt, nach unten leicht unterschnitten. */
+const cutBack = (x: number, y: number): number => Math.max(0, x - 0.135) + Math.max(0, -0.25 - y) * 0.3;
+/** Rumpfring des Spielers. Zur Schneide hin rücken seine Ecken auf ihren eigenen Rumpfkanten nach hinten, so bleibt der Umriss glatt. */
+const cutRing = (z: number): P3[] => {
+  const right = [0, 2, 4, 6].map((c): P3 => {
+    const far = 1 - smooth(CHISEL[0]![0]!, -2.9, z); let q = z;
+    for (let i = 0; i < 12; i++) q = z + far * cutBack(hullAt[c]!(q), hullAt[c + 1]!(q));
+    return [hullAt[c]!(q), hullAt[c + 1]!(q), q];
+  });
+  return [...right, ...[...right].reverse().map(([x, y, q]): P3 => [-x, y, q])];
+};
+
 function buildFuselage(s: Shell, level: Level): void {
-  const zs = pick<number[]>(level, [NOSE, -3.62, -3.4, -3.1, -2.7, -2.3, -1.75, -1.2, -0.6, 0, 0.55, 1.1, 1.65, 2.2, 2.75, TAIL], [NOSE, -3.4, -2.9, -2.3, -1.2, 0, 1.1, 2.2, TAIL], [NOSE, -3.2, -2.3, -1.2, 1.1, TAIL], [NOSE, -2.6, 0, TAIL]);
-  const e = s.loft(zs.map((z) => whole(half(z), z)), (k) => {
+  const NOSE = (level === 0 ? CHISEL : SPIKE)[0]![0]!;
+  const zs = pick<number[]>(level, [NOSE, -3.54, -3.3, -3.1, -2.7, -2.3, -1.75, -1.2, -0.6, 0, 0.55, 1.1, 1.65, 2.2, 2.75, TAIL], [NOSE, -3.4, -2.9, -2.3, -1.2, 0, 1.1, 2.2, TAIL], [NOSE, -3.2, -2.3, -1.2, 1.1, TAIL], [NOSE, -2.6, 0, TAIL]);
+  const e = s.loft(zs.map((z) => (level === 0 ? cutRing(z) : whole(half(z), z))), (k) => {
     if (k === 7) return DARK;
     if (k === 0 || k === 6) return DARK;
     return k === 1 || k === 5 ? BASE : MAIN;
-  }, { bevel: pick(level, 0.055, 0.055, 0) });
-  s.cap(e.first, DARK, true).cap(e.last, METAL);
+  }, { bevel: pick(level, 0.026, 0.055, 0) });
+  s.cap(e.last, METAL);
+  // Stirn der Schneide: drei ebene Flächen. Im Ring liegen je Ecke zwei Punkte, 15, 0 bis 6 rechts und 7 bis 14 links
+  if (level > 0) s.cap(e.first, DARK, true);
+  else for (const face of [[15, 6, 7, 14], [15, 0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12, 13, 14]]) s.cap([...face, face[0]!].map((i) => e.first[i]!), EDGE, true);
 
   // Kragen um das Glas, dann die Kanzel selbst: fünf ebene Scheiben je Abschnitt
   const cab = (z: number, grow: number): P3[] => {
@@ -1116,7 +1146,7 @@ const BAKE = [2048, 1024, 512, 0] as const;
 /** Stufe 0 = Spieler, 1 bis 3 = Flotte nah, mittel, fern. Ohne `fins` fehlen nur die Heckflossen, die Texturen passen weiter.
  * `apart` zieht Klappe, Stößel und Mulde fürs Backen auseinander: Geschlossen lägen sie einander im Schatten. */
 function buildShip(level: Level, fins = true, apart = false): BufferGeometry {
-  charts = 0;
+  charts = 0; hullAt = level === 0 ? PLAYER_HULL : FLEET_HULL;
   const hull = new Shell(); const right = new Shell();
   buildFuselage(hull, level);
   buildSpine(hull, level);

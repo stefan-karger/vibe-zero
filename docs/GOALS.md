@@ -15,7 +15,7 @@ Vergleichsmaßstab ist ein Genre, der futuristische Hochgeschwindigkeits-Gleiter
 | A5 | Auf einen Blick lesbar | Bei 96 px Breite erkennt man vorn, hinten und Rolllage | 10 |
 | A6 | Blindtest: Eine Person ohne Vorwissen ordnet das Bild dem Genre zu | Nennt einen futuristischen Hochgeschwindigkeits-Gleiter, kein bestimmtes Spiel | 10 |
 | A7 | Handwerk | Keine Löcher, kein Flackern, saubere Kanten, bewegliche Teile | 10 |
-| A8 | Nah am Entwurf | Eine Spitze vorn, mittige Glaskanzel, zwei kräftige Gondeln, dunkler Mechanikrücken | 10 |
+| A8 | Nah am Entwurf | Vorn eine gerade Schneide, keine Gabel, mittige Glaskanzel, zwei kräftige Gondeln, dunkler Mechanikrücken | 10 |
 | K.-o. | Eigenständig | Form, Farben, Nummer und Name sind mit keinem bekannten Fahrzeug zu verwechseln, nichts abgezeichnet | – |
 
 ## B. Welt

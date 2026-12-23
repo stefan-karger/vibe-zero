@@ -116,7 +116,7 @@ info.hidden = num('info', 1) === 0;
 const place = new Matrix4();
 const pitch = num('pitch', 14) * rad;
 const dist = num('dist', 9);
-const target = new Vector3(0, 0.1, fleetSize ? 0 : 0.1);
+const target = new Vector3(0, num('ziely', 0.1), num('zielz', fleetSize ? 0 : 0.1)); // Blickpunkt, z. B. -2.8 für die Nase
 renderer.info.autoReset = false;
 
 ship.update(state, 10, 0); // Übergänge überspringen, damit schon das erste Bild stimmt

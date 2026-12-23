@@ -11,6 +11,7 @@ Bekannte Schwächen und Ideen, die bewusst offen sind. „Sichtbar“ heißt: f�
 | Rumpf als ein einziges Netz | etwas | Echte Übergangsflächen statt ineinander steckender Körper | Reißt Lack, Texturen und Füllgrad mit, Ergebnis unsicher |
 | Mehr Nieten, Feinmechanik, Abrieb | nein | Mehr Aggregate, feinere Texturen | Im Rennen etwa ein Bildpunkt groß, macht den Gleiter unruhig |
 | Dunkles Kanzelglas | nein | Glas stark tönen | Verdeckt die Anzeigen im Cockpit |
+| Heckflügel statt der beiden Flossen | deutlich | Ein breites Blatt zwischen den Gondeln, wie bei Tourenwagen | Drei Entwürfe gebaut und verglichen, die Flossen bleiben |
 
 ## Stadt und Strecke
 
@@ -42,7 +43,7 @@ Bekannte Schwächen und Ideen, die bewusst offen sind. „Sichtbar“ heißt: f�
 
 ## Gut zu wissen
 
-- **Gegner:** Alle haben dieselbe Form und kein Bremslicht, ihre Detailstufen wechseln hart. In der Fahrt fällt das kaum auf, unterscheiden lassen sie sich an der Farbe.
+- **Gegner:** Alle haben dieselbe Form, mit spitzer Nase statt Schneide und ohne Bremslicht, ihre Detailstufen wechseln hart. In der Fahrt fällt das kaum auf, unterscheiden lassen sie sich an der Farbe.
 - **Gebackene Texturen:** Sie gelten nur für genau eine Rumpfform. Nach jeder Formänderung muss `tools/blender/bake-ship.mjs` laufen.
 - **Fassaden:** Aus der Nähe wirken sie fleckig (rund 9 cm je Bildpunkt). Einzelheiten erscheinen erst ab etwa 400 m (`FINE_RANGE` in `kit.ts`).
 - **Gesimse und Balkonringe:** Sie fehlen im Abstandstest, ein Gesims kann deshalb durch ein Schild laufen.
