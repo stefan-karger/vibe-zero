@@ -112,12 +112,15 @@ describe('Berührungen', () => {
   });
 });
 
+/** Zufall, der jedes Mal gleich ausfällt. */
+const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
 describe('Verkehr', () => {
   const fleet = { object: { visible: true }, set() {}, commit() {} } as unknown as ShipFleet;
 
   /** 19 Gegner und ein Spieler, der nach `park` Sekunden stehen bleibt. */
   function race(seconds: number, park = Infinity) {
-    const field = new Field(track, course, fleet, 19);
+    const field = new Field(track, course, fleet, 19, seeded(11));
     const me = new ShipSim(track);
     const run = new Race(track, [...field.ships, me]);
     const mine = new Driver(me, course, { boost: true });

@@ -123,3 +123,13 @@ Bildrate als K.-o. für alle Rennthemen: höchstens 3 % weniger als die letzte V
 | I4 | Windschatten | Spürbar, erkennbar, nicht übermächtig; allein auf der Strecke bleibt die Physik bitgleich | 15 |
 | I5 | Start ohne Massenunfall | In fünf Läufen kommt das Feld geordnet durch die erste Kurve, niemand scheidet dort aus | 15 |
 | I6 | Rempler sichtbar | Blitz, Funken, Ruck an Kamera und Gleiter, nicht aufdringlich | 10 |
+
+## J. Fahrstile und Klassen
+
+| Nr. | Kriterium | Messung | Punkte |
+| --- | --- | --- | --- |
+| J1 | Stile unterscheidbar | Zeiten, Boosts, Stöße, Fehler und Windschatten je Stil über mindestens zehn Rennen messbar verschieden; nicht immer derselbe Sieger, Bessere öfter vorn | 25 |
+| J2 | Klassen passen | Zeiten des besten Gegners mindestens 5 s auseinander; ein simulierter Neuling kommt in Leicht aufs Podest, ein starker Fahrer hat in Schwer zu kämpfen | 25 |
+| J3 | Spannend ohne Tricks | Platz 1 bis 10 nach drei Runden innerhalb von 10 s, kein Gummiband | 20 |
+| J4 | Erkennbar | Namen und Farben im Ergebnis und dezent im Rennen, keine echten Personen oder Marken | 15 |
+| J5 | Bedienung ohne Menü | Wahl mit Tastatur und Gamepad, bleibt gespeichert, README erklärt sie | 15 |

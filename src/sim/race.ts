@@ -53,24 +53,28 @@ export class Race {
   readonly contacts: Contacts;
   private readonly track: Track;
   private readonly landing: number;
+  /** Startaufstellung: wer auf welchem Platz steht. */
+  private grid: readonly number[];
 
-  /** Die Reihenfolge der Gleiter ist die Startaufstellung. */
   constructor(track: Track, ships: readonly ShipSim[], laps = LAPS) {
     this.track = track;
     this.laps = laps;
     this.racers = ships.map((sim, id) => ({ id, sim, place: id + 1, finish: 0, out: false, away: 0, ghost: 0 }));
     this.order = [...this.racers];
+    this.grid = this.racers.map((r) => r.id);
     this.contacts = new Contacts(track, this.racers);
     this.landing = track.zones.find((z) => z.kind === 'gap')?.s1 ?? 0;
     this.lineUp();
   }
 
-  /** Alle zurück in die Aufstellung. */
-  lineUp(): void {
+  /** Alle zurück in die Aufstellung. `grid` nennt die Nummern der Teilnehmer vom ersten Startplatz an, sonst bleibt die letzte. */
+  lineUp(grid: readonly number[] = this.grid): void {
+    this.grid = grid;
     this.phase = 'grid';
     this.clock = 0;
     this.contacts.reset();
-    this.racers.forEach((r, i) => {
+    grid.forEach((id, i) => {
+      const r = this.racers[id]!;
       r.sim.reset();
       r.sim.placeAt(this.track.wrap(-POLE - i * (ROW / 2)), i % 2 ? LANE : -LANE, 0);
       r.place = i + 1;

@@ -39,7 +39,15 @@ Das Feld steht schon in der Startaufstellung, du bist Letzter von 20. Dein erste
 - Gleiter stoßen aneinander. Ein Rempler kostet beide etwas Energie und wenig Tempo; wer dabei Seitenschub in Richtung des anderen gibt, teilt mehr aus und steckt weniger ein.
 - Dicht hinter einem anderen zieht dich der Windschatten mit, dann färbt sich die Tempoanzeige und das Wort „Windschatten“ erscheint. Die Gegner nutzen ihn auch.
 - Wer neben die Strecke stürzt, kommt hinter dem Sprung mit weniger Tempo und Energie zurück. Wer keine Energie mehr hat, scheidet aus.
-- Links und rechts wechseln in der Aufstellung und im Ziel zwischen Rennen und freier Fahrt.
+- Links und rechts (auch am Gamepad) wählen in der Aufstellung und im Ziel zwischen freier Fahrt, Leicht, Mittel und Schwer. Das Spiel merkt sich die Wahl.
+
+| Klasse | Bester Gegner über drei Runden | Passt zu |
+| --- | --- | --- |
+| Leicht | rund 2:14 | ersten Rennen, ein paar Bandenberührungen sind drin |
+| Mittel | rund 2:03 | sauberer Linie und einigen Boosts je Runde |
+| Schwer | rund 1:53 | allen, die den Boost ständig im Griff haben |
+
+Jeder Gegner hat seinen eigenen Stil: Vesper und Kestrel fahren sauber, Onyx und Rook drängeln und rempeln, Quill und Ilex hängen sich in den Windschatten, Tamsin und Halma halten Abstand, Sable und Juno sind schnell, aber machen Fehler. Tagesform und Startplätze werden jedes Mal neu ausgelost.
 
 ### Unscharf oder ruckelig?
 
@@ -88,6 +96,8 @@ npm run build    # statische Fassung in dist/, läuft auf jedem Webserver
 
 **Gegner.** Beim Laden rechnet `src/sim/racing-line.ts` in rund 40 ms eine Ideallinie aus: möglichst wenig Krümmung und kurzer Weg, über alle Schubplatten, dazu eine zweite über die Ladestreifen. `src/sim/driver.ts` folgt ihr mit denselben Eingaben, die auch ein Mensch hat: Lenkung, Seitenschub, Gas und Boost. Er zündet, wenn die Bahn frei ist und der letzte Schub verbraucht, und holt sich Energie, sobald ein Ladestreifen genug bringt. `src/sim/traffic.ts` sind seine Augen: 20-mal je Sekunde wählt er unter 17 Spuren neben der Ideallinie die freieste, weicht aus, überholt oder geht vom Gas, wenn alles dicht ist.
 
+`src/game/drivers.ts` beschreibt Fahrstile und Klassen. Sie ändern nur Entscheidungen, etwa Abstand, Angriffslust und Boost-Pausen, nie die Physik. Fehler macht `src/sim/nerves.ts`: verreißen, zu früh bremsen, vor einer Kurve zünden.
+
 **Berührungen.** `src/sim/contact.ts` behandelt alle Gleiter als Kapseln in Streckenkoordinaten, also auf der Hauswand und in der Röhre genauso wie auf der Geraden. Stöße, Energieverlust und Windschatten gelten für alle gleich, der Spieler ist nur einer von 20.
 
 **Bild.** Die Szene wird in ein HDR-Ziel gerechnet, daraus entsteht in vier Stufen das Leuchten, und ein letzter Durchgang macht Kantenglättung, Tempo-Unschärfe und Farbumsetzung zusammen. Materialien geben lineares HDR aus: Alles ab Helligkeit 1 glüht. Dunst wird pro Eckpunkt gerechnet, die Stadt ist in wenige große Netze gebündelt.
@@ -104,7 +114,7 @@ npm run build    # statische Fassung in dist/, läuft auf jedem Webserver
 <summary><b>Prüfen und messen</b></summary>
 
 ```sh
-npm test                      # Physik, Strecke, Fahrer, Berührungen, Rennregeln, Qualitätsregler, Energiewarnung
+npm test                      # Physik, Strecke, Fahrer, Klassen, Berührungen, Rennregeln, Qualitätsregler, Energiewarnung
 npm run build                 # Typprüfung und Produktions-Build
 node scripts/telemetry.ts     # Fahrwerte ohne Browser
 node scripts/e2e.mjs          # echte Tastendrücke in Chrome, braucht wie alles Folgende laufendes npm run dev
@@ -115,7 +125,7 @@ node scripts/score-world.mjs  # Stadt und Strecke gegen docs/GOALS.md
 node scripts/pictures.mjs     # alle Bilder dieser Seite, braucht zusätzlich ImageMagick
 ```
 
-Nützliche URL-Parameter: `?auto` fährt die Ideallinie vor, `?auto=calm` folgt nur der Mitte und dient zum Messen, `?auto&skip=20&freeze` spult 20 Sekunden vor und hält das Bild an, `?rivals=7` ändert die Zahl der Gegner, mit `?auto` sind es sonst keine.
+Nützliche URL-Parameter: `?auto` fährt die Ideallinie vor, `?auto=calm` folgt nur der Mitte und dient zum Messen, `?auto&skip=20&freeze` spult 20 Sekunden vor und hält das Bild an, `?klasse=hard` legt die Klasse fest (`easy`, `medium`, `hard`, `solo`), `?rivals=7` ändert die Zahl der Gegner, mit `?auto` sind es sonst keine.
 
 </details>
 

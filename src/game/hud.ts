@@ -1,7 +1,7 @@
 import type { Race, Racer } from '../sim/race';
 import type { Track } from '../track/track';
 import type { AlarmLevel } from './alarm';
-import { DRIVERS } from './drivers';
+import { DRIVERS, LEVELS, type Choice } from './drivers';
 import { Minimap } from './minimap';
 import { trace, Visor, type Point } from './visor';
 
@@ -51,7 +51,9 @@ export interface HudState {
   /** Schnellste Runde dieses Rennens. */
   fastest: number;
   /** Auswahl für den nächsten Start, null = gerade nicht möglich. */
-  choice: 'solo' | 'race' | null;
+  choice: Choice | null;
+  /** Was gerade läuft. */
+  level: Choice;
 }
 
 /** Zeilen der Ergebnisliste: die ersten fünf, dazu bei Bedarf der Spieler. */
@@ -88,6 +90,7 @@ export class Hud {
   private rows: SVGGElement[] = [];
   /** Stand der Ergebnisliste, damit sie nur bei neuen Zieleinläufen neu geschrieben wird. */
   private resultAt = -1;
+  private chaseAt = NaN;
   private warming = true;
 
   constructor(root: HTMLElement, track: Track) {
@@ -292,12 +295,14 @@ export class Hud {
     const { rem } = this.visor;
     const place = (name: string, at: Record<string, number>): void => { for (const [k, v] of Object.entries(at)) svg.querySelector(name)!.setAttribute(k, v.toFixed(1)); };
     const y = y0 + 2.6 * rem;
-    place('ellipse', { rx: 26 * rem, ry: 3.4 * rem, cy: y0 + 2.8 * rem });
-    place('.solo', { x: -7 * rem, y });
-    place('.race', { x: 7 * rem, y });
+    place('ellipse', { rx: 30 * rem, ry: 3.4 * rem, cy: y0 + 2.8 * rem });
+    place('.solo', { x: -14.6 * rem, y });
+    place('.easy', { x: -2.2 * rem, y });
+    place('.medium', { x: 7.4 * rem, y });
+    place('.hard', { x: 17.4 * rem, y });
     place('.fine', { x: 0, y: y + 2 * rem });
     const tip = (x: number, dir: number): string => `${trace([[x, y - 1.35 * rem], [x + dir * 0.9 * rem, y - 0.55 * rem], [x, y + 0.25 * rem]])}Z`;
-    svg.querySelector('.arrows')!.setAttribute('d', tip(-14.6 * rem, -1) + tip(14.6 * rem, 1));
+    svg.querySelector('.arrows')!.setAttribute('d', tip(-22.6 * rem, -1) + tip(23.2 * rem, 1));
   }
 
   private help(svg: SVGSVGElement, y0: number): void {
@@ -344,18 +349,39 @@ export class Hud {
       this.text('place', String(me.place));
       this.text('starters', `/${race.racers.length}`);
     }
+    this.chase(race, me);
     // Die Ampel bleibt nach Grün kurz stehen, dann ist sie weg
     const lamps = !race ? 0 : race.phase !== 'green' ? race.lamps : race.clock < 0.9 ? 4 : 0;
     this.flag('lamps', lamps);
     this.flag('choice', s.choice ?? 'none');
     const done = race !== null && me.finish > 0;
-    this.text('choiceHint', done ? 'R: noch einmal' : s.choice === 'race' ? `Gas: Start gegen ${(race?.racers.length ?? 20) - 1} Gegner` : 'Gas: losfahren');
+    this.text('choiceHint', done ? 'R: noch einmal' : s.choice === 'solo' ? 'Gas: losfahren' : `Gas: Start gegen ${(race?.racers.length ?? 20) - 1} Gegner`);
     this.flag('done', done);
-    if (done) this.results(race, me, s.fastest);
+    if (done) this.results(race, me, s);
     else this.resultAt = -1;
   }
 
-  private results(race: Race, me: Racer, fastest: number): void {
+  /** Wer vor dem Spieler fährt und wie weit in Sekunden. Führt er, der Verfolger. */
+  private chase(race: Race | null, me: Racer): void {
+    const other = race?.order[me.place === 1 ? 1 : me.place - 2];
+    if (race?.phase !== 'green' || !other || other.out || me.out || me.finish) {
+      this.flag('chase', false);
+      this.chaseAt = NaN;
+      return;
+    }
+    this.flag('chase', true);
+    // Viermal je Sekunde, sonst flackern die Zehntel
+    const beat = Math.floor(race.clock * 4);
+    if (beat === this.chaseAt) return;
+    this.chaseAt = beat;
+    this.text('chaseLabel', me.place === 1 ? 'Hinter dir' : 'Vor dir');
+    this.text('chaseName', DRIVERS[other.id % DRIVERS.length]!.name);
+    this.flag('chasePaint', other.id % 8);
+    const gap = other.finish ? 0 : Math.abs(other.sim.distance - me.sim.distance) / Math.max(60, me.place === 1 ? other.sim.speed : me.sim.speed);
+    this.text('chaseGap', other.finish ? '\u2002im Ziel' : `\u2002${Math.min(99, gap).toFixed(1)} s`);
+  }
+
+  private results(race: Race, me: Racer, { fastest, level }: HudState): void {
     // Neu schreiben, wenn jemand ankommt oder ausscheidet
     let state = me.place;
     for (let i = 0; i < race.order.length; i++) state += race.order[i]!.finish ? 100 : race.order[i]!.out ? 10000 : 0;
@@ -364,7 +390,7 @@ export class Hud {
     const lead = race.order[0]!.finish;
     this.flag('won', me.place === 1);
     this.text('result', me.place === 1 ? 'Sieg' : `Platz ${me.place}`);
-    this.text('resultDetail', `Zeit ${formatTime(me.finish)}\u2003Beste Runde ${formatTime(fastest)}`);
+    this.text('resultDetail', `${level === 'solo' ? '' : `${LEVELS[level].name}\u2003`}Zeit ${formatTime(me.finish)}\u2003Beste Runde ${formatTime(fastest)}`);
     this.rows.forEach((row, i) => {
       const last = i === ROWS - 1;
       const r = last ? me : race.order[i];

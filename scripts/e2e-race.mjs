@@ -34,7 +34,17 @@ const until = async (page, test, ms) => { const from = Date.now(); let now = awa
 async function player() {
   const page = await open('');
   const a = await read(page);
-  check('beginnt in der Aufstellung als Letzter von 20', a.phase === 'grid' && a.rank === '20' && a.of === '/20' && a.lap === '1/3' && a.hud.choice === 'race' && a.moved === 0, `${a.rank}${a.of}`);
+  check('beginnt in der Aufstellung als Letzter von 20', a.phase === 'grid' && a.rank === '20' && a.of === '/20' && a.lap === '1/3' && a.hud.choice === 'medium' && a.moved === 0, `${a.rank}${a.of}`);
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
+  const h = await read(page);
+  check('rechts wählt Schwer, weiter rechts bleibt es dabei', h.hud.choice === 'hard' && h.hud.race === 'true' && h.rank === '20');
+  await shot(page, 'klassen');
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(80);
+  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(80);
+  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(150);
+  await page.reload(); await page.waitForFunction(() => window.vibeZero?.run, null, { timeout: 60000 }); await page.waitForTimeout(600);
+  const kept = await read(page);
+  check('die Wahl bleibt nach dem Neuladen', kept.hud.choice === 'easy' && kept.phase === 'grid', kept.hud.choice);
   await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(150);
   const b = await read(page);
   check('links wählt die freie Fahrt', b.hud.race === 'false' && b.hud.choice === 'solo' && !b.fleet && Math.abs(b.s - b.start) < 1);
@@ -51,6 +61,8 @@ async function player() {
   const go = await until(page, (x) => x.v > 200, 3000);
   check('bei Grün fahren alle los', go.ok && go.moved === 19 && go.message === 'Los', `${go.v.toFixed(0)} km/h, ${go.moved} Gegner`);
   await page.waitForTimeout(700);
+  const front = await page.evaluate(() => ({ on: document.querySelector('#hud').dataset.chase, name: document.querySelector("[data-hud='chaseName']").textContent, gap: document.querySelector("[data-hud='chaseGap']").textContent }));
+  check('die Anzeige nennt den Vordermann', front.on === 'true' && front.name.length > 2 && /\d\.\d s/.test(front.gap), `${front.name}${front.gap}`);
   check('Platz stimmt mit der Strecke überein', (await page.evaluate(() => { const { race } = window.vibeZero; return race.order.every((r, i) => r.place === i + 1 && (i === 0 || race.order[i - 1].sim.distance >= r.sim.distance)); })));
 
   await page.evaluate(() => window.vibeZero.sim.lose('fall')); await page.waitForTimeout(500);
@@ -73,7 +85,7 @@ async function player() {
   check('Ziel nach drei Runden', done.ok && done.hud.done === 'true' && done.result === 'Sieg', `Zeit ${done.finish.toFixed(3)}`);
   await page.waitForTimeout(900);
   const roll = await read(page);
-  check('im Ziel bleibt die Uhr stehen und der Autopilot fährt weiter', roll.time === done.time && roll.v > 100 && roll.hud.choice === 'race', roll.time);
+  check('im Ziel bleibt die Uhr stehen und der Autopilot fährt weiter', roll.time === done.time && roll.v > 100 && roll.hud.choice === 'easy', roll.time);
   await shot(page, 'ziel');
   await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(120);
   const pick = await read(page);

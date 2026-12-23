@@ -2,10 +2,11 @@ import { Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import type { ShipFleet } from '../render/contracts';
 import { Driver, type Course, type DriverOptions } from '../sim/driver';
 import { CRUISE, type Race } from '../sim/race';
+import { Nerves } from '../sim/nerves';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../sim/ship-sim';
 import { Lookout } from '../sim/traffic';
 import type { Track } from '../track/track';
-import { DRIVERS } from './drivers';
+import { DRIVERS, LEVELS, STYLES, type LevelName } from './drivers';
 import { Wreck } from './wreck';
 
 interface Rival {
@@ -13,6 +14,9 @@ interface Rival {
   pilot: Driver;
   options: DriverOptions;
   eyes: Lookout | null;
+  nerves: Nerves;
+  /** Tagesform: So viel schneller oder langsamer als sonst ist er in diesem Rennen, und so weit vorn steht er in der Aufstellung. */
+  form: number;
   input: ShipInput;
   prev: Vector3;
   roll: number;
@@ -25,7 +29,10 @@ export class Field {
   readonly ships: readonly ShipSim[];
   /** Explosion des letzten Gegners, dem die Energie ausging. */
   readonly wreck: Wreck;
+  /** Startaufstellung nach Können und Tagesform, der Spieler steht dahinter. */
+  readonly grid: number[] = [];
   private readonly all: Rival[] = [];
+  private readonly dice: () => number;
   private readonly track: Track;
   private readonly fleet: ShipFleet;
   private readonly matrix = new Matrix4();
@@ -33,17 +40,18 @@ export class Field {
   private readonly up = new Vector3();
   private readonly back = new Vector3();
 
-  constructor(track: Track, course: Course, fleet: ShipFleet, count: number) {
+  constructor(track: Track, course: Course, fleet: ShipFleet, count: number, dice: () => number = Math.random) {
+    this.dice = dice;
     this.track = track;
     this.fleet = fleet;
     this.wreck = new Wreck(track);
     for (let i = 0; i < count; i++) {
       const sim = new ShipSim(track);
       const options: DriverOptions = {};
-      this.all.push({ sim, options, eyes: null, pilot: new Driver(sim, course, options), input: { ...NEUTRAL_INPUT }, prev: new Vector3(), roll: 0, gone: false, power: 0 });
+      this.all.push({ sim, options, eyes: null, nerves: new Nerves(sim, course, dice), form: 0, pilot: new Driver(sim, course, options), input: { ...NEUTRAL_INPUT }, prev: new Vector3(), roll: 0, gone: false, power: 0 });
     }
     this.ships = this.all.map((r) => r.sim);
-    this.reset();
+    this.draw();
   }
 
   /** Ab jetzt achten die Gegner auf alle anderen im Rennen. */
@@ -51,14 +59,33 @@ export class Field {
     this.all.forEach((r, i) => { r.eyes = new Lookout(this.track, race, race.racers[i]!, r.pilot); });
   }
 
+  /** Lost Tagesform und Startplätze für das nächste Rennen aus. */
+  draw(): void {
+    const dice = (): number => this.dice() + this.dice() - 1;
+    for (const r of this.all) r.form = 0.14 * dice();
+    const rank = this.all.map((r, i) => DRIVERS[i % DRIVERS.length]!.pace + r.form + 0.12 * dice());
+    this.grid.length = 0;
+    this.grid.push(...rank.map((_, i) => i).sort((a, b) => rank[b]! - rank[a]!), this.all.length);
+  }
+
   /** Nach dem Aufstellen des Rennens aufrufen. */
-  reset(): void {
+  reset(level: LevelName = 'medium'): void {
+    const l = LEVELS[level];
     this.all.forEach((r, i) => {
-      const { pace } = DRIVERS[i % DRIVERS.length]!;
+      const { pace, style } = DRIVERS[i % DRIVERS.length]!;
+      const { berth, follow, tow, ram, slips, reserve } = STYLES[style];
+      const slack = 1 - Math.max(0, Math.min(1.1, pace + r.form));
       r.options.offset = (((i * 5) % 7) / 6) * 5 - 2;
-      r.options.speedLimit = r.sim.params.maxSpeed * (0.88 + 0.12 * pace);
-      r.options.boost = pace > 0.4;
-      r.options.reserve = 12 + (1 - pace) * 60;
+      r.options.speedLimit = r.sim.params.maxSpeed * (l.top - l.spread * slack);
+      r.options.boost = true;
+      r.options.rest = l.rest + l.restSpread * slack;
+      r.options.reserve = reserve;
+      r.nerves.rate = (slips * l.slips) / 40;
+      r.nerves.reset();
+      if (r.eyes) {
+        Object.assign(r.eyes.manners, { berth, follow, tow, ram: ram * l.ram });
+        r.eyes.reset();
+      }
       r.pilot.reset();
       Object.assign(r.input, NEUTRAL_INPUT);
       r.prev.copy(r.sim.pos);
@@ -76,10 +103,14 @@ export class Field {
       if (race.racers[i]!.finish) {
         r.options.speedLimit = CRUISE;
         r.options.boost = false;
+        r.nerves.rate = 0;
+        if (r.eyes) r.eyes.manners.ram = 0;
       }
       r.sim.events.length = 0;
       r.eyes?.step(FIXED_DT);
-      r.sim.step(r.pilot.read(r.input));
+      r.pilot.read(r.input);
+      r.nerves.apply(r.input, FIXED_DT);
+      r.sim.step(r.input);
     }
   }
 

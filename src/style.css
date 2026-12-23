@@ -91,6 +91,9 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .of { font-size: 2.2rem; fill: #b9d3dd; }
 .place { visibility: hidden; }
 [data-race='true'] .place { visibility: visible; }
+/* Wer vor dir fährt, in der Farbe seines Punkts auf der Karte */
+.chase { visibility: hidden; }
+[data-chase='true'] .chase { visibility: visible; }
 /* Startampel: unbelegte Lampen nur als Umriss, dann Bernstein, bei Grün alle zugleich */
 .lamps path { fill: rgb(var(--night) / 0.6); stroke: rgb(127 239 255 / 0.5); stroke-width: max(1px, 0.12rem); stroke-linejoin: round; }
 :is([data-lamps='1'], [data-lamps='2'], [data-lamps='3'], [data-lamps='4']) .lamps { visibility: visible; }
@@ -104,13 +107,13 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .results .gap { font-weight: 500; }
 .results .me text { fill: var(--cyan); font-weight: 700; }
 .results rect { fill: #1f66ff; }
-[data-paint='0'] rect { fill: #f5c02a; } [data-paint='1'] rect { fill: #ff7a2a; } [data-paint='2'] rect { fill: #6fdc4c; } [data-paint='3'] rect { fill: #a56bff; }
-[data-paint='4'] rect { fill: #2ec4cf; } [data-paint='5'] rect { fill: #e0393f; } [data-paint='6'] rect { fill: #ff6fa8; } [data-paint='7'] rect { fill: #cdb27a; }
+[data-paint='0'] rect, [data-chase-paint='0'] .who { fill: #f5c02a; } [data-paint='1'] rect, [data-chase-paint='1'] .who { fill: #ff7a2a; } [data-paint='2'] rect, [data-chase-paint='2'] .who { fill: #6fdc4c; } [data-paint='3'] rect, [data-chase-paint='3'] .who { fill: #a56bff; }
+[data-paint='4'] rect, [data-chase-paint='4'] .who { fill: #2ec4cf; } [data-paint='5'] rect, [data-chase-paint='5'] .who { fill: #e0393f; } [data-paint='6'] rect, [data-chase-paint='6'] .who { fill: #ff6fa8; } [data-paint='7'] rect, [data-chase-paint='7'] .who { fill: #cdb27a; }
 #hud:not([data-choice='none']) .choice { visibility: visible; }
 .choice text { font-size: 1.9rem; fill: #8fa9b6; letter-spacing: 0.04em; text-transform: uppercase; }
 .choice .fine { font-size: 1.3rem; fill: #c4e6ee; text-transform: none; letter-spacing: 0; }
 .arrows { fill: var(--cyan); }
-[data-choice='solo'] .solo, [data-choice='race'] .race { fill: #fff; font-weight: 700; }
+:is([data-choice='solo'] .solo, [data-choice='easy'] .easy, [data-choice='medium'] .medium, [data-choice='hard'] .hard) { fill: #fff; font-weight: 700; }
 .key { fill: rgb(var(--night) / 0.55); stroke: var(--cyan); stroke-width: max(1px, 0.1rem); }
 .help text { font-size: 1.35rem; }
 .help .fine { font-size: 1.1rem; fill: #c4e6ee; }

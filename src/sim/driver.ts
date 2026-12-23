@@ -56,6 +56,8 @@ export interface DriverOptions {
   offset?: number;
   /** So viel Energie behält er mindestens. */
   reserve?: number;
+  /** Mindestens so viele Sekunden zwischen zwei Boosts. */
+  rest?: number;
 }
 
 /** Fährt die Ideallinie mit denselben Eingaben wie ein Mensch: Lenkung, Seitenschub, Gas und Boost. */
@@ -75,6 +77,11 @@ export class Driver {
   hold = Infinity;
   /** Jemand ist dicht voraus: jetzt nicht zünden. */
   calm = false;
+  /** Rempler: so lange noch Seitenschub nach links (-1) oder rechts (1). */
+  private shoving = 0;
+  private shoveFor = 0;
+  /** Sekunden seit dem letzten Boost. */
+  private rested = 0;
   private leaning = 0;
   private leanFor = 0;
   /** 0 = Ideallinie, 1 = Linie über die Ladestreifen. */
@@ -92,7 +99,18 @@ export class Driver {
   reset(): void {
     this.leaning = this.charging = this.wish = this.off = 0;
     this.leanFor = 1;
+    this.shoveFor = this.rested = 0;
     this.settle();
+  }
+
+  /** Schiebt kurz zur Seite, um den Nachbarn dort zu rempeln. */
+  shove(side: number, seconds: number): void {
+    this.shoving = side;
+    this.shoveFor = seconds;
+  }
+
+  get busy(): boolean {
+    return this.shoveFor > 0;
   }
 
   /** Nimmt die jetzige Querlage als Ausgangsspur, damit er nicht zur Linie reißt. */
@@ -160,8 +178,10 @@ export class Driver {
       this.leaning = lean;
       this.leanFor = 0;
     }
-    out.leanRight = this.leaning > 0;
-    out.leanLeft = this.leaning < 0;
+    this.shoveFor -= dt;
+    const shove = this.shoveFor > 0 && Math.abs(curve) < 0.8 ? this.shoving : 0;
+    out.leanRight = (shove || this.leaning) > 0;
+    out.leanLeft = (shove || this.leaning) < 0;
     // Umkehrung der Lenkung in ShipSim: Seitenschub dreht mit, aber erst ab halbem Einschlag voll
     const helped = (want - sim.lean * p.leanYaw) / (can * (1 + p.leanTurn * sim.lean * Math.sign(want) * Math.min(1, Math.abs(sim.steer) * 2)));
     out.steer = Math.max(-1, Math.min(1, helped));
@@ -171,10 +191,12 @@ export class Driver {
     out.brake = sim.speed > this.hold + 5 ? Math.min(1, (sim.speed - this.hold - 5) / 30) : 0;
 
     // Boost, wenn die Bahn frei ist, der letzte Schub verbraucht und die Energie bis zum nächsten Streifen reicht
+    this.rested += dt;
     const spare = sim.energy - p.boostCost - (options.reserve ?? 12);
-    out.boost = Boolean(options.boost) && sim.grounded && !sim.boosting && spare > 0
+    out.boost = Boolean(options.boost) && this.rested >= (options.rest ?? 0) && sim.grounded && !sim.boosting && spare > 0
       && sim.speed > p.maxSpeed * 0.55 && sim.speed < p.maxSpeed * TUNE.boostBelow
       && course.clear(s) > TUNE.boostClear && Math.abs(need) < 0.6 && !this.calm && this.hold === Infinity && Math.abs(this.goal - this.shift) < 3;
+    if (out.boost) this.rested = 0;
     return out;
   }
 

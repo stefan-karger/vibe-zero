@@ -3,7 +3,7 @@ import './style.css';
 import { EnergyAlarm } from './game/alarm';
 import { formatTime, Hud, type HudState } from './game/hud';
 import { InputReader } from './game/input';
-import { DRIVERS } from './game/drivers';
+import { CHOICES, DRIVERS, type Choice } from './game/drivers';
 import { Field } from './game/field';
 import { Wreck } from './game/wreck';
 import { ChaseCamera, type CameraTarget } from './render/chase-camera';
@@ -37,6 +37,17 @@ function loadBest(): number {
     return 0;
   }
 }
+/** Zuletzt gewählte Klasse oder freie Fahrt. */
+const CHOICE_KEY = 'vibe-zero.choice.v1';
+function loadChoice(): Choice {
+  try {
+    const kept = localStorage.getItem(CHOICE_KEY) as Choice;
+    return CHOICES.includes(kept) ? kept : 'medium';
+  } catch {
+    return 'medium';
+  }
+}
+
 function saveBest(seconds: number): void {
   try {
     localStorage.setItem(BEST_KEY, String(seconds));
@@ -87,7 +98,10 @@ const input: ShipInput = { ...NEUTRAL_INPUT };
 const rivalCount = Math.min(40, Math.max(0, Number(query.get('rivals') ?? (pilot ? 0 : DRIVERS.length)) || 0));
 const fleet = createShipFleet(Math.max(1, rivalCount));
 scene.add(fleet.object);
-const field = new Field(track, course, fleet, rivalCount);
+// Tagesform und Fehler der Gegner sind Zufall. Mit Autopilot immer derselbe, sonst wäre keine Messung wiederholbar
+const SEED = 7;
+let seed = SEED;
+const field = new Field(track, course, fleet, rivalCount, pilot ? () => (seed = (seed * 16807) % 2147483647) / 2147483647 : Math.random);
 /** Der Spieler startet als Letzter: Überholen macht mehr Spaß als überholt zu werden, und in Kurve 1 fährt ihm niemand hinein. */
 const race = new Race(track, [...field.ships, sim]);
 const me = race.racers.at(-1)!;
@@ -99,11 +113,12 @@ const cruiseEyes = new Lookout(track, race, me, cruise);
 const lights = new StartLights(track);
 scene.add(lights.object);
 
-/** Freie Fahrt oder Rennen, gewählt mit links und rechts in der Aufstellung und im Ziel. */
-type Mode = 'solo' | 'race';
-let mode: Mode = rivalCount > 0 ? 'race' : 'solo';
+/** Freie Fahrt oder eine der drei Klassen, gewählt mit links und rechts in der Aufstellung und im Ziel. ?klasse=hard legt sie fest. */
+const wanted = query.get('klasse') as Choice;
+let choice: Choice = rivalCount === 0 ? 'solo' : CHOICES.includes(wanted) ? wanted : pilot ? 'medium' : loadChoice();
+let mode: 'solo' | 'race' = choice === 'solo' ? 'solo' : 'race';
 /** Gilt ab dem nächsten Start. */
-let nextMode: Mode = mode;
+let nextChoice: Choice = choice;
 /** Steht noch in der Aufstellung und wartet auf Gas. */
 let waiting = true;
 
@@ -186,12 +201,19 @@ function view(): void {
   rear.due = true;
 }
 
-function restart(): void {
-  mode = nextMode;
+/** Zurück an den Start. `fresh` lost Tagesform und Startplätze neu aus. */
+function restart(fresh = true): void {
+  choice = nextChoice;
+  mode = choice === 'solo' ? 'solo' : 'race';
   waiting = true;
-  race.lineUp();
-  field.reset();
+  if (fresh) {
+    seed = SEED;
+    field.draw();
+  }
+  race.lineUp(field.grid);
+  field.reset(choice === 'solo' ? 'medium' : choice);
   cruise.reset();
+  cruiseEyes.reset();
   if (pilot instanceof Driver) pilot.reset();
   // Freie Fahrt beginnt am festen Startpunkt, das Feld steht dann nicht da
   if (mode === 'solo') sim.reset();
@@ -280,7 +302,7 @@ let hudIn = 0;
 const hudState: HudState = {
   kmh: 0, energy: 0, maxEnergy: sim.params.maxEnergy, boosting: false, draft: false, boostReady: true, recharging: false, lap: 1,
   lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', detail: '', record: false, showHelp: false, x: 0, z: 0,
-  alarm: 0, pulse: 0, race: null, me, fastest: 0, choice: null,
+  alarm: 0, pulse: 0, race: null, me, fastest: 0, choice: null, level: choice,
 };
 const sparkAt = new Vector3();
 /** Zeit bis zum nächsten Stoß Funken. */
@@ -405,7 +427,8 @@ function draw(dt: number): void {
     hudState.showHelp = !pilot && waiting && (!driven || idleFor > 4);
     hudState.race = mode === 'race' ? race : null;
     hudState.fastest = fastest;
-    hudState.choice = !pilot && rivalCount > 0 && (waiting || (mode === 'race' && me.finish > 0)) ? nextMode : null;
+    hudState.choice = !pilot && rivalCount > 0 && (waiting || (mode === 'race' && me.finish > 0)) ? nextChoice : null;
+    hudState.level = choice;
     hud.update(hudState);
   }
   look.blur = Math.min(0.2, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.14);
@@ -521,8 +544,9 @@ function advance(dt: number): void {
   if (reader.takeReset()) restart();
   const pick = reader.takePick();
   if (pick && rivalCount > 0 && (waiting || me.finish)) {
-    nextMode = pick < 0 ? 'solo' : 'race';
-    if (waiting && nextMode !== mode) restart();
+    nextChoice = CHOICES[Math.max(0, Math.min(CHOICES.length - 1, CHOICES.indexOf(nextChoice) + pick))]!;
+    try { localStorage.setItem(CHOICE_KEY, nextChoice); } catch { /* ohne Speicher gilt sie bis zum Neuladen */ }
+    if (waiting && nextChoice !== choice) restart(false);
   }
   // Kein Menü: Gas geben und los. Im Rennen beginnt damit die Ampel
   const throttle = pilot ? 1 : input.throttle;

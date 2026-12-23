@@ -16,9 +16,8 @@ const NOSE_TO_TAIL = 9;
 /** So dicht voraus stört ihn auch jemand, zu dem der Abstand gleich bleibt. */
 const CLOSE = 40;
 
-/** Ab diesem Seitenabstand fährt er vorbei, sonst folgt er in diesem Abstand. */
+/** Ab diesem Seitenabstand fährt er vorbei, sonst folgt er. */
 const CLEAR = 4.6;
-const FOLLOW = 13;
 /** Übliches Tempo quer beim Spurwechsel in m/s. */
 const SIDEWAYS = 11;
 
@@ -29,12 +28,20 @@ export const TRAFFIC = {
   shy: 4, urgent: 12, touch: 6,
   /** Drang, an dem vorbeizukommen, der ihn aufhält. */
   tail: 0.45,
+  /** Verlockung des Windschattens. */
+  lure: 6,
 };
 
 /** Eigenheiten im Verkehr. */
 export interface Manners {
   /** Seitlicher Abstand von Mitte zu Mitte, den er beim Vorbeifahren sucht, in Metern. Berührung bei 4,2. */
   berth: number;
+  /** Abstand nach vorn in Metern, wenn kein Platz zum Vorbeifahren ist. */
+  follow: number;
+  /** Zug in den Windschatten des Vordermanns, 0 bis 1, negativ = meidet die Spur direkt dahinter. */
+  tow: number;
+  /** Angriffslust, 0 bis 1. Er rempelt, wer immer gerade neben ihm fährt. */
+  ram: number;
 }
 
 interface Other {
@@ -50,7 +57,9 @@ interface Other {
 
 /** Augen eines Fahrers: sucht eine freie Spur, überholt, weicht aus und hält Abstand, wenn nichts frei ist. */
 export class Lookout {
-  readonly manners: Manners = { berth: 5.6 };
+  readonly manners: Manners = { berth: 5.6, follow: 13, tow: 0, ram: 0 };
+  /** Sekunden, bis er wieder rempelt. */
+  private truce = 0;
   private readonly race: Race;
   private readonly me: Racer;
   private readonly driver: Driver;
@@ -58,15 +67,22 @@ export class Lookout {
   private readonly frame = createFrame();
   private readonly others: Other[] = [];
   private count = 0;
-  private wait: number;
+  private wait = 0;
 
   constructor(track: Track, race: Race, me: Racer, driver: Driver) {
     this.track = track;
     this.race = race;
     this.me = me;
     this.driver = driver;
-    this.wait = (me.id % 6) / 120;
+    this.reset();
     for (let i = 1; i < race.racers.length; i++) this.others.push({ racer: me, gap: 0, soon: 0, s: 0, u: 0, limit: 0 });
+  }
+
+  /** Vor jedem Rennen aufrufen. */
+  reset(): void {
+    this.truce = 0;
+    // Nicht alle im selben Tick
+    this.wait = (this.me.id % 6) / 120;
   }
 
   step(dt: number): void {
@@ -75,10 +91,13 @@ export class Lookout {
     this.wait += 1 / RATE;
     const { sim } = this.me;
     if (sim.lost) return;
+    this.truce -= 1 / RATE;
+    if (this.driver.busy) return;
     // Weggestoßen oder zurückgesetzt: von dort weiterfahren
     if (Math.abs(this.driver.off) > 4) this.driver.settle();
     this.look();
     this.choose();
+    if (this.manners.ram > 0 && this.truce <= 0) this.attack();
   }
 
   private look(): void {
@@ -130,6 +149,7 @@ export class Lookout {
         // Wer neben mir fährt, lässt mich nicht auf die andere Seite
         if (o.soon < 0.15 && (o.racer.sim.local.u - here) * (o.racer.sim.local.u - u) < 0) cost += 25;
       }
+      if (manners.tow) cost -= this.towing(x);
       if (cost < least) {
         least = cost;
         best = x;
@@ -139,9 +159,40 @@ export class Lookout {
     this.keepOff(best - from);
   }
 
+  /** Wie viel Windschatten die Spur `x` verspricht. Nur hinter jemandem, der nicht langsamer ist. */
+  private towing(x: number): number {
+    let best = 0;
+    for (let i = 0; i < this.count; i++) {
+      const o = this.others[i]!;
+      if (o.gap < 10 || o.gap > 70 || this.me.sim.speed - o.racer.sim.speed > 12) continue;
+      const apart = Math.abs(this.driver.laneAt(o.s, x, o.limit) - o.u);
+      best = Math.max(best, (1 - o.gap / 90) * Math.max(0, 1 - apart / 3));
+    }
+    return best * TRAFFIC.lure * this.manners.tow;
+  }
+
+  /** Rempelt den, der gerade dicht neben ihm fährt, sofern er selbst genug Energie hat. */
+  private attack(): void {
+    const { me, driver, manners } = this;
+    const { sim } = me;
+    // An der offenen Kante stürzt sonst einer von beiden ab
+    if (sim.energy < 40 || !sim.grounded || me.ghost > 0 || this.track.zoneAt('open', sim.local.s)) return;
+    for (let i = 0; i < this.count; i++) {
+      const o = this.others[i]!;
+      const du = o.racer.sim.local.u - sim.local.u;
+      if (Math.abs(o.gap) > 4 || Math.abs(du) > 8.5 || Math.abs(du) < 0.5 || o.racer.ghost > 0) continue;
+      const side = Math.sign(du);
+      if (sim.local.u * side > sim.local.frame.width / 2 - 7) continue; // sonst träfe er selbst die Bande
+      driver.goal = Math.max(-17, Math.min(17, driver.shift + side * 5));
+      driver.shove(side, 0.45);
+      this.truce = 5 / manners.ram;
+      return;
+    }
+  }
+
   /** Abstand nach vorn: vom Gas, solange der Vordermann im Weg ist und der Spurwechsel nicht mehr rechtzeitig fertig wird. */
   private keepOff(change: number): void {
-    const { driver, me } = this;
+    const { driver, me, manners } = this;
     const here = me.sim.local.u;
     driver.hold = Infinity;
     driver.calm = false;
@@ -154,7 +205,7 @@ export class Lookout {
       driver.calm = true;
       // So lange dauert es, bis er seitlich vorbei ist
       const need = 0.15 + (CLEAR - aside) / SIDEWAYS + (Math.abs(change) < 1 ? 0.3 : 0);
-      if (o.soon < need) driver.hold = Math.min(driver.hold, theirs.speed - Math.max(0, FOLLOW - o.gap) * 1.5);
+      if (o.soon < need) driver.hold = Math.min(driver.hold, theirs.speed - Math.max(0, manners.follow - o.gap) * 1.5);
     }
   }
 }
