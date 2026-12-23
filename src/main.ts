@@ -18,6 +18,7 @@ import { StartLights } from './render/start-lights';
 import { shared } from './render/shading';
 import { createTrackVisual } from './render/track-mesh';
 import { Autopilot } from './sim/autopilot';
+import { createCourse, Driver } from './sim/driver';
 import { LIMELIGHT } from './sim/params';
 import { CRUISE, Race } from './sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from './sim/ship-sim';
@@ -75,19 +76,21 @@ const notInMirror = [shipRoot, streaks.object, sparks.object, blast.object];
 const sim = new ShipSim(track);
 sim.bestLap = loadBest();
 const reader = new InputReader();
-const pilot = query.has('auto') ? new Autopilot(sim, { boost: query.get('auto') !== 'calm' }) : null;
+const course = createCourse(track);
+/** ?auto fährt vor, wie es geht. ?auto=calm folgt nur der Mitte und fährt in jeder Version gleich, das ist die Messfahrt. */
+const pilot = !query.has('auto') ? null : query.get('auto') === 'calm' ? new Autopilot(sim) : new Driver(sim, course, { boost: true });
 const input: ShipInput = { ...NEUTRAL_INPUT };
 
 // Gegner. ?rivals=7 ändert ihre Zahl, ?rivals=0 heißt freie Fahrt. Mit Autopilot nur auf Wunsch, für Bilder und Messungen
 const rivalCount = Math.min(40, Math.max(0, Number(query.get('rivals') ?? (pilot ? 0 : DRIVERS.length)) || 0));
 const fleet = createShipFleet(Math.max(1, rivalCount));
 scene.add(fleet.object);
-const field = new Field(track, fleet, rivalCount);
+const field = new Field(track, course, fleet, rivalCount);
 /** Der Spieler startet als Letzter: Überholen macht mehr Spaß als überholt zu werden, und in Kurve 1 fährt ihm niemand hinein. */
 const race = new Race(track, [...field.ships, sim]);
 const me = race.racers.at(-1)!;
 /** Im Ziel übernimmt der Autopilot das Steuer. */
-const cruise = new Autopilot(sim, { speedLimit: CRUISE });
+const cruise = new Driver(sim, course, { speedLimit: CRUISE });
 const lights = new StartLights(track);
 scene.add(lights.object);
 
@@ -204,6 +207,8 @@ function restart(): void {
   waiting = true;
   race.lineUp();
   field.reset();
+  cruise.reset();
+  if (pilot instanceof Driver) pilot.reset();
   // Freie Fahrt beginnt am festen Startpunkt, das Feld steht dann nicht da
   if (mode === 'solo') sim.reset();
   if (mode === 'solo') field.hide();

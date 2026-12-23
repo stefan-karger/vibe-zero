@@ -102,3 +102,13 @@ Bildrate als K.-o. für alle Rennthemen: höchstens 3 % weniger als die letzte V
 | G5 | Ablauf ohne Menü | Laden, Gas, Rennen, Ergebnis, R; freie Fahrt bleibt mit einem Tastendruck erreichbar | 15 |
 | G6 | Sauberer Neustart | Nichts bleibt aus dem vorigen Rennen stehen, keine Fehler (`node scripts/e2e-race.mjs`) | 10 |
 | K.-o. | Kein Gummiband | Kein Gegner richtet sein Tempo nach dem Spieler oder wird versetzt, außer nach eigenem Sturz | – |
+
+## H. Fahrkönnen der Gegner
+
+| Nr. | Kriterium | Messung | Punkte |
+| --- | --- | --- | --- |
+| H1 | Schnell | Fliegende Runde des besten Fahrers allein ≤ 39,5 s (mit dem alten Autopiloten 41,3 s) | 25 |
+| H2 | Sauber | Zehn Runden ohne Sturz, höchstens eine Bandenberührung je Runde, Energie nie unter 8; auch mit versetzter Spur und bei anderem Tempo | 20 |
+| H3 | Boost und Laden sinnvoll | Gezündet nur auf freier Bahn; Ladestreifen, wenn Energie fehlt | 20 |
+| H4 | Sieht natürlich aus | Weiche Linien, kein Zittern; Seitenschub nie kürzer als 0,3 s | 20 |
+| H5 | Gleiche Regeln | Gleiche Physik, gleiche Kosten, nur Eingaben wie ein Mensch | 15 |

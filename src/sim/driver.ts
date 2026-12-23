@@ -1,0 +1,190 @@
+import { Vector3 } from 'three';
+import { createSurfacePoint, type Track, type Zone } from '../track/track';
+import { LIMELIGHT } from './params';
+import { LINE_ROOM, racingLines, type RacingLine } from './racing-line';
+import type { ShipInput, ShipSim } from './ship-sim';
+
+/** Was alle Fahrer über die Strecke wissen. Einmal beim Laden berechnet. */
+export interface Course {
+  track: Track;
+  line: RacingLine;
+  /** Dieselbe Linie, aber über die Ladestreifen. */
+  charge: RacingLine;
+  /** Freie Fahrt in Metern ab s, bis die nächste Kurve für vollen Boost zu eng ist oder eine Schubplatte kommt. */
+  clear: (s: number) => number;
+  recharges: readonly Zone[];
+}
+
+export const TUNE = {
+  /** So weit im Voraus gelenkt, weil Lenkung und Haftung nachgeben, in Sekunden. */
+  lead: 0.17,
+  /** Zurück auf die Linie: Tempo der Annäherung in 1/s, größter Winkel, Kraft dorthin in 1/s. */
+  pull: 2.2, angle: 0.14, turn: 6, foresee: 0.2,
+  /** Ladestreifen anfahren, wenn mindestens dieser Anteil davon in den Speicher passt. */
+  worth: 0.4,
+  leanOn: 0.45, leanOff: 0.3, leanMust: 1.1, leanHold: 0.35,
+  /** Zünden, sobald das Tempo unter diesen Anteil der Spitze fällt und so viele Meter frei sind. */
+  boostBelow: 1.16, boostClear: 300,
+  /** Krümmung, die im vollen Boost noch sicher geht, in 1/m. */
+  boostBend: 1 / 450,
+};
+
+export function createCourse(track: Track): Course {
+  const { line, charge } = racingLines(track);
+  // Von hinten nach vorn, zwei Runden lang, dann stimmt auch der Übergang am Ziel
+  const n = Math.round(track.length / 10);
+  const h = track.length / n;
+  const free = new Float32Array(n);
+  let left = 0;
+  for (let q = 2 * n - 1; q >= 0; q--) {
+    const i = q % n;
+    const s = i * h;
+    const stop = Math.abs(line.bend(s)) > TUNE.boostBend || track.zones.some((z) => (z.kind === 'dash' || z.kind === 'gap') && s >= z.s0 - h && s < z.s1);
+    left = stop ? 0 : left + h;
+    free[i] = left;
+  }
+  return { track, line, charge, clear: (s) => free[Math.floor(track.wrap(s) / h) % n]!, recharges: track.zones.filter((z) => z.kind === 'recharge') };
+}
+
+export interface DriverOptions {
+  boost?: boolean;
+  /** Obergrenze für das Tempo in m/s. */
+  speedLimit?: number;
+  /** Eigene Spur neben der Ideallinie, in Metern. */
+  offset?: number;
+  /** So viel Energie behält er mindestens. */
+  reserve?: number;
+}
+
+/** Fährt die Ideallinie mit denselben Eingaben wie ein Mensch: Lenkung, Seitenschub, Gas und Boost. */
+export class Driver {
+  readonly options: DriverOptions;
+  private readonly sim: ShipSim;
+  private readonly course: Course;
+  private readonly surf = createSurfacePoint();
+  private readonly way = new Vector3();
+  /** Abstand zur gewünschten Spur in Metern. */
+  off = 0;
+  private leaning = 0;
+  private leanFor = 0;
+  /** 0 = Ideallinie, 1 = Linie über die Ladestreifen. */
+  private charging = 0;
+  private mix = 0;
+  private limit = 0;
+  private wish = 0;
+
+  constructor(sim: ShipSim, course: Course, options: DriverOptions = {}) {
+    this.sim = sim;
+    this.course = course;
+    this.options = options;
+  }
+
+  reset(): void {
+    this.leaning = this.charging = this.wish = this.off = 0;
+    this.leanFor = 1;
+  }
+
+  read(out: ShipInput, dt = 1 / 120): ShipInput {
+    const { sim, course, options, surf } = this;
+    const { track } = course;
+    const p = LIMELIGHT;
+    const v = Math.max(20, sim.speed);
+    const s = sim.local.s;
+
+    // Wer Energie braucht, nimmt den nächsten Ladestreifen mit. Gewechselt wird nur, wo beide Linien zusammenlaufen
+    const { line, charge } = course;
+    if (Math.abs(line.at(s) - charge.at(s)) < 1.5) {
+      const strip = this.nextRecharge(s);
+      this.wish = sim.energy + strip.gain * TUNE.worth < p.maxEnergy ? 1 : 0;
+    }
+    this.charging += Math.max(-dt * 2, Math.min(dt * 2, this.wish - this.charging));
+
+    // Gewünschte Spur: die Linie, um `offset` versetzt
+    this.mix = this.charging * this.charging * (3 - 2 * this.charging);
+    this.limit = sim.local.frame.width / 2 - LINE_ROOM;
+    const slope = (this.lane(s + 14) - this.lane(s - 14)) / 28;
+    const off = this.off = sim.local.u - this.lane(s);
+    track.surface(sim.local.frame, sim.local.u, 0, surf);
+    this.way.copy(sim.speed > 5 ? sim.vel : sim.forward).normalize();
+    // So stark biegt die Bahn hier und dort, wo die Lenkung greift. Lenkung und Haftung brauchen einen Moment
+    const aside = this.blend(line.ease(s), charge.ease(s)) * (sim.local.u - this.blend(line.at(s), charge.at(s)));
+    const ahead = s + v * TUNE.lead;
+    const bendHere = this.blend(line.bend(s), charge.bend(s)) + aside;
+    const bendSoon = this.blend(line.bend(ahead), charge.bend(ahead)) + aside + this.detour(ahead);
+    // Der Weg folgt der Nase mit Verzug. Gerechnet wird mit dem Winkel, der sich ohne neue Lenkung gleich einstellt
+    const turning = sim.grounded ? (sim.lean * p.leanForce - sim.slip * p.grip) / v : 0;
+    const angle = this.way.dot(surf.lateral) - slope + TUNE.foresee * (turning - v * bendHere);
+    const back = Math.max(-TUNE.angle, Math.min(TUNE.angle, (-off * TUNE.pull) / v));
+    const want = v * bendSoon + (back - angle) * TUNE.turn;
+
+    const can = sim.turnRate(v);
+    const need = want / can;
+    // Seitenschub nur für die Kurve, nicht für kleine Korrekturen, und mit Abstand zwischen An und Aus. Sonst flattert er
+    const curve = (v * bendSoon) / can;
+    this.leanFor += dt;
+    const against = curve * this.leaning < 0;
+    const lean = !sim.grounded ? 0
+      : Math.abs(curve) > TUNE.leanOn ? Math.sign(curve)
+        : Math.abs(need) > TUNE.leanMust ? Math.sign(need)
+          : Math.abs(curve) < TUNE.leanOff || against ? 0 : this.leaning;
+    // Gegen die Kurve schiebt er keinen Augenblick länger, sonst mindestens eine kurze Weile
+    if (lean !== this.leaning && (this.leanFor > TUNE.leanHold || against || !sim.grounded)) {
+      this.leaning = lean;
+      this.leanFor = 0;
+    }
+    out.leanRight = this.leaning > 0;
+    out.leanLeft = this.leaning < 0;
+    // Umkehrung der Lenkung in ShipSim: Seitenschub dreht mit, aber erst ab halbem Einschlag voll
+    const helped = (want - sim.lean * p.leanYaw) / (can * (1 + p.leanTurn * sim.lean * Math.sign(want) * Math.min(1, Math.abs(sim.steer) * 2)));
+    out.steer = Math.max(-1, Math.min(1, helped));
+    out.drift = false;
+    out.brake = 0;
+    out.throttle = options.speedLimit !== undefined && sim.speed > options.speedLimit ? 0 : 1;
+
+    // Boost, wenn die Bahn frei ist, der letzte Schub verbraucht und die Energie bis zum nächsten Streifen reicht
+    const spare = sim.energy - p.boostCost - (options.reserve ?? 12);
+    out.boost = Boolean(options.boost) && sim.grounded && !sim.boosting && spare > 0
+      && sim.speed > p.maxSpeed * 0.55 && sim.speed < p.maxSpeed * TUNE.boostBelow
+      && course.clear(s) > TUNE.boostClear && Math.abs(need) < 0.6;
+    return out;
+  }
+
+  private blend(onLine: number, onCharge: number): number {
+    return onLine + (onCharge - onLine) * this.mix;
+  }
+
+  /** Gewünschte Querlage bei s. Der Versatz läuft weich aus, je näher die Linie der Bande auf seiner Seite kommt. */
+  private lane(s: number): number {
+    const u = this.path(s);
+    // Wer lädt, bleibt eher auf dem Streifen
+    const offset = (this.options.offset ?? 0) * (1 - 0.6 * this.mix);
+    if (!offset) return u;
+    const room = Math.max(0, this.limit - u * Math.sign(offset));
+    return u + (offset * room) / (room + Math.abs(offset));
+  }
+
+  /** Zusätzliche Krümmung der versetzten Spur gegenüber der Linie. */
+  private detour(s: number): number {
+    if (!this.options.offset) return 0;
+    return (this.lane(s + 24) - 2 * this.lane(s) + this.lane(s - 24) - this.path(s + 24) + 2 * this.path(s) - this.path(s - 24)) / 576;
+  }
+
+  /** Linie ohne Versatz. */
+  private path(s: number): number {
+    const { line, charge } = this.course;
+    return this.blend(line.at(s), charge.at(s));
+  }
+
+  private readonly strip = { ahead: 0, gain: 0 };
+  private nextRecharge(s: number): { ahead: number; gain: number } {
+    const { track, recharges } = this.course;
+    this.strip.ahead = Infinity;
+    for (const z of recharges) {
+      const ahead = s >= z.s0 && s < z.s1 ? 0 : track.wrap(z.s0 - s);
+      if (ahead >= this.strip.ahead) continue;
+      this.strip.ahead = ahead;
+      this.strip.gain = ((z.s1 - z.s0) / LIMELIGHT.maxSpeed) * LIMELIGHT.rechargeRate;
+    }
+    return this.strip;
+  }
+}

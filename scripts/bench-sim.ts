@@ -3,13 +3,14 @@ import './ts-resolve.mjs';
 const { Track } = await import('../src/track/track.ts');
 const { saltglassBarrage } = await import('../src/track/layout.ts');
 const { ShipSim, NEUTRAL_INPUT, FIXED_DT } = await import('../src/sim/ship-sim.ts');
-const { Autopilot } = await import('../src/sim/autopilot.ts');
+const { createCourse, Driver } = await import('../src/sim/driver.ts');
 
 const count = Number(process.argv[2] ?? 20);
 const track = new Track(saltglassBarrage);
+const course = createCourse(track);
 const ships = Array.from({ length: count }, () => {
   const sim = new ShipSim(track);
-  return { sim, pilot: new Autopilot(sim), input: { ...NEUTRAL_INPUT } };
+  return { sim, pilot: new Driver(sim, course, { boost: true }), input: { ...NEUTRAL_INPUT } };
 });
 const tick = () => { for (const s of ships) { s.sim.step(s.pilot.read(s.input)); s.sim.events.length = 0; } };
 for (let i = 0; i < 1200; i++) tick(); // warmlaufen

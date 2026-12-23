@@ -71,7 +71,7 @@ npm run build    # statische Fassung in dist/, läuft auf jedem Webserver
 | Pfad | Inhalt |
 | --- | --- |
 | `src/track/` | Streckendefinition, B-Spline, Abfragen wie „welche Fläche liegt unter diesem Punkt“ |
-| `src/sim/` | Fahrphysik, Fahrwerte, Autopilot, Rennregeln. Ohne Rendering, deterministisch, 120 Ticks pro Sekunde |
+| `src/sim/` | Fahrphysik, Fahrwerte, Ideallinie, Fahrer, Rennregeln. Ohne Rendering, deterministisch, 120 Ticks pro Sekunde |
 | `src/render/` | Fahrbahn, Gleiter, Kamera, Effekte, Bildpipeline, Qualitätsregler; die Stadt liegt in `env/` |
 | `src/game/` | Eingabe, gewölbte Anzeige mit Streckenkarte, Energiewarnung, das Feld der Gegner |
 | `scripts/` | Telemetrie, Leistungsmessung, Bewertung von Gleiter und Stadt, Browsertest, Bilder für diese Seite |
@@ -83,6 +83,8 @@ npm run build    # statische Fassung in dist/, läuft auf jedem Webserver
 <summary><b>Wie es funktioniert</b></summary>
 
 **Fahrphysik.** Am Boden hält ein Magnetfeld den Gleiter an der Fläche. Tempo und Nase liegen in der Tangentialebene, die Flächennormale wird in jedem Tick mitgeführt, deshalb kosten Wandfahrt und Rolle kein Tempo. Die Haftung dreht das Tempo in Richtung Nase, mit einer Obergrenze für die Querbeschleunigung: Im Boost trägt es den Gleiter weiter nach außen. In der Luft gilt ein Wurf mit einstellbarer Schwerkraft. Alle Stellschrauben stehen in `src/sim/params.ts`.
+
+**Gegner.** Beim Laden rechnet `src/sim/racing-line.ts` in rund 40 ms eine Ideallinie aus: möglichst wenig Krümmung und kurzer Weg, über alle Schubplatten, dazu eine zweite über die Ladestreifen. `src/sim/driver.ts` folgt ihr mit denselben Eingaben, die auch ein Mensch hat: Lenkung, Seitenschub, Gas und Boost. Er zündet, wenn die Bahn frei ist und der letzte Schub verbraucht, und holt sich Energie, sobald ein Ladestreifen genug bringt.
 
 **Bild.** Die Szene wird in ein HDR-Ziel gerechnet, daraus entsteht in vier Stufen das Leuchten, und ein letzter Durchgang macht Kantenglättung, Tempo-Unschärfe und Farbumsetzung zusammen. Materialien geben lineares HDR aus: Alles ab Helligkeit 1 glüht. Dunst wird pro Eckpunkt gerechnet, die Stadt ist in wenige große Netze gebündelt.
 
@@ -98,7 +100,7 @@ npm run build    # statische Fassung in dist/, läuft auf jedem Webserver
 <summary><b>Prüfen und messen</b></summary>
 
 ```sh
-npm test                      # Physik, Strecke, Rennregeln, Qualitätsregler, Energiewarnung
+npm test                      # Physik, Strecke, Fahrer, Rennregeln, Qualitätsregler, Energiewarnung
 npm run build                 # Typprüfung und Produktions-Build
 node scripts/telemetry.ts     # Fahrwerte ohne Browser
 node scripts/e2e.mjs          # echte Tastendrücke in Chrome, braucht wie alles Folgende laufendes npm run dev
@@ -109,7 +111,7 @@ node scripts/score-world.mjs  # Stadt und Strecke gegen docs/GOALS.md
 node scripts/pictures.mjs     # alle Bilder dieser Seite, braucht zusätzlich ImageMagick
 ```
 
-Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost, `?auto&skip=20&freeze` spult 20 Sekunden vor und hält das Bild an, `?rivals=7` ändert die Zahl der Gegner, mit `?auto` sind es sonst keine.
+Nützliche URL-Parameter: `?auto` fährt die Ideallinie vor, `?auto=calm` folgt nur der Mitte und dient zum Messen, `?auto&skip=20&freeze` spult 20 Sekunden vor und hält das Bild an, `?rivals=7` ändert die Zahl der Gegner, mit `?auto` sind es sonst keine.
 
 </details>
 

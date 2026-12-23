@@ -1,6 +1,6 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import type { ShipFleet } from '../render/contracts';
-import { Autopilot, type AutopilotOptions } from '../sim/autopilot';
+import { Driver, type Course, type DriverOptions } from '../sim/driver';
 import { CRUISE, type Race } from '../sim/race';
 import { NEUTRAL_INPUT, ShipSim, type ShipInput } from '../sim/ship-sim';
 import type { Track } from '../track/track';
@@ -8,10 +8,11 @@ import { DRIVERS } from './drivers';
 
 interface Rival {
   sim: ShipSim;
-  pilot: Autopilot;
-  options: AutopilotOptions;
+  pilot: Driver;
+  options: DriverOptions;
   input: ShipInput;
   prev: Vector3;
+  roll: number;
   power: number;
 }
 
@@ -25,12 +26,12 @@ export class Field {
   private readonly up = new Vector3();
   private readonly back = new Vector3();
 
-  constructor(track: Track, fleet: ShipFleet, count: number) {
+  constructor(track: Track, course: Course, fleet: ShipFleet, count: number) {
     this.fleet = fleet;
     for (let i = 0; i < count; i++) {
       const sim = new ShipSim(track);
-      const options: AutopilotOptions = { reserve: 60 };
-      this.all.push({ sim, options, pilot: new Autopilot(sim, options), input: { ...NEUTRAL_INPUT }, prev: new Vector3(), power: 0 });
+      const options: DriverOptions = {};
+      this.all.push({ sim, options, pilot: new Driver(sim, course, options), input: { ...NEUTRAL_INPUT }, prev: new Vector3(), roll: 0, power: 0 });
     }
     this.ships = this.all.map((r) => r.sim);
     this.reset();
@@ -40,12 +41,14 @@ export class Field {
   reset(): void {
     this.all.forEach((r, i) => {
       const { pace } = DRIVERS[i % DRIVERS.length]!;
-      r.options.lane = (((i * 5) % 7) / 6) * 0.6 - 0.3;
-      r.options.speedLimit = r.sim.params.maxSpeed * (0.9 + 0.1 * pace);
-      r.options.boost = pace > 0.6;
+      r.options.offset = (((i * 5) % 7) / 6) * 5 - 2;
+      r.options.speedLimit = r.sim.params.maxSpeed * (0.88 + 0.12 * pace);
+      r.options.boost = pace > 0.4;
+      r.options.reserve = 12 + (1 - pace) * 60;
+      r.pilot.reset();
       Object.assign(r.input, NEUTRAL_INPUT);
       r.prev.copy(r.sim.pos);
-      r.power = 0;
+      r.power = r.roll = 0;
     });
   }
 
@@ -70,9 +73,11 @@ export class Field {
       const { sim, prev } = r;
       const want = sim.boosting ? 2 : race.phase === 'green' ? r.input.throttle : revs;
       r.power += (want - r.power) * Math.min(1, dt * 8);
-      const roll = -(sim.steer * 0.3 + sim.lean * 0.34);
-      const c = Math.cos(roll);
-      const s = Math.sin(roll);
+      // Dieselbe weiche Schräglage wie beim Spieler
+      const bank = -(sim.steer * 0.3 * Math.min(1, (sim.speed / sim.params.maxSpeed) * 1.4) + sim.lean * 0.34);
+      r.roll += (bank - r.roll) * (1 - Math.exp(-9 * dt));
+      const c = Math.cos(r.roll);
+      const s = Math.sin(r.roll);
       this.right.crossVectors(sim.forward, sim.normal);
       this.up.copy(sim.normal).multiplyScalar(c).addScaledVector(this.right, -s);
       this.right.multiplyScalar(c).addScaledVector(sim.normal, s);

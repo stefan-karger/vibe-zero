@@ -10,6 +10,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Startampel am Tor und in der Anzeige: Drei Lampenpaare zünden von außen nach innen, bei Grün geht es los.
 - Links und rechts wechseln in der Aufstellung und im Ziel zwischen Rennen und freier Fahrt. Im Ziel fährt der Autopilot weiter, R startet neu.
 - Nach einem Sturz geht es im Rennen hinter dem Sprung weiter, mit weniger Tempo und Energie. Ohne Energie ist das Rennen vorbei.
+- Die Gegner fahren eine berechnete Ideallinie mit Seitenschub, zünden den Boost auf freier Bahn und laden auf den grünen Feldern nach. Allein schaffen sie fliegend rund 35 Sekunden, ohne die Bande zu berühren. `?auto` zeigt es.
 - Browsertest für den ganzen Ablauf (`node scripts/e2e-race.mjs`).
 
 ## [0.4.1] - 2026-12-23
