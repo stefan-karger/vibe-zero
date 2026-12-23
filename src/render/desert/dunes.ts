@@ -73,7 +73,7 @@ export class Dunes {
     const shape = p < RISE ? Math.sin((p / RISE) * (Math.PI / 2)) ** 1.45 : ((1 - p) / (1 - RISE)) ** 1.12;
     let high = 1; for (const [hx, hz, r, more] of HIGH) high += more * Math.exp(-((x - hx) ** 2 + (z - hz) ** 2) / (r * r));
     const size = Math.max(3, 31 + 40 * noise(b / 820 + row * 5.3, row * 3.17)) * high;
-    const fine = 5.5 * (0.5 + 0.5 * noise(b / 300, x / 420)) * (1 - Math.abs(2 * (((x + 0.45 * z + 30 * noise(x / 160, z / 160)) / 128) % 1 + 1) % 2 - 1)) ** 1.4 * (p < RISE ? 1 : 0.35);
+    const fine = 5.5 * (0.5 + 0.5 * noise(b / 300, x / 420)) * Math.sin(((x + 0.45 * z + 30 * noise(x / 160, z / 160)) / 128) * Math.PI) ** 2 * (p < RISE ? 0.35 + 0.65 * Math.sin((p / RISE) * Math.PI) : 0.35); // rund und ohne Sprung am Fuß der Düne
     const base = 13 + 9 * noise(x / 1500 + 5, z / 1500);
     const d = Math.hypot(x - CITY.x, z - CITY.z); const wild = smooth(CITY.inner, CITY.outer, d); const far = 1 + 1.1 * smooth(2600, 5200, Math.hypot(x + 125, (z - 1275) * 0.75));
     return base * wild + CITY.level * (1 - wild) + (size * shape * far + fine) * (0.10 + 0.90 * wild);

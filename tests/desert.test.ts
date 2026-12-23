@@ -103,6 +103,12 @@ describe('Wüste', () => {
     for (const t of TOWERS) if (t.r) expect(solidAt({ x: t.x, y: dunes.height(t.x, t.z) + 40, z: t.z }, dunes, []), t.name).toBe(true);
   });
 
+  it('hat nirgends einen Absatz im Sand, nur die Kämme sind Kanten', () => {
+    let worst = 0;
+    for (let i = 0; i < 40000; i++) { const x = -2500 + ((i * 0.618034) % 1) * 5000; const z = -2000 + ((i * 0.754878) % 1) * 6500; const a = (i * 2.4) % 6.283; worst = Math.max(worst, Math.abs(dunes.height(x + Math.cos(a) * 0.5, z + Math.sin(a) * 0.5) - dunes.height(x, z)) / 0.5); }
+    expect(worst).toBeLessThan(1.6);
+  });
+
   it('wirft Dünenschatten dorthin, wo ein Strahl zur Sonne auf Sand trifft', () => {
     const top = duneShade(dunes); const flat = Math.hypot(SUN.x, SUN.z); let same = 0; let count = 0; let dark = 0;
     for (let i = 0; i < 3000; i++) {
