@@ -5,9 +5,12 @@ import { CRUISE, type Race } from '../sim/race';
 import { Nerves } from '../sim/nerves';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../sim/ship-sim';
 import { Lookout } from '../sim/traffic';
-import type { Track } from '../track/track';
+import { createFrame, type Track } from '../track/track';
 import { DRIVERS, LEVELS, STYLES, type LevelName } from './drivers';
 import { Wreck } from './wreck';
+
+/** So schnell beginnen sie beim Blick von außen, in m/s. */
+const PARADE_SPEED = 250;
 
 interface Rival {
   sim: ShipSim;
@@ -96,6 +99,28 @@ export class Field {
       r.gone = false;
     });
     for (const w of this.wrecks) w.blast.stop();
+  }
+
+  /** Für den Blick von außen: Alle sind schon unterwegs und über die ganze Strecke verteilt, einer fährt gerade bei `seen` vorbei. Der Spieler fehlt. */
+  parade(race: Race, seen: readonly [number, number, number]): void {
+    const { track, ships } = this;
+    race.lineUp();
+    race.phase = 'green';
+    for (const r of race.racers.slice(ships.length)) r.out = true;
+    const frame = createFrame();
+    const spot = new Vector3(...seen);
+    let from = 0;
+    let best = Infinity;
+    for (let s = 0; s < track.length; s += 20) {
+      const d = track.frameAt(s, frame).pos.distanceTo(spot);
+      if (d < best) [best, from] = [d, s];
+    }
+    ships.forEach((sim, i) => {
+      let s = (from + (i / ships.length) * track.length) % track.length;
+      while (track.zoneAt('gap', s)) s += 20;
+      sim.placeAt(s, i % 2 ? 0.3 : -0.3, PARADE_SPEED);
+    });
+    this.reset('easy');
   }
 
   /** Ein Physik-Tick, wenn die Ampel grün ist. */

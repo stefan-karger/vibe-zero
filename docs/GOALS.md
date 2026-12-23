@@ -188,3 +188,13 @@ Knockout: everything stays the same on desktop, no forced rotation, nothing is m
 | N5 | The first track stays untouched | Pixel comparison with the last version: no difference, apart from the second recharge strip on the other side of the road (wanted, on both tracks) | 10 |
 | N6 | Performance | On average not slower than the first track, phone at 60 fps with 19 rivals, loads just as fast | 15 |
 | Knockout | Original | No replica of a real building, no brands | – |
+
+## O. Choosing a track
+
+| No. | Criterion | Measurement | Points |
+| --- | --- | --- | --- |
+| O1 | A view that makes you want to race | The camera stands in free air beside the track and looks at a landmark of it, at least 300 m of road are in clear sight, rivals drive past (`tests/worlds.test.ts`) | 25 |
+| O2 | Only what matters | Name in the centre, slightly towards the top, the place smaller below it, the map from the race at the bottom right; no display from the race, nothing overlaps, readable on both worlds and in every layout | 25 |
+| O3 | Works without explanation | Keyboard, gamepad, mouse and touch can switch, confirm and come back; holding the throttle to confirm does not start the race; the last track is remembered (`node scripts/e2e-choose.mjs`) | 20 |
+| O4 | Quick and clean | The name changes at once, a new world stands within 2 s on a desktop, a known one within 0.5 s; the picture is identical to loading the track directly; memory does not grow | 20 |
+| O5 | Costs nothing elsewhere | Cheaper to draw than the race, only one world in memory while racing, race and controls unchanged | 10 |

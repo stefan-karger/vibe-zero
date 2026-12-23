@@ -8,7 +8,7 @@ let failed = 0;
 const check = (name, ok, more = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FEHL'} ${name}${more ? `  (${more})` : ''}`); };
 
 /** Hört Musik und Geräusche am Ausgang getrennt mit und zählt die Abrufe des Stücks. */
-async function open(options, before = () => {}, search = '') {
+async function open(options, before = () => {}, search = '?track=saltglass') {
   const context = await browser.newContext(options);
   await context.addInitScript(before);
   await context.addInitScript(() => {
@@ -132,13 +132,13 @@ const middle = async (page, name) => { const b = await page.locator(name).boundi
 
 /** Die erste Berührung ist „Start“: Sie öffnet den Ton erst beim Loslassen, da brennt die erste Lampe schon. */
 async function direct() {
-  const { page } = await open({ viewport: { width: 390, height: 750 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, undefined, '?rivals=3&class=medium');
+  const { page } = await open({ viewport: { width: 390, height: 750 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, undefined, '?track=saltglass&rivals=3&class=medium');
   await record(page);
   await page.waitForTimeout(1500);
   const [x, y] = await middle(page, '.go');
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  await page.waitForTimeout(120);
+  await page.waitForFunction(() => window.vibeZero.race.lamps > 0);
   const closed = await page.evaluate(() => window.started === 0 && window.vibeZero.race.lamps === 1);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   const [, order] = await heard(page, 'go');
@@ -161,7 +161,7 @@ const heard = async (page, ...names) => [
 
 /** Vor dem Start oder gleich danach ausgeschaltet: Es bleibt still, nichts staut sich, und M holt den Ton zurück. */
 async function early(name, first) {
-  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, '?rivals=3&class=medium');
+  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, '?track=saltglass&rivals=3&class=medium');
   await record(page);
   await page.waitForTimeout(1500);
   await first(page);
@@ -180,7 +180,7 @@ async function early(name, first) {
 
 /** Browser ohne Web Audio: Das Spiel läuft trotzdem. */
 async function silent() {
-  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, () => { delete window.AudioContext; delete window.OfflineAudioContext; }, '?rivals=0');
+  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, () => { delete window.AudioContext; delete window.OfflineAudioContext; }, '?track=saltglass&rivals=0');
   await page.keyboard.down('KeyW');
   const drives = await until(page, () => page.evaluate(() => window.vibeZero.sim.speed > 50), 6000);
   await page.keyboard.press('KeyM'); await page.keyboard.press('KeyM');
@@ -189,7 +189,7 @@ async function silent() {
 
 /** Fährt die Ereignisse ab. */
 async function effects() {
-  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, '?rivals=3&class=medium');
+  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, '?track=saltglass&rivals=3&class=medium');
   await record(page);
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft');
   check('Klänge: Auswahl', ...(await heard(page, 'pick')));

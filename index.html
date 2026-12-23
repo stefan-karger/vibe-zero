@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Vibe Zero</title>
-    <meta name="description" content="Anti-grav racing in your browser: 1000 km/h through a neon megacity." />
+    <meta name="description" content="Anti-grav racing in your browser: 1000 km/h through a neon megacity and across the dunes of Neo Dubai." />
     <link rel="license" href="licenses.txt" />
     <!-- Vom Startbildschirm eines Handys läuft das Spiel ohne Browserleiste -->
     <link rel="manifest" href="manifest.webmanifest" />
@@ -85,6 +85,13 @@
         <g></g>
       </svg>
       <div class="curtain"></div>
+      <!-- Auswahl der Strecke, siehe src/game/chooser.ts. Steht über der Abblende, damit der Name schon da ist, während die Welt entsteht -->
+      <svg class="center pick title" data-corner="mm 100 26 -26" data-corner-flat="mm 94 22 -20" data-corner-tall="mm 52 24 -26" role="status" aria-label="Track">
+        <ellipse fill="url(#soft)" />
+        <text class="name"></text><text class="where"></text><path class="turn under" /><path class="turn" />
+      </svg>
+      <svg class="pick plan" data-corner="rb 46 30" data-corner-flat="rb 40 24" data-corner-tall="rb 34 26" role="img" aria-label="Track map"><path class="casing" /><path class="road" /><path class="finish" /></svg>
+      <svg class="center pick pickkeys" data-corner="mb 40 12" role="note" aria-label="Controls"><ellipse fill="url(#soft)" /><g></g></svg>
     </div>
     </div>
     <div id="deck"></div>
@@ -104,6 +111,7 @@
       <button class="hex brake" data-pad="brake" aria-label="Brake, drift while steering"><svg viewBox="0 0 100 92" aria-hidden="true"><path d="M27 3H73L97 46L73 89H27L3 46Z" /></svg><b>Brake</b><small><em>+ steer:<br /></em>Drift</small></button>
       <button class="hex go" data-pad="go"><svg viewBox="0 0 100 92" aria-hidden="true"><path d="M27 3H73L97 46L73 89H27L3 46Z" /><path class="up" d="M40 26L50 16L60 26M40 34L50 24L60 34" /></svg><b>Start</b></button>
       <button class="again" data-pad="reset" aria-label="Restart"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path class="under" d="M-7.4 -2.6A7.8 7.8 0 1 1 -6.2 4.8M-8.6 -8.4L-7.6 -2.4L-1.6 -3.6" /><path d="M-7.4 -2.6A7.8 7.8 0 1 1 -6.2 4.8M-8.6 -8.4L-7.6 -2.4L-1.6 -3.6" /></svg></button>
+      <button class="tracks" data-pad="tracks" aria-label="Choose track"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path class="under" d="M-4 -9H3A6 6 0 0 1 4.5 2.8L2 4A3 3 0 0 0 0.6 6.8A2.6 2.6 0 0 1 -2 9H-4A5 5 0 0 1 -9 4V-4A5 5 0 0 1 -4 -9ZM-12 -1H-6" /><path d="M-4 -9H3A6 6 0 0 1 4.5 2.8L2 4A3 3 0 0 0 0.6 6.8A2.6 2.6 0 0 1 -2 9H-4A5 5 0 0 1 -9 4V-4A5 5 0 0 1 -4 -9ZM-12 -1H-6" /></svg></button>
       <button class="sound" data-pad="sound" aria-label="Sound"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path class="under" d="M-9 -3.4V3.4H-5L0.5 8V-8L-5 -3.4Z" /><path class="under loud" d="M4 -3.4A5 5 0 0 1 4 3.4M6.6 -6.4A9.4 9.4 0 0 1 6.6 6.4" /><path class="under mute" d="M4.2 -2.8L9.8 2.8M9.8 -2.8L4.2 2.8" /><path d="M-9 -3.4V3.4H-5L0.5 8V-8L-5 -3.4Z" /><path class="loud" d="M4 -3.4A5 5 0 0 1 4 3.4M6.6 -6.4A9.4 9.4 0 0 1 6.6 6.4" /><path class="mute" d="M4.2 -2.8L9.8 2.8M9.8 -2.8L4.2 2.8" /></svg></button>
       <button class="whole" data-pad="full" aria-label="Full screen"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path class="under" d="M-9 -4V-9H-4M4 -9H9V-4M9 4V9H4M-4 9H-9V4" /><path d="M-9 -4V-9H-4M4 -9H9V-4M9 4V9H4M-4 9H-9V4" /></svg></button>
       <button class="word" data-pad="solo" aria-label="Free run"></button><button class="word" data-pad="easy" aria-label="Easy"></button><button class="word" data-pad="medium" aria-label="Medium"></button><button class="word" data-pad="hard" aria-label="Hard"></button>

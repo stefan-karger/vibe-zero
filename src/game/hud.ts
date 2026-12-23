@@ -1,6 +1,8 @@
 import type { Race, Racer } from '../sim/race';
 import type { Track } from '../track/track';
+import type { World } from '../worlds';
 import type { AlarmLevel } from './alarm';
+import { cap, Chooser } from './chooser';
 import { CHOICES, DRIVERS, LEVELS, type Choice } from './drivers';
 import { Minimap } from './minimap';
 import type { Stage } from './stage';
@@ -19,11 +21,11 @@ const SEGMENTS = 20;
 const KEYS: Record<'keys' | 'pad', readonly (readonly [string, string, string?])[]> = {
   keys: [
     ['W', 'Throttle'], ['S', 'Brake', 'Air: glide'], ['A D', 'Steer'], ['Q E', 'Strafe'], ['Shift', 'Drift', 'Air: dive'],
-    ['Space', 'Boost', 'burns energy'], ['M', 'Sound', 'on/off'], ['R', 'Restart', 'Pad: Start'],
+    ['Space', 'Boost', 'burns energy'], ['M', 'Sound', 'on/off'], ['R', 'Restart', 'Esc: tracks'],
   ],
   pad: [
     ['A', 'Throttle'], ['B', 'Brake', 'Air: glide'], ['Stick', 'Steer'], ['LB RB', 'Strafe'], ['Y', 'Drift', 'Air: dive'],
-    ['X', 'Boost', 'burns energy'], ['M', 'Sound', 'on/off'], ['Start', 'Restart'],
+    ['X', 'Boost', 'burns energy'], ['M', 'Sound', 'on/off'], ['Start', 'Restart', 'Back: tracks'],
   ],
 };
 /** Hinweise in Worten, je nach Eingabe. */
@@ -106,6 +108,7 @@ export class Hud {
   private readonly stage: Stage;
   private readonly visor: Visor;
   private readonly map: Minimap;
+  private readonly chooser: Chooser;
   private readonly bar: SVGPathElement;
   private readonly gaugeBox: SVGSVGElement;
   private barLength = 1;
@@ -138,6 +141,7 @@ export class Hud {
     this.bar = root.querySelector<SVGPathElement>('.bar .full')!;
     this.gaugeBox = root.querySelector<SVGSVGElement>('.gauge')!;
     this.map = new Minimap(root.querySelector<SVGElement>('.map')!, root.querySelector<HTMLElement>('.marker')!, root.querySelector<HTMLCanvasElement>('.dots')!, this.visor, track);
+    this.chooser = new Chooser(root, this.visor);
     this.layout();
     this.warmUp();
   }
@@ -212,6 +216,18 @@ export class Hud {
       if (svg.classList.contains('choice')) this.choiceRow(svg, y0 - visor.height / 2);
     }
     this.map.layout();
+    this.chooser.layout();
+  }
+
+  /** Karte für eine andere Strecke. */
+  chart(track: Track): void {
+    this.map.chart(track);
+  }
+
+  /** Auswahl der Strecke: zeigt Name, Ort und Karte statt aller anderen Anzeigen. Null beendet sie. */
+  choose(world: World | null): void {
+    if (world) this.chooser.show(world);
+    this.flag('choosing', world !== null);
   }
 
   /** Energiebalken aus schrägen Segmenten auf dem unteren Bogen, darüber das Feld für den Boost. */
@@ -349,13 +365,6 @@ export class Hud {
     const list = KEYS[this.stage.device === 'pad' ? 'pad' : 'keys'];
     const row = this.stage.layout === 'tall' ? 4 : list.length;
     for (const [k, v] of Object.entries({ rx: 39 * rem, ry: (row < list.length ? 10 : 6) * rem, cy: y0 + (row < list.length ? 10 : 6.6) * rem })) shade.setAttribute(k, String(v));
-    const make = (tag: string, at: Record<string, number>, text = '', cls = ''): void => {
-      const e = document.createElementNS(SVG, tag);
-      for (const [k, v] of Object.entries(at)) e.setAttribute(k, v.toFixed(1));
-      if (cls) e.setAttribute('class', cls);
-      e.textContent = text;
-      keys.append(e);
-    };
     const keys = svg.querySelector('g')!;
     keys.textContent = '';
     list.forEach(([key, what, more], i) => {
@@ -363,17 +372,17 @@ export class Hud {
       const rest = list.length - row;
       const x = (i >= row ? (i - row - (rest - 1) / 2) * (rest > 3 ? 11 : 13) : rest ? (i - 1.5) * 11 : (i - (row - 1) / 2) * 9.8 + (i > 5 ? 1.2 : -0.6)) * rem;
       const y = this.visor.bend(x, y0 + (i < row ? 4.6 : 12.4) * rem)[1];
-      const caps = key.split(' ');
-      caps.forEach((cap, j) => {
-        const width = Math.max(2.5, cap.length * 0.8 + 1.4) * rem;
-        const cx = x + (j - (caps.length - 1) / 2) * 2.9 * rem;
-        make('rect', { x: cx - width / 2, y: y - 1.75 * rem, width, height: 2.5 * rem, rx: 0.35 * rem }, '', 'key');
-        make('text', { x: cx, y }, cap);
-      });
-      make('text', { x, y: y + 2.8 * rem }, what);
+      cap(keys, this.visor, key, what, x, y);
       // Stehen dort zwei Zustände, zeigt style.css den, der gilt
       const states = more?.split('/') ?? [];
-      states.forEach((state, j) => make('text', { x, y: y + 4.5 * rem }, state, states[1] ? `fine ${j ? 'mute' : 'loud'}` : 'fine'));
+      states.forEach((state, j) => {
+        const e = document.createElementNS(SVG, 'text');
+        e.setAttribute('x', x.toFixed(1));
+        e.setAttribute('y', (y + 4.5 * rem).toFixed(1));
+        e.setAttribute('class', states[1] ? `fine ${j ? 'mute' : 'loud'}` : 'fine');
+        e.textContent = state;
+        keys.append(e);
+      });
     });
   }
 

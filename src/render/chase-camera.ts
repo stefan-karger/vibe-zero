@@ -58,6 +58,16 @@ export class ChaseCamera {
     this.push = Math.max(this.push, strength);
   }
 
+  /** Fester Blick von einer Stelle auf eine andere, ohne Gleiter. Danach mit `snap` zurück. */
+  watch(from: Vector3, at: Vector3, fov: number): void {
+    const cam = this.camera;
+    cam.position.copy(from);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(at);
+    cam.fov = MathUtils.RAD2DEG * 2 * Math.atan(Math.tan((fov * MathUtils.DEG2RAD) / 2) * this.widen);
+    cam.updateProjectionMatrix();
+  }
+
   update(t: CameraTarget, dt: number, time: number): void {
     // Zwischen Nase und tatsächlicher Bewegungsrichtung: im Drift sieht man das Heck kommen.
     this.want.copy(t.forward);

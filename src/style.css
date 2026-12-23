@@ -125,6 +125,24 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .help text { font-size: 1.35rem; }
 .help .fine { font-size: 1.1rem; fill: #c4e6ee; }
 
+/* Auswahl der Strecke: Nur ihr Name, der Ort und die Karte stehen auf der Scheibe, dazu die Linien in den Ecken */
+.pick { visibility: hidden; z-index: 1; }
+[data-choosing='true'] .pick { visibility: visible; }
+[data-choosing='true'] #hud > svg:not(.pick) > :not(.visor, linearGradient), [data-choosing='true'] :is(.marker, .dots) { display: none; }
+[data-choosing='true'] .curtain { transition-duration: 0.25s; }
+.title .name { font-size: 6.6rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; stroke-width: 0.7rem; }
+.title .where { font-size: 2.8rem; stroke: rgb(var(--night) / 0.78); stroke-width: 0.55rem; letter-spacing: 0.14em; text-transform: uppercase; fill: var(--cyan); }
+.turn { fill: none; stroke: var(--cyan); stroke-width: 0.5rem; stroke-linecap: round; stroke-linejoin: round; }
+.turn.under { stroke: rgb(var(--night) / 0.8); stroke-width: 1.1rem; }
+.plan .road { stroke-width: 0.4rem; }
+.plan .casing { stroke-width: 1.3rem; stroke: rgb(var(--night) / 0.76); }
+.pickkeys text { font-size: 1.35rem; }
+/* Quer am Handy hängt die Anzeige für die Energie in halber Höhe, ihre Linie allein ergäbe keinen Rahmen. Die Karte steht unten rechts, die Taste in der Mitte */
+[data-choosing='true'][data-layout='flat'] .gauge { display: none !important; }
+[data-layout='flat'] .title .name { font-size: 6rem; }
+[data-layout='tall'] .title .name { font-size: 3.4rem; letter-spacing: 0; }
+[data-layout='tall'] .title .where { font-size: 2.3rem; }
+
 /* Felder für die Daumen: Linien und Sechsecke wie an den Toren, keine Kästen. Maße in Pixeln, ein Daumen wächst nicht mit dem Bildschirm */
 #pads {
   --big: clamp(76px, 22vw, 96px); --small: 72px; --side: calc(20px + env(safe-area-inset-right, 0px)); --floor: calc(26px + env(safe-area-inset-bottom, 0px) + 0.45 * max(0px, var(--deck) - env(safe-area-inset-bottom, 0px) - 200px));
@@ -157,32 +175,37 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .go { --size: var(--big); right: var(--side); bottom: var(--floor); font-size: 16px !important; padding-top: 8px !important; }
 .go path { stroke: var(--green) !important; }
 .brake { --size: var(--small); right: calc(var(--side) + var(--big) + 4px); bottom: calc(var(--floor) + 46px); }
-:is(.again, .whole, .sound) { width: 48px; height: 48px; right: 12px; top: calc(100% - var(--deck) + 10px); }
+:is(.again, .whole, .sound, .tracks) { width: 48px; height: 48px; right: 12px; top: calc(100% - var(--deck) + 10px); }
 .sound { right: 72px; }
+#pads .tracks { display: none; right: 132px; }
+#game:is([data-stand='wait'], [data-stand='done']) .tracks { display: block; }
 [data-muted='true'] .loud, #game:not([data-muted='true']) .mute { display: none; }
-:is(.again, .whole, .sound) svg { width: 24px; height: 24px; margin: 12px; display: block; overflow: visible; }
+:is(.again, .whole, .sound, .tracks) svg { width: 24px; height: 24px; margin: 12px; display: block; overflow: visible; }
 /* Leer: grau, Boost läuft: weiß. Dieselben Farben wie im Energiefeld */
 [data-stand='run'][data-empty='true'] .go path { stroke: #7f97a6 !important; }
 [data-stand='run'][data-empty='true'] .go { color: #9fb6c4 !important; }
 [data-boosting='true'] .go path { stroke: #fff !important; }
 [data-draft='true'] .go path { stroke: var(--cyan) !important; }
-:is([data-stand='wait'], [data-stand='done']) :is(.again, .up) { display: none; }
-:is([data-stand='wait'], [data-stand='done']) .go { padding-top: 0 !important; }
+:is([data-stand='pick'], [data-stand='wait'], [data-stand='done']) :is(.again, .up) { display: none; }
+:is([data-stand='pick'], [data-stand='wait'], [data-stand='done']) .go { padding-top: 0 !important; }
 /* Im Ziel fährt der Autopilot, zu lenken gibt es nichts mehr */
 [data-stand='done'] :is(.steer, .brake) { visibility: hidden; }
+[data-stand='pick'] #pads :is(.steer, .brake) { display: none; }
 #game:not([data-stand='wait']) .word, #game:not([data-help='true']) .grip p { display: none; }
 /* Quer liegen die Felder auf dem Bild: Lenken in der ganzen linken Hälfte, rechts unten die Tasten */
 [data-layout='flat'] #pads { --big: clamp(76px, 24dvh, 96px); }
 [data-layout='flat'] .steer { top: 0; width: 46%; }
 [data-layout='flat'] .grip { transform: translate(calc(env(safe-area-inset-left, 0px) + 112px), calc(100dvh - var(--floor) - 46px)); }
+[data-layout='flat'][data-stand='pick'] .go { right: calc(50% - var(--big) / 2); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 [data-layout='flat'] .brake { right: calc(var(--side) + var(--big) + 12px); bottom: calc(var(--floor) - 8px); }
 .sorry { position: fixed; inset: 0; background: #0a0d1c; display: grid; place-content: center; margin: 0; padding: 24px; font-size: 18px; line-height: 1.5; text-align: center; }
 
 /* Vollbild teilt sich den Platz mit dem Pfeil: im Stand das eine, in der Fahrt der andere. Nur, wo der Browser es kann */
 .whole { display: none; }
-[data-full='true']:is([data-stand='wait'], [data-stand='done']) .whole { display: block; }
-[data-layout='flat'] :is(.again, .whole, .sound) { right: auto; left: calc(50% + 3.4rem); top: calc(env(safe-area-inset-top, 0px) + 10px); }
+[data-full='true']:is([data-stand='pick'], [data-stand='wait'], [data-stand='done']) .whole { display: block; }
+[data-layout='flat'] :is(.again, .whole, .sound, .tracks) { right: auto; left: calc(50% + 3.4rem); top: calc(env(safe-area-inset-top, 0px) + 10px); }
 [data-layout='flat'] .sound { left: calc(50% + 3.4rem - 60px); }
+[data-layout='flat'] #pads .tracks { right: auto; left: calc(50% + 3.4rem + 60px); }
 [data-device='touch'] :is(.help, .arrows) { visibility: hidden !important; }
 
 /* Kleine Bühnen: Das Grundmaß ist kleiner, die kleinen Zeilen wachsen dagegen. Unter 10 Pixeln steht nichts */

@@ -4,14 +4,13 @@ import { EnergyAlarm } from './game/alarm';
 import { formatTime, Hud, type HudState } from './game/hud';
 import { InputReader } from './game/input';
 import { CHOICES, DRIVERS, type Choice } from './game/drivers';
-import { Field } from './game/field';
 import { Stage } from './game/stage';
 import { TouchPads } from './game/touch';
 import { Music, NEON_VELOCITY } from './game/music';
 import { Stock } from './game/sounds';
 import { Soundscape, type Drive } from './game/soundscape';
 import { Speaker } from './game/speaker';
-import { Wreck } from './game/wreck';
+import { Venue } from './game/venue';
 import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
 import { Sparks, SpeedStreaks } from './render/effects';
@@ -20,26 +19,32 @@ import { chooseHdr, Pipeline } from './render/pipeline';
 import { fits, fullRatio, lastLevel, measureRefresh, pickLevel, QualityGovernor } from './render/quality';
 import { MIRROR_COLUMNS, RearView } from './render/rear-view';
 import { createShipFleet, createShipModel, shipTexturesReady } from './render/ship-model';
-import { StartLights } from './render/start-lights';
 import { shared } from './render/shading';
-import { createTrackVisual } from './render/track-mesh';
-import { Autopilot } from './sim/autopilot';
-import { createCourse, Driver } from './sim/driver';
-import { CRUISE, Race } from './sim/race';
-import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from './sim/ship-sim';
-import { Lookout } from './sim/traffic';
-import { isTube, Track } from './track/track';
-import { WORLDS } from './worlds';
+import { Driver } from './sim/driver';
+import { FIXED_DT, NEUTRAL_INPUT, type ShipInput, type ShipSim } from './sim/ship-sim';
+import { isTube } from './track/track';
+import { WORLDS, type World } from './worlds';
 
 const query = new URLSearchParams(location.search);
-/** ?track=mirage legt die Strecke fest. */
-const world = WORLDS.find((w) => w.id === query.get('track')) ?? WORLDS[0]!;
+/** Zuletzt gewählte Strecke. */
+const TRACK_KEY = 'vibe-zero.track.v1';
+function loadTrack(): string | null {
+  try {
+    return localStorage.getItem(TRACK_KEY);
+  } catch {
+    return null;
+  }
+}
+const named = WORLDS.find((w) => w.id === query.get('track'));
+/** ?track=mirage legt die Strecke fest und lässt die Auswahl weg, ebenso der Autopilot. */
+const direct = named !== undefined || query.has('auto');
+let world: World = named ?? (direct ? undefined : WORLDS.find((w) => w.id === loadTrack())) ?? WORLDS[0]!;
 /** Bis 0.3.0 hieß das Spiel anders. Wer damals gefahren ist, behält seine Bestzeit. */
 const OLD_KEY = 'keelburn.best.saltglass-barrage.v1';
 /** Gesperrter Speicher (eingebettete Seite, strenger Datenschutz) wirft Fehler. Dann gilt die Bestzeit nur für diesen Besuch. */
-function loadBest(): number {
+function loadBest(of: World): number {
   try {
-    return Number(localStorage.getItem(world.bestKey) ?? (world === WORLDS[0] ? localStorage.getItem(OLD_KEY) : null)) || 0;
+    return Number(localStorage.getItem(of.bestKey) ?? (of === WORLDS[0] ? localStorage.getItem(OLD_KEY) : null)) || 0;
   } catch {
     return 0;
   }
@@ -63,8 +68,9 @@ function saveBest(seconds: number): void {
 
 const game = document.querySelector<HTMLElement>('#game')!;
 const pads = new TouchPads(game);
-const reader = new InputReader(pads);
-const stage = new Stage(game, document.querySelector<HTMLElement>('#stage')!, reader.device);
+const stageBox = document.querySelector<HTMLElement>('#stage')!;
+const reader = new InputReader(pads, stageBox);
+const stage = new Stage(game, stageBox, reader.device);
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const renderer = createRenderer();
 function createRenderer(): WebGLRenderer {
@@ -84,58 +90,83 @@ function apologize(): void {
 // Tonemapping und Farbraum macht der letzte Durchgang der Pipeline
 renderer.toneMapping = NoToneMapping;
 renderer.autoClear = false;
+// Die Prüfung wartet auf jeden Shader einzeln
+renderer.debug.checkShaderErrors = import.meta.env.DEV;
 
 const scene = new Scene();
-const track = new Track(world.layout);
-const environment = world.build(scene, track);
-track.solid = environment.solid;
-const trackVisual = createTrackVisual(track, environment.road);
-scene.add(trackVisual.object);
-environment.bake?.(renderer, trackVisual.object);
-
 const ship = createShipModel();
 const shipRoot = new Group();
 shipRoot.add(ship.object);
 scene.add(shipRoot);
 const streaks = new SpeedStreaks();
 const sparks = new Sparks();
-const wreck = new Wreck(track);
-const { blast } = wreck;
-scene.add(streaks.object, sparks.object, blast.object);
+scene.add(streaks.object, sparks.object);
 
 chooseHdr(renderer, import.meta.env.DEV ? query.get('hdr') : null);
 const chase = new ChaseCamera();
 const fx = new Pipeline(renderer, scene, chase.camera);
 fx.corners = 1;
 const rear = new RearView();
-/** Im Spiegel nicht zu sehen: der eigene Gleiter und was nur um die Kamera herum schwebt. */
-const notInMirror = [shipRoot, streaks.object, sparks.object, blast.object];
 
-const sim = new ShipSim(track);
-sim.bestLap = loadBest();
-const course = createCourse(track);
 /** ?auto fährt vor, wie es geht. ?auto=calm folgt nur der Mitte und fährt in jeder Version gleich, das ist die Messfahrt. */
-const pilot = !query.has('auto') ? null : query.get('auto') === 'calm' ? new Autopilot(sim) : new Driver(sim, course, { boost: true });
+const auto = !query.has('auto') ? 'none' : query.get('auto') === 'calm' ? 'calm' : 'race';
 const input: ShipInput = { ...NEUTRAL_INPUT };
 
 // Gegner. ?rivals=7 ändert ihre Zahl, ?rivals=0 heißt freie Fahrt. Mit Autopilot nur auf Wunsch, für Bilder und Messungen
-const rivalCount = Math.min(40, Math.max(0, Number(query.get('rivals') ?? (pilot ? 0 : DRIVERS.length)) || 0));
+const rivalCount = Math.min(40, Math.max(0, Number(query.get('rivals') ?? (auto === 'none' ? DRIVERS.length : 0)) || 0));
 const fleet = createShipFleet(Math.max(1, rivalCount));
 scene.add(fleet.object);
 // Tagesform und Fehler der Gegner sind Zufall. Mit Autopilot immer derselbe, sonst wäre keine Messung wiederholbar
 const SEED = 7;
 let seed = SEED;
-const field = new Field(track, course, fleet, rivalCount, pilot ? () => (seed = (seed * 16807) % 2147483647) / 2147483647 : Math.random);
-/** Der Spieler startet als Letzter: Überholen macht mehr Spaß als überholt zu werden, und in Kurve 1 fährt ihm niemand hinein. */
-const race = new Race(track, [...field.ships, sim]);
-const me = race.racers.at(-1)!;
-field.join(race);
-scene.add(...field.wrecks.map((w) => w.blast.object));
-/** Im Ziel übernimmt der Autopilot das Steuer. */
-const cruise = new Driver(sim, course, { speedLimit: CRUISE });
-const cruiseEyes = new Lookout(track, race, me, cruise);
-const lights = new StartLights(track);
-scene.add(lights.object);
+const dice = auto === 'none' ? Math.random : () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+/** Aufgebaute Strecken. Am Rechner bleiben während der Auswahl alle stehen, die schon zu sehen waren, dann wechseln sie ohne Wartezeit. */
+const venues = new Map<World, Venue>();
+let venue = open(world);
+/** Was zur Strecke gehört. Beim Wechsel zeigen alle Namen auf die neue, siehe enter(). */
+let { environment, trackVisual, lights, wreck, sim, pilot, field, race, me, cruise, cruiseEyes } = venue;
+let { blast } = wreck;
+/** Im Spiegel nicht zu sehen: der eigene Gleiter und was nur um die Kamera herum schwebt. */
+let notInMirror = [shipRoot, streaks.object, sparks.object, blast.object];
+
+/** Holt eine Strecke in die Szene, beim ersten Mal wird sie gebaut. */
+function open(to: World): Venue {
+  let v = venues.get(to);
+  if (!v) {
+    v = new Venue(to, { renderer, fleet, rivals: rivalCount, dice, auto });
+    v.sim.bestLap = loadBest(to);
+    v.field.onBang = bang;
+    venues.set(to, v);
+  }
+  scene.add(v.object);
+  v.environment.enter();
+  return v;
+}
+
+/** Gibt alle Strecken frei, die gerade nicht zu sehen sind. */
+function letGo(): void {
+  for (const [w, v] of venues) {
+    if (v.object.parent) continue;
+    v.dispose();
+    venues.delete(w);
+  }
+}
+
+/** Wechselt die Strecke. Das dauert beim ersten Mal über eine Sekunde, darum nur hinter der Abblende. */
+function enter(to: World): void {
+  scene.remove(venue.object);
+  // Zwei Welten zugleich sind für den Speicher eines Handys zu viel
+  if (stage.phone) letGo();
+  world = to;
+  venue = open(to);
+  ({ environment, trackVisual, lights, wreck, sim, pilot, field, race, me, cruise, cruiseEyes } = venue);
+  ({ blast } = wreck);
+  notInMirror = [shipRoot, streaks.object, sparks.object, blast.object];
+  hudState.me = me;
+  bestBefore = sim.bestLap;
+  hud.chart(venue.track);
+}
 
 /** Freie Fahrt oder eine der drei Klassen, gewählt mit links und rechts in der Aufstellung und im Ziel. ?class=hard legt sie fest. */
 const wanted = query.get('class') as Choice;
@@ -148,6 +179,15 @@ let lamps = 0;
 let litAt = -1;
 /** Steht noch in der Aufstellung und wartet auf Gas. */
 let waiting = true;
+/** Seit der Auswahl war das Gas schon einmal los. Sonst begänne das Rennen mit demselben Tastendruck. */
+let released = true;
+/** Die Auswahl der Strecke ist zu sehen. */
+let choosing = false;
+/** Strecke, die in der Auswahl gerade genannt wird. Bis die Blende zu ist, steht dahinter noch die alte. */
+let shown = world;
+/** Was geschieht, sobald die Blende zu ist, und wie lange das noch dauert. */
+let dark: (() => void) | null = null;
+let darkIn = 0;
 
 // Darstellung zwischen zwei Physik-Ticks
 const prevPos = new Vector3();
@@ -303,7 +343,7 @@ function restart(fresh = true, rolling = false): void {
   hud.fade(false);
 }
 
-const hud = new Hud(game, stage, track);
+const hud = new Hud(game, stage, venue.track);
 /** Bestzeit vor der letzten Zieldurchfahrt, für den Abstand in der Meldung. */
 let bestBefore = sim.bestLap;
 
@@ -403,11 +443,12 @@ function listen(): void {
   drive.side = Math.max(-0.8, Math.min(0.8, toward.dot(right.crossVectors(chase.fwd, chase.up))));
   drive.rival = (race.phase === 'green' ? 1 : 0.4) / (1 + near / 14 ** 2);
 }
-field.onBang = (other) => {
+function bang(other: ShipSim): void {
+  if (choosing) return;
   toward.subVectors(other.pos, target.pos);
   const far = toward.length();
   sounds?.play('blast', 0.9 / (1 + (far / 55) ** 2), toward.dot(right.crossVectors(chase.fwd, chase.up)) / Math.max(far, 12), 1.15);
-};
+}
 
 const look = { blur: 0, flash: 0, rush: 0 };
 let hudIn = 0;
@@ -437,7 +478,114 @@ function clashes(): void {
   contacts.touched = 0;
 }
 
+/** Blendet ab, tut im Dunkeln etwas und blendet wieder auf. */
+function behindCurtain(work: () => void): void {
+  dark = work;
+  darkIn = 0.28;
+  hud.fade(true);
+}
+
+/** Öffnet die Auswahl der Strecke: Blick von außen, die Gegner fahren über die ganze Strecke verteilt. */
+function openChoice(): void {
+  restart();
+  hudIn = 0;
+  draw(0); // räumt die Anzeigen auf, bevor sie verschwinden
+  sounds?.hush();
+  choosing = true;
+  shown = world;
+  hud.choose(world);
+  parade();
+}
+
+function parade(): void {
+  accumulator = 0;
+  field.unhide();
+  if (rivalCount > 0) field.parade(race, world.view.at);
+  shipRoot.visible = false;
+}
+
+/** Zurück an den Start der gewählten Strecke. */
+function closeChoice(): void {
+  choosing = released = false;
+  hud.choose(null);
+  letGo();
+  restart();
+}
+
+/** Auswahl der Strecke, ein Bild lang: blättern, bestätigen, die Gegner fahren weiter. */
+function select(dt: number): void {
+  const tap = reader.takeTap();
+  const step = reader.takePick() || (tap ?? 0);
+  const go = reader.takeEnter() || tap === 0;
+  reader.takeReset();
+  reader.takeLeave(true);
+  reader.takeChoice();
+  if (step) {
+    shown = WORLDS[(WORLDS.indexOf(shown) + step + WORLDS.length) % WORLDS.length]!;
+    try { localStorage.setItem(TRACK_KEY, shown.id); } catch { /* ohne Speicher gilt sie bis zum Neuladen */ }
+    hud.choose(shown);
+    if (shown === world) {
+      dark = null;
+      hud.fade(false);
+    } else {
+      behindCurtain(() => {
+        enter(shown);
+        parade();
+        compile();
+      });
+    }
+  } else if (go) {
+    const before = dark;
+    if (!before) behindCurtain(closeChoice);
+    else dark = () => { before(); closeChoice(); };
+  }
+  if (step || go) {
+    openSound();
+    sounds?.play('pick');
+  }
+  pads.stand = 'pick';
+  if (rivalCount === 0) return;
+  for (accumulator += dt; accumulator >= FIXED_DT; accumulator -= FIXED_DT) {
+    field.step(race);
+    race.step(FIXED_DT);
+    race.contacts.touched = 0;
+  }
+}
+
+const eye = new Vector3();
+const spot = new Vector3();
+/** Bild der Auswahl. Die Kamera schwebt fast auf der Stelle, das hält das Bild lebendig. */
+function survey(dt: number): void {
+  const { from, at, fov } = world.view;
+  eye.set(from[0] + 14 * Math.sin(time * 0.21), from[1] + 4 * Math.sin(time * 0.17), from[2] + 14 * Math.cos(time * 0.13));
+  chase.watch(eye, spot.set(...at), fov);
+  streaks.update(chase.camera.position, still, 0, 0);
+  sparks.update(time);
+  environment.light(sim.local, dt);
+  environment.update(chase.camera, dt, time);
+  trackVisual.update(chase.camera);
+  lights.update(0, 99);
+  shared.uTime.value = time;
+  field.place(race, accumulator / FIXED_DT, dt, 1);
+  field.show(chase.camera, time);
+  hudIn -= dt;
+  if (hudIn <= 0) {
+    hudIn = 1 / 30;
+    drive.alive = drive.scraping = drive.recharging = false;
+    drive.rival = 0;
+    sounds?.drive(drive);
+    pads.update();
+  }
+  look.blur = look.rush = look.flash = 0;
+  fx.render(look);
+}
+const still = new Vector3();
+
 function draw(dt: number): void {
+  if (choosing) {
+    survey(dt);
+    return;
+  }
   const alpha = accumulator / FIXED_DT;
   target.pos.lerpVectors(prevPos, sim.pos, alpha);
   drawQuat.slerpQuaternions(prevQuat, currQuat, alpha);
@@ -639,6 +787,17 @@ function bench(level: number, rounds = 4): number {
  * Danach wählt es die erste Qualitätsstufe, die in den Bildtakt passt.
  */
 function warmUp(): void {
+  compile();
+  if (forced === null) {
+    quality.level = pickLevel(bench, quality.goal, quality.last);
+    quality.settle();
+  }
+  resize();
+}
+
+/** Der erste Teil von warmUp(), auch nach einem Wechsel der Strecke. */
+function compile(): void {
+  fx.prepare();
   draw(0);
   const before: [Object3D, boolean, boolean][] = [];
   scene.traverse((o) => {
@@ -651,11 +810,6 @@ function warmUp(): void {
     o.visible = visible;
     o.frustumCulled = culled;
   }
-  if (forced === null) {
-    quality.level = pickLevel(bench, quality.goal, quality.last);
-    quality.settle();
-  }
-  resize();
 }
 
 /**
@@ -683,9 +837,24 @@ function advance(dt: number): void {
   }
   if (reader.device !== stage.device) {
     stage.device = reader.device;
-    pads.go = !waiting; // wer mitten in der Fahrt zum Finger wechselt, behält das Gas
+    pads.go = !waiting && !choosing; // wer mitten in der Fahrt zum Finger wechselt, behält das Gas
     arrange();
   }
+  if (dark && (darkIn -= dt) <= 0) {
+    const work = dark;
+    dark = null;
+    work();
+    hud.fade(false);
+    return; // die Eingabe dieses Bildes galt noch dem, was vorher zu sehen war
+  }
+  if (choosing) {
+    select(dt);
+    return;
+  }
+  // Was nur für die Auswahl zählt, staut sich in der Fahrt nicht auf
+  reader.takeTap();
+  reader.takeEnter();
+  if (reader.takeLeave(waiting || (mode === 'race' && me.finish > 0)) && !pilot && !dark) behindCurtain(openChoice);
   if (reader.takeReset()) {
     sounds?.hush();
     restart();
@@ -704,7 +873,8 @@ function advance(dt: number): void {
   }
   // Kein Menü: Gas geben und los. Im Rennen beginnt damit die Ampel
   const throttle = pilot ? 1 : input.throttle;
-  if (waiting && throttle > 0.1) {
+  if (throttle < 0.1) released = true;
+  if (waiting && released && !dark && throttle > 0.1) {
     waiting = false;
     driven = true;
     if (!pilot || query.has('sound')) {
@@ -742,9 +912,16 @@ function advance(dt: number): void {
 
 arrange();
 restart();
+// Name und Karte stehen schon da, während der Rest noch auf die Grafikkarte wandert
+if (!direct) {
+  hud.choose(world);
+  pads.stand = 'pick';
+  pads.update();
+}
 // Bei langsamer Leitung geht es nach zwei Sekunden auch ohne die Detailtexturen los
 await Promise.race([shipTexturesReady(), new Promise((done) => setTimeout(done, 2000))]);
 warmUp();
+if (!direct) openChoice();
 if (!speaker.muted) void stock.fill();
 
 // Für Screenshots und Tests: ?auto&skip=20 spult vor, &freeze hält das Bild an.
@@ -805,7 +982,7 @@ canvas.addEventListener('webglcontextrestored', () => {
   lost = false;
   expectBack();
   document.querySelector('.sorry')?.remove();
-  environment.bake?.(renderer, trackVisual.object);
+  for (const v of venues.values()) v.bake();
   shifted = true;
 });
 document.addEventListener('visibilitychange', expectBack);
@@ -831,7 +1008,8 @@ renderer.setAnimationLoop((now) => {
     draw(0);
     return;
   }
-  if (forced === null) {
+  // Der Blick von außen kostet anders viel als die Fahrt, nach ihm richtet sich die Qualität nicht
+  if (forced === null && !choosing) {
     climbIn = idleFor > 0 ? climbIn - dt : 1.5;
     if (climbing && climbIn < 0) {
       climb();
@@ -848,5 +1026,9 @@ if (import.meta.env.DEV) {
   const step = (seconds: number): void => { for (let t = 0; t < seconds - 1e-6; t += 1 / 120) { advance(1 / 120); draw(1 / 120); } };
   /** Wie step, aber ohne zu zeichnen: ein ganzes Rennen in Sekundenbruchteilen. */
   const run = (seconds: number): void => { for (let t = 0; t < seconds - 1e-6; t += 1 / 120) advance(1 / 120); };
-  Object.assign(window, { vibeZero: { sim, renderer, chase, restart, quality, bench, levels: quality.last + 1, fx, scene, rear, race, field, me, blast, alarm, ship: shipRoot, stage, step, run } });
+  Object.assign(window, { vibeZero: {
+    renderer, chase, restart, quality, bench, levels: quality.last + 1, fx, scene, rear, alarm, ship: shipRoot, stage, step, run,
+    get sim() { return sim; }, get race() { return race; }, get field() { return field; }, get me() { return me; }, get blast() { return blast; },
+    get world() { return world.id; }, get choosing() { return choosing; }, get dark() { return dark !== null; },
+  } });
 }

@@ -1,5 +1,5 @@
-// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, vier Stellen der Strecke, Handys, Gleiter rundum, Stadtplan.
-// node scripts/pictures.mjs [titel] [rennen] [strecke] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
+// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, die Auswahl, je vier Stellen beider Strecken, Handys, Gleiter rundum, Stadtplan.
+// node scripts/pictures.mjs [titel] [rennen] [auswahl] [strecke] [wueste] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -8,12 +8,16 @@ const base = process.env.BASE_URL ?? 'http://localhost:5188';
 const wanted = process.argv.slice(2);
 const want = (name) => !wanted.length || wanted.includes(name);
 /** Sekunden nach dem Zünden der Ampel. Der ruhige Autopilot bleibt mitten im Feld, der schnelle fährt vorneweg. Beide fahren jedes Mal gleich. */
-const FIELD = '?auto=calm&rivals=19&class=medium';
-const FAST = '?auto&rivals=19&class=hard';
+const FIELD = '?track=saltglass&auto=calm&rivals=19&class=medium';
+const FAST = '?track=saltglass&auto&rivals=19&class=hard';
+const DESERT = '?track=mirage&auto=calm&rivals=19&class=medium';
 const TITLE = 28;
 const RACE = [2.4, 5.6, 18.4];
 const WIN = 124;
 const TRACK = [12, 18.4, 31.2, 34.4];
+/** In der Wüste: Start, letzte Kurve, Looping. Dazu die Röhre: Stelle auf der Strecke in Metern und wie lange der Gleiter dort mit gehaltenem Lenken herumwandert. */
+const DUNES = [3.2, 33, 41.6];
+const PIPE = { s: 3700, after: 1.3 };
 const PHONES = { hoch: { at: 28, width: 390, height: 844, show: 352 }, quer: { at: 18.4, width: 844, height: 390, show: 1120 } };
 /** Winkel um den Gleiter (0 = von vorn), Neigung, Abstand. */
 const VIEWS = [[35, 22, 8.6], [215, 24, 8.6], [90, 6, 8.6], [180, 89, 9.4], [0, 12, 8.6], [180, 18, 8.6]];
@@ -45,6 +49,30 @@ try {
   if (want('titel')) magick(...(await stops(page, FIELD, [TITLE], 'titel')), '-quality', '88', 'docs/vibe-zero.jpg');
   if (want('rennen')) four([...(await stops(page, FIELD, RACE, 'rennen')), ...(await stops(page, FAST, [WIN], 'ziel'))], 'docs/race.jpg');
   if (want('strecke')) four(await stops(page, FAST, TRACK, 'strecke'), 'docs/track.jpg');
+  if (want('auswahl')) {
+    const files = [];
+    await page.goto(new URL('?level=0', base).href, { waitUntil: 'load', timeout: 60000 });
+    for (const world of ['saltglass', 'mirage']) {
+      await page.waitForFunction((w) => window.vibeZero?.choosing && window.vibeZero.world === w && !window.vibeZero.dark, world, { timeout: 60000 });
+      await page.waitForTimeout(1500);
+      files.push(`${dir}/auswahl-${world}.png`);
+      await page.screenshot({ path: files.at(-1) });
+      await page.keyboard.press('KeyD');
+    }
+    four(files, 'docs/tracks.jpg');
+  }
+  if (want('wueste')) {
+    const [start, bend, loop] = await stops(page, DESERT, DUNES, 'wueste');
+    const pipe = `${dir}/wueste-roehre.png`;
+    await page.goto(new URL('?track=mirage&rivals=0&freeze&level=0', base).href, { waitUntil: 'load', timeout: 60000 });
+    await page.waitForFunction(() => window.vibeZero?.step, null, { timeout: 60000 });
+    for (const key of ['KeyW', 'KeyD']) await page.keyboard.down(key);
+    await page.evaluate(({ s, after }) => { const { sim, step } = window.vibeZero; step(0.1); sim.placeAt(s, 0, 270); step(after); }, PIPE);
+    for (const key of ['KeyW', 'KeyD']) await page.keyboard.up(key);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: pipe });
+    four([start, pipe, bend, loop], 'docs/mirage.jpg');
+  }
   if (want('handy')) {
     const shown = [];
     for (const [name, { at, width, height, show }] of Object.entries(PHONES)) {

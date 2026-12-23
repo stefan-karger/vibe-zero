@@ -44,6 +44,8 @@ export interface ShipFleet {
 }
 
 export interface Environment {
+  /** Setzt, was sich alle Materialien teilen: Luft und Schein. Nach dem Bau und nach jedem Wechsel der Strecke. */
+  enter(): void;
   /** Aussehen der Fahrbahn, ohne Angabe nasser Asphalt bei Nacht. */
   road?: RoadLook;
   /** Nimmt einmal auf, was sich nie ändert, sobald alles steht: vor dem ersten Bild und wenn die Grafikkarte alles vergessen hat. */
@@ -53,4 +55,6 @@ export interface Environment {
   update(camera: PerspectiveCamera, dt: number, time: number): void;
   /** Steckt dieser Punkt in einem Haus, einem Pfeiler oder einer Hochstraße? */
   solid(at: Vector3): boolean;
+  /** Gibt frei, was an keinem Netz hängt. Um Netze, Materialien und ihre Bilder kümmert sich der Aufrufer. */
+  dispose(): void;
 }

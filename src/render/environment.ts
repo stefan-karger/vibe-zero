@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, SphereGeometry, type Scene } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, SphereGeometry, type Object3D } from 'three';
 import type { Track } from '../track/track';
 import type { Environment } from './contracts';
 import { createAtlas } from './env/atlas';
@@ -11,8 +11,7 @@ import { DUSK } from './env/air';
 import { setAir, shared } from './shading';
 
 /** Baut Saltglass, die senkrechte Megastadt rund um die Strecke. */
-export function createEnvironment(scene: Scene, track: Track): Environment {
-  setAir(DUSK);
+export function createEnvironment(scene: Object3D, track: Track): Environment {
   const root = new Group();
   root.name = 'umgebung';
   const atlas = createAtlas();
@@ -22,9 +21,9 @@ export function createEnvironment(scene: Scene, track: Track): Environment {
   const { mass, fine } = city.batches();
   const texels = atlas.image.data as Uint8Array; const size = atlas.image.width;
   const glow = gatherGlow(track, city, [...mass, ...fine], texels, size);
-  shared.uGlow.value = glowTexture(glow);
+  const near = glowTexture(glow);
   const craft = new CraftLight(track, city.solids.list, glow, city.holo);
-  shared.uFar.value = farGlow(track, city, texels, size);
+  const far = farGlow(track, city, texels, size);
   city.finish(root, cityMaterial(atlas));
   root.add(city.holo.build(hologramMaterial(atlas)), city.streaks.build(streakMaterial()));
 
@@ -36,14 +35,17 @@ export function createEnvironment(scene: Scene, track: Track): Environment {
 
   root.userData.city = city; root.userData.light = craft;
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
-  scene.background = null;
   scene.add(root);
   root.updateMatrixWorld(true);
 
+  const enter = (): void => { setAir(DUSK); shared.uGlow.value = near; shared.uFar.value = far; };
+  enter();
   return {
+    enter,
     light(at, dt) { craft.update(at, dt); },
     update(camera) { city.cull(camera.position.x, camera.position.z, DUSK.end); },
     solid(at) { return city.solids.inside(at.x, at.y, at.z); },
+    dispose() { near.dispose(); far.dispose(); },
   };
 }
 

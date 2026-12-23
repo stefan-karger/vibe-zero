@@ -3,8 +3,8 @@
 import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
-// TRACK=mirage prüft auf der zweiten Strecke
-const track = process.env.TRACK ? `&track=${process.env.TRACK}` : '';
+// TRACK=mirage prüft auf der zweiten Strecke. Mit Angabe fällt die Auswahl weg, die prüft e2e-choose.mjs
+const track = `&track=${process.env.TRACK ?? 'saltglass'}`;
 const upright = process.argv[2] !== 'landscape';
 const part = process.argv[3];
 const [W, H] = upright ? [390, 750] : [844, 340];

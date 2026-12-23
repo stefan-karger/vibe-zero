@@ -3,7 +3,7 @@ import type { Track } from '../../track/track';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
 import { BOUNCE, SKYLIGHT, SUN, SUNLIGHT } from './air';
 import { Dunes } from './dunes';
-import { SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './sunmap';
+import { onShade, SHADE_EDGE, SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './sunmap';
 
 /**
  * Felder je Kachel längs des Winds und quer dazu. Jede Kachel hat gleich viele, nahe Kacheln sind kleiner. Quer sind es doppelt so
@@ -71,7 +71,7 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
         vec2 lean = grain * exp(-far / 220.0) * mix(0.06, 0.21, smoothstep(0.10, 0.55, flank));
         vec3 n = normalize(up - vec3(${Dunes.wind[0].toFixed(4)}, 0.0, ${Dunes.wind[1].toFixed(4)}) * lean.x - vec3(${(-Dunes.wind[1]).toFixed(4)}, 0.0, ${Dunes.wind[0].toFixed(4)}) * lean.y);
         // Weit draußen, wo die Karte der Dünenschatten endet, gilt der Wert je Netzpunkt
-        vec2 q = abs(vDune.xy - 0.5); float out_ = smoothstep(0.46, 0.49, max(q.x, q.y)); float above = duneAbove() * (1.0 - out_); float lit = mix(duneLit(above), vAt.w, out_);
+        vec2 q = abs(vDune.xy - 0.5); float out_ = smoothstep(${SHADE_EDGE.toFixed(2)}, 0.49, max(q.x, q.y)); float above = duneAbove() * (1.0 - out_); float lit = mix(duneLit(above), vAt.w, out_);
         if (lit > 0.0) lit *= builtLit();
         // Tief stehende Sonne: Flächen, die sich ihr zuwenden, werden schnell hell, streifendes Licht bleibt weich
         float sun = max(dot(n, SUN), 0.0); sun = sun / (0.62 + 0.38 * sun);
@@ -123,11 +123,12 @@ function facets(pos: Float32Array, height: (x: number, z: number) => number): Bu
 }
 
 function tile(dunes: Dunes, a0: number, b0: number, size: number, near: boolean): BufferGeometry {
+  // Liegt die ganze Kachel auf der Karte der Dünenschatten, braucht sie keinen eigenen Wert für die Sonne
+  const mapped = [[a0, b0], [a0 + size, b0], [a0, b0 + size], [a0 + size, b0 + size]].every(([a, b]) => onShade(a! * Dunes.wind[0] - b! * Dunes.wind[1], a! * Dunes.wind[1] + b! * Dunes.wind[0]));
   const cell = size / N; const line = size / ROWS; const pos = new Float32Array(SIDE * LINES * 3); const look = new Int8Array(SIDE * LINES * 4); const [wx, wz] = Dunes.wind; const E = 0.6; const along = new Float64Array(SIDE);
-  for (let k = 0; k < LINES; k++) {
-    // Der äußere Ring hängt als Schürze nach unten und deckt die Fugen zwischen groben und feinen Kacheln
-    const b = b0 + Math.max(0, Math.min(ROWS, k - 1)) * line;
-    for (let i = 0; i < SIDE; i++) along[i] = a0 + Math.max(0, Math.min(N, i - 1)) * cell;
+  for (let k = 1; k < LINES - 1; k++) {
+    const b = b0 + (k - 1) * line;
+    for (let i = 1; i < SIDE - 1; i++) along[i] = a0 + (i - 1) * cell;
     // Kämme: die zwei Netzpunkte daneben rücken bis dicht an die Kante, einer auf jede Seite
     for (let a = a0; a < a0 + size;) {
       const x = a * wx - b * wz; const z = a * wz + b * wx; const t = dunes.crest(x, z); const c = a + t; if (t <= 0) { a += 90; continue; } if (c >= a0 + size) break;
@@ -135,11 +136,18 @@ function tile(dunes: Dunes, a0: number, b0: number, size: number, near: boolean)
       const i = Math.floor((c - a0) / cell) + 1; if (i === 1) along[2] = c; else if (i === N) along[N] = c; else { along[i] = c - 0.9; along[i + 1] = c + 0.9; }
       a = c + 90;
     }
-    for (let i = 0; i < SIDE; i++) {
-      const a = along[i]!; const x = a * wx - b * wz; const z = a * wz + b * wx; const y = dunes.height(x, z, near); const o = k * SIDE + i; const rim = i === 0 || k === 0 || i === SIDE - 1 || k === LINES - 1;
-      const dx = (dunes.height(x + E, z, near) - dunes.height(x - E, z, near)) / (2 * E); const dz = (dunes.height(x, z + E, near) - dunes.height(x, z - E, near)) / (2 * E); const l = Math.hypot(dx, 1, dz);
-      pos.set([x, rim ? y - cell * 0.6 : y, z], o * 3); look.set([(-dx / l) * 127, 127 / l, (-dz / l) * 127, 127 * dunes.lit(x, z, y, near)], o * 4);
+    for (let i = 1; i <= N + 1; i++) {
+      const a = along[i]!; const x = a * wx - b * wz; const z = a * wz + b * wx; const y = dunes.height(x, z, near); const o = k * SIDE + i;
+      // Gefälle zu zwei Nachbarn. Am Rand der Kachel kann der Punkt genau auf dem Kamm liegen, dort zählen beide Seiten
+      const back = i === 2 || i === N ? E : 0; const run = E + back;
+      const dx = (dunes.height(x + E, z, near) - (back ? dunes.height(x - E, z, near) : y)) / run; const dz = (dunes.height(x, z + E, near) - (back ? dunes.height(x, z - E, near) : y)) / run; const l = Math.sqrt(dx * dx + 1 + dz * dz);
+      let p = o * 3; pos[p++] = x; pos[p++] = y; pos[p] = z; p = o * 4; look[p++] = (-dx / l) * 127; look[p++] = 127 / l; look[p++] = (-dz / l) * 127; look[p] = mapped ? 127 : 127 * dunes.lit(x, z, y, near);
     }
+  }
+  // Der äußere Ring hängt als Schürze nach unten und deckt die Fugen zwischen groben und feinen Kacheln
+  for (let k = 0; k < LINES; k++) for (let i = 0; i < SIDE; i++) {
+    const from = Math.max(1, Math.min(LINES - 2, k)) * SIDE + Math.max(1, Math.min(SIDE - 2, i)); const o = k * SIDE + i; if (from === o) continue;
+    pos.set([pos[from * 3]!, pos[from * 3 + 1]! - cell * 0.6, pos[from * 3 + 2]!], o * 3); look.copyWithin(o * 4, from * 4, from * 4 + 4);
   }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('aLook', new BufferAttribute(look, 4, true)); g.setIndex(facets(pos, (x, z) => dunes.height(x, z, near))); g.computeBoundingSphere();
   return g;

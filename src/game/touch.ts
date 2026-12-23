@@ -17,9 +17,9 @@ export function steerFrom(u: number): number {
   return Math.sign(u) * m ** 1.3;
 }
 
-/** Was gerade zu tun ist: warten in der Aufstellung, fahren, im Ziel. Danach richtet sich die große Taste. */
-export type Stand = 'wait' | 'run' | 'done';
-const WORD: Record<Stand, string> = { wait: 'Start', run: 'Boost', done: 'Again' };
+/** Was gerade zu tun ist: Strecke wählen, warten in der Aufstellung, fahren, im Ziel. Danach richtet sich die große Taste. */
+export type Stand = 'pick' | 'wait' | 'run' | 'done';
+const WORD: Record<Stand, string> = { pick: 'Race', wait: 'Start', run: 'Boost', done: 'Again' };
 
 /**
  * Steuerung mit den Daumen. Gas gibt der Gleiter selbst. Links lenkt ein Schieber, der dort entsteht, wo der Daumen aufsetzt.
@@ -49,6 +49,8 @@ export class TouchPads {
   private drifting = false;
   private boostEdge = false;
   private resetEdge = false;
+  private enterEdge = false;
+  private leaveEdge = false;
   private choice: Choice | null = null;
   private shown: Stand | null = null;
 
@@ -101,6 +103,7 @@ export class TouchPads {
       this.drag(e.clientX);
     } else if (pad === 'go') {
       if (this.stand === 'wait') this.go = true;
+      else if (this.stand === 'pick') this.enterEdge = true;
       else if (this.stand === 'done') this.resetEdge = true;
       else this.boostEdge = true;
       navigator.vibrate?.(12);
@@ -139,6 +142,7 @@ export class TouchPads {
     this.root.querySelector(`[data-pad='${pad}']`)!.classList.remove('held');
     if (pad === 'brake') this.held = this.drifting = false;
     // Gewählt wird beim Loslassen, erst dann gibt der Browser den Ton dazu frei
+    if (lifted && pad === 'tracks') this.leaveEdge = true;
     if (lifted && CHOICES.includes(pad as Choice)) this.choice = pad as Choice;
     if (pad !== 'steer') return;
     this.steer = this.lean = 0;
@@ -179,6 +183,18 @@ export class TouchPads {
     const r = this.resetEdge;
     this.resetEdge = false;
     return r;
+  }
+
+  takeEnter(): boolean {
+    const e = this.enterEdge;
+    this.enterEdge = false;
+    return e;
+  }
+
+  takeLeave(): boolean {
+    const e = this.leaveEdge;
+    this.leaveEdge = false;
+    return e;
   }
 
   takeChoice(): Choice | null {

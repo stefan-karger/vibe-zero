@@ -67,15 +67,15 @@ export class Dunes {
     return (a + 210 * noise(b / 690 + 3.7, a / 1300) + 58 * noise(b / 210, a / 640 + 9.1)) / ROW;
   }
 
-  /** Höhe ohne Rücksicht auf die Fahrbahn. */
+  /** Höhe ohne Rücksicht auf die Fahrbahn. Läuft beim Aufbau zwei Millionen Mal, deshalb wird übersprungen, was an der Stelle nichts ausmacht. */
   free(x: number, z: number, phase = this.phase(x, z)): number {
     const b = z * WX - x * WZ; const row = Math.floor(phase); const p = phase - row;
     const shape = p < RISE ? Math.sin((p / RISE) * (Math.PI / 2)) ** 1.45 : ((1 - p) / (1 - RISE)) ** 1.12;
-    let high = 1; for (const [hx, hz, r, more] of HIGH) high += more * Math.exp(-((x - hx) ** 2 + (z - hz) ** 2) / (r * r));
+    let high = 1; for (let i = 0; i < HIGH.length; i++) { const h = HIGH[i]!; const u = x - h[0]; const v = z - h[1]; const q = (u * u + v * v) / (h[2] * h[2]); if (q < 20) high += h[3] * Math.exp(-q); }
     const size = Math.max(3, 31 + 40 * noise(b / 820 + row * 5.3, row * 3.17)) * high;
     const fine = 5.5 * (0.5 + 0.5 * noise(b / 300, x / 420)) * Math.sin(((x + 0.45 * z + 30 * noise(x / 160, z / 160)) / 128) * Math.PI) ** 2 * (p < RISE ? 0.35 + 0.65 * Math.sin((p / RISE) * Math.PI) : 0.35); // rund und ohne Sprung am Fuß der Düne
     const base = 13 + 9 * noise(x / 1500 + 5, z / 1500);
-    const d = Math.hypot(x - CITY.x, z - CITY.z); const wild = smooth(CITY.inner, CITY.outer, d); const far = 1 + 1.1 * smooth(2600, 5200, Math.hypot(x + 125, (z - 1275) * 0.75));
+    const cx = x - CITY.x; const cz = z - CITY.z; const wild = smooth(CITY.inner, CITY.outer, Math.sqrt(cx * cx + cz * cz)); const fx = x + 125; const fz = (z - 1275) * 0.75; const far = 1 + 1.1 * smooth(2600, 5200, Math.sqrt(fx * fx + fz * fz));
     return base * wild + CITY.level * (1 - wild) + (size * shape * far + fine) * (0.10 + 0.90 * wild);
   }
 

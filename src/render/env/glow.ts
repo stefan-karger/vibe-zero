@@ -42,6 +42,7 @@ export function gatherGlow(track: Track, city: City, batches: readonly Batch[], 
   const n = new Vector3(); const e1 = new Vector3(); const e2 = new Vector3(); const d = new Vector3();
   const local = new Float32Array(9); // s, u, h der drei Ecken
   const sq = (x: number): number => (x / 255) ** 2;
+  const eyes = Array.from({ length: levels }, (_, k) => GLOW.near * 2 ** k); const fades = eyes.map((d) => Math.exp(-d / 330));
 
   for (const b of batches) for (let i = 0; i < b.iCount; i += 3) {
     const v = [b.index[i]!, b.index[i + 1]!, b.index[i + 2]!] as const; const p = v[0] * 4;
@@ -81,10 +82,10 @@ export function gatherGlow(track: Track, city: City, batches: readonly Batch[], 
       const row = ((q + 2) / 4) * rows - 0.5; const tall = roof ? (2 * U) / (rows / 2) : H / (rows / 4);
       const low = Math.floor(row); const part = parts[box]!;
       for (let k = 0; k < levels; k++) {
-        const { x: from, width: count, y: base } = part[k]!; const width = L / count; const back = (GLOW.near * 2 ** k) / f; const dist = Math.sqrt(back * back + u * u + (h + EYE) * (h + EYE));
+        const { x: from, width: count, y: base } = part[k]!; const width = L / count; const back = eyes[k]! / f; const dist = Math.sqrt(back * back + u * u + (h + EYE) * (h + EYE));
         const seen = (-ns * back - nu * u - nh * (h + EYE)) / dist; if (seen <= 0.02) continue;
         const slant = Math.max(0.05, (roof ? h + EYE : wide) / dist);
-        const power = ((share * seen * f * f) / (width * tall * slant)) * Math.exp(-(GLOW.near * 2 ** k) / 330);
+        const power = ((share * seen * f * f) / (width * tall * slant)) * fades[k]!;
         const x = (s - back * (1 - f)) / width - 0.5; const left = Math.floor(x);
         for (let i = left; i <= left + 1; i++) {
           const a = power * (1 - Math.abs(i - x)); const col = from + (((i % count) + count) % count);
@@ -107,13 +108,12 @@ export function gatherGlow(track: Track, city: City, batches: readonly Batch[], 
 export function glowTexture(light: Float32Array): DataTexture {
   const { columns, rows, peak } = GLOW; const data = new Uint8Array(columns * TOTAL * 4); const reach = 7;
   const weight = Array.from({ length: reach * 2 + 1 }, (_, i) => Math.exp(-(((i - reach) / 3) ** 2))); const sum = weight.reduce((a, b) => a + b, 0);
-  for (let block = 0; block < TOTAL; block += rows) for (let row = 0; row < rows; row++) for (let x = 0; x < columns; x++) {
-    const to = ((block + row) * columns + x) * 4;
-    for (let k = 0; k < 3; k++) {
-      let v = 0; for (let j = -reach; j <= reach; j++) { const y = Math.min(rows - 1, Math.max(0, row + j)); v += light[((block + y) * columns + x) * 3 + k]! * weight[j + reach]!; }
-      data[to + k] = Math.min(255, Math.round(Math.sqrt((v * 2) / sum / peak) * 255));
-    }
-    data[to + 3] = 255;
+  const width = columns * 3; const line = new Float64Array(width);
+  for (let block = 0; block < TOTAL; block += rows) for (let row = 0; row < rows; row++) {
+    line.fill(0);
+    for (let j = -reach; j <= reach; j++) { const from = (block + Math.min(rows - 1, Math.max(0, row + j))) * width; const w = weight[j + reach]!; for (let i = 0; i < width; i++) line[i]! += light[from + i]! * w; }
+    let to = (block + row) * columns * 4;
+    for (let i = 0; i < width; to++) { for (let k = 0; k < 3; k++, i++, to++) { const v = line[i]!; if (v > 0) data[to] = Math.min(255, Math.round(Math.sqrt((v * 2) / sum / peak) * 255)); } data[to] = 255; }
   }
   return texture(data, columns, TOTAL);
 }

@@ -23,6 +23,14 @@ export function duneShade(dunes: Pick<Dunes, 'height'>): Float32Array {
   return top;
 }
 
+/** Bis zu diesem Anteil der Karte, von der Mitte aus, gilt sie allein. Dahinter geht der Sand in die Werte an seinen Netzpunkten über. */
+export const SHADE_EDGE = 0.46;
+/** Gilt an dieser Stelle die Karte allein? */
+export function onShade(px: number, pz: number): boolean {
+  const dx = px - VIEW.middle.x; const dz = pz - VIEW.middle.z; const { along, across } = SHADE;
+  return Math.max(Math.abs(dx * SX + dz * SZ) / along, Math.abs(dz * SX - dx * SZ) / across) < 2 * SHADE_EDGE - 0.01;
+}
+
 /** Liegt der Punkt im Schatten einer Düne? Dieselbe Rechnung wie im Shader, für die Tests. */
 export function duneShadeAt(top: Float32Array, px: number, pz: number): number {
   const { along, across, n, m } = SHADE; const dx = px - VIEW.middle.x; const dz = pz - VIEW.middle.z; const u = Math.max(0, Math.min(n - 1.001, ((dx * SX + dz * SZ + along) / (2 * along)) * (n - 1))); const v = Math.max(0, Math.min(m - 1.001, ((dz * SX - dx * SZ + across) / (2 * across)) * (m - 1)));
@@ -61,6 +69,11 @@ export class SunMap {
       renderer.render(object, this.camera); for (const [o, m, visible, culled] of kept) { o.material = m; o.visible = visible; o.frustumCulled = culled; }
     }
     renderer.setRenderTarget(before); renderer.autoClear = auto; material.dispose(); this.uniforms.uSunMap.value = depth;
+  }
+
+  dispose(): void {
+    this.target?.dispose();
+    this.uniforms.uDunes.value.dispose();
   }
 
   /** Fragt die Aufnahme an einzelnen Stellen ab, je drei Zahlen. Liefert 1 in der Sonne und 0 im Schatten. */

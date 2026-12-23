@@ -9,41 +9,21 @@ export const PAINTS = ['#f5c02a', '#ff7a2a', '#6fdc4c', '#a56bff', '#2ec4cf', '#
 /** Die Punkte der Gegner wandern so oft je Sekunde weiter. */
 const DOT_RATE = 15;
 
-/**
- * Grundriss der Strecke auf der Visierscheibe. Die Linie wird nur bei neuer Fenstergröße gezeichnet, danach
- * bewegt sich nur noch die Marke per transform. So bleibt das Neuzeichnen beim Compositor.
- */
-export class Minimap {
-  private readonly points: Point[] = [];
+/** Grundriss einer Strecke mit Ziellinie. `put` legt ihn auf die Visierscheibe. */
+export class Outline {
+  readonly span: number;
+  readonly wide: number;
+  readonly points: Point[] = [];
   private readonly finish: readonly [Point, Point];
   private readonly x0: number;
   private readonly z1: number;
-  private readonly span: number;
-  private readonly wide: number;
-  private readonly visor: Visor;
-  private readonly svg: SVGElement;
-  private readonly marker: HTMLElement;
-  private readonly dots: HTMLCanvasElement;
-  private readonly pen: CanvasRenderingContext2D;
-  /** Punkt auf der Scheibe, an dem die linke untere Ecke des Grundrisses liegt, und Pixel je Meter. */
+  private visor: Visor | null = null;
+  /** Punkt in der Ebene, an dem die linke untere Ecke liegt, und Pixel je Meter. */
   private ox = 0;
   private oy = 0;
   private k = 1;
-  private left = 0;
-  private top = 0;
-  private skip = 0;
-  private empty = true;
-  private last = '';
-  /** Zuletzt gezeigte Lage in Weltkoordinaten. */
-  private x = 0;
-  private z = 0;
 
-  constructor(svg: SVGElement, marker: HTMLElement, dots: HTMLCanvasElement, visor: Visor, track: Track, samples = 260) {
-    this.svg = svg;
-    this.marker = marker;
-    this.dots = dots;
-    this.pen = dots.getContext('2d')!;
-    this.visor = visor;
+  constructor(track: Track, samples = 260) {
     for (let i = 0; i < samples; i++) {
       const p = track.frameAt((i / samples) * track.length).pos;
       this.points.push([p.x, p.z]);
@@ -60,24 +40,67 @@ export class Minimap {
     this.finish = [[f.pos.x - f.right.x * w, f.pos.z - f.right.z * w], [f.pos.x + f.right.x * w, f.pos.z + f.right.z * w]];
   }
 
-  private at(x: number, z: number): Point {
-    return this.visor.bend(this.ox + (x - this.x0) * this.k, this.oy + (z - this.z1) * this.k);
+  /** Weltkoordinaten -> Punkt auf der Scheibe. */
+  at(x: number, z: number): Point {
+    return this.visor!.bend(this.ox + (x - this.x0) * this.k, this.oy + (z - this.z1) * this.k);
+  }
+
+  put(svg: SVGElement, visor: Visor, ox: number, oy: number, k: number): void {
+    Object.assign(this, { visor, ox, oy, k });
+    const line = `${trace(this.points.map(([x, z]) => this.at(x, z)))}Z`;
+    for (const name of ['casing', 'road']) svg.querySelector(`.${name}`)!.setAttribute('d', line);
+    svg.querySelector('.finish')!.setAttribute('d', trace(this.finish.map(([x, z]) => this.at(x, z))));
+  }
+}
+
+/**
+ * Grundriss der Strecke auf der Visierscheibe. Die Linie wird nur bei neuer Fenstergröße gezeichnet, danach
+ * bewegt sich nur noch die Marke per transform. So bleibt das Neuzeichnen beim Compositor.
+ */
+export class Minimap {
+  private outline: Outline;
+  private readonly visor: Visor;
+  private readonly svg: SVGElement;
+  private readonly marker: HTMLElement;
+  private readonly dots: HTMLCanvasElement;
+  private readonly pen: CanvasRenderingContext2D;
+  private left = 0;
+  private top = 0;
+  private skip = 0;
+  private empty = true;
+  private last = '';
+  /** Zuletzt gezeigte Lage in Weltkoordinaten. */
+  private x = 0;
+  private z = 0;
+
+  constructor(svg: SVGElement, marker: HTMLElement, dots: HTMLCanvasElement, visor: Visor, track: Track) {
+    this.svg = svg;
+    this.marker = marker;
+    this.dots = dots;
+    this.pen = dots.getContext('2d')!;
+    this.visor = visor;
+    this.outline = new Outline(track);
+  }
+
+  /** Andere Strecke. */
+  chart(track: Track): void {
+    this.outline = new Outline(track);
+    this.layout();
   }
 
   layout(): void {
+    const { outline } = this;
     const place = PLACE[this.visor.stage.layout];
-    this.k = (place.size * this.visor.rem) / this.span;
-    this.ox = 'left' in place ? this.visor.x(false, place.left) : place.middle * this.visor.rem - (this.wide * this.k) / 2;
-    this.oy = 'left' in place ? this.visor.y(true, place.bottom) : this.visor.y(false, place.top + place.size);
-    const line = `${trace(this.points.map(([x, z]) => this.at(x, z)))}Z`;
-    for (const name of ['casing', 'road']) this.svg.querySelector(`.${name}`)!.setAttribute('d', line);
-    this.svg.querySelector('.finish')!.setAttribute('d', trace(this.finish.map(([x, z]) => this.at(x, z))));
+    const k = (place.size * this.visor.rem) / outline.span;
+    const ox = 'left' in place ? this.visor.x(false, place.left) : place.middle * this.visor.rem - (outline.wide * k) / 2;
+    const oy = 'left' in place ? this.visor.y(true, place.bottom) : this.visor.y(false, place.top + place.size);
+    outline.put(this.svg, this.visor, ox, oy, k);
     this.last = '';
     this.skip = DOT_RATE; // die Gegner gleich mit
     this.mark();
     // Leinwand für die Punkte, gerade so groß wie die Karte
     const { visor, dots } = this;
-    const ends = this.points.map(([x, z]) => this.at(x, z));
+    const ends = outline.points.map(([x, z]) => outline.at(x, z));
     const pad = visor.rem;
     this.left = Math.min(...ends.map((p) => p[0])) - pad;
     this.top = Math.min(...ends.map((p) => p[1])) - pad;
@@ -102,7 +125,7 @@ export class Minimap {
     for (const c of race.racers) {
       if (c === me || c.out) continue;
       const { pos } = c.sim;
-      const [x, y] = this.at(pos.x, pos.z);
+      const [x, y] = this.outline.at(pos.x, pos.z);
       pen.fillStyle = PAINTS[c.id % PAINTS.length]!;
       pen.strokeStyle = 'rgb(5 10 24 / 0.85)';
       pen.lineWidth = r * 0.7;
@@ -124,7 +147,7 @@ export class Minimap {
   }
 
   private mark(): void {
-    const [px, py] = this.at(this.x, this.z);
+    const [px, py] = this.outline.at(this.x, this.z);
     const t = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
     if (t === this.last) return;
     this.last = t;

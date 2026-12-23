@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
+import { Field } from '../src/game/field';
+import type { ShipFleet } from '../src/render/contracts';
+import { solidAt } from '../src/render/desert/desert';
+import { Dunes } from '../src/render/desert/dunes';
+import { buildCity } from '../src/render/env/build';
+import { createCourse } from '../src/sim/driver';
+import { Race } from '../src/sim/race';
+import { FIXED_DT, ShipSim } from '../src/sim/ship-sim';
+import { trackOf, WORLDS, type World } from '../src/worlds';
+
+const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+/** Prüft, ob ein Punkt frei in der Luft liegt. */
+function openAir(world: World): (at: Vector3) => boolean {
+  const track = trackOf(world);
+  if (world.id === 'mirage') {
+    const dunes = new Dunes(track);
+    return (at) => !solidAt(at, dunes, []);
+  }
+  const city = buildCity(track);
+  return (at) => !city.solids.inside(at.x, at.y, at.z);
+}
+
+describe('Auswahl der Strecke', () => {
+  it('kennt jede Welt mit eigenem Namen, Ort und eigener Bestzeit', () => {
+    for (const pick of [(w: World) => w.id, (w: World) => w.layout.name, (w: World) => w.place, (w: World) => w.bestKey]) expect(new Set(WORLDS.map(pick)).size).toBe(WORLDS.length);
+  });
+
+  it.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s: Die Kamera steht frei, neben der Strecke, und sieht sie', { timeout: 30000 }, (_, world) => {
+    const free = openAir(world); const track = trackOf(world);
+    const from = new Vector3(...world.view.from); const at = new Vector3(...world.view.at);
+    // Sie schwebt bis zu 14 Meter hin und her
+    for (let a = 0; a < 6.28; a += 0.4) for (const r of [0, 8, 20]) for (const y of [-6, 0, 6]) expect(free(from.clone().add(new Vector3(Math.cos(a) * r, y, Math.sin(a) * r))), `${a.toFixed(1)} ${r} ${y}`).toBe(true);
+    const ahead = at.clone().sub(from).normalize(); const to = new Vector3();
+    let near = Infinity; let seen = 0;
+    for (let s = 0; s < track.length; s += 10) {
+      to.copy(track.frameAt(s).pos).sub(from); const far = to.length(); near = Math.min(near, far);
+      if (far > 1500 || to.normalize().dot(ahead) < Math.cos(0.6)) continue;
+      let clear = true; const step = to.multiplyScalar(12); const walk = from.clone();
+      for (let d = 12; d < far - 30 && clear; d += 12) clear = free(walk.add(step));
+      if (clear) seen += 10;
+    }
+    expect(near).toBeGreaterThan(40);
+    expect(seen).toBeGreaterThan(300);
+  });
+
+  it.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s: Dahinter fahren die Gegner verteilt über die ganze Strecke', { timeout: 30000 }, (_, world) => {
+    const track = trackOf(world); const fleet = { object: { visible: true }, set() {}, commit() {} } as unknown as ShipFleet;
+    const field = new Field(track, createCourse(track), fleet, 19, seeded(4)); const race = new Race(track, [...field.ships, new ShipSim(track)]);
+    field.join(race); field.parade(race, world.view.at);
+    // Schon beim Öffnen fährt jemand durchs Bild
+    const seen = new Vector3(...world.view.at); expect(Math.min(...field.ships.map((s) => s.pos.distanceTo(seen)))).toBeLessThan(200);
+    for (let t = 0; t < 90; t += FIXED_DT) { field.step(race); race.step(FIXED_DT); race.contacts.touched = 0; }
+    expect(field.ships.filter((s) => !s.lost && s.speed > 100).length).toBeGreaterThanOrEqual(17);
+    // Nirgends klafft eine Lücke von mehr als einem Viertel der Strecke
+    const at = field.ships.filter((s) => !s.lost).map((s) => s.local.s).sort((a, b) => a - b);
+    expect(Math.max(...at.map((s, i) => (i ? s - at[i - 1]! : s + track.length - at.at(-1)!)))).toBeLessThan(track.length / 4);
+    // Danach steht wieder ein ganz normales Rennen bereit
+    race.lineUp(field.grid);
+    expect(race.phase).toBe('grid');
+    expect(race.racers.some((r) => r.out || r.finish || r.sim.speed > 0)).toBe(false);
+  });
+});

@@ -4,15 +4,16 @@
 
 ### ▶ [Play in your browser](https://stefan-karger.github.io/vibe-zero/)
 
-Race at 1000 km/h through a neon megacity at blue hour. 19 rivals, a stretch along the side of a building, a full barrel roll and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang.
+Race at 1000 km/h through a neon megacity at blue hour or across the dunes of Neo Dubai. 19 rivals, two tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang.
 
-Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account, no menu: hit the throttle and go.
+Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account: choose a track, hit the throttle and go.
 
 ## Racing in 30 seconds
 
-1. **Pick a class:** left or right, on a phone just tap it. Medium is the default.
-2. **Hit the throttle**, or tap Start on a phone. The lights at the gate come on, and green means go.
-3. **Overtake:** you start last of 20 and have three laps.
+1. **Choose a track:** left or right, then Enter. On a phone, tap the arrows, then Race.
+2. **Pick a class:** left or right again, on a phone just tap it. Medium is the default.
+3. **Hit the throttle**, or tap Start on a phone. The lights at the gate come on, and green means go.
+4. **Overtake:** you start last of 20 and have three laps.
 
 ![Four moments from a race: the lights at the gate, the field just after the start, a pass inside the barrel roll, victory with the results](docs/race.jpg)
 
@@ -29,6 +30,7 @@ Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to in
 | Drift, dive in the air | Shift or Q+E | Y or LB+RB |
 | Boost | Space | X |
 | Restart | R | Start (Menu) |
+| Back to the tracks | Esc | Back (View) |
 | Sound on and off | M | |
 
 ### Phone and tablet
@@ -44,6 +46,7 @@ Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to in
 | Brake | small button, glides in the air |
 | Drift | small button while steering |
 | Restart | round arrow |
+| Back to the tracks | track icon, on the grid and after the finish |
 | Sound on and off | speaker |
 
 On Android a short buzz confirms boost and strafe. Landscape shows more of the track, portrait keeps the whole picture above your thumbs. Rotate whenever you like, even mid-race. The game notices what you are using: touch the screen and the controls appear, press a key and they are gone.
@@ -52,23 +55,25 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 
 ## The race
 
-**Energy is everything.** It is both shield and fuel. Boosts, walls and collisions cost energy, green strips on the track recharge it. Below a quarter, the display and the glider warn you in amber, below a tenth in red. At zero it is over.
+**Energy is everything.** It is both shield and fuel. Boosts, walls and collisions cost energy, green strips on both sides of the road recharge it. Below a quarter, the display and the glider warn you in amber, below a tenth in red. At zero it is over.
 
 **Slipstream.** Tuck in behind someone and you go up to 6% faster. The speed display changes colour and the word Slipstream appears. Stay close, pull out, pass. Your rivals know this trick too.
 
 **Bumping.** Gliders collide. It costs both of them some energy and a little speed. Strafe towards the other glider and you deal more and take less.
 
-**Off the track.** Miss the jump or slide over an open edge and your glider shatters on whatever is in its way. A moment later you are back past the jump with less speed and energy. Without any energy left you are out.
+**Off the track.** Miss the jump or slide over an open edge and your glider shatters on whatever is in its way. A moment later you are back on the road with less speed and energy. Without any energy left you are out.
 
 **Fair play.** Rivals use the same physics and the same rules as you. They never wait for you and never get a hidden boost to catch up.
 
-| Class | Best rival over three laps | Good for |
-| --- | --- | --- |
-| Easy | about 2:14 | first races, you can afford to touch the wall |
-| Medium | about 2:03 | a clean line and a few boosts per lap |
-| Hard | about 1:53 | drivers who keep their boost under control |
+| Class | Best rival on Saltglass Barrage | on Mirage Meridian | Good for |
+| --- | --- | --- | --- |
+| Easy | about 2:14 | about 2:50 | first races, you can afford to touch the wall |
+| Medium | about 2:03 | about 2:34 | a clean line and a few boosts per lap |
+| Hard | about 1:53 | about 2:26 | drivers who keep their boost under control |
 
-Prefer to practise alone? Pick Free run: no rivals, no lights, just your best lap. Your class and best lap are saved in the browser.
+Times are for three laps.
+
+Prefer to practise alone? Pick Free run: no rivals, no lights, just your best lap. Your track, your class and the best lap on each track are saved in the browser.
 
 ### The field
 
@@ -99,13 +104,23 @@ At the start the game picks the sharpest resolution your graphics chip can handl
 - **Phones:** battery saver halves the frame rate on many devices.
 - **What is going on?** Add [`?info`](https://stefan-karger.github.io/vibe-zero/?info) to the address to see screen, rendered resolution, frame rate and graphics chip. A photo of that line is the most useful feedback you can send.
 
-## The track: Saltglass Barrage
+## The tracks
+
+![Choosing a track: Saltglass Barrage in Saltglass City and Mirage Meridian in Neo Dubai, each with its map](docs/tracks.jpg)
+
+### Saltglass Barrage, Saltglass City
 
 ![Four places on the track: sideways along a building, open edges at the jump, yellow boost pads on the descent, the half-pipe under coloured arches](docs/track.jpg)
 
 [![Map of the city and the track with all buildings, roads and the eight sections](docs/city-map.webp)](docs/city-map.webp)
 
 A 12 km circuit through the megacity of Saltglass, one lap takes a little over 40 seconds. The map is drawn from the same data as the city in the game: every building, road and zone is exactly where you race past it.
+
+### Mirage Meridian, Neo Dubai
+
+![Four places on the track: the grid below the towers, spiralling around the pipe, the bend where the towers appear on the horizon, the loop](docs/mirage.jpg)
+
+A 14.7 km circuit through the desert, one lap takes a little over 50 seconds. Behind the first corner there is nothing but sand. The road rolls up into a pipe, and you drive on the outside of it. Spiral around it as often as you like, there is no edge. The boost pads are on the underside, for those who dare. A high bridge without walls carries you back to the towers, where the rich watch you dive into the loop.
 
 ## The glider: Limelight
 
@@ -129,8 +144,9 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 | --- | --- |
 | `src/track/` | Track definition, B-spline, queries such as "which surface is below this point" |
 | `src/sim/` | Physics, handling values, racing line, drivers, collisions, race rules. No rendering, deterministic, 120 ticks per second |
-| `src/render/` | Road, gliders, camera, effects, image pipeline, quality control; the city is in `env/` |
-| `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, music and sounds, the field of rivals |
+| `src/worlds.ts` | The list of worlds: track, place, camera for the track selection |
+| `src/render/` | Road, gliders, camera, effects, image pipeline, quality control; the city is in `env/`, the desert in `desert/` |
+| `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, music and sounds, the field of rivals, track selection |
 | `scripts/` | Telemetry, performance, scoring of glider, city and phone layout, browser tests, pictures for this page |
 | `tools/blender/` | Bakes the detail textures of the glider, only needed if you change it |
 | `dev/` | Viewers for the glider and the environment |
@@ -159,7 +175,11 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Rear-view mirror.** A second camera renders a small image 30 times a second, never in two frames in a row.
 
-**Changing the track.** `src/track/layout.ts` holds control points with position, roll, width and curvature. Zones (recharge strips, boost pads, gaps, open edges) refer to the index of a control point. `node scripts/plot-track.ts` draws plan, elevation and curvature to `.shots/track.svg`.
+**Desert.** `src/render/desert/` computes the dunes from a few wave trains and cuts them back wherever the track needs room. The sun never moves, so the shadows of the dunes are calculated once and those of all buildings are rendered once into a depth map. During the race every pixel only looks them up.
+
+**Two worlds.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. Switching swaps the whole bundle behind a short fade. While you choose, a desktop keeps both worlds ready; a phone and every race hold just one.
+
+**Changing the track.** `src/track/layout.ts` and `src/track/mirage.ts` hold control points with position, roll, width and curvature. Zones (recharge strips, boost pads, gaps, open edges) refer to the index of a control point. `node scripts/plot-track.ts` draws plan, elevation and curvature to `.shots/track.svg`.
 
 </details>
 
@@ -167,13 +187,14 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 <summary><b>Testing and measuring</b></summary>
 
 ```sh
-npm test                      # physics, track, city, light, drivers, classes, collisions, race rules, quality control, energy warning, music
+npm test                      # physics, tracks, city, desert, light, drivers, classes, collisions, race rules, quality control, energy warning, music
 npm run build                 # type check and production build
 node scripts/telemetry.ts     # driving data without a browser
 node scripts/e2e.mjs          # free run with real key presses in Chrome; like everything below it needs npm run dev to be running
 node scripts/e2e-race.mjs     # a race from the lights to the finish
 node scripts/e2e-sound.mjs    # music and sounds: loading, muting, the seam of the loop, every sound at the right moment
 node scripts/e2e-touch.mjs portrait   # a lap with fingers only, then every control. Also: landscape
+node scripts/e2e-choose.mjs   # track selection with keys, mouse and fingers, memory and picture after switching
 node scripts/perf.mjs --rivals 19 --level 2   # performance over a lap, --vsync counts missed frames, --boost uses the boost
 node scripts/perf.mjs --rivals 19 --phone 390x750 --cpu 4 --vsync   # the same on an emulated phone
 node scripts/score-phone.mjs  # HUD on eleven phone and tablet sizes, checked against docs/GOALS.md
@@ -182,13 +203,13 @@ node scripts/score-world.mjs  # city and track
 node scripts/pictures.mjs     # all pictures on this page, also needs ImageMagick
 ```
 
-A few URL parameters help with development. You need none of them to play: `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, `solo`), `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
+A few URL parameters help with development. You need none of them to play: `?track=mirage` skips the track selection (the browser tests take `TRACK=mirage`), `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, `solo`), `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
 
 </details>
 
 ## Limits of the prototype
 
-- One track, one glider.
+- Two tracks, one glider.
 - No racing against other people.
 - On iPhones, full screen only works from the home screen. Safari does not allow anything else.
 - The frame rate was measured on integrated Intel graphics (UHD 630): around 120 frames per second on desktop with all 19 rivals, a steady 60 on an emulated phone. It has not been measured on real phones yet.

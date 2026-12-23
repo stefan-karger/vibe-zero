@@ -1,4 +1,4 @@
-import { Group, Mesh, type Scene } from 'three';
+import { Group, Mesh, type Object3D } from 'three';
 import type { Track } from '../../track/track';
 import type { Environment } from '../contracts';
 import { setAir } from '../shading';
@@ -21,8 +21,9 @@ export function buildBodies(track: Track, dunes: Dunes): { city: Body; rings: Bo
 }
 
 /** Baut die Wüste vor Neo Dubai. */
-export function createDesert(scene: Scene, track: Track): Environment {
-  setAir(AFTERNOON);
+export function createDesert(scene: Object3D, track: Track): Environment {
+  const enter = (): void => setAir(AFTERNOON);
+  enter();
   const root = new Group(); root.name = 'umgebung';
   const dunes = new Dunes(track); const sun = new SunMap(dunes);
   const sand = sandMesh(sandTiles(track, dunes), sandMaterial(sun));
@@ -31,14 +32,16 @@ export function createDesert(scene: Scene, track: Track): Environment {
   for (const [name, body] of Object.entries({ stadt: city, ringe: rings, stuetzen: under })) { const mesh = new Mesh(body.geometry(), facade); mesh.name = name; built.add(mesh); }
   root.add(sand, built, gateSign(track, track.name), skyDome());
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
-  scene.background = null; scene.add(root); root.updateMatrixWorld(true);
+  scene.add(root); root.updateMatrixWorld(true);
   const craft = new SunOnCraft(track);
   return {
+    enter,
     road: desertRoad(sun),
     bake(renderer, road) { sun.bake(renderer, [built, road]); craft.lit = sun.probe(renderer, craft.spots); },
     light(at, dt) { craft.update(at, dt); },
     update() {},
     solid(at) { return solidAt(at, dunes, posts); },
+    dispose() { sun.dispose(); },
   };
 }
 

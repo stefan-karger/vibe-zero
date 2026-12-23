@@ -230,6 +230,12 @@ export class Pipeline {
     this.renderer.render(this.quad as unknown as Scene, this.quadCamera);
   }
 
+  /** Lässt die Grafikkarte alle Shader der Szene gleichzeitig übersetzen. Sonst wartet das erste Bild auf einen nach dem anderen. */
+  prepare(): void {
+    this.renderer.setRenderTarget(this.hdr); // das Ziel bestimmt die Fassung der Shader mit
+    this.renderer.compile(this.scene, this.camera);
+  }
+
   render(look: FrameLook): void {
     const { renderer, down } = this;
     renderer.autoClear = true;

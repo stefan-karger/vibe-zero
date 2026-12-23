@@ -2,6 +2,21 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - 2026-12-24
+
+A second track in a new world, and a screen to choose between them.
+
+### Added
+
+- **Mirage Meridian**, a 14.7 km circuit through the desert outside Neo Dubai: a long pipe across the dunes that you race around on the outside, a high bridge without walls and a loop between the towers of the rich.
+- On the closed pipe there is no edge: hold the stick and you spiral around it, down on one side and up again on the other.
+- The game opens with a view of the track you raced last. Left and right switch between the tracks, Enter or the throttle takes you to the grid. Esc, Back on a gamepad or the track icon on a phone brings you back.
+- `?track=mirage` or `?track=saltglass` in the address goes straight to a track.
+
+### Changed
+
+- Recharge strips now lie on both sides of the road, on both tracks. That makes it easier to recharge in traffic.
+
 ## [0.9.0] - 2026-12-23
 
 You can now hear what you are doing.
