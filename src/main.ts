@@ -5,6 +5,8 @@ import { formatTime, Hud, type HudState } from './game/hud';
 import { InputReader } from './game/input';
 import { CHOICES, DRIVERS, type Choice } from './game/drivers';
 import { Field } from './game/field';
+import { Stage } from './game/stage';
+import { TouchPads } from './game/touch';
 import { Wreck } from './game/wreck';
 import { ChaseCamera, type CameraTarget } from './render/chase-camera';
 import type { ShipVisualState } from './render/contracts';
@@ -55,6 +57,10 @@ function saveBest(seconds: number): void {
 }
 const query = new URLSearchParams(location.search);
 
+const game = document.querySelector<HTMLElement>('#game')!;
+const pads = new TouchPads(game);
+const reader = new InputReader(pads);
+const stage = new Stage(game, document.querySelector<HTMLElement>('#stage')!, reader.device);
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const renderer = new WebGLRenderer({
   canvas, powerPreference: 'high-performance', antialias: false, alpha: false, depth: false, stencil: false,
@@ -88,7 +94,6 @@ const notInMirror = [shipRoot, streaks.object, sparks.object, blast.object];
 
 const sim = new ShipSim(track);
 sim.bestLap = loadBest();
-const reader = new InputReader();
 const course = createCourse(track);
 /** ?auto fährt vor, wie es geht. ?auto=calm folgt nur der Mitte und fährt in jeder Version gleich, das ist die Messfahrt. */
 const pilot = !query.has('auto') ? null : query.get('auto') === 'calm' ? new Autopilot(sim) : new Driver(sim, course, { boost: true });
@@ -203,6 +208,8 @@ function view(): void {
 
 /** Zurück an den Start. `fresh` lost Tagesform und Startplätze neu aus. */
 function restart(fresh = true): void {
+  // Am Touchscreen gibt es kein Gas zum Festhalten: Nach einem Sturz in freier Fahrt geht es gleich weiter, sonst wartet „Start“
+  pads.go = pads.go && nextChoice === 'solo' && lostFor > 0;
   choice = nextChoice;
   mode = choice === 'solo' ? 'solo' : 'race';
   waiting = true;
@@ -231,7 +238,7 @@ function restart(fresh = true): void {
   hud.fade(false);
 }
 
-const hud = new Hud(document.querySelector<HTMLElement>('#hud')!, track);
+const hud = new Hud(game, stage, track);
 /** Bestzeit vor der letzten Zieldurchfahrt, für den Abstand in der Meldung. */
 let bestBefore = sim.bestLap;
 
@@ -427,9 +434,10 @@ function draw(dt: number): void {
     hudState.showHelp = !pilot && waiting && (!driven || idleFor > 4);
     hudState.race = mode === 'race' ? race : null;
     hudState.fastest = fastest;
-    hudState.choice = !pilot && rivalCount > 0 && (waiting || (mode === 'race' && me.finish > 0)) ? nextChoice : null;
+    hudState.choice = !pilot && rivalCount > 0 && (waiting || (mode === 'race' && me.finish > 0 && stage.layout === 'wide')) ? nextChoice : null;
     hudState.level = choice;
     hud.update(hudState);
+    pads.update();
   }
   look.blur = Math.min(0.2, Math.max(0, speed - 0.55) * 0.07 + boostGlow * 0.14);
   look.rush = boostGlow;
@@ -445,8 +453,7 @@ const quality = new QualityGovernor(forced === null ? 0 : Number(forced), await 
 const mirror = query.get('spiegel') !== '0';
 
 function resize(): void {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const { width: w, height: h } = stage;
   const full = fullRatio(w, h, window.devicePixelRatio);
   quality.last = lastLevel(h * full);
   if (forced === null) quality.level = Math.min(quality.level, quality.last);
@@ -458,13 +465,24 @@ function resize(): void {
   streaks.resize(w * ratio, h * ratio);
   sparks.resize(h * ratio);
   rear.place(mirror ? hud.mirrorShape(MIRROR_COLUMNS) : null, ratio);
-  chase.camera.aspect = w / h;
-  chase.camera.updateProjectionMatrix();
+  fx.shade(stage.layout);
+  chase.frame(w / h);
 }
-window.addEventListener('resize', () => {
+
+/** Neue Größe, gedreht oder andere Eingabe: Bühne messen, Anzeigen neu legen, Leinwand anpassen. */
+function arrange(): void {
+  stage.measure();
   hud.layout();
+  pads.layout(hud.wordBoxes(), `${stage.device} ${stage.layout} ${stage.width}`);
   resize();
-});
+  hudIn = 0;
+}
+window.addEventListener('resize', arrange);
+// Halb herum gedreht bleibt die Größe gleich, aber die Aussparung der Kamera wechselt die Seite
+screen.orientation?.addEventListener('change', () => { shifted = true; });
+/** Handys melden Drehen und Adressleiste teils zu früh oder gar nicht. Dann merkt es dieser Beobachter, gezeichnet wird im nächsten Bild. */
+let shifted = false;
+new ResizeObserver(() => { shifted ||= stage.stale; }).observe(canvas.parentElement!);
 
 /**
  * Renderzeit einer Qualitätsstufe in ms je Bild, unabhängig von der Bildwiederholrate. Gemessen an mehreren
@@ -538,13 +556,18 @@ function advance(dt: number): void {
   time += dt;
   const boostHeld = input.boost;
   if (!pilot) {
-    reader.read(input);
+    reader.read(input, sim.grounded);
     input.boost ||= boostHeld;
+  }
+  if (reader.device !== stage.device) {
+    stage.device = reader.device;
+    arrange();
   }
   if (reader.takeReset()) restart();
   const pick = reader.takePick();
-  if (pick && rivalCount > 0 && (waiting || me.finish)) {
-    nextChoice = CHOICES[Math.max(0, Math.min(CHOICES.length - 1, CHOICES.indexOf(nextChoice) + pick))]!;
+  const tapped = reader.takeChoice();
+  if ((pick || tapped) && rivalCount > 0 && (waiting || me.finish)) {
+    nextChoice = tapped ?? CHOICES[Math.max(0, Math.min(CHOICES.length - 1, CHOICES.indexOf(nextChoice) + pick))]!;
     try { localStorage.setItem(CHOICE_KEY, nextChoice); } catch { /* ohne Speicher gilt sie bis zum Neuladen */ }
     if (waiting && nextChoice !== choice) restart(false);
   }
@@ -555,6 +578,7 @@ function advance(dt: number): void {
     driven = true;
     if (mode === 'race') race.start();
   }
+  pads.stand = waiting ? 'wait' : me.finish > 0 && mode === 'race' ? 'done' : 'run';
   accumulator += dt;
   while (accumulator >= FIXED_DT) {
     accumulator -= FIXED_DT;
@@ -579,7 +603,7 @@ function advance(dt: number): void {
   }
 }
 
-resize();
+arrange();
 restart();
 // Bei langsamer Leitung geht es nach zwei Sekunden auch ohne die Detailtexturen los
 await Promise.race([shipTexturesReady(), new Promise((done) => setTimeout(done, 2000))]);
@@ -613,8 +637,8 @@ function createReport(): (ms: number) => void {
   return (ms) => {
     frames++; sum += ms; worst = Math.max(worst, ms);
     if (sum < 1000) return;
-    const full = fullRatio(innerWidth, innerHeight, devicePixelRatio);
-    line.textContent = `Bildschirm ${Math.round(innerWidth * devicePixelRatio)} × ${Math.round(innerHeight * devicePixelRatio)}, Skalierung ${Math.round(devicePixelRatio * 100)} % | gerechnet ${canvas.width} × ${canvas.height} (${Math.round((canvas.width / (innerWidth * full)) * 100)} %) | ${Math.round((1000 * frames) / sum)} Bilder/s, längstes ${worst.toFixed(0)} ms | ${chip}`;
+    const full = fullRatio(stage.width, stage.height, devicePixelRatio);
+    line.textContent = `Bildschirm ${Math.round(innerWidth * devicePixelRatio)} × ${Math.round(innerHeight * devicePixelRatio)}, Skalierung ${Math.round(devicePixelRatio * 100)} % | gerechnet ${canvas.width} × ${canvas.height} (${Math.round((canvas.width / (stage.width * full)) * 100)} %) | ${Math.round((1000 * frames) / sum)} Bilder/s, längstes ${worst.toFixed(0)} ms | ${chip}`;
     frames = sum = worst = 0;
   };
 }
@@ -624,6 +648,10 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   const before = last;
   last = now;
+  if (shifted) {
+    shifted = false;
+    arrange();
+  }
   if (query.has('freeze')) {
     draw(0);
     return;
@@ -645,5 +673,5 @@ if (import.meta.env.DEV) {
   const step = (seconds: number): void => { for (let t = 0; t < seconds - 1e-6; t += 1 / 120) { advance(1 / 120); draw(1 / 120); } };
   /** Wie step, aber ohne zu zeichnen: ein ganzes Rennen in Sekundenbruchteilen. */
   const run = (seconds: number): void => { for (let t = 0; t < seconds - 1e-6; t += 1 / 120) advance(1 / 120); };
-  Object.assign(window, { vibeZero: { sim, renderer, chase, restart, quality, bench, levels: quality.last + 1, fx, scene, rear, race, field, me, blast, alarm, ship: shipRoot, step, run } });
+  Object.assign(window, { vibeZero: { sim, renderer, chase, restart, quality, bench, levels: quality.last + 1, fx, scene, rear, race, field, me, blast, alarm, ship: shipRoot, stage, step, run } });
 }

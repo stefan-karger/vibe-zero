@@ -14,8 +14,17 @@
 }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#hud { position: fixed; inset: 0; pointer-events: none; user-select: none; contain: strict; font-variant-numeric: tabular-nums; }
+/* Bühne und Bedienfeld teilen sich den sichtbaren Bildschirm. Das Bild wird höchstens 1,38-mal so hoch wie breit, der Rest gehört den Daumen */
+#game { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#game { position: fixed; inset: 0; bottom: auto; height: 100%; height: 100dvh; --deck: 0px; }
+#game[data-deck='true'] { --deck: max(clamp(190px, 38dvh, 230px) + env(safe-area-inset-bottom, 0px), 100dvh - 138vw); }
+#stage { position: absolute; inset: 0 0 var(--deck); overflow: hidden; }
+/* Die Aussparungen des Geräts stehen im Innenabstand, damit das Spiel sie lesen kann. Das Bild geht darunter weiter */
+#stage { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+#deck { position: absolute; inset: auto 0 0; height: var(--deck); background: linear-gradient(#0d1430, #070a18 70%); }
+#deck::before { content: ''; position: absolute; inset: 0 0 auto; height: 1px; background: linear-gradient(90deg, transparent, rgb(127 239 255 / 0.55) 30% 70%, transparent); }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#hud { position: absolute; inset: 0; pointer-events: none; user-select: none; contain: strict; font-variant-numeric: tabular-nums; }
 /* Eine eigene Ebene je Feld: neu gemalt wird nur, was sich ändert */
 #hud > svg { position: absolute; display: block; will-change: transform; }
 
@@ -67,14 +76,12 @@ linearGradient stop:nth-child(3) { stop-opacity: 0; }
 .plate { visibility: hidden; }
 [data-alarm='1'] { --warn: var(--amber); }
 [data-alarm='2'] { --warn: var(--hot); }
-:is([data-alarm='1'], [data-alarm='2']) {
-  .plate { visibility: visible; fill: var(--warn); opacity: calc(0.55 + 0.45 * var(--pulse)); }
-  .energy { fill: #10060a; stroke: none; font-weight: 700; }
-  .bar .full { stroke: color-mix(in srgb, #fff calc(55% * var(--pulse)), var(--warn)); }
-  .bed { fill: color-mix(in srgb, var(--warn) calc(18% + 42% * var(--pulse)), rgb(var(--night) / 0.8)); }
-  .gauge stop { stop-color: var(--warn); }
-  .gauge .visor { stroke-width: calc(0.28rem + 0.3rem * var(--pulse)); transition: none; }
-}
+:is([data-alarm='1'], [data-alarm='2']) .plate { visibility: visible; fill: var(--warn); opacity: calc(0.55 + 0.45 * var(--pulse)); }
+:is([data-alarm='1'], [data-alarm='2']) .energy { fill: #10060a; stroke: none; font-weight: 700; }
+:is([data-alarm='1'], [data-alarm='2']) .bar .full { stroke: color-mix(in srgb, #fff calc(55% * var(--pulse)), var(--warn)); }
+:is([data-alarm='1'], [data-alarm='2']) .bed { fill: color-mix(in srgb, var(--warn) calc(18% + 42% * var(--pulse)), rgb(var(--night) / 0.8)); }
+:is([data-alarm='1'], [data-alarm='2']) .gauge stop { stop-color: var(--warn); }
+:is([data-alarm='1'], [data-alarm='2']) .gauge .visor { stroke-width: calc(0.28rem + 0.3rem * var(--pulse)); transition: none; }
 .best, .last { visibility: hidden; }
 [data-has-best='true'] .best, [data-has-last='true'] .last { visibility: visible; }
 [data-record='true'] :is(.best .label, .best .small, .call) { fill: var(--gold); }
@@ -109,14 +116,73 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .results rect { fill: #1f66ff; }
 [data-paint='0'] rect, [data-chase-paint='0'] .who { fill: #f5c02a; } [data-paint='1'] rect, [data-chase-paint='1'] .who { fill: #ff7a2a; } [data-paint='2'] rect, [data-chase-paint='2'] .who { fill: #6fdc4c; } [data-paint='3'] rect, [data-chase-paint='3'] .who { fill: #a56bff; }
 [data-paint='4'] rect, [data-chase-paint='4'] .who { fill: #2ec4cf; } [data-paint='5'] rect, [data-chase-paint='5'] .who { fill: #e0393f; } [data-paint='6'] rect, [data-chase-paint='6'] .who { fill: #ff6fa8; } [data-paint='7'] rect, [data-chase-paint='7'] .who { fill: #cdb27a; }
-#hud:not([data-choice='none']) .choice { visibility: visible; }
-.choice text { font-size: 1.9rem; fill: #8fa9b6; letter-spacing: 0.04em; text-transform: uppercase; }
+[data-choice]:not([data-choice='none']) .choice { visibility: visible; }
+.choice text { font-size: 1.9rem; fill: var(--idle, #8fa9b6); letter-spacing: 0.04em; text-transform: uppercase; }
 .choice .fine { font-size: 1.3rem; fill: #c4e6ee; text-transform: none; letter-spacing: 0; }
 .arrows { fill: var(--cyan); }
 :is([data-choice='solo'] .solo, [data-choice='easy'] .easy, [data-choice='medium'] .medium, [data-choice='hard'] .hard) { fill: #fff; font-weight: 700; }
 .key { fill: rgb(var(--night) / 0.55); stroke: var(--cyan); stroke-width: max(1px, 0.1rem); }
 .help text { font-size: 1.35rem; }
 .help .fine { font-size: 1.1rem; fill: #c4e6ee; }
+
+/* Felder für die Daumen: Linien und Sechsecke wie an den Toren, keine Kästen. Maße in Pixeln, ein Daumen wächst nicht mit dem Bildschirm */
+#pads {
+  --big: clamp(76px, 22vw, 96px); --small: 72px; --side: calc(20px + env(safe-area-inset-right, 0px)); --floor: calc(26px + env(safe-area-inset-bottom, 0px) + 0.45 * max(0px, var(--deck) - env(safe-area-inset-bottom, 0px) - 200px));
+  position: absolute; inset: 0; pointer-events: none; display: none; font: 700 12px/1.25 'Bahnschrift', 'DIN Alternate', 'Roboto Condensed', 'Segoe UI', system-ui, sans-serif;
+}
+[data-device='touch'] #pads { display: block; }
+#pads > * { position: absolute; pointer-events: auto; touch-action: none; }
+#pads button { padding: 0; border: 0; background: none; color: inherit; font: inherit; user-select: none; -webkit-user-select: none; }
+#pads path { fill: none; stroke: var(--cyan); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.steer { left: 0; bottom: 0; top: calc(100% - var(--deck)); width: calc(100% - var(--side) - var(--big) - var(--small) - 24px); }
+.grip { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; transform: translate(clamp(90px, calc((100vw - var(--side) - var(--big) - var(--small) - 24px) / 2), 170px), calc(var(--deck) - var(--floor) - 62px)); }
+.grip svg { position: absolute; left: -88px; top: -26px; width: 176px; height: 52px; }
+.grip p { position: absolute; left: -88px; top: 28px; width: 176px; text-align: center; font-weight: 600; color: #c4e6ee; text-shadow: 0 0 3px #05080f, 0 0 3px #05080f; }
+/* Dunkle Unterlage, damit die Linien auch vor einer hellen Bande zu sehen sind */
+#pads .under { stroke: rgb(var(--night) / 0.55); stroke-width: 5; }
+#pads .rail { stroke: #d9fbff; }
+#pads .push { opacity: 0.75; stroke-width: 3; }
+[data-lean='-1'] .left, [data-lean='1'] .right { opacity: 1 !important; stroke: var(--green) !important; }
+.knob { position: absolute; left: -21px; top: -21px; width: 42px; height: 42px; border: 2px solid #d9fbff; border-radius: 50%; background: rgb(var(--night) / 0.45); box-shadow: 0 0 0 1.5px rgb(var(--night) / 0.5); will-change: transform; }
+.held .knob { background: rgb(127 239 255 / 0.4); }
+#pads .hex { isolation: isolate; display: grid; place-content: center; justify-items: center; width: var(--size); height: calc(var(--size) * 0.92); text-transform: uppercase; letter-spacing: 0.04em; text-shadow: 0 0 3px #05080f; }
+.hex svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.hex path:first-child { fill: rgb(var(--night) / 0.42) !important; stroke-width: 2.6 !important; }
+.hex.held path:first-child { fill: rgb(127 239 255 / 0.34) !important; }
+.brake { font-size: 11.5px !important; letter-spacing: 0.02em !important; }
+.hex small { font-size: 11px; line-height: 1.1; color: var(--cyan); text-transform: none; }
+.go { --size: var(--big); right: var(--side); bottom: var(--floor); font-size: 16px !important; padding-top: 8px !important; }
+.go path { stroke: var(--green) !important; }
+.brake { --size: var(--small); right: calc(var(--side) + var(--big) + 4px); bottom: calc(var(--floor) + 46px); }
+.again { width: 48px; height: 48px; right: 12px; top: calc(100% - var(--deck) + 10px); }
+.again svg { width: 24px; height: 24px; margin: 12px; display: block; overflow: visible; }
+/* Leer: grau, Boost läuft: weiß. Dieselben Farben wie im Energiefeld */
+[data-stand='run'][data-empty='true'] .go path { stroke: #7f97a6 !important; }
+[data-stand='run'][data-empty='true'] .go { color: #9fb6c4 !important; }
+[data-boosting='true'] .go path { stroke: #fff !important; }
+[data-draft='true'] .go path { stroke: var(--cyan) !important; }
+:is([data-stand='wait'], [data-stand='done']) :is(.again, .up) { display: none; }
+:is([data-stand='wait'], [data-stand='done']) .go { padding-top: 0 !important; }
+#game:not([data-stand='wait']) .word, #game:not([data-help='true']) .grip p { display: none; }
+/* Quer liegen die Felder auf dem Bild: Lenken in der ganzen linken Hälfte, rechts unten die Tasten */
+[data-layout='flat'] #pads { --big: clamp(76px, 24dvh, 96px); }
+[data-layout='flat'] .steer { top: 0; width: 46%; }
+[data-layout='flat'] .grip { transform: translate(calc(env(safe-area-inset-left, 0px) + 112px), calc(100dvh - var(--floor) - 46px)); }
+[data-layout='flat'] .brake { right: calc(var(--side) + var(--big) + 12px); bottom: calc(var(--floor) - 8px); }
+[data-layout='flat'] .again { right: auto; left: calc(50% + 3.4rem); top: calc(env(safe-area-inset-top, 0px) + 10px); }
+[data-device='touch'] :is(.help, .arrows) { visibility: hidden !important; }
+
+/* Kleine Bühnen: Das Grundmaß ist kleiner, die kleinen Zeilen wachsen dagegen. Unter 10 Pixeln steht nichts */
+:is([data-layout='flat'], [data-layout='tall']) :is(.label, .detail, .fine) { font-size: 1.5rem; }
+:is([data-layout='flat'], [data-layout='tall']) :is(.small, .help text) { font-size: 1.6rem; }
+:is([data-layout='flat'], [data-layout='tall']) .boost { font-size: 1.6rem; }
+:is([data-layout='flat'], [data-layout='tall']) .results g text { font-size: 1.7rem; }
+[data-layout='flat'] .call { font-size: 2rem; }
+:is([data-layout='flat'], [data-layout='tall']) .choice { --idle: #b4cad4; }
+:is([data-layout='flat'], [data-layout='tall']) .choice text { stroke: rgb(var(--night) / 0.86); stroke-width: 0.5rem; }
+[data-layout='flat'] .map .visor { visibility: hidden; }
+/* Im Ziel steht die beste Runde in der Überschrift, dort ist hochkant sonst kein Platz */
+[data-layout='tall'][data-done='true'] :is(.best, .last) { visibility: hidden; }
 
 .info { position: fixed; left: 50%; bottom: 0.4rem; translate: -50%; width: max-content; max-width: 96vw; padding: 0.2rem 0.8rem; background: rgb(var(--night) / 0.8); font: 1.2rem ui-monospace, monospace; text-align: center; }
 

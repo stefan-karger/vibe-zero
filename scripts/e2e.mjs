@@ -3,7 +3,7 @@
 // node scripts/e2e.mjs   (BASE_URL überschreibt die Adresse)
 import { chromium } from 'playwright-core';
 
-const base = process.env.BASE_URL ?? 'http://localhost:5188';
+const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FEHL'} ${name} ${detail}`); };

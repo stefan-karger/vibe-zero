@@ -1,8 +1,9 @@
 import type { Race, Racer } from '../sim/race';
 import type { Track } from '../track/track';
 import type { AlarmLevel } from './alarm';
-import { DRIVERS, LEVELS, type Choice } from './drivers';
+import { CHOICES, DRIVERS, LEVELS, type Choice } from './drivers';
 import { Minimap } from './minimap';
+import type { Stage } from './stage';
 import { trace, Visor, type Point } from './visor';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -10,13 +11,27 @@ const SVG = 'http://www.w3.org/2000/svg';
 /** Rückspiegel: Abstände vom rechten und oberen Bildrand in rem. Die Oberkante ist die Visierlinie. */
 const MIRROR = { left: 29, right: 5, top: 2.8, height: 7, cut: 1.3 } as const;
 const LINE = 2.8;
+/** Mitten der vier Wörter der Auswahl in rem, dazu die Pfeile. Auf kleinen Bühnen enger. */
+const WORDS = { wide: [-14.6, -2.2, 7.4, 17.4, -22.6, 23.2], small: [-13.9, -2.3, 6.55, 16.05, -21.6, 21.6] } as const;
 const SEGMENTS = 20;
 
-/** Tasten vor dem Losfahren. */
-const KEYS: readonly (readonly [string, string, string?])[] = [
-  ['W', 'Gas'], ['S', 'Bremse', 'Luft: gleiten'], ['A D', 'Lenken'], ['Q E', 'Seitenschub'], ['Shift', 'Drift', 'Luft: sinken'],
-  ['Leertaste', 'Boost', 'kostet Energie'], ['R', 'Zum Start', 'Pad: Start'],
-];
+/** Tasten vor dem Losfahren, für Tastatur und Gamepad. Am Touchscreen stehen die Hinweise an den Feldern selbst. */
+const KEYS: Record<'keys' | 'pad', readonly (readonly [string, string, string?])[]> = {
+  keys: [
+    ['W', 'Gas'], ['S', 'Bremse', 'Luft: gleiten'], ['A D', 'Lenken'], ['Q E', 'Seitenschub'], ['Shift', 'Drift', 'Luft: sinken'],
+    ['Leertaste', 'Boost', 'kostet Energie'], ['R', 'Zum Start', 'Pad: Start'],
+  ],
+  pad: [
+    ['A', 'Gas'], ['B', 'Bremse', 'Luft: gleiten'], ['Stick', 'Lenken'], ['LB RB', 'Seitenschub'], ['Y', 'Drift', 'Luft: sinken'],
+    ['X', 'Boost', 'kostet Energie'], ['Start', 'Zum Start'],
+  ],
+};
+/** Hinweise in Worten, je nach Eingabe. */
+const SAY = {
+  keys: { go: 'Gas', again: 'R: noch einmal', lost: 'Taste R: zum Start' },
+  pad: { go: 'Gas', again: 'Start: noch einmal', lost: 'Start-Taste: zum Start' },
+  touch: { go: 'Start', again: '', lost: 'Pfeil antippen: zum Start' },
+} as const;
 
 export interface HudState {
   kmh: number;
@@ -82,7 +97,8 @@ export class Hud {
   private readonly cache = new Map<string, string>();
   private readonly slots = new Map<string, Element>();
   private readonly root: HTMLElement;
-  private readonly visor = new Visor();
+  private readonly stage: Stage;
+  private readonly visor: Visor;
   private readonly map: Minimap;
   private readonly bar: SVGPathElement;
   private readonly gaugeBox: SVGSVGElement;
@@ -93,8 +109,10 @@ export class Hud {
   private chaseAt = NaN;
   private warming = true;
 
-  constructor(root: HTMLElement, track: Track) {
+  constructor(root: HTMLElement, stage: Stage, track: Track) {
     this.root = root;
+    this.stage = stage;
+    this.visor = new Visor(stage);
     // Texte liegen auf Bögen: der Inhalt wandert in einen textPath, dessen Linie layout() zeichnet
     root.querySelectorAll<SVGTextElement>('[data-at]').forEach((text, i) => {
       const line = document.createElementNS(SVG, 'path');
@@ -138,44 +156,49 @@ export class Hud {
     requestAnimationFrame(next);
   }
 
-  /** Legt alles neu auf die Scheibe, nach jeder Änderung der Fenstergröße. */
+  /** Legt alles neu auf die Scheibe, nach jeder Änderung der Bühne. */
   layout(): void {
-    const { visor, root } = this;
-    visor.measure();
+    const { visor, root, stage } = this;
     const { rem } = visor;
+    // Kleine Bühnen haben eigene Plätze: data-corner-tall, data-at-flat und so weiter. Ohne Angabe gilt der Platz vom Rechner
+    const own = (e: SVGElement, name: 'corner' | 'at'): string[] =>
+      (e.dataset[stage.layout === 'flat' ? `${name}Flat` : stage.layout === 'tall' ? `${name}Tall` : name] ?? e.dataset[name]!).split(' ');
+    const reach = Math.min(44, visor.width / 2 / rem - 0.4);
     for (const svg of root.querySelectorAll<SVGSVGElement>('svg[data-corner]')) {
-      const [corner, w, h, top] = svg.dataset.corner!.split(' ') as [string, string, string, string?];
+      const [corner, w, h, top, base] = own(svg, 'corner') as [string, string, string, string?, string?];
       const right = corner[0] === 'r';
       const bottom = corner[1] === 'b';
       const width = Number(w) * rem;
       const height = Number(h) * rem;
       const left = corner[0] === 'm' ? (visor.width - width) / 2 : right ? visor.width - width : 0;
-      const y0 = corner[1] === 'm' ? visor.height / 2 + Number(top) * rem : top ? Number(top) * rem : bottom ? visor.height - height : 0;
+      const { inset } = stage;
+      const y0 = corner[1] === 'm' ? (visor.height + inset.top - inset.bottom) / 2 + Number(top) * rem : top ? inset.top + Number(top) * rem : bottom ? visor.height - height : 0;
       Object.assign(svg.style, { left: `${left}px`, top: `${y0}px`, width: `${width}px`, height: `${height}px` });
       svg.setAttribute('viewBox', `${left - visor.width / 2} ${y0 - visor.height / 2} ${width} ${height}`);
       const X = (v: number): number => visor.x(right, v);
-      const Y = (v: number): number => visor.y(bottom, v);
+      // Mit `base` hängt ein Feld, das sonst unten steht, unter etwas anderem: Dann zählt v von dieser Tiefe nach oben
+      const Y = (v: number): number => (base ? visor.y(false, Number(base) - v) : visor.y(bottom, v));
 
       // Visierlinie: langer Bogen, der zur Bildmitte ausläuft, außen ein kurzer Knick
       const line = svg.querySelector('.visor');
       if (line) {
         const fade = svg.querySelector('linearGradient')!;
         fade.setAttribute('x1', String(X(3)));
-        fade.setAttribute('x2', String(X(44)));
-        line.setAttribute('d', trace([visor.bend(X(LINE), Y(7.4)), visor.bend(X(LINE), Y(4.6)), ...visor.arc(X(4.6), X(44), Y(LINE))]));
+        fade.setAttribute('x2', String(X(reach)));
+        line.setAttribute('d', trace([visor.bend(X(LINE), Y(7.4)), visor.bend(X(LINE), Y(4.6)), ...visor.arc(X(4.6), X(reach), Y(LINE))]));
       }
       for (const text of svg.querySelectorAll<SVGTextElement>('[data-at]')) {
-        const [x, y, anchor] = text.dataset.at!.split(' ');
+        const [x, y, anchor] = own(text, 'at');
         const a = X(Number(x));
-        const reach = 26 * rem;
+        const length = 26 * rem;
         const kind = anchor ?? (right ? 'end' : 'start');
-        const from = kind === 'start' ? a : kind === 'end' ? a - reach : a - reach / 2;
-        text.previousElementSibling!.setAttribute('d', trace(visor.arc(from, from + reach, Y(Number(y)))));
+        const from = kind === 'start' ? a : kind === 'end' ? a - length : a - length / 2;
+        text.previousElementSibling!.setAttribute('d', trace(visor.arc(from, from + length, Y(Number(y)))));
         text.style.textAnchor = kind;
         text.firstElementChild!.setAttribute('startOffset', kind === 'start' ? '0' : kind === 'end' ? '100%' : '50%');
       }
-      if (corner === 'rb') this.gauge(svg, X, Y);
-      if (corner === 'rt') this.mirrorFrame(svg);
+      if (svg === this.gaugeBox) this.gauge(svg, X, Y);
+      if (svg.classList.contains('rear')) this.mirrorFrame(svg);
       if (svg.classList.contains('help')) this.help(svg, y0 - visor.height / 2);
       if (svg.classList.contains('message')) this.message(svg, y0 - visor.height / 2);
       if (svg.classList.contains('lamps')) this.lampRow(svg, y0 - visor.height / 2);
@@ -204,7 +227,7 @@ export class Hud {
     this.barLength = this.bar.getTotalLength();
     this.cache.delete('bar');
     svg.querySelector('.chip')!.setAttribute('d', cell(X(17), X(5), Y(9.75), Y(7.7), 0));
-    svg.querySelector('.plate')!.setAttribute('d', cell(X(31.2), X(17.6), Y(9.85), Y(7.6), 0));
+    svg.querySelector('.plate')!.setAttribute('d', cell(X(31.2), X(this.stage.layout === 'wide' ? 17.6 : 20.8), Y(9.85), Y(7.6), 0));
   }
 
   /** Punkt auf dem Rückspiegel, `down` rem unter der Oberkante. Beide Kanten laufen parallel, sonst würde er zum Keil. */
@@ -279,7 +302,8 @@ export class Hud {
       row.append(chip);
       ([['place', -15, 'end'], ['nr', -9.6, 'end'], ['name', -8.4, 'start'], ['gap', 17, 'end']] as const).forEach(([name, x, anchor]) => {
         const t = document.createElementNS(SVG, 'text');
-        set(t, { x: x * rem, y, class: name });
+        // Nicht `place` als Klasse: So heißt die Platzanzeige oben links, und die ist im Rennen immer zu sehen
+        set(t, { x: x * rem, y, class: name === 'place' ? 'pos' : name });
         t.style.textAnchor = anchor;
         this.slots.set(`${name}${i}`, t);
         this.cache.delete(`${name}${i}`);
@@ -296,19 +320,29 @@ export class Hud {
     const place = (name: string, at: Record<string, number>): void => { for (const [k, v] of Object.entries(at)) svg.querySelector(name)!.setAttribute(k, v.toFixed(1)); };
     const y = y0 + 2.6 * rem;
     place('ellipse', { rx: 30 * rem, ry: 3.4 * rem, cy: y0 + 2.8 * rem });
-    place('.solo', { x: -14.6 * rem, y });
-    place('.easy', { x: -2.2 * rem, y });
-    place('.medium', { x: 7.4 * rem, y });
-    place('.hard', { x: 17.4 * rem, y });
+    const at = WORDS[this.stage.layout === 'wide' ? 'wide' : 'small'];
+    CHOICES.forEach((name, i) => place(`.${name}`, { x: at[i]! * rem, y }));
     place('.fine', { x: 0, y: y + 2 * rem });
     const tip = (x: number, dir: number): string => `${trace([[x, y - 1.35 * rem], [x + dir * 0.9 * rem, y - 0.55 * rem], [x, y + 0.25 * rem]])}Z`;
-    svg.querySelector('.arrows')!.setAttribute('d', tip(-22.6 * rem, -1) + tip(23.2 * rem, 1));
+    svg.querySelector('.arrows')!.setAttribute('d', tip(at[4] * rem, -1) + tip(at[5] * rem, 1));
+  }
+
+  /** Tippflächen über den vier Wörtern der Auswahl, in Pixeln ab der Ecke der Bühne. Sie stoßen aneinander, keine ist flacher als ein Daumen. */
+  wordBoxes(): { x: number; y: number; width: number; height: number }[] {
+    const { width, rem } = this.visor;
+    const top = parseFloat(this.root.querySelector<SVGElement>('.choice')!.style.top);
+    const edges = [-20.8, -6.7, 2.1, 11, 20.8];
+    const height = Math.max(48, 5.4 * rem);
+    return CHOICES.map((_, i) => ({ x: width / 2 + edges[i]! * rem, y: top + 2.2 * rem - height / 2, width: (edges[i + 1]! - edges[i]!) * rem, height }));
   }
 
   private help(svg: SVGSVGElement, y0: number): void {
     const { rem } = this.visor;
     const shade = svg.querySelector('ellipse')!;
-    for (const [k, v] of Object.entries({ rx: 39 * rem, ry: 6 * rem, cy: y0 + 6.6 * rem })) shade.setAttribute(k, String(v));
+    // Hochkant passen nicht alle Tasten nebeneinander
+    const list = KEYS[this.stage.device === 'pad' ? 'pad' : 'keys'];
+    const row = this.stage.layout === 'tall' ? 4 : list.length;
+    for (const [k, v] of Object.entries({ rx: 39 * rem, ry: (row < list.length ? 10 : 6) * rem, cy: y0 + (row < list.length ? 10 : 6.6) * rem })) shade.setAttribute(k, String(v));
     const make = (tag: string, at: Record<string, number>, text = '', cls = ''): void => {
       const e = document.createElementNS(SVG, tag);
       for (const [k, v] of Object.entries(at)) e.setAttribute(k, v.toFixed(1));
@@ -318,10 +352,10 @@ export class Hud {
     };
     const keys = svg.querySelector('g')!;
     keys.textContent = '';
-    KEYS.forEach(([key, what, more], i) => {
+    list.forEach(([key, what, more], i) => {
       // Die letzte Taste ist etwas abgesetzt: sie gehört nicht zum Fahren
-      const x = ((i - 3) * 9.8 + (i === KEYS.length - 1 ? 1.2 : -0.6)) * rem;
-      const y = this.visor.bend(x, y0 + 4.6 * rem)[1];
+      const x = (row < list.length ? i < row ? (i - 1.5) * 11 : (i - 5) * 13 : (i - 3) * 9.8 + (i === list.length - 1 ? 1.2 : -0.6)) * rem;
+      const y = this.visor.bend(x, y0 + (i < row ? 4.6 : 12.4) * rem)[1];
       const caps = key.split(' ');
       caps.forEach((cap, j) => {
         const width = Math.max(2.5, cap.length * 0.8 + 1.4) * rem;
@@ -355,7 +389,8 @@ export class Hud {
     this.flag('lamps', lamps);
     this.flag('choice', s.choice ?? 'none');
     const done = race !== null && me.finish > 0;
-    this.text('choiceHint', done ? 'R: noch einmal' : s.choice === 'solo' ? 'Gas: losfahren' : `Gas: Start gegen ${(race?.racers.length ?? 20) - 1} Gegner`);
+    const say = SAY[this.stage.device];
+    this.text('choiceHint', done ? say.again : s.choice === 'solo' ? `${say.go}: losfahren` : `${say.go === 'Gas' ? 'Gas: ' : ''}Start gegen ${(race?.racers.length ?? 20) - 1} Gegner`);
     this.flag('done', done);
     if (done) this.results(race, me, s);
     else this.resultAt = -1;
@@ -390,7 +425,10 @@ export class Hud {
     const lead = race.order[0]!.finish;
     this.flag('won', me.place === 1);
     this.text('result', me.place === 1 ? 'Sieg' : `Platz ${me.place}`);
-    this.text('resultDetail', `${level === 'solo' ? '' : `${LEVELS[level].name}\u2003`}Zeit ${formatTime(me.finish)}\u2003Beste Runde ${formatTime(fastest)}`);
+    // Auf kleinen Bühnen ist für die Auswahl kein Platz neben dem Ergebnis, sie erscheint wieder in der Aufstellung
+    const { layout, device } = this.stage;
+    const small = layout !== 'wide' && device !== 'touch';
+    this.text('resultDetail', `${level === 'solo' || small ? '' : `${LEVELS[level].name}\u2003`}Zeit ${formatTime(me.finish)}\u2003Beste Runde ${formatTime(fastest)}${small ? `\u2003${SAY[device].again}` : ''}`);
     this.rows.forEach((row, i) => {
       const last = i === ROWS - 1;
       const r = last ? me : race.order[i];
@@ -431,14 +469,15 @@ export class Hud {
     const lost = s.wrongWay && !s.message;
     if (!this.warming) {
       this.text('message', lost ? 'Falsche Richtung' : s.message);
-      this.text('detail', lost ? 'Taste R: zum Start' : s.detail);
+      this.text('detail', lost ? SAY[this.stage.device].lost : s.detail);
     }
     this.flag('boosting', s.boosting);
     this.flag('draft', s.draft && !s.boosting);
     this.flag('empty', !s.boosting && !s.boostReady);
     this.flag('recharging', s.recharging);
     // Der Takt geht nur ins DOM, solange gewarnt wird
-    this.text('energy', s.alarm === 2 ? 'Energie kritisch' : s.alarm ? 'Energie niedrig' : 'Energie');
+    const short = this.stage.layout === 'wide' ? 'Energie ' : '';
+    this.text('energy', s.alarm === 2 ? `${short}kritisch` : s.alarm ? `${short}niedrig` : 'Energie');
     this.flag('alarm', s.alarm);
     if (s.alarm) this.gaugeBox.style.setProperty('--pulse', s.pulse.toFixed(2));
     this.flag('hasBest', s.bestLap > 0);

@@ -2,10 +2,8 @@ import type { Race, Racer } from '../sim/race';
 import type { Track } from '../track/track';
 import { trace, type Point, type Visor } from './visor';
 
-/** Höhe der Karte und ihr Abstand vom linken und unteren Rand, in rem. */
-const SIZE = 15.2;
-const LEFT = 5;
-const BOTTOM = 5.4;
+/** Höhe der Karte und ihr Abstand vom linken und unteren Rand, in rem. Quer am Handy hängt sie oben in der Mitte, unten sind die Daumen. */
+const PLACE = { wide: { size: 15.2, left: 5, bottom: 5.4 }, tall: { size: 13, left: 5.2, bottom: 5.2 }, flat: { size: 9.8, top: 4, middle: -11.4 } } as const;
 /** Farben der Gegner auf der Karte und in der Ergebnisliste, passend zu den Lackierungen. */
 export const PAINTS = ['#f5c02a', '#ff7a2a', '#6fdc4c', '#a56bff', '#2ec4cf', '#e0393f', '#ff6fa8', '#cdb27a'] as const;
 /** Die Punkte der Gegner wandern so oft je Sekunde weiter. */
@@ -21,16 +19,24 @@ export class Minimap {
   private readonly x0: number;
   private readonly z1: number;
   private readonly span: number;
+  private readonly wide: number;
   private readonly visor: Visor;
   private readonly svg: SVGElement;
   private readonly marker: HTMLElement;
   private readonly dots: HTMLCanvasElement;
   private readonly pen: CanvasRenderingContext2D;
+  /** Punkt auf der Scheibe, an dem die linke untere Ecke des Grundrisses liegt, und Pixel je Meter. */
+  private ox = 0;
+  private oy = 0;
+  private k = 1;
   private left = 0;
   private top = 0;
   private skip = 0;
   private empty = true;
   private last = '';
+  /** Zuletzt gezeigte Lage in Weltkoordinaten. */
+  private x = 0;
+  private z = 0;
 
   constructor(svg: SVGElement, marker: HTMLElement, dots: HTMLCanvasElement, visor: Visor, track: Track, samples = 260) {
     this.svg = svg;
@@ -47,6 +53,7 @@ export class Minimap {
     this.x0 = Math.min(...xs);
     this.z1 = Math.max(...zs);
     this.span = this.z1 - Math.min(...zs);
+    this.wide = Math.max(...xs) - this.x0;
     // Ziellinie quer zur Fahrbahn
     const f = track.frameAt(0);
     const w = this.span * 0.042;
@@ -54,16 +61,19 @@ export class Minimap {
   }
 
   private at(x: number, z: number): Point {
-    const { visor } = this;
-    const k = (SIZE * visor.rem) / this.span;
-    return visor.bend(visor.x(false, LEFT) + (x - this.x0) * k, visor.y(true, BOTTOM) + (z - this.z1) * k);
+    return this.visor.bend(this.ox + (x - this.x0) * this.k, this.oy + (z - this.z1) * this.k);
   }
 
   layout(): void {
+    const place = PLACE[this.visor.stage.layout];
+    this.k = (place.size * this.visor.rem) / this.span;
+    this.ox = 'left' in place ? this.visor.x(false, place.left) : place.middle * this.visor.rem - (this.wide * this.k) / 2;
+    this.oy = 'left' in place ? this.visor.y(true, place.bottom) : this.visor.y(false, place.top + place.size);
     const line = `${trace(this.points.map(([x, z]) => this.at(x, z)))}Z`;
     for (const name of ['casing', 'road']) this.svg.querySelector(`.${name}`)!.setAttribute('d', line);
     this.svg.querySelector('.finish')!.setAttribute('d', trace(this.finish.map(([x, z]) => this.at(x, z))));
     this.last = '';
+    this.mark();
     // Leinwand für die Punkte, gerade so groß wie die Karte
     const { visor, dots } = this;
     const ends = this.points.map(([x, z]) => this.at(x, z));
@@ -107,7 +117,13 @@ export class Minimap {
       this.skip = 0;
       this.drawDots(race, me);
     }
-    const [px, py] = this.at(x, z);
+    this.x = x;
+    this.z = z;
+    this.mark();
+  }
+
+  private mark(): void {
+    const [px, py] = this.at(this.x, this.z);
     const t = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
     if (t === this.last) return;
     this.last = t;

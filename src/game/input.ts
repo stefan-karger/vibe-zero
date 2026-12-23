@@ -1,4 +1,7 @@
 import type { ShipInput } from '../sim/ship-sim';
+import type { Choice } from './drivers';
+import type { Device } from './stage';
+import type { TouchPads } from './touch';
 
 const KEYS: Record<string, string> = {
   KeyW: 'throttle', ArrowUp: 'throttle',
@@ -12,10 +15,11 @@ const KEYS: Record<string, string> = {
 
 const DEADZONE = 0.12;
 
-/** Tastatur und Gamepad (Standardbelegung). Flanken für Boost und Reset. */
+/** Tastatur, Gamepad (Standardbelegung) und Touch. Flanken für Boost und Reset. */
 export class InputReader {
-  /** Wird beim ersten Tastendruck true, blendet die Hilfe aus. */
-  used = false;
+  /** Womit zuletzt gesteuert wurde. Am Anfang entscheidet, ob das Gerät mit dem Finger bedient wird. */
+  device: Device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+  private readonly pads: TouchPads;
   private readonly held = new Set<string>();
   private boostEdge = false;
   private resetEdge = false;
@@ -24,12 +28,14 @@ export class InputReader {
   private pick: -1 | 0 | 1 = 0;
   private padPick: -1 | 0 | 1 = 0;
 
-  constructor(target: Window = window) {
+  constructor(pads: TouchPads, target: Window = window) {
+    this.pads = pads;
+    target.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') this.device = 'touch'; }, true);
     target.addEventListener('keydown', (e) => {
       const action = KEYS[e.code];
       if (!action || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
-      this.used = true;
+      this.device = 'keys';
       if (e.repeat) return;
       this.held.add(e.code);
       if (action === 'boost') this.boostEdge = true;
@@ -47,7 +53,7 @@ export class InputReader {
   }
 
   /** Füllt `out` für dieses Bild. Boost ist eine Flanke und gilt nur für den ersten Tick. */
-  read(out: ShipInput): ShipInput {
+  read(out: ShipInput, grounded: boolean): ShipInput {
     out.throttle = this.is('throttle') ? 1 : 0;
     out.brake = this.is('brake') ? 1 : 0;
     out.steer = (this.is('right') ? 1 : 0) - (this.is('left') ? 1 : 0);
@@ -79,8 +85,9 @@ export class InputReader {
       this.padBoost = b(2);
       if (b(9) && !this.padReset) this.resetEdge = true;
       this.padReset = b(9);
-      if (b(0) || Math.abs(x) > 0.3) this.used = true;
+      if (Math.abs(x) > 0.3 || pad.buttons.some((button) => button.pressed)) this.device = 'pad';
     }
+    if (this.device === 'touch') this.pads.read(out, grounded);
     return out;
   }
 
@@ -91,8 +98,13 @@ export class InputReader {
     return p;
   }
 
+  /** Am Touchscreen wird die Klasse direkt angetippt. */
+  takeChoice(): Choice | null {
+    return this.pads.takeChoice();
+  }
+
   takeReset(): boolean {
-    const r = this.resetEdge;
+    const r = this.pads.takeReset() || this.resetEdge;
     this.resetEdge = false;
     return r;
   }

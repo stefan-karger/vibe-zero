@@ -2,7 +2,7 @@
 // node scripts/e2e-race.mjs   (BASE_URL überschreibt die Adresse, SHOTS=ordner speichert Bilder)
 import { chromium } from 'playwright-core';
 
-const base = process.env.BASE_URL ?? 'http://localhost:5188';
+const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
 const shots = process.env.SHOTS;
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 let failed = 0;
@@ -20,7 +20,7 @@ const open = async (query) => {
 const shot = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
 const read = (page) => page.evaluate(() => {
   const { sim, race, me, field, scene } = window.vibeZero;
-  const hud = document.querySelector('#hud');
+  const hud = document.querySelector('#game');
   const text = (n) => hud.querySelector(`[data-hud='${n}']`)?.textContent;
   return {
     phase: race.phase, clock: race.clock, lamps: race.lamps, place: me.place, finish: me.finish, out: me.out, ghost: me.ghost, energy: sim.energy, v: sim.speed * 3.6, s: sim.local.s,
@@ -61,7 +61,7 @@ async function player() {
   const go = await until(page, (x) => x.v > 200, 3000);
   check('bei Grün fahren alle los', go.ok && go.moved === 19 && go.message === 'Los', `${go.v.toFixed(0)} km/h, ${go.moved} Gegner`);
   await page.waitForTimeout(700);
-  const front = await page.evaluate(() => ({ on: document.querySelector('#hud').dataset.chase, name: document.querySelector("[data-hud='chaseName']").textContent, gap: document.querySelector("[data-hud='chaseGap']").textContent }));
+  const front = await page.evaluate(() => ({ on: document.querySelector('#game').dataset.chase, name: document.querySelector("[data-hud='chaseName']").textContent, gap: document.querySelector("[data-hud='chaseGap']").textContent }));
   check('die Anzeige nennt den Vordermann', front.on === 'true' && front.name.length > 2 && /\d\.\d s/.test(front.gap), `${front.name}${front.gap}`);
   check('Platz stimmt mit der Strecke überein', (await page.evaluate(() => { const { race } = window.vibeZero; return race.order.every((r, i) => r.place === i + 1 && (i === 0 || race.order[i - 1].sim.distance >= r.sim.distance)); })));
 

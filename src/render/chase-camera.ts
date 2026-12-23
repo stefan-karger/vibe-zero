@@ -21,6 +21,8 @@ export class ChaseCamera {
   readonly up = new Vector3(0, 1, 0);
   private readonly want = new Vector3();
   private readonly look = new Vector3();
+  /** Weitet das Bild, wenn es schmaler ist als am Rechner, sonst sähe man hochkant nur einen Schlitz der Strecke. */
+  private widen = 1;
   private stretch = 0;
   private shake = 0;
   /** Zündstoß des Boosts: `push` klingt ab, `recoil` läuft ihm weich hinterher. */
@@ -33,6 +35,13 @@ export class ChaseCamera {
     this.stretch = 0;
     this.shake = this.push = this.recoil = 0;
     this.update(t, 0, 0);
+  }
+
+  /** Neues Seitenverhältnis. Ab 1,6 zu 1 bleibt alles, wie es ist. */
+  frame(aspect: number): void {
+    this.camera.aspect = aspect;
+    this.widen = Math.max(1, 1.6 / aspect) ** 0.55;
+    this.camera.updateProjectionMatrix();
   }
 
   bump(strength: number): void {
@@ -68,7 +77,8 @@ export class ChaseCamera {
     this.look.copy(t.pos).addScaledVector(this.fwd, 26).addScaledVector(this.up, 1.7);
     cam.up.copy(this.up);
     cam.lookAt(this.look);
-    const fov = MathUtils.clamp(62 + 20 * Math.min(1, k) * Math.min(1, k) + 13 * this.stretch + 9 * this.recoil, 60, 102);
+    const plain = MathUtils.clamp(62 + 20 * Math.min(1, k) * Math.min(1, k) + 13 * this.stretch + 9 * this.recoil, 60, 102);
+    const fov = this.widen === 1 ? plain : MathUtils.RAD2DEG * 2 * Math.atan(Math.tan((plain * MathUtils.DEG2RAD) / 2) * this.widen);
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov = fov;
       cam.updateProjectionMatrix();

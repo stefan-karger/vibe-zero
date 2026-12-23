@@ -1,6 +1,7 @@
 // Misst die Leistung über eine Autopilot-Runde.
-// node scripts/perf.mjs [--rivals 0,19] [--seconds 46] [--size 1920x1080] [--level n] [--vsync] [--boost] [--query spiegel=0]
+// node scripts/perf.mjs [--rivals 0,19] [--seconds 46] [--size 1920x1080] [--level n] [--vsync] [--boost] [--query spiegel=0] [--phone 390x750] [--cpu 4]
 //
+// --phone: Handy mit dreifacher Pixeldichte und Touch, dazu bremst --cpu den Prozessor so viele Male.
 // Ohne Bildtakt (Standard):
 //   Durchsatz  = Bilder pro Sekunde, so schnell der Rechner kann, mit HUD und Chrome.
 //   Rechenzeit = Spielcode + Grafikkarte (Timer Query) je Bild, als liefe beides nacheinander. Vorsichtig
@@ -12,7 +13,9 @@ const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ?
 const vsync = process.argv.includes('--vsync');
 const boost = process.argv.includes('--boost'); // Autopilot zündet, wo es geht
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
-const [w, h] = arg('size', '1920x1080').split('x').map(Number);
+const phone = arg('phone', '');
+const cpu = Number(arg('cpu', 1));
+const [w, h] = (phone || arg('size', '1920x1080')).split('x').map(Number);
 const seconds = Number(arg('seconds', 46));
 const level = arg('level', '');
 const extra = arg('query', '');
@@ -23,7 +26,8 @@ const browser = await chromium.launch({
 });
 try {
   for (const rivals of arg('rivals', '0').split(',')) {
-    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    const page = await browser.newPage({ viewport: { width: w, height: h }, ...(phone ? { deviceScaleFactor: 3, isMobile: true, hasTouch: true } : {}) });
+    if (cpu > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
     page.on('pageerror', (e) => console.log('[Fehler]', e.message));
     await page.addInitScript(() => {
       const raf = window.requestAnimationFrame.bind(window);

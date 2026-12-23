@@ -23,6 +23,13 @@ export function hdrTarget(depth: boolean): WebGLRenderTarget {
   });
 }
 
+/** Dunkle Bildecken unter den Anzeigen, je Anordnung: links oben, rechts oben, links unten, rechts unten. Breite und Höhe in Bildhöhen (Breite mal 16/9), Deckkraft. */
+const CORNERS = {
+  wide: [0.34, 0.44, 0.52, 0.28, 0.25, 0.26, 0.28, 0.40, 0.44, 0.42, 0.56, 0.64],
+  flat: [0.46, 0.62, 0.52, 0.42, 0.90, 0.46, 0.01, 0.01, 0, 0.01, 0.01, 0],
+  tall: [0.30, 0.46, 0.50, 0.24, 0.34, 0.30, 0.18, 0.36, 0.44, 0.36, 0.36, 0.60],
+} as const;
+
 export interface FrameLook {
   /** Radiale Unschärfe am Rand, 0 bis etwa 0,2. */
   blur: number;
@@ -96,7 +103,7 @@ export class Pipeline {
       }`, src(), true);
     this.final = pass(/* glsl */ `
       uniform sampler2D tSrc; uniform sampler2D tBloom;
-      uniform vec2 uPx; uniform float uBloom; uniform float uBlur; uniform float uFlash; uniform float uRush; uniform float uCorners; uniform float uSharp;
+      uniform vec2 uPx; uniform float uBloom; uniform float uBlur; uniform float uFlash; uniform float uRush; uniform float uCorners; uniform vec3 uCorner[4]; uniform float uSharp;
       varying vec2 vUv;
       const vec3 LUMA = vec3(0.299, 0.587, 0.114);
       ${GRADE}
@@ -148,17 +155,22 @@ export class Pipeline {
         // Boost: Der äußere Rand kühlt ab, die Mitte bleibt, wie sie ist
         c = mix(c, c * vec3(0.66, 0.92, 1.10) + vec3(0.0, 0.030, 0.055), uRush * r * r);
         // Bildecken unter den Anzeigen: Mitte genau in der Ecke, läuft weich auf null aus. x = Breite, y = Höhe, z = Deckkraft
-        vec3 corner = vUv.y > 0.5 ? (vUv.x < 0.5 ? vec3(0.34, 0.44, 0.52) : vec3(0.28, 0.25, 0.26)) : (vUv.x < 0.5 ? vec3(0.28, 0.40, 0.44) : vec3(0.42, 0.56, 0.64));
+        vec3 corner = vUv.y > 0.5 ? (vUv.x < 0.5 ? uCorner[0] : uCorner[1]) : (vUv.x < 0.5 ? uCorner[2] : uCorner[3]);
         vec2 k = min(vUv, 1.0 - vUv) / corner.xy; k.x *= uPx.y / (uPx.x * 1.7778);
         float dark = 1.0 - smoothstep(0.1, 1.0, length(k));
         c = mix(c, vec3(0.020, 0.040, 0.094), dark * corner.z * uCorners);
         c += vec3(0.75, 0.10, 0.05) * uFlash * r;
         gl_FragColor = vec4(c, 1.0);
-      }`, { ...src(), tBloom: { value: null }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFlash: { value: 0 }, uRush: { value: 0 }, uCorners: { value: 0 }, uSharp: { value: 0 } });
+      }`, { ...src(), tBloom: { value: null }, uBloom: { value: 0 }, uBlur: { value: 0 }, uFlash: { value: 0 }, uRush: { value: 0 }, uCorners: { value: 0 }, uCorner: { value: [...CORNERS.wide] }, uSharp: { value: 0 } });
 
     this.quad = new Mesh(g, this.final);
     this.quad.frustumCulled = false;
     this.quad.matrixAutoUpdate = false;
+  }
+
+  /** Verdunkelt die Bildecken passend zur Anordnung der Anzeigen. */
+  shade(layout: keyof typeof CORNERS): void {
+    this.final.uniforms.uCorner!.value = [...CORNERS[layout]];
   }
 
   /** Größe in CSS-Pixeln mal Auflösungsfaktor. Der Browser skaliert die Leinwand hoch. */

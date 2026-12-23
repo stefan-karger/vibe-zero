@@ -133,3 +133,23 @@ Bildrate als K.-o. für alle Rennthemen: höchstens 3 % weniger als die letzte V
 | J3 | Spannend ohne Tricks | Platz 1 bis 10 nach drei Runden innerhalb von 10 s, kein Gummiband | 20 |
 | J4 | Erkennbar | Namen und Farben im Ergebnis und dezent im Rennen, keine echten Personen oder Marken | 15 |
 | J5 | Bedienung ohne Menü | Wahl mit Tastatur und Gamepad, bleibt gespeichert, README erklärt sie | 15 |
+
+## K. Smartphone
+
+K.-o.: Am Rechner bleibt alles gleich, kein Drehzwang, nichts fehlt am Handy.
+
+| Nr. | Kriterium | Messung | Punkte |
+| --- | --- | --- | --- |
+| P1.1 | Hochkant | `score-phone.mjs`: von 360×640 bis 430×860 und auf dem Tablet ragt nichts hinaus, nichts überlappt, waagerecht mindestens 60 Grad | 35 |
+| P1.2 | Quer | Dasselbe von 640×300 bis 932×400, Aussparungen für Kamera und Wischleiste frei | 30 |
+| P1.3 | Lesbar | Kein Text unter 10 Pixeln, Platz und Tempo mindestens 22 | 20 |
+| P1.4 | Drehen in der Fahrt | Passt in weniger als 0,5 s, das Rennen läuft weiter | 15 |
+| P2.1 | Fahrbar | `e2e-touch.mjs`: eine Runde nur mit Fingern ohne Sturz unter 50 s; Seitenschub, Drift, Bremse, Boost beim Lenken, Neustart und Klasse nachgewiesen | 30 |
+| P2.2 | Erkennung | Handy zeigt Touch, Rechner Tasten; die zuletzt benutzte Eingabe gewinnt | 25 |
+| P2.3 | Daumentauglich | Felder mindestens 48 Pixel, Boost mindestens 72, dazwischen mindestens 12; Gleiter und Fahrbahnmitte frei | 20 |
+| P2.4 | Browser stört nicht | Kein Scrollen, Zoomen, Markieren; nach Anruf oder Tabwechsel hängt nichts | 15 |
+| P2.5 | Passt zum Look | Linien und Sechsecke statt Kästen, in einem Satz erklärt | 10 |
+| P3.1 | Flüssig | Dreifache Pixeldichte, Prozessor vierfach gebremst, 19 Gegner, hochkant und quer: Median 60 Bilder/s, p95 ≤ 25 ms | 45 |
+| P3.2 | Ohne Zusatzaufwand | Die Felder kosten je Bild keine Layout-Arbeit, der Rechner bleibt gleich schnell | 20 |
+| P3.3 | Robust | Verlorene Grafik, Tabwechsel, Adressleiste, fehlendes Vollbild, fehlende HDR-Formate | 20 |
+| P3.4 | Startbildschirm | Symbol, Vollbild ohne Browserleiste, README erklärt es | 15 |

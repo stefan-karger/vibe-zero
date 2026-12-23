@@ -1,8 +1,13 @@
+import type { Stage } from './stage';
+
 export type Point = readonly [number, number];
 
 /** Wie stark sich die Scheibe zu den Seiten aufbiegt und wie viel breiter sie oben und unten wird. */
 const BEND = 0.06;
 const BULGE = 0.012;
+
+/** So viele rem rücken die Anzeigen näher an den Rand. Hochkant zählt jeder Millimeter Breite. */
+const PULL: Record<Stage['layout'], Point> = { wide: [0, 0], flat: [0.6, 0.6], tall: [1.8, 1.3] };
 
 const fixed = (n: number): string => n.toFixed(1);
 
@@ -17,16 +22,15 @@ export function trace(points: readonly Point[]): string {
  * Alle Maße in CSS-Pixeln, Ursprung in der Bildmitte, y nach unten.
  */
 export class Visor {
-  width = 1;
-  height = 1;
-  /** Schriftgröße der Seite, wächst mit dem Fenster. */
-  rem = 10;
+  readonly stage: Stage;
 
-  measure(): void {
-    this.width = window.innerWidth;
-    this.height = window.innerHeight;
-    this.rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  constructor(stage: Stage) {
+    this.stage = stage;
   }
+
+  get width(): number { return this.stage.width; }
+  get height(): number { return this.stage.height; }
+  get rem(): number { return this.stage.rem; }
 
   /** Punkt in der Ebene -> Punkt auf der Scheibe. Die Mitte bleibt flach, nach außen zieht es auf. */
   bend(x: number, y: number): Point {
@@ -42,10 +46,14 @@ export class Visor {
 
   /** Abstände in rem vom linken oder rechten und vom oberen oder unteren Bildrand -> Punkt in der Ebene. */
   x(right: boolean, rem: number): number {
-    return right ? this.width / 2 - rem * this.rem : rem * this.rem - this.width / 2;
+    const { inset, layout } = this.stage;
+    const d = (rem - PULL[layout][0]) * this.rem;
+    return right ? this.width / 2 - inset.right - d : d + inset.left - this.width / 2;
   }
 
   y(bottom: boolean, rem: number): number {
-    return bottom ? this.height / 2 - rem * this.rem : rem * this.rem - this.height / 2;
+    const { inset, layout } = this.stage;
+    const d = (rem - PULL[layout][1]) * this.rem;
+    return bottom ? this.height / 2 - inset.bottom - d : d + inset.top - this.height / 2;
   }
 }

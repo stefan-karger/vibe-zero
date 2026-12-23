@@ -2,42 +2,47 @@
 <html lang="de">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Vibe Zero</title>
     <meta name="description" content="Anti-Grav-Racer im Browser: mit 1000 km/h durch eine Neon-Megacity." />
     <link rel="license" href="lizenzen.txt" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1430'/%3E%3Cpath d='M15.4 4v18l-9 3 3-10z' fill='%23fff'/%3E%3Cpath d='M16.6 4v18l9 3-3-10z' fill='%23266dff'/%3E%3Cpath d='M16 24v4' stroke='%237fefff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
   </head>
   <body>
+    <!-- Bühne und, hochkant am Handy, darunter das Bedienfeld. Siehe src/game/stage.ts -->
+    <div id="game">
+    <div id="stage">
     <canvas id="view"></canvas>
     <!-- Anzeigen auf der Visierscheibe, siehe src/game/hud.ts.
-         data-corner: Ecke (l/r/m, dann t/b/m), Breite, Höhe, für die Mitte auch der Abstand von oben (mt) oder von der Bildmitte (mm).
-         data-at: Abstand und Grundlinie von dieser Ecke, dazu bei Bedarf der Anker. Alles in rem. -->
+         data-corner: Ecke (l/r/m, dann t/b/m), Breite, Höhe, für die Mitte auch der Abstand von oben (mt) oder von der Bildmitte (mm),
+         an fünfter Stelle eine Tiefe von oben, von der ein Feld nach oben zählt.
+         data-at: Abstand und Grundlinie von dieser Ecke, dazu bei Bedarf der Anker. Alles in rem.
+         Mit -flat (flacher Bildschirm, Handy quer) und -tall (hochkant) am Namen gelten eigene Plätze. -->
     <div id="hud">
-      <svg data-corner="lt 46 20" role="group" aria-label="Rundenzeiten">
+      <svg data-corner="lt 46 20" data-corner-tall="lt 51 23" role="group" aria-label="Rundenzeiten">
         <linearGradient id="visor-lt" gradientUnits="userSpaceOnUse"><stop offset="0" /><stop offset="0.45" /><stop offset="1" /></linearGradient>
         <path class="visor" stroke="url(#visor-lt)" />
         <text class="label" data-at="5 7.4">Runde</text>
-        <text class="lap" data-at="10.8 7.4" data-hud="lap">1</text>
-        <g class="place"><text class="label" data-at="20.4 7.4">Platz</text><text class="rank" data-at="20.2 11.6"><tspan data-hud="place"></tspan><tspan class="of" data-hud="starters"></tspan></text></g>
-        <g class="chase"><text class="label" data-at="20.4 14.1" data-hud="chaseLabel"></text><text class="small" data-at="20.4 16.2"><tspan class="who" data-hud="chaseName"></tspan><tspan data-hud="chaseGap"></tspan></text></g>
+        <text class="lap" data-at="10.8 7.4" data-at-flat="11.4 7.4" data-at-tall="11.4 7.4" data-hud="lap">1</text>
+        <g class="place"><text class="label" data-at="20.4 7.4" data-at-tall="5 16.2">Platz</text><text class="rank" data-at="20.2 11.6" data-at-tall="11 16.4"><tspan data-hud="place"></tspan><tspan class="of" data-hud="starters"></tspan></text></g>
+        <g class="chase"><text class="label" data-at="20.4 14.1" data-at-tall="5 19.6" data-hud="chaseLabel"></text><text class="small" data-at="20.4 16.2" data-at-tall="5 21.9"><tspan class="who" data-hud="chaseName"></tspan><tspan data-hud="chaseGap"></tspan></text></g>
         <text class="time" data-at="4.8 11.3" data-hud="time"></text>
-        <g class="best"><text class="label" data-at="5 14.1">Beste</text><text class="small" data-at="11 14.1" data-hud="best"></text></g>
-        <g class="last"><text class="label" data-at="5 16.2">Letzte</text><text class="small" data-at="11 16.2" data-hud="last"></text></g>
+        <g class="best"><text class="label" data-at="5 14.1" data-at-tall="31.6 13.2">Beste</text><text class="small" data-at="11 14.1" data-at-flat="11.6 14.1" data-at-tall="39.6 13.2" data-hud="best"></text></g>
+        <g class="last"><text class="label" data-at="5 16.2" data-at-tall="31.6 15.4">Letzte</text><text class="small" data-at="11 16.2" data-at-flat="11.6 16.2" data-at-tall="39.6 15.4" data-hud="last"></text></g>
       </svg>
-      <svg data-corner="rt 46 20" aria-hidden="true">
+      <svg class="rear" data-corner="rt 46 20" data-corner-tall="rt 27 14" aria-hidden="true">
         <linearGradient id="visor-rt" gradientUnits="userSpaceOnUse"><stop offset="0" /><stop offset="0.45" /><stop offset="1" /></linearGradient>
         <path class="visor" stroke="url(#visor-rt)" />
         <path class="mirror" />
       </svg>
-      <svg class="map" data-corner="lb 46 26" role="img" aria-label="Streckenkarte">
+      <svg class="map" data-corner="lb 46 26" data-corner-flat="mt 34 18 0" data-corner-tall="lb 27 21" role="img" aria-label="Streckenkarte">
         <linearGradient id="visor-lb" gradientUnits="userSpaceOnUse"><stop offset="0" /><stop offset="0.45" /><stop offset="1" /></linearGradient>
         <path class="visor" stroke="url(#visor-lb)" />
         <path class="casing" /><path class="road" /><path class="finish" />
       </svg>
       <canvas class="dots"></canvas>
       <i class="marker"></i>
-      <svg class="gauge" data-corner="rb 46 20" role="group" aria-label="Tempo und Energie">
+      <svg class="gauge" data-corner="rb 46 20" data-corner-flat="rt 46 26 0 26.6" data-corner-tall="rb 34 19" role="group" aria-label="Tempo und Energie">
         <linearGradient id="visor-rb" gradientUnits="userSpaceOnUse"><stop offset="0" /><stop offset="0.45" /><stop offset="1" /></linearGradient>
         <clipPath id="segments"><path /></clipPath>
         <path class="visor" stroke="url(#visor-rb)" />
@@ -50,28 +55,49 @@
         <text class="label" data-at="5 11.8">km/h</text>
         <text class="speed" data-at="9.6 11.8" data-hud="kmh">0</text>
       </svg>
-      <svg class="center message" data-corner="mt 60 13 6" role="status">
+      <svg class="center message" data-corner="mt 60 13 6" data-corner-flat="mt 60 13 10.2" data-corner-tall="mt 52 13 18" role="status">
         <radialGradient id="soft"><stop offset="0" stop-opacity="0.46" /><stop offset="0.35" stop-opacity="0.34" /><stop offset="0.7" stop-opacity="0.1" /><stop offset="1" stop-opacity="0" /></radialGradient>
         <ellipse fill="url(#soft)" />
         <text class="call" data-hud="message"></text>
         <text class="detail" data-hud="detail"></text>
       </svg>
-      <svg class="center lamps" data-corner="mt 44 9 9.5" role="img" aria-label="Startampel"></svg>
-      <svg class="center results" data-corner="mm 64 27 -19" role="status" aria-label="Ergebnis">
+      <svg class="center lamps" data-corner="mt 44 9 9.5" data-corner-flat="mt 44 9 14" data-corner-tall="mt 44 9 17" role="img" aria-label="Startampel"></svg>
+      <svg class="center results" data-corner="mm 64 27 -19" data-corner-flat="mm 64 30 -10" data-corner-tall="mm 52 27 -16" role="status" aria-label="Ergebnis">
         <ellipse fill="url(#soft)" />
         <text class="call" data-hud="result"></text>
         <text class="detail" data-hud="resultDetail"></text>
         <g></g>
       </svg>
-      <svg class="center choice" data-corner="mt 60 7 1" role="note" aria-label="Auswahl">
+      <svg class="center choice" data-corner="mt 60 7 1" data-corner-flat="mt 60 7 23.6" data-corner-tall="mt 52 7 18" role="note" aria-label="Auswahl">
         <ellipse fill="url(#soft)" />
         <text class="solo">Freie Fahrt</text><text class="easy">Leicht</text><text class="medium">Mittel</text><text class="hard">Schwer</text><path class="arrows" /><text class="fine" data-hud="choiceHint"></text>
       </svg>
-      <svg class="center help" data-corner="mm 84 13 -1.6" role="note" aria-label="Tasten">
+      <svg class="center help" data-corner="mm 84 13 -1.6" data-corner-flat="mm 84 13 6" data-corner-tall="mm 52 22 -2" role="note" aria-label="Tasten">
         <ellipse fill="url(#soft)" />
         <g></g>
       </svg>
       <div class="curtain"></div>
+    </div>
+    </div>
+    <div id="deck"></div>
+    <!-- Steuerung mit den Daumen, siehe src/game/touch.ts -->
+    <div id="pads">
+      <div class="steer" data-pad="steer" data-lean="0" role="group" aria-label="Lenken, ganz außen Seitenschub">
+        <div class="grip">
+          <svg viewBox="-88 -26 176 52" aria-hidden="true">
+            <path class="under" d="M-48 0H48M-48 -8V8M48 -8V8M-64 -10L-74 0L-64 10M-74 -10L-84 0L-74 10M64 -10L74 0L64 10M74 -10L84 0L74 10" />
+            <path class="rail" d="M-48 0H48M-48 -8V8M48 -8V8" />
+            <path class="push left" d="M-64 -10L-74 0L-64 10M-74 -10L-84 0L-74 10" /><path class="push right" d="M64 -10L74 0L64 10M74 -10L84 0L74 10" />
+          </svg>
+          <i class="knob"></i>
+          <p>Ziehen lenkt<br />Ganz außen: Seitenschub</p>
+        </div>
+      </div>
+      <button class="hex brake" data-pad="brake" aria-label="Bremse, mit Lenken Drift"><svg viewBox="0 0 100 92" aria-hidden="true"><path d="M27 3H73L97 46L73 89H27L3 46Z" /></svg><b>Bremse</b><small>Drift</small></button>
+      <button class="hex go" data-pad="go"><svg viewBox="0 0 100 92" aria-hidden="true"><path d="M27 3H73L97 46L73 89H27L3 46Z" /><path class="up" d="M40 26L50 16L60 26M40 34L50 24L60 34" /></svg><b>Start</b></button>
+      <button class="again" data-pad="reset" aria-label="Zum Start"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path class="under" d="M-7.4 -2.6A7.8 7.8 0 1 1 -6.2 4.8M-8.6 -8.4L-7.6 -2.4L-1.6 -3.6" /><path d="M-7.4 -2.6A7.8 7.8 0 1 1 -6.2 4.8M-8.6 -8.4L-7.6 -2.4L-1.6 -3.6" /></svg></button>
+      <button class="word" data-pad="solo" aria-label="Freie Fahrt"></button><button class="word" data-pad="easy" aria-label="Leicht"></button><button class="word" data-pad="medium" aria-label="Mittel"></button><button class="word" data-pad="hard" aria-label="Schwer"></button>
+    </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
