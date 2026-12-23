@@ -102,11 +102,11 @@ try {
     const high = tone('high'); const low = tone('low');
     line(mean('dark') >= 0.3 && mean('dark') <= 0.7 && vivid >= 0.06 && high[2] > high[0] * 1.25 && low[0] / low[2] > (high[0] / high[2]) * 1.25, 'B1 Blaue Stunde und Neon', `dunkel ${pct(mean('dark'))} (30 bis 70), leuchtend ${pct(vivid)} (ab 6), Himmel oben rgb ${high}, am Horizont rgb ${low}`);
     const upper = [0, 1, 2].map((i) => Math.round(rows.reduce((a, r) => a + r.mean[i], 0) / rows.length));
-    console.log(`       Obere Bildhälfte im Mittel rgb ${upper}, im Bild des Nutzers 67,79,92`);
+    console.log(`       Obere Bildhälfte im Mittel rgb ${upper}`);
     line(['magenta', 'cyan', 'warm'].every((k) => share(k) >= 0.12), 'B2 Farbwelt', `Magenta/Violett ${pct(share('magenta'))}, Cyan/Blau ${pct(share('cyan'))}, Warm ${pct(share('warm'))} (je ab 12)`);
     line(mean('sky') <= 0.45 && towers >= 9, 'B3 In der Stadt', `Himmel ${pct(mean('sky'))} der oberen Hälfte (bis 45), Bauten beidseits, quer unten und über der Fahrbahn, an ${towers} von 12 (ab 9)`);
     const roads = rows.filter((r) => r.road >= 0.03).length;
-    // Nutzerwunsch: weniger Straßen. Deshalb eine Spanne statt einer Mindestzahl, und nie mehr als zwei Straßen zugleich
+    // Zu viele Straßen wirken beliebig, deshalb eine Spanne statt einer Mindestzahl, und nie mehr als zwei Straßen zugleich
     const most = await roadsAtOnce(page, rows.map((r) => r.s));
     line(roads >= 2 && roads <= 5 && most <= 2, 'B4 Hochstraßen', `an ${roads} von 12 Punkten mindestens 3 % der oberen Bildhälfte (2 bis 5), höchstens ${most} Straßen zugleich (bis 2), im Mittel ${pct(mean('road'))}. Bewegung: Verkehr, Züge, Bildtafeln, Suchlichter, Blinklichter`);
     line(all.sorted[0] >= 8, 'B5 Tempo', `${all.mean.toFixed(1)} nahe Objekte/s im Mittel, schwächste Sekunde ${all.sorted[0]} (ab 8). Je Sekunde: ${all.counts.join(' ')}`);

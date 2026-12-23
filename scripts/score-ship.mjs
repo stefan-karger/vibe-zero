@@ -1,4 +1,4 @@
-// Misst die Kriterien A1 bis A4 und G1 aus docs/GOALS.md an gerenderten Bildern des Gleiters (dev/ship.html).
+// Misst die Kriterien A1 bis A4 und F1 aus docs/GOALS.md an gerenderten Bildern des Gleiters (dev/ship.html).
 // BASE_URL=http://127.0.0.1:5188 node scripts/score-ship.mjs
 // Umriss: Jede Ansicht wird vor Weiß und vor Schwarz gerendert. Was sich dabei nicht ändert, ist Rumpf.
 import { chromium } from 'playwright-core';
@@ -127,8 +127,8 @@ row('A1', 'Durchblicke, alle vier Ansichten', all.reduce((s, v) => s + v.holes.l
 row('A1', 'Getrennte Teile im Umriss', all.reduce((s, v) => s + v.bodies.length - 1, 0), all.every((v) => v.bodies.length === 1), '0');
 row('A2', 'Breite zu Höhe ohne Heckflossen', (glatt.bw / glatt.bh).toFixed(2), glatt.bw / glatt.bh >= 2.4 && glatt.bw / glatt.bh <= 3.6, '2,4 bis 3,6');
 row('A2', 'Länge zu Breite (oben)', (oben.bw / oben.bh).toFixed(2), oben.bw / oben.bh >= 1.4 && oben.bw / oben.bh <= 2.1, '1,4 bis 2,1');
-[['Weiß', 30, 45], ['Schwarz', 25, 40], ['Blau', 18, 30], ['Rot', 3, 8]].forEach(([name, low, high], i) => row('G1', `Anteil am Lack: ${name}`, `${shares[i].toFixed(1)} %`, shares[i] >= low && shares[i] <= high, `${low} bis ${high} %`));
-row('G1', 'Orange am Rumpf', `${(mean('orange') * 100).toFixed(2)} %`, mean('orange') < 0.002, '< 0,2 %');
+[['Weiß', 30, 45], ['Schwarz', 25, 40], ['Blau', 18, 30], ['Rot', 3, 8]].forEach(([name, low, high], i) => row('F1', `Anteil am Lack: ${name}`, `${shares[i].toFixed(1)} %`, shares[i] >= low && shares[i] <= high, `${low} bis ${high} %`));
+row('F1', 'Orange am Rumpf', `${(mean('orange') * 100).toFixed(2)} %`, mean('orange') < 0.002, '< 0,2 %');
 row('A3', 'Glanzlichter, Anteil am Rumpf', `${(mean('shine') * 100).toFixed(1)} %`, mean('shine') >= 0.005, '>= 0,5 % (eigene Schwelle)');
 // Düsen sind runde Leuchtflächen; Leuchtleisten und Glanzlichter im Glas zählen nicht.
 // Jede braucht ein gleich großes Gegenstück auf der anderen Seite. Die zwei größten sind die Haupttriebwerke.

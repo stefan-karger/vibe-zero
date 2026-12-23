@@ -171,7 +171,7 @@ function score(s: number, time = 3): Score {
     const i = (y * w + x) * 4; seen++;
     const r = data[i]! / 255; const g = data[i + 1]! / 255; const b = data[i + 2]! / 255;
     if (0.299 * r + 0.587 * g + 0.114 * b < 0.25) dark++;
-    // Mittlere Farbe der oberen 45 %, zum Vergleich mit dem Bild des Nutzers
+    // Mittlere Farbe der oberen 45 %
     if (y > h * 0.55) { upper++; mean[0]! += data[i]!; mean[1]! += data[i + 1]!; mean[2]! += data[i + 2]!; }
     const hi = Math.max(r, g, b); const lo = Math.min(r, g, b);
     // Leuchtend und gesättigt: HSV-Helligkeit ab 0,5, Sättigung ab 0,45

@@ -2,6 +2,26 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [0.4.0] - 2026-12-23
+
+Das Spiel heißt jetzt **Vibe Zero** (bis 0.3.0 Keelburn) und läuft unter https://stefan-karger.github.io/vibe-zero/. Alte Bestzeiten bleiben erhalten.
+
+### Neu
+
+- Warnung bei wenig Energie: Unter 25 % leuchten Schild, Energieleiste und Visierbogen in Bernstein, unter 10 % in Rot, weich pulsierend. Am Gleiter ziehen Schwebelicht, Positionslampen und Düsenmantel mit.
+- Explosion, wenn die Energie auf 0 fällt: Blitz, Druckwelle, Glutball, Trümmer in Lackfarben. Die Kamera gleitet aus, nach knapp zwei Sekunden geht es am Start weiter.
+- Stadt- und Streckenplan aus den echten Spieldaten (`node scripts/plot-city.ts`), alle Bilder fürs README per Skript (`node scripts/pictures.mjs`).
+- Der Browsertest verliert die letzte Energie an der Bande und prüft Warnung, Explosion und Neustart.
+
+### Geändert
+
+- Der Gleiter hat vorn nur noch eine Spitze statt der Gabel und trägt Weiß, Schwarz und Blau mit roten Akzenten und die Startnummer 25.
+- VIBE ZERO steht am Start- und Zieltor, an den Häusern stehen nur noch Ortsnamen, auf dem Gleiter nur noch die Nummer.
+- Kartenmarke und Symbol in den neuen Farben.
+- Die erste große Meldung im Rennen kostet kein langsames Bild mehr, sie wird beim Start vorbereitet.
+- Die Bildrate liegt trotz der neuen Effekte gleichauf mit 0.3.0 (Intel UHD 630: rund 117 fps allein, rund 100 mit 19 Gegnern).
+- Der Quellcode ist öffentlich. Jede neue Version geht über GitHub Actions direkt aus diesem Repo online.
+
 ## [0.3.0] - 2026-12-23
 
 Die Kritikpunkte aus der Bewertung von 0.2.0, einzeln umgesetzt und einzeln abgenommen.

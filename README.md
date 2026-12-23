@@ -1,25 +1,14 @@
-# Keelburn
+# Vibe Zero
 
-![Der Gleiter Limelight in der Rolle über Saltglass, unter Leuchtbögen](docs/keelburn.jpg)
+![Der Gleiter Limelight in der Rolle über Saltglass, unter Leuchtbögen](docs/vibe-zero.jpg)
 
-**Im Browser spielen: https://stefan-karger.github.io/keelburn-play/**
+### ▶ [Im Browser spielen](https://stefan-karger.github.io/vibe-zero/)
 
-Anti-Grav-Racer im Browser: 1000 km/h Reisetempo, Wandfahrt, Rolle über Kopf, ein weiter Sprung über einen tiefen Platz, mitten durch eine Megacity zur blauen Stunde. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet.
+Mit 1000 km/h durch eine Neon-Megacity zur blauen Stunde: Wandfahrt, Rolle über Kopf, ein weiter Sprung über einen tiefen Platz. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet. Ist er leer, ist die Fahrt vorbei, mit einem Knall.
 
-Prototyp mit einer Strecke, einem Gleiter und freiem Fahren. Kein Menü, keine Gegner, keine Musik.
+Ein Prototyp mit einer Strecke, einem Gleiter und freiem Fahren, gebaut mit [Three.js](https://threejs.org). Kein Menü: Gas geben und los. Am besten in einem Desktop-Browser mit Tastatur oder Gamepad.
 
-Keelburn ist ein eigenständiges Spiel. Name, Gleiter, Strecke, Welt und Grafik sind eigene Entwürfe, Strecke und Stadt entstehen zur Laufzeit im Code, die Detailtexturen des Gleiters backt ein eigenes Blender-Skript. Es gibt keine fremden Assets.
-
-## Starten
-
-Voraussetzung: Node 24 oder neuer und ein Browser mit WebGL 2.
-
-```sh
-npm install
-npm run dev
-```
-
-Danach http://localhost:5188 öffnen. `npm run build` legt eine statische Fassung in `dist/` ab, die auf jedem Webserver läuft.
+![Vier Augenblicke einer Runde: Boost auf dem Boulevard, Sprung, Zufahrt zur Arkologie, Schräglage um die Arkologie](docs/fahrt.jpg)
 
 ## Steuerung
 
@@ -33,77 +22,89 @@ Danach http://localhost:5188 öffnen. `npm run build` legt eine statische Fassun
 | Boost | Leertaste | X |
 | Zum Startpunkt | R | Menütaste |
 
-### Fahrtipps
-
 - Seitenschub in Kurvenrichtung verengt den Bogen, dagegen öffnet er ihn.
 - Drift dreht am stärksten, rutscht aber und kostet Tempo.
 - Tempo über 1000 km/h baut sich nur langsam ab. Kurze Boosts vor langen Geraden lohnen sich am meisten.
 - Grüne Felder laden Energie, gelbe Pfeile geben Schub ohne Kosten.
 - Der Sprung klappt ab etwa 750 km/h. Harte Landungen kosten Tempo, Gleiten macht sie weicher.
-- Die Pfeile auf den Glasbanden zeigen in Fahrtrichtung. Ohne Bande markiert nur eine orange Kante den Abgrund.
+- Unter einem Viertel der Energie warnen Anzeige und Gleiter in Bernstein, unter einem Zehntel in Rot.
 
-Wer von der Strecke fällt oder keine Energie mehr hat, steht nach einer Sekunde wieder am Start. Die Bestzeit bleibt im Browser gespeichert.
+Die Bestzeit bleibt im Browser gespeichert.
 
-## Strecke und Gleiter
+## Die Strecke: Saltglass Barrage
 
-**Saltglass Barrage** ist ein Rundkurs von rund 12 km durch die Megacity Saltglass: Boulevard zwischen Hochhäusern, Querfahrt an der Hauswand einer engen Häuserschlucht, Rolle durch Lichtringe, Sprung über einen tiefen Platz, ein Vollkreis um die Arkologie, Abfahrt zwischen Hochhäusern, Halbröhre und die Schilderwand vor dem Ziel. Eine Runde dauert gut 40 Sekunden.
+[![Plan von Stadt und Strecke mit allen Gebäuden, Straßen und den acht Abschnitten](docs/stadtplan.webp)](docs/stadtplan.webp)
 
-**Limelight**, Startnummer 73, ist ein ausgewogener Allrounder in Orange, Navy und Weiß: Glaskanzel in der Mitte, zwei runde Haupttriebwerke, Bugflossen und Bremsklappen, die sich beim Fahren bewegen.
+Ein Rundkurs von rund 12 km durch die Megacity Saltglass, eine Runde dauert gut 40 Sekunden. Der Plan entsteht aus denselben Daten wie die Stadt im Spiel: Jedes Haus, jede Straße und jede Zone steht dort, wo man vorbeifährt.
 
-## Aufbau
+## Der Gleiter: Limelight
+
+![Der Gleiter Limelight in sechs Ansichten: vorn schräg, hinten schräg, Seite, oben, vorn, hinten](docs/gleiter.jpg)
+
+Startnummer 25, ein ausgewogener Allrounder in Weiß, Schwarz und Blau mit roten Akzenten: eine Spitze, Glaskanzel in der Mitte, zwei runde Haupttriebwerke und Bremsklappen, die sich beim Fahren bewegen.
+
+## Selbst bauen
+
+Voraussetzung: Node 24 oder neuer und ein Browser mit WebGL 2.
+
+```sh
+npm install
+npm run dev      # http://localhost:5188
+npm run build    # statische Fassung in dist/, läuft auf jedem Webserver
+```
 
 | Pfad | Inhalt |
 | --- | --- |
 | `src/track/` | Streckendefinition, B-Spline, Abfragen wie „welche Fläche liegt unter diesem Punkt“ |
 | `src/sim/` | Fahrphysik, Fahrwerte, Autopilot. Ohne Rendering, deterministisch, 120 Ticks pro Sekunde |
 | `src/render/` | Fahrbahn, Gleiter, Kamera, Effekte, Bildpipeline, Qualitätsregler; die Stadt liegt in `env/` |
-| `src/game/` | Eingabe, gewölbtes HUD mit Streckenkarte, Lasttest mit Gegnern |
-| `scripts/` | Telemetrie, Leistungsmessung, Bewertung von Gleiter und Stadt, Browsertest |
+| `src/game/` | Eingabe, gewölbte Anzeige mit Streckenkarte, Energiewarnung, Lasttest mit Gegnern |
+| `scripts/` | Telemetrie, Leistungsmessung, Bewertung von Gleiter und Stadt, Browsertest, Bilder für diese Seite |
 | `tools/blender/` | Backt die Detailtexturen des Gleiters, nur zum Ändern nötig |
-| `docs/GOALS.md` | Messbare Ziele für Gleiter, Welt und Leistung |
-| `docs/ZURUECKGESTELLT.md` | Bekannte Schwächen, die bewusst offen bleiben, mit Aufwand und Begründung |
 | `dev/` | Ansichtsseiten für Gleiter und Umgebung |
+| `docs/` | [Messbare Ziele](docs/GOALS.md) und [bekannte Schwächen](docs/ZURUECKGESTELLT.md) |
 
-### Fahrphysik
+<details>
+<summary><b>Wie es funktioniert</b></summary>
 
-Am Boden hält ein Magnetfeld den Gleiter an der Fläche. Tempo und Nase liegen in der Tangentialebene, die Flächennormale wird in jedem Tick mitgeführt, deshalb kosten Wandfahrt und Rolle kein Tempo. Die Haftung dreht das Tempo in Richtung Nase, mit einer Obergrenze für die Querbeschleunigung: Im Boost trägt es den Gleiter weiter nach außen. In der Luft gilt ein Wurf mit einstellbarer Schwerkraft.
+**Fahrphysik.** Am Boden hält ein Magnetfeld den Gleiter an der Fläche. Tempo und Nase liegen in der Tangentialebene, die Flächennormale wird in jedem Tick mitgeführt, deshalb kosten Wandfahrt und Rolle kein Tempo. Die Haftung dreht das Tempo in Richtung Nase, mit einer Obergrenze für die Querbeschleunigung: Im Boost trägt es den Gleiter weiter nach außen. In der Luft gilt ein Wurf mit einstellbarer Schwerkraft. Alle Stellschrauben stehen in `src/sim/params.ts`.
 
-Alle Stellschrauben stehen in `src/sim/params.ts`. Nach einer Änderung zeigt `node scripts/telemetry.ts` Rundenzeiten, Beschleunigung, Bandenkontakte und das Tempofenster des Sprungs.
+**Bild.** Die Szene wird in ein HDR-Ziel gerechnet, daraus entsteht in vier Stufen das Leuchten, und ein letzter Durchgang macht Kantenglättung, Tempo-Unschärfe und Farbumsetzung zusammen. Materialien geben lineares HDR aus: Alles ab Helligkeit 1 glüht. Dunst wird pro Eckpunkt gerechnet, die Stadt ist in wenige große Netze gebündelt.
 
-### Bild und Leistung
+**Licht.** Beim Start sammelt `env/glow.ts` das Licht aller Schilder, Masten und Bögen entlang der Strecke in einer kleinen Tafel. Daraus spiegelt der nasse Asphalt, was wirklich dort steht, und `env/light.ts` leitet daraus ab, wie hell und in welcher Farbe der Gleiter an jeder Stelle beleuchtet wird.
 
-Die Szene wird in ein HDR-Ziel gerechnet, daraus entsteht in vier Stufen das Leuchten, und ein letzter Durchgang macht Kantenglättung, Tempo-Unschärfe und Farbumsetzung zusammen. Materialien geben lineares HDR aus: Alles ab Helligkeit 1 glüht. Dunst wird pro Eckpunkt gerechnet, die Stadt ist in wenige große Netze gebündelt, Gegner werden instanziert und in drei Detailstufen gezeichnet.
+**Rückspiegel.** Eine zweite Kamera nimmt 30-mal pro Sekunde in ein kleines Bild auf, nie in zwei Bildern hintereinander. `?spiegel=0` schaltet ihn ab.
 
-Beim Start sammelt `env/glow.ts` das Licht aller Schilder, Masten und Bögen entlang der Strecke in einer kleinen Tafel. Daraus spiegelt der nasse Asphalt, was wirklich dort steht, und `env/light.ts` leitet daraus ab, wie hell und in welcher Farbe der Gleiter an jeder Stelle beleuchtet wird.
+**Eine Strecke ändern.** `src/track/layout.ts` enthält Kontrollpunkte mit Position, Rollwinkel, Breite und Wölbung. Zonen (Ladestreifen, Schubplatten, Lücken, offene Kanten) hängen am Index der Kontrollpunkte. `node scripts/plot-track.ts` zeichnet Grundriss, Höhe und Krümmung nach `.shots/track.svg`.
 
-`?rivals=19` startet den Lasttest: 19 weitere Gleiter mit voller Fahrphysik und eigener Steuerung, die sich um den Spieler halten. Berührungen untereinander gibt es noch nicht.
+</details>
 
-Der Rückspiegel ist eine zweite Kamera in ein kleines Bild. Er nimmt 30-mal pro Sekunde auf, nie in zwei Bildern hintereinander, und die Anzeige legt ihn auf dieselbe Wölbung wie Zahlen und Karte. `?spiegel=0` schaltet ihn ab.
-
-### Veröffentlichen
-
-Dieses Repo ist privat, GitHub Pages braucht beim jetzigen Tarif aber ein öffentliches. Deshalb liegt das fertig gebaute Spiel ohne Quellcode in [keelburn-play](https://github.com/stefan-karger/keelburn-play). `node scripts/publish.mjs` baut und zeigt, was sich ändern würde, mit `--push` geht es online.
-
-### Eine Strecke ändern
-
-`src/track/layout.ts` enthält Kontrollpunkte mit Position, Rollwinkel, Breite und Wölbung. Zonen (Ladestreifen, Schubplatten, Lücken, offene Kanten) hängen am Index der Kontrollpunkte. `node scripts/plot-track.ts` zeichnet Grundriss, Höhe und Krümmung nach `.shots/track.svg`.
-
-## Prüfen
+<details>
+<summary><b>Prüfen und messen</b></summary>
 
 ```sh
-npm test                      # Physik, Strecke, Qualitätsregler
+npm test                      # Physik, Strecke, Qualitätsregler, Energiewarnung
 npm run build                 # Typprüfung und Produktions-Build
-node scripts/telemetry.ts     # Fahrwerte headless
+node scripts/telemetry.ts     # Fahrwerte ohne Browser
 node scripts/e2e.mjs          # echte Tastendrücke in Chrome, braucht wie alles Folgende laufendes npm run dev
-node scripts/perf.mjs --rivals 0,19 --level 4   # Leistung über eine Runde, --vsync zählt verpasste Bilder, --boost zündet
+node scripts/perf.mjs --rivals 0,19 --level 3   # Leistung über eine Runde, --vsync zählt verpasste Bilder, --boost zündet
 node scripts/score-ship.mjs   # Form und Lack des Gleiters gegen docs/GOALS.md
 node scripts/score-world.mjs  # Stadt und Strecke gegen docs/GOALS.md
+node scripts/pictures.mjs     # alle Bilder dieser Seite, braucht zusätzlich ImageMagick
 ```
 
-Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost, `?auto&skip=20&freeze` spult 20 Sekunden vor und hält das Bild an.
+Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost, `?auto&skip=20&freeze` spult 20 Sekunden vor und hält das Bild an, `?rivals=19` startet den Lasttest mit 19 weiteren Gleitern.
+
+</details>
 
 ## Grenzen des Prototyps
 
 - Kein Ton, keine Touch-Steuerung.
 - Gegner gibt es nur als Lasttest, ohne Berührungen, Platzierung und Angriffe.
-- Beim Start wählt das Spiel die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Gemessen über eine ganze Runde ohne Bildtakt: allein im Schnitt 122 fps, mit 19 Gegnern 110 fps, in keinem Zwölftel der Strecke unter 100 fps. Mit Bildtakt fiel dabei kein Bild aus. Ohne Rückspiegel (`?spiegel=0`) sind es 5 bis 9 fps mehr.
+- Das Spiel wählt beim Start die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Über eine ganze Runde ohne Bildtakt gemessen: allein im Schnitt rund 117 fps, mit 19 Gegnern rund 100 fps.
+
+## Rechte
+
+Vibe Zero ist ein eigenständiges Spiel. Name, Gleiter, Strecke, Welt und Grafik sind eigene Entwürfe, Strecke und Stadt entstehen zur Laufzeit im Code, es gibt keine fremden Bilder oder Modelle. Es besteht keine Verbindung zu anderen Spielen oder Herstellern.
+
+Der Quellcode ist zum Ansehen öffentlich, eine Lizenz zur Weiterverwendung gibt es nicht: Alle Rechte vorbehalten. Three.js steht unter der MIT-Lizenz, siehe [lizenzen.txt](public/lizenzen.txt).
