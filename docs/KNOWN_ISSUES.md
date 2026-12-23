@@ -26,6 +26,12 @@ Weak spots and ideas that are deliberately left open. "Visible" means you notice
 | Edge contrast in the half-pipe and the arcology | slightly | Dark strip at the rail, brighter edge | The 3:1 goal is met. More cyan would drown the other colours. |
 | Buildings that seem to overlap | slightly | Move the final tower and the monorail | Just perspective, nothing intersects |
 
+## Choosing a track
+
+| Item | Visible | What it would take | Why not now |
+| --- | --- | --- | --- |
+| Rivals look tiny on Saltglass Barrage, and for about a second at a time there is none in sight | slightly | A camera spot closer to the road | From there you no longer see the city |
+
 ## Performance
 
 | Item | Visible | Finding | Why not now |

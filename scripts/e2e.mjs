@@ -76,7 +76,7 @@ try {
     const { sim, blast, ship, alarm, scene } = window.vibeZero;
     return { age: blast.age, blastSeen: blast.object.visible, ship: ship.visible, level: alarm.level, e: sim.energy, v: sim.speed * 3.6, s: sim.local.s, warn: Boolean(document.querySelector("[data-alarm='1'], [data-alarm='2']")), objects: scene.children.length };
   });
-  const until = async (test, ms) => { const from = Date.now(); let now = await state(); while (!test(now) && Date.now() - from < ms) { await page.waitForTimeout(15); now = await state(); } return { ...now, after: Date.now() - from, ok: test(now) }; };
+  const until = async (test, ms) => { const from = Date.now(); let now = await state(); let oldest = now.age; while (!test(now) && Date.now() - from < ms) { await page.waitForTimeout(15); now = await state(); oldest = Math.max(oldest, now.age); } return { ...now, oldest, after: Date.now() - from, ok: test(now) }; };
   const clean = await state();
   check('volle Energie: keine Warnung, keine Explosion', clean.level === 0 && !clean.warn && clean.age < 0 && !clean.blastSeen && clean.ship);
   await page.evaluate(() => { window.vibeZero.sim.energy = 30; });
@@ -89,7 +89,8 @@ try {
   check('Gleiter ist nach dem Knall weg', !gone.ship && gone.blastSeen && gone.level === 0 && !gone.warn);
   const again = await until((x) => x.age < 0, 4000);
   await page.keyboard.up('KeyD'); await page.keyboard.up('KeyW');
-  check('nach höchstens 2 s wieder am Start', again.ok && gone.after + again.after < 2100, `${gone.after + again.after} ms`);
+  // Zeit im Spiel, die Uhr an der Wand ginge auf einem ausgelasteten Rechner vor
+  check('nach höchstens 2 s wieder am Start', again.ok && again.oldest > 1 && again.oldest < 2.05, `${(again.oldest * 1000).toFixed(0)} ms`);
   check('Neustart ist sauber', again.ship && !again.blastSeen && again.e > 99 && again.level === 0 && again.objects === clean.objects);
   await page.evaluate(() => { const { sim } = window.vibeZero; sim.damage(1000); });
   await until((x) => x.age > 0.2, 1000);
