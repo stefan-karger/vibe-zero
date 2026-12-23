@@ -50,7 +50,7 @@ function roadMaterial(map: SunMap, tile: number): ShaderMaterial {
           col += t.rgb * t.a * 3.0 * (1.0 - drift);
         } else {
           // Beton: Die Fläche selbst gibt die Normale, zum Betrachter hin
-          vec3 n = normalize(cross(dFdx(vView), dFdy(vView))); n *= sign(dot(n, v));
+          vec3 n = normalize(cross(dFdx(vView), dFdy(vView))); n *= sign(dot(n, v) + 1e-5);
           // Das Netz kennt nur die Normale der Fahrbahn. Für ihre Unterseite muss der Punkt nach unten aus dem Beton heraus, nicht nach oben hinein
           float lit = duneLit(duneAbove()); if (lit > 0.0) lit *= builtLit(vSun + mat3(uSunView) * ((n - vN) * 1.1));
           vec3 light = SUNLIGHT * max(dot(n, SUN), 0.0) * lit + ambient(n) * 1.25;
