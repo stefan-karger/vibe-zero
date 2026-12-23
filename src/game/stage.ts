@@ -20,6 +20,8 @@ export class Stage {
   rem = 10;
   layout: Layout = 'wide';
   device: Device;
+  /** Ein Handy, kein Tablet und kein Rechner. */
+  phone = false;
   /** Aussparungen des Geräts: Kamera, runde Ecken, Leiste zum Wischen. */
   readonly inset = { top: 0, right: 0, bottom: 0, left: 0 };
   private readonly root: HTMLElement;
@@ -43,6 +45,7 @@ export class Stage {
     const touch = device === 'touch';
     root.dataset.device = device;
     const upright = root.clientWidth < root.clientHeight;
+    this.phone = touch && Math.min(root.clientWidth, root.clientHeight) < 600;
     root.dataset.deck = String(touch && upright);
     this.width = box.clientWidth;
     this.height = box.clientHeight;

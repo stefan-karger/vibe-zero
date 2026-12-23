@@ -64,6 +64,12 @@ export class TouchPads {
     root.addEventListener('pointermove', (e) => { if (this.fingers.get(e.pointerId) === 'steer') this.drag(e.clientX); });
     // Am Fenster, falls der Browser den Finger nicht festhält und er außerhalb loslässt
     for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) window.addEventListener(end, (e) => this.up(e.pointerId));
+    // Vollbild gibt es erst beim Loslassen, vorher zählt es für den Browser nicht als Absicht
+    find('.whole').addEventListener('pointerup', () => { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); });
+    const app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)');
+    const wide = (): void => { root.dataset.full = String(Boolean(document.fullscreenEnabled) && !document.fullscreenElement && !app.matches); };
+    document.addEventListener('fullscreenchange', wide);
+    wide();
     // Anruf, Wischgeste, anderer Tab: nichts bleibt hängen
     const leave = (): void => { this.release(); this.away = true; };
     window.addEventListener('blur', leave);
@@ -100,7 +106,7 @@ export class TouchPads {
       navigator.vibrate?.(12);
     } else if (pad === 'brake') this.held = true;
     else if (pad === 'reset') this.resetEdge = true;
-    else this.choice = pad as Choice;
+    else if (pad !== 'full') this.choice = pad as Choice;
   }
 
   /** Legt die Schiene unter den Daumen. */

@@ -1,7 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, Camera, LinearFilter, Mesh, NoBlending, OneFactor, AddEquation,
-  CustomBlending, RGBFormat, ShaderMaterial, UnsignedInt101111Type, Vector2, WebGLRenderTarget,
-  type IUniform, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer,
+  CustomBlending, HalfFloatType, RGBAFormat, RGBFormat, ShaderMaterial, UnsignedByteType, UnsignedInt101111Type, Vector2, WebGLRenderTarget,
+  type IUniform, type PerspectiveCamera, type PixelFormat, type Scene, type Texture, type TextureDataType, type WebGLRenderer,
 } from 'three';
 
 const VERTEX = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -15,10 +15,44 @@ export const GRADE = /* glsl */ `
     return sqrt(c);
   }`;
 
+/**
+ * Zahlenformat der Zwischenbilder. Am liebsten 32 Bit pro Pixel statt 64 bei HalfFloat-RGBA: halbe Speicherbandbreite, darauf
+ * kommt es bei integrierten GPUs an. Manche Handys können darin nicht zeichnen, dann das größere, zur Not eins ohne Überstrahlen.
+ */
+const HDR = {
+  packed: { format: RGBFormat, type: UnsignedInt101111Type },
+  half: { format: RGBAFormat, type: HalfFloatType },
+  plain: { format: RGBAFormat, type: UnsignedByteType },
+} as const;
+let hdr: { format: PixelFormat; type: TextureDataType } = HDR.packed;
+
+/** Probiert aus, worin die Grafikkarte zeichnen kann. Vor dem ersten `hdrTarget` aufrufen. `wanted` erzwingt ein Format zum Prüfen. */
+export function chooseHdr(renderer: WebGLRenderer, wanted: string | null = null): keyof typeof HDR {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const draws = (internal: number, format: number, type: number): boolean => {
+    const texture = gl.createTexture();
+    const frame = gl.createFramebuffer();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internal, 4, 4, 0, format, type, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.deleteFramebuffer(frame);
+    gl.deleteTexture(texture);
+    return ok;
+  };
+  const found = wanted && wanted in HDR ? (wanted as keyof typeof HDR)
+    : draws(gl.R11F_G11F_B10F, gl.RGB, gl.UNSIGNED_INT_10F_11F_11F_REV) ? 'packed' : draws(gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT) ? 'half' : 'plain';
+  hdr = HDR[found];
+  renderer.resetState(); // three weiß nichts von den Versuchen
+  return found;
+}
+
 export function hdrTarget(depth: boolean): WebGLRenderTarget {
-  // 32 Bit pro Pixel statt 64 bei HalfFloat-RGBA: halbe Speicherbandbreite, darauf kommt es bei integrierten GPUs an.
   return new WebGLRenderTarget(4, 4, {
-    format: RGBFormat, type: UnsignedInt101111Type, minFilter: LinearFilter, magFilter: LinearFilter,
+    ...hdr, minFilter: LinearFilter, magFilter: LinearFilter,
     depthBuffer: depth, stencilBuffer: false, generateMipmaps: false,
   });
 }

@@ -54,7 +54,7 @@ for (const [name, [width, height, top = 0, right = 0, bottom = 0, left = 0]] of 
       const map = game.querySelector('.road').getBoundingClientRect(); const mark = game.querySelector('.marker').getBoundingClientRect();
       const off = Math.max(map.left - mark.left, mark.left - map.right, map.top - mark.top, mark.top - map.bottom);
       for (const n of ['.mirror', '.road', '.bed']) add(game.querySelector(n), n, 99);
-      for (const n of ['.go', '.brake', '.again', '.grip svg', '.knob', '.grip p']) add(game.querySelector(n), n, n === '.grip p' ? 12 : 0);
+      for (const n of ['.go', '.brake', '.again', '.whole', '.grip svg', '.knob', '.grip p']) add(game.querySelector(n), n, n === '.grip p' ? 12 : 0);
       if (flags.choice !== 'none') for (const e of game.querySelectorAll('.word')) add(e, `Tippfläche ${e.dataset.pad}`, 0);
       const out = off > 3 ? [`Marke liegt ${off.toFixed(0)} px neben der Karte`] : [];
       for (const b of boxes) {

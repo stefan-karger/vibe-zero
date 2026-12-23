@@ -157,8 +157,8 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .go { --size: var(--big); right: var(--side); bottom: var(--floor); font-size: 16px !important; padding-top: 8px !important; }
 .go path { stroke: var(--green) !important; }
 .brake { --size: var(--small); right: calc(var(--side) + var(--big) + 4px); bottom: calc(var(--floor) + 46px); }
-.again { width: 48px; height: 48px; right: 12px; top: calc(100% - var(--deck) + 10px); }
-.again svg { width: 24px; height: 24px; margin: 12px; display: block; overflow: visible; }
+:is(.again, .whole) { width: 48px; height: 48px; right: 12px; top: calc(100% - var(--deck) + 10px); }
+:is(.again, .whole) svg { width: 24px; height: 24px; margin: 12px; display: block; overflow: visible; }
 /* Leer: grau, Boost läuft: weiß. Dieselben Farben wie im Energiefeld */
 [data-stand='run'][data-empty='true'] .go path { stroke: #7f97a6 !important; }
 [data-stand='run'][data-empty='true'] .go { color: #9fb6c4 !important; }
@@ -174,7 +174,12 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-layout='flat'] .steer { top: 0; width: 46%; }
 [data-layout='flat'] .grip { transform: translate(calc(env(safe-area-inset-left, 0px) + 112px), calc(100dvh - var(--floor) - 46px)); }
 [data-layout='flat'] .brake { right: calc(var(--side) + var(--big) + 12px); bottom: calc(var(--floor) - 8px); }
-[data-layout='flat'] .again { right: auto; left: calc(50% + 3.4rem); top: calc(env(safe-area-inset-top, 0px) + 10px); }
+.sorry { position: fixed; inset: 0; background: #0a0d1c; display: grid; place-content: center; margin: 0; padding: 24px; font-size: 18px; line-height: 1.5; text-align: center; }
+
+/* Vollbild teilt sich den Platz mit dem Pfeil: im Stand das eine, in der Fahrt der andere. Nur, wo der Browser es kann */
+.whole { display: none; }
+[data-full='true']:is([data-stand='wait'], [data-stand='done']) .whole { display: block; }
+[data-layout='flat'] :is(.again, .whole) { right: auto; left: calc(50% + 3.4rem); top: calc(env(safe-area-inset-top, 0px) + 10px); }
 [data-device='touch'] :is(.help, .arrows) { visibility: hidden !important; }
 
 /* Kleine Bühnen: Das Grundmaß ist kleiner, die kleinen Zeilen wachsen dagegen. Unter 10 Pixeln steht nichts */

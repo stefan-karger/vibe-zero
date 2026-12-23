@@ -13,7 +13,7 @@ import type { ShipVisualState } from './render/contracts';
 import { Sparks, SpeedStreaks } from './render/effects';
 import { createEnvironment } from './render/environment';
 import { BLAST } from './render/explosion';
-import { Pipeline } from './render/pipeline';
+import { chooseHdr, Pipeline } from './render/pipeline';
 import { fits, fullRatio, lastLevel, measureRefresh, pickLevel, QualityGovernor } from './render/quality';
 import { MIRROR_COLUMNS, RearView } from './render/rear-view';
 import { createShipFleet, createShipModel, shipTexturesReady } from './render/ship-model';
@@ -62,9 +62,21 @@ const pads = new TouchPads(game);
 const reader = new InputReader(pads);
 const stage = new Stage(game, document.querySelector<HTMLElement>('#stage')!, reader.device);
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
-const renderer = new WebGLRenderer({
-  canvas, powerPreference: 'high-performance', antialias: false, alpha: false, depth: false, stencil: false,
-});
+const renderer = createRenderer();
+function createRenderer(): WebGLRenderer {
+  try {
+    return new WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false, alpha: false, depth: false, stencil: false });
+  } catch (problem) {
+    apologize();
+    throw problem;
+  }
+}
+/** Ohne Grafik bliebe die Seite sonst schwarz. */
+function apologize(): void {
+  const sorry = document.querySelector('.sorry') ?? document.body.appendChild(document.createElement('p'));
+  sorry.className = 'sorry';
+  sorry.textContent = 'Dieser Browser zeigt gerade keine 3D-Grafik. Meist hilft es, ihn neu zu starten, zu aktualisieren oder in seinen Einstellungen die Grafikbeschleunigung einzuschalten.';
+}
 // Tonemapping und Farbraum macht der letzte Durchgang der Pipeline
 renderer.toneMapping = NoToneMapping;
 renderer.autoClear = false;
@@ -85,6 +97,7 @@ const wreck = new Wreck(track);
 const { blast } = wreck;
 scene.add(streaks.object, sparks.object, blast.object);
 
+chooseHdr(renderer, import.meta.env.DEV ? query.get('hdr') : null);
 const chase = new ChaseCamera();
 const fx = new Pipeline(renderer, scene, chase.camera);
 fx.corners = 1;
@@ -449,20 +462,23 @@ function draw(dt: number): void {
 }
 
 const forced = query.get('level');
-const quality = new QualityGovernor(forced === null ? 0 : Number(forced), await measureRefresh());
+const period = await measureRefresh();
+const quality = new QualityGovernor(forced === null ? 0 : Number(forced), period);
 
 /** ?spiegel=0 schaltet den Rückspiegel ab, zum Messen. */
 const mirror = query.get('spiegel') !== '0';
 
 function resize(): void {
   const { width: w, height: h } = stage;
-  const full = fullRatio(w, h, window.devicePixelRatio);
-  quality.last = lastLevel(h * full);
+  const { phone } = stage;
+  const full = fullRatio(w, h, window.devicePixelRatio, phone);
+  quality.last = lastLevel(h * full, phone ? h * 1.1 : undefined);
   if (forced === null) quality.level = Math.min(quality.level, quality.last);
   const { scale } = quality.current;
   const ratio = full * scale;
   // Was der Browser hochrechnet, wird weich. Dagegen hilft Nachschärfen, bei voller Auflösung reicht ein Hauch
-  fx.sharp = 0.25 + 0.7 * Math.min(1, (1 - scale) / 0.3);
+  const shown = phone ? ratio / window.devicePixelRatio : scale;
+  fx.sharp = 0.25 + 0.7 * Math.min(1, (1 - shown) / 0.3);
   fx.resize(w, h, ratio);
   streaks.resize(w * ratio, h * ratio);
   sparks.resize(h * ratio);
@@ -640,14 +656,50 @@ function createReport(): (ms: number) => void {
   return (ms) => {
     frames++; sum += ms; worst = Math.max(worst, ms);
     if (sum < 1000) return;
-    const full = fullRatio(stage.width, stage.height, devicePixelRatio);
+    const full = fullRatio(stage.width, stage.height, devicePixelRatio, stage.phone);
     line.textContent = `Bildschirm ${Math.round(innerWidth * devicePixelRatio)} × ${Math.round(innerHeight * devicePixelRatio)}, Skalierung ${Math.round(devicePixelRatio * 100)} % | gerechnet ${canvas.width} × ${canvas.height} (${Math.round((canvas.width / (stage.width * full)) * 100)} %) | ${Math.round((1000 * frames) / sum)} Bilder/s, längstes ${worst.toFixed(0)} ms | ${chip}`;
     frames = sum = worst = 0;
   };
 }
 
+// Handys nehmen dem Spiel die Grafik weg, wenn der Speicher knapp wird. three.js baut alles wieder auf, so lange steht das Spiel
+let lost = false;
+let patience = 0;
+const RELOAD_KEY = 'vibe-zero.reloaded';
+/** Kommt die Grafik nicht zurück, hilft nur neu laden. Einmal, sonst lüde die Seite im Kreis. */
+function reload(): void {
+  if (document.hidden) return; // erst wieder, wenn jemand hinsieht
+  let before = Date.now();
+  try {
+    before = Number(sessionStorage.getItem(RELOAD_KEY));
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  } catch { /* ohne Speicher lieber gar nicht neu laden */ }
+  if (Date.now() - before < 60_000) apologize();
+  else location.reload();
+}
+function expectBack(): void {
+  clearTimeout(patience);
+  if (lost) patience = window.setTimeout(reload, 4000);
+}
+canvas.addEventListener('webglcontextlost', () => { lost = true; expectBack(); });
+canvas.addEventListener('webglcontextrestored', () => {
+  lost = false;
+  expectBack();
+  document.querySelector('.sorry')?.remove();
+  shifted = true;
+});
+document.addEventListener('visibilitychange', expectBack);
+
+/** Handys mit 120 Hz zeichnen jedes zweite Bild: 60 sind flüssig, das doppelte macht sie nur heiß und dann langsam. */
+const HALVED = period < 9.5 ? period * 1.5 : 0;
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
+  if (lost) {
+    last = now;
+    return;
+  }
+  // Nach der Uhr, nicht abwechselnd: Dauerte ein Bild schon zwei Takte, fiele sonst noch eines aus
+  if (stage.phone && now - last < HALVED) return;
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   const before = last;
   last = now;

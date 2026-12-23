@@ -9,15 +9,18 @@ export const LEVELS: readonly QualityLevel[] = [1, 0.92, 0.85, 0.77, 0.7, 0.63, 
 const MOST_PIXELS = 3840 * 2160;
 const LEAST_HEIGHT = 540;
 
+/** Am Handy sieht man mehr als zwei Bildpunkte je CSS-Pixel nicht, sie kosten nur Strom und Wärme. */
+const PHONE_RATIO = 2;
+
 /** Echte Bildpunkte je CSS-Pixel bei voller Auflösung. */
-export function fullRatio(width: number, height: number, devicePixelRatio: number): number {
-  return Math.min(devicePixelRatio, Math.sqrt(MOST_PIXELS / Math.max(1, width * height)));
+export function fullRatio(width: number, height: number, devicePixelRatio: number, phone = false): number {
+  return Math.min(phone ? Math.min(PHONE_RATIO, devicePixelRatio) : devicePixelRatio, Math.sqrt(MOST_PIXELS / Math.max(1, width * height)));
 }
 
-/** Gröbste Stufe, die auf diesem Bildschirm noch ansehnlich ist. `height` in echten Bildpunkten. */
-export function lastLevel(height: number): number {
+/** Gröbste Stufe, die auf diesem Bildschirm noch ansehnlich ist. `height` in echten Bildpunkten, `least` die kleinste davon. */
+export function lastLevel(height: number, least = LEAST_HEIGHT): number {
   let i = LEVELS.length - 1;
-  while (i > 0 && height * LEVELS[i]!.scale < LEAST_HEIGHT - 1) i--;
+  while (i > 0 && height * LEVELS[i]!.scale < Math.min(LEAST_HEIGHT, least) - 1) i--;
   return i;
 }
 

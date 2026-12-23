@@ -73,6 +73,7 @@ export class Minimap {
     for (const name of ['casing', 'road']) this.svg.querySelector(`.${name}`)!.setAttribute('d', line);
     this.svg.querySelector('.finish')!.setAttribute('d', trace(this.finish.map(([x, z]) => this.at(x, z))));
     this.last = '';
+    this.skip = DOT_RATE; // die Gegner gleich mit
     this.mark();
     // Leinwand für die Punkte, gerade so groß wie die Karte
     const { visor, dots } = this;
