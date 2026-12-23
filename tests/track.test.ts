@@ -54,3 +54,13 @@ describe.each(TRACKS)('Strecke $track.name', ({ track, apart }) => {
     expect(min).toBeGreaterThan(apart);
   });
 });
+
+describe('Ladestreifen', () => {
+  it('liegen auf jeder Strecke immer auf beiden Seiten, damit im Gedränge eine frei bleibt', () => {
+    for (const layout of [saltglassBarrage, mirageMeridian]) {
+      const strips = new Track(layout).zones.filter((z) => z.kind === 'recharge');
+      expect(strips.length).toBeGreaterThanOrEqual(4);
+      for (const z of strips) expect(strips.some((o) => o.s0 === z.s0 && o.s1 === z.s1 && o.u0 === -z.u1 && o.u1 === -z.u0), `${layout.name} s=${z.s0.toFixed(0)}`).toBe(true);
+    }
+  });
+});

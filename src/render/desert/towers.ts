@@ -90,7 +90,7 @@ function needles(b: Body, x: number, y: number, z: number, high: number): void {
 /** Zwei Türme beiderseits der Startgeraden, oben durch ein Himmelsdeck verbunden. Jeder fährt darunter hindurch. */
 function portal(b: Body, x: number, y: number, z: number, high: number): void {
   for (const side of [-1, 1]) b.skin(stack(20, (t) => { const lean = 82 - 20 * ease(t); return outline(x, y + high * t, z + side * lean, 26, 0, block(mix(30, 19, t), mix(19, 14, t), 3.6)); }), glass(side < 0 ? [0.40, 0.62, 0.72] : [0.68, 0.52, 0.34], 5, 4));
-  const deckAt = (t: number, w: number, h: number, look: Look, floor = false): void => { const lean = 82 - 20 * ease(t) - 4; const cy = y + high * t; const ring = (zz: number, sag: number): Vector3[] => [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([i, k]) => new Vector3(x + i! * w, cy + k! * h - sag, zz)); b.skin(Array.from({ length: 9 }, (_, i) => { const u = i / 8; return ring(z - lean + 2 * lean * u, -9 * Math.sin(Math.PI * u) * (floor ? 1 : 1)); }), look, { smooth: false }); };
+  const deckAt = (t: number, w: number, h: number, look: Look): void => { const lean = 82 - 20 * ease(t) - 4; const cy = y + high * t; const ring = (zz: number, sag: number): Vector3[] => [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([i, k]) => new Vector3(x + i! * w, cy + k! * h - sag, zz)); b.skin(Array.from({ length: 9 }, (_, i) => { const u = i / 8; return ring(z - lean + 2 * lean * u, -9 * Math.sin(Math.PI * u)); }), look, { smooth: false }); };
   deckAt(0.52, 11, 6, glass([0.38, 0.62, 0.68], 4, 4)); deckAt(0.545, 13, 1.1, PALE); deckAt(0.493, 12, 1.3, GOLD); deckAt(0.93, 8, 4.5, glass([0.68, 0.52, 0.34], 4, 4)); deckAt(0.953, 9.5, 1, PALE);
 }
 
@@ -113,15 +113,19 @@ function base(b: Body, x: number, y: number, z: number, r: number, spin: number)
 export function buildTowers(b: Body, dunes: Dunes): void {
   TOWERS.forEach((t, i) => {
     if (t.r) { const y = dunes.height(t.x, t.z); base(b, t.x, y, t.z, t.r, i * 0.7); t.build(b, t.x, y, t.z); return; }
-    const y = Math.min(dunes.height(t.x, 82), dunes.height(t.x, -82)); for (const side of [-1, 1]) base(b, t.x, dunes.height(t.x, side * 82), side * 82, 27, 0); t.build(b, t.x, y, t.z);
+    const y = Math.min(dunes.height(t.x, 82), dunes.height(t.x, -82)); for (const side of [-1, 1]) base(b, t.x, dunes.height(t.x, side * 82), side * 82, 31, 0); t.build(b, t.x, y, t.z);
   });
 }
 
 /** Steht der Punkt in einem Turm? Zylinder um die Mitte, nach oben schmaler. */
-export function inTower(x: number, y: number, z: number): boolean {
+export function inTower(x: number, y: number, z: number, dunes: Dunes): boolean {
   for (const t of TOWERS) {
-    const up = y / t.high; if (up > 1.1) continue;
-    if (t.r) { if (Math.hypot(x - t.x, z - t.z) < t.r * (up < 0.05 ? 1.25 : 1 - 0.55 * up)) return true; } else if (Math.abs(x - t.x) < 26 && Math.abs(Math.abs(z) - (82 - 20 * up)) < 17) return true;
+    if (Math.hypot(x - t.x, z - t.z) > Math.max(t.r, 100) * 1.25) continue;
+    const up = (y - dunes.height(t.x, t.r ? t.z : Math.sign(z) * 82)) / t.high; if (up > 1.1) continue;
+    if (t.r) { if (Math.hypot(x - t.x, z - t.z) < t.r * (up < 0.05 ? 1.25 : 1 - 0.55 * up)) return true; continue; }
+    // Himmelstor: zwei Türme und dazwischen zwei Brücken, unter denen die Strecke hindurchführt
+    const lean = 82 - 20 * up; if (Math.abs(x - t.x) < 26 && Math.abs(Math.abs(z) - lean) < 17) return true;
+    if (Math.abs(x - t.x) < 13 && Math.abs(z) < lean && (Math.abs(up - 0.5) < 0.06 || Math.abs(up - 0.92) < 0.05)) return true;
   }
   return false;
 }

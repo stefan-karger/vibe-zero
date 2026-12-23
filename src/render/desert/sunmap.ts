@@ -90,10 +90,11 @@ export const SUNMAP_FRAGMENT = /* glsl */ `
   /** Weich auch dort, wo die Sonne gerade noch an einem Hang entlangstreift. */
   float duneLit(float above) { return smoothstep(0.0, 1.9, above); }
   /** 1 = Sonne, 0 = Schatten. Außerhalb der Aufnahme scheint sie immer. */
-  float builtLit() {
-    vec2 q = abs(vSun.xy - 0.5); if (max(q.x, q.y) > 0.499) return 1.0;
+  float builtLit(vec3 at) {
+    vec2 q = abs(at.xy - 0.5); if (max(q.x, q.y) > 0.499) return 1.0;
     // Vier Proben, eine allein ergäbe Treppen
     vec2 e = 0.8 / vec2(textureSize(uSunMap, 0));
-    return 0.25 * (textureLod(uSunMap, vSun + vec3(e.x, e.y, 0.0), 0.0) + textureLod(uSunMap, vSun + vec3(-e.x, e.y, 0.0), 0.0) + textureLod(uSunMap, vSun + vec3(e.x, -e.y, 0.0), 0.0) + textureLod(uSunMap, vSun - vec3(e, 0.0), 0.0));
+    return 0.25 * (textureLod(uSunMap, at + vec3(e.x, e.y, 0.0), 0.0) + textureLod(uSunMap, at + vec3(-e.x, e.y, 0.0), 0.0) + textureLod(uSunMap, at + vec3(e.x, -e.y, 0.0), 0.0) + textureLod(uSunMap, at - vec3(e, 0.0), 0.0));
   }
+  float builtLit() { return builtLit(vSun); }
   float sunny() { float lit = duneLit(duneAbove()); return lit > 0.0 ? lit * builtLit() : 0.0; }`;

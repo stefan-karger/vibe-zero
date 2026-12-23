@@ -56,6 +56,7 @@ export function createSurfacePoint(): SurfacePoint {
 }
 
 /** Ist die Fahrbahn hier rundherum geschlossen? Dann hat sie keinen Rand, von dem man fallen könnte. */
+const ROUND = 2 * Math.PI;
 export const isTube = (frame: TrackFrame): boolean => Math.abs(frame.curl) > 2 * Math.PI - 0.02;
 
 /** Wie weit `to` rechts von `from` liegt, beides Querlagen. In der Röhre zählt der kürzere Weg herum. */
@@ -135,14 +136,25 @@ export class Track {
       }
       f.right.crossVectors(f.tangent, f.up);
       f.width = evalClosed(widths, t);
-      f.curl = evalClosed(curls, t) * DEG;
+      f.curl = Math.max(-ROUND, Math.min(ROUND, evalClosed(curls, t) * DEG));
       this.frames.push(f);
     }
 
-    this.zones = layout.zones.map((z) => ({
+    this.zones = [...this.closed(), ...layout.zones.map((z) => ({
       kind: z.kind, s0: this.sAtT(z.t0), s1: this.sAtT(z.t1), u0: z.u0 ?? -1, u1: z.u1 ?? 1,
-    }));
+    }))];
     this.startS = this.wrap(-layout.startBehindLine);
+  }
+
+  /** Wo die Fahrbahn rundherum geschlossen ist, gibt es keinen Rand und keine Bande: Man kommt rechts herum und links wieder hoch. */
+  private closed(): Zone[] {
+    const zones: Zone[] = []; const { frames } = this;
+    frames.forEach((f, i) => {
+      if (!isTube(f)) return;
+      if (i > 0 && isTube(frames[i - 1]!)) zones.at(-1)!.s1 = f.s;
+      else zones.push({ kind: 'open', s0: f.s, s1: f.s, u0: -1, u1: 1 });
+    });
+    return zones;
   }
 
   /** Bogenlänge zum Kontrollpunkt-Parameter t. */

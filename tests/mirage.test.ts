@@ -4,7 +4,7 @@ import { createCourse, Driver } from '../src/sim/driver';
 import { Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../src/sim/ship-sim';
 import { LOOP, MIRAGE, mirageMeridian } from '../src/track/mirage';
-import { isTube, Track } from '../src/track/track';
+import { aside, isTube, Track } from '../src/track/track';
 
 const track = new Track(mirageMeridian);
 const at = (name: keyof typeof MIRAGE): number => track.sAtT(MIRAGE[name]);
@@ -68,6 +68,30 @@ describe('Außenröhre', () => {
     expect(r.seen).not.toContain('takeoff');
     expect(sides.size).toBeGreaterThanOrEqual(8);
     expect(round).toBeGreaterThan(0);
+  });
+
+  it('lässt überall kreiseln, rechts herum und links wieder hoch: kein Anschlag, kein Sturz, kein Ruck', () => {
+    const pipe = track.zones.find((z) => z.kind === 'open' && isTube(track.frameAt(z.s0)))!; const rolling = (f: { curl: number }): boolean => f.curl < -0.6;
+    const ways: Partial<ShipInput>[] = [{ throttle: 1, steer: 1 }, { throttle: 0.4, steer: 1 }, { throttle: 0.12, steer: 1 }, { throttle: 1, leanRight: true }, { throttle: 1, steer: 1, drift: true }];
+    for (const way of ways) for (const dir of [1, -1]) {
+      let round = 0;
+      // Auch von Stellen aus, an denen sich die Röhre erst schließt oder schon wieder öffnet
+      for (let s = pipe.s0 - 200; s < pipe.s1 + 250; s += 75) {
+        const sim = new ShipSim(track); sim.placeAt(s, 0, 270 * Math.max(0.2, way.throttle!));
+        const input: ShipInput = { ...NEUTRAL_INPUT, ...way, steer: (way.steer ?? 0) * dir, leanRight: Boolean(way.leanRight) && dir > 0, leanLeft: Boolean(way.leanRight) && dir < 0 };
+        let turned = 0; const was = sim.pos.clone(); let u = 0;
+        for (let t = 0; t < 5 && rolling(sim.local.frame); t += FIXED_DT) {
+          const v = sim.speed; was.copy(sim.pos); sim.step(input);
+          if (!rolling(sim.local.frame)) break;
+          expect(sim.events.map((e) => e.type).filter((e) => e !== 'dash'), `s=${sim.local.s.toFixed(0)}`).toEqual([]); sim.events.length = 0;
+          expect(sim.speed, `Tempo bei s=${sim.local.s.toFixed(0)}`).toBeGreaterThan(v * 0.98 - 0.1);
+          if (isTube(sim.local.frame)) { expect(sim.pos.distanceTo(was) - v * FIXED_DT, `Sprung bei s=${sim.local.s.toFixed(0)}`).toBeLessThan(0.1); turned += aside(sim.local.frame, u, sim.local.u); }
+          u = sim.local.u;
+        }
+        round = Math.max(round, (turned * dir) / sim.local.frame.width);
+      }
+      expect(round, JSON.stringify(way)).toBeGreaterThan(1);
+    }
   });
 
   it('hat ihre Schubplatten unten, wo nur hinkommt, wer sich traut', () => {

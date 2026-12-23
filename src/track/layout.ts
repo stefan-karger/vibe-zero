@@ -18,6 +18,12 @@ export interface ControlPoint {
 
 export type ZoneKind = 'dash' | 'recharge' | 'gap' | 'open';
 
+/** Ladestreifen, immer auf beiden Seiten: Auch im Gedränge ist dann eine frei. `inner` ist der Abstand von der Mitte als Anteil der halben Breite. */
+export const recharge = (t0: number, t1: number, inner = 0.35): ZoneDef[] => [
+  { kind: 'recharge', t0, t1, u0: -0.85, u1: -inner },
+  { kind: 'recharge', t0, t1, u0: inner, u1: 0.85 },
+];
+
 /** Zonen hängen am Kontrollpunkt-Parameter t, damit sie Layoutänderungen mitmachen. */
 export interface ZoneDef {
   kind: ZoneKind;
@@ -126,9 +132,8 @@ export const saltglassBarrage: TrackLayout = {
   rollPerLap: -360,
   startBehindLine: 60,
   zones: [
-    // Ladestreifen
-    { kind: 'recharge', t0: 0.4, t1: 2.4, u0: 0.35, u1: 0.85 },
-    { kind: 'recharge', t0: 43.5, t1: 45.6, u0: -0.85, u1: -0.4 },
+    ...recharge(0.4, 2.4),
+    ...recharge(43.5, 45.6, 0.4),
     // Schubplatten
     { kind: 'dash', t0: 4.5, t1: 4.66, u0: -0.6, u1: -0.2 },
     { kind: 'dash', t0: 12.4, t1: 12.56, u0: -0.2, u1: 0.2 },

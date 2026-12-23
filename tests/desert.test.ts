@@ -4,7 +4,7 @@ import { buildBodies, solidAt } from '../src/render/desert/desert';
 import { CITY, Dunes } from '../src/render/desert/dunes';
 import { SUN } from '../src/render/desert/air';
 import { sandTiles } from '../src/render/desert/ground';
-import type { Post } from '../src/render/desert/structures';
+import { hoopSpots, type Post } from '../src/render/desert/structures';
 import { duneShade, duneShadeAt } from '../src/render/desert/sunmap';
 import { TOWERS } from '../src/render/desert/towers';
 import { MIRAGE, mirageMeridian } from '../src/track/mirage';
@@ -53,7 +53,7 @@ beforeAll(() => {
 function blocked(mesh: Triangles, heights: readonly number[], beyond: number): string[] {
   const bad: string[] = []; const a = new Vector3(); const b = new Vector3(); const L = track.length;
   frames.forEach((f, i) => {
-    const g = frames[(i + 1) % frames.length]!; const tube = isTube(f) && isTube(g); const lanes = tube ? 16 : 8;
+    const g = frames[(i + 1) % frames.length]!; const tube = isTube(f) && isTube(g); const lanes = Math.ceil((f.width + (tube ? 0 : 2 * beyond)) / 2.5);
     for (let k = 0; k <= lanes; k++) for (const h of heights) {
       const share = (k / lanes) * 2 - 1; const u = (q: TrackFrame): number => share * (q.width / 2 + (tube ? 0 : beyond));
       a.copy(track.surface(f, u(f), h).pos); b.copy(track.surface(g, u(g), h).pos); if (mesh.hits(a, b)) bad.push(`s=${((i / frames.length) * L).toFixed(0)} u=${u(f).toFixed(0)} h=${h}`);
@@ -86,9 +86,10 @@ describe('Wüste', () => {
   });
 
   it('lässt keine langen Stücke der Fahrbahn ohne Halt', () => {
-    // Außer in Röhre und Looping, die von Ringen und Bögen getragen werden
+    // Die Röhre halten Ringe, den Looping Bögen, alles andere Stützen
+    const rings = hoopSpots(track); for (const s of rings) expect(isTube(track.frameAt(s))).toBe(true);
     let gap = 0; let worst = 0; let where = 0;
-    frames.forEach((f, i) => { const s = (i / frames.length) * track.length; const held = Math.abs(f.curl) > 0.4 || (s > at('loopIn') - 120 && s < at('loopOut') + 120) || posts.some(([x, z]) => Math.hypot(f.pos.x - x, f.pos.z - z) < 14); gap = held ? 0 : gap + STEP; if (gap > worst) { worst = gap; where = s; } });
+    frames.forEach((f, i) => { const s = (i / frames.length) * track.length; const held = rings.some((r) => Math.abs(r - s) < 14) || (s > at('loopIn') - 120 && s < at('loopOut') + 120) || posts.some(([x, z]) => Math.hypot(f.pos.x - x, f.pos.z - z) < 14); gap = held ? 0 : gap + STEP; if (gap > worst) { worst = gap; where = s; } });
     expect(worst, `bei s=${where.toFixed(0)}`).toBeLessThan(260);
   });
 

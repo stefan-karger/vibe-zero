@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import type { ControlPoint, TrackLayout, ZoneDef } from './layout';
+import { recharge, type ControlPoint, type TrackLayout, type ZoneDef } from './layout';
 
 /**
  * Streckendefinition „Mirage Meridian“: eine Acht durch die Wüste vor Neo Dubai. Start und Ziel liegen unter der Kreuzung, in der
@@ -107,8 +107,8 @@ function draw(a: number, b: number): Pen {
   pen.turn(520, -48, 4, 26);
   pen.straight(60, 2, 1);
   pen.turn(390, 78, 0, 32);
-  // Die Fahrbahn rollt sich zur Röhre
-  pen.straight(320, 12, 4, { width: TUBE_WIDTH, curl: -360 });
+  // Die Fahrbahn rollt sich zur Röhre. Das Ziel liegt über 360 Grad: So schließt sie sich zügig, statt lange einen Spalt zu lassen
+  pen.straight(320, 12, 4, { width: TUBE_WIDTH, curl: -385 });
   pen.mark('tubeIn');
   pen.straight(110, 6, 2);
   pen.turn(560, -62, 14, 0);
@@ -175,8 +175,8 @@ export const mirageMeridian: TrackLayout = {
   rollPerLap: 0,
   startBehindLine: 60,
   zones: [
-    { kind: 'recharge', t0: 1.4, t1: 3.6, u0: -0.85, u1: -0.35 },
-    { kind: 'recharge', t0: canyon + 0.3, t1: canyon + 2.9, u0: 0.35, u1: 0.85 },
+    ...recharge(1.4, 3.6),
+    ...recharge(canyon + 0.3, canyon + 2.9),
     dash(dunes + 4.2, -0.6, -0.2),
     ...below(tubeIn + 3.2),
     ...below(tubeMid + 3.2),
@@ -184,8 +184,7 @@ export const mirageMeridian: TrackLayout = {
     dash(dive + 3.2, -0.6, -0.2),
     dash(dive + 3.2, 0.2, 0.6),
     dash(loopOut + 9.2, 0.2, 0.6),
-    // In der geschlossenen Röhre gibt es keinen Rand und keine Bande, auf der Brücke einen Rand ohne Bande
-    { kind: 'open', t0: tubeIn + 1.1, t1: tubeOut - 1.1 },
+    // Auf der Brücke gibt es einen Rand ohne Bande. In der geschlossenen Röhre gibt es keins von beidem, das weiß die Strecke selbst
     { kind: 'open', t0: bridge + 1.5, t1: dive - 2.6 },
   ],
 };

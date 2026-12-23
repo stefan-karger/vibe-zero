@@ -28,11 +28,12 @@ function roadMaterial(map: SunMap, tile: number): ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       ${FOG_FRAGMENT} ${DAYLIGHT} ${SUNMAP_FRAGMENT}
-      uniform sampler2D uMap;
+      uniform sampler2D uMap; uniform mat4 uSunView;
       varying vec2 vUv; varying vec4 vCol; varying vec3 vN; varying vec3 vView; varying vec3 vSky;
       void main() {
-        float lit = sunny(); vec3 col = vCol.rgb; vec3 v = normalize(vView);
+        vec3 col = vCol.rgb; vec3 v = normalize(vView);
         if (vCol.a > 0.5 && vCol.a < 1.5) {
+          float lit = sunny();
           vec4 t = texture2D(uMap, vUv); t.rgb *= t.rgb;
           vec3 n = normalize(vN); float sun = max(dot(n, SUN), 0.0) * lit;
           vec3 light = SUNLIGHT * sun * 1.5 + ambient(n) * 1.3;
@@ -50,6 +51,8 @@ function roadMaterial(map: SunMap, tile: number): ShaderMaterial {
         } else {
           // Beton: Die Fläche selbst gibt die Normale, zum Betrachter hin
           vec3 n = normalize(cross(dFdx(vView), dFdy(vView))); n *= sign(dot(n, v));
+          // Das Netz kennt nur die Normale der Fahrbahn. Für ihre Unterseite muss der Punkt nach unten aus dem Beton heraus, nicht nach oben hinein
+          float lit = duneLit(duneAbove()); if (lit > 0.0) lit *= builtLit(vSun + mat3(uSunView) * ((n - vN) * 1.1));
           vec3 light = SUNLIGHT * max(dot(n, SUN), 0.0) * lit + ambient(n) * 1.25;
           if (vCol.a > 1.5) {
             float along = fract(vUv.y * 4.0); float seam = smoothstep(0.012, 0.0, abs(fract(vUv.y * 2.0 + 0.41) - 0.5));

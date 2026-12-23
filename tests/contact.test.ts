@@ -134,7 +134,7 @@ describe('Verkehr', () => {
       if (run.phase === 'green') {
         eyes.step(FIXED_DT);
         mine.read(input);
-        if (run.clock > park) { input.throttle = 0; input.brake = me.speed > 2 ? 1 : 0; input.boost = false; if (!parked) parked = me.distance; }
+        if (run.clock > park) { input.throttle = 0; input.brake = me.vel.dot(me.forward) > 2 ? 1 : 0; input.boost = false; if (!parked) parked = me.distance; }
         me.events.length = 0;
         me.step(input);
         field.step(run);

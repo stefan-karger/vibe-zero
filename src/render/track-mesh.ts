@@ -373,6 +373,11 @@ function zoneMesh(track: Track, zones: readonly Zone[], kind: 'dash' | 'recharge
   return mesh;
 }
 
+/** Höhe der Bande als Anteil. Wo sich die Fahrbahn zur Röhre schließt, läuft sie flach aus, statt dort stumpf zu enden. */
+function rim(f: TrackFrame): number {
+  return f.curl < 0 ? Math.min(1, (2 * Math.PI + f.curl) / 1.1) : 1;
+}
+
 /** Glas über dem Bandenfuß, überall dort, wo die Strecke Banden hat. */
 function glassMesh(track: Track, parts: readonly number[]): Mesh {
   const strip = new Strip(plain);
@@ -381,10 +386,13 @@ function glassMesh(track: Track, parts: readonly number[]): Mesh {
     const b = parts[k + 1]!;
     if (track.zoneAt('gap', (a + b) / 2) || track.zoneAt('open', (a + b) / 2)) continue;
     for (const side of [-1, 1]) {
-      strip.sweep(track, a, b, 1, (half) => [
-        { u: side * (half + 0.8), h: 1.0, x: 0, color: [0, 0, 0] as const, tex: 0 },
-        { u: side * (half + 1.05), h: 2.7, x: 1, color: [0, 0, 0] as const, tex: 0 },
-      ]);
+      strip.sweep(track, a, b, 1, (half, f) => {
+        const k = rim(f);
+        return [
+          { u: side * (half + 0.8 * k), h: 1.0 * k, x: 0, color: [0, 0, 0] as const, tex: 0 },
+          { u: side * (half + 1.05 * k), h: 2.7 * k, x: 1, color: [0, 0, 0] as const, tex: 0 },
+        ];
+      });
     }
   }
   const mesh = new Mesh(strip.geometry(), glassMaterial());
@@ -445,14 +453,14 @@ export function createTrackVisual(track: Track, look: RoadLook = NIGHT): TrackVi
           ]);
           continue;
         }
-        strip.sweep(track, a, b, tile, (half) => [
+        strip.sweep(track, a, b, tile, (half, f) => [
           { u: side * half, h: 0, x: 0, color: look.concrete, tex: 2 },
-          { u: side * (half + 0.5), h: 1.0, x: 1, color: look.concrete, tex: 2 },
+          { u: side * (half + 0.5 * rim(f)), h: 1.0 * rim(f), x: 1, color: look.concrete, tex: 2 },
         ]);
-        strip.sweep(track, a, b, tile, (half) => [
-          { u: side * (half + 0.5), h: 1.0, x: 0, color: look.top, tex: 0 },
-          { u: side * (half + 1.25), h: 1.0, x: 0, color: look.concrete, tex: 0 },
-          { u: side * (half + 0.9), h: -0.9, x: 0, color: look.back, tex: 0 },
+        strip.sweep(track, a, b, tile, (half, f) => [
+          { u: side * (half + 0.5 * rim(f)), h: 1.0 * rim(f), x: 0, color: look.top, tex: 0 },
+          { u: side * (half + 1.25 * rim(f)), h: 1.0 * rim(f), x: 0, color: look.concrete, tex: 0 },
+          { u: side * (half + 0.9 * rim(f)), h: -0.9, x: 0, color: look.back, tex: 0 },
         ]);
       }
     }

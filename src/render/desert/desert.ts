@@ -44,5 +44,5 @@ export function createDesert(scene: Scene, track: Track): Environment {
 
 /** Steckt der Punkt im Sand, in einem Turm oder in einer Stütze? */
 export function solidAt(at: { x: number; y: number; z: number }, dunes: Dunes, posts: readonly Post[]): boolean {
-  return at.y < dunes.height(at.x, at.z) || inTower(at.x, at.y, at.z) || posts.some(([x, z, r, top]) => at.y < top && Math.hypot(at.x - x, at.z - z) < r);
+  return at.y < dunes.height(at.x, at.z) || inTower(at.x, at.y, at.z, dunes) || posts.some(([x, z, r, top]) => at.y < top && Math.hypot(at.x - x, at.z - z) < r);
 }

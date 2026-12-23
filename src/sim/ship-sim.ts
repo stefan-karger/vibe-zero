@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { createFrame, createSurfacePoint, type Track, type TrackLocal } from '../track/track';
+import { createFrame, createSurfacePoint, isTube, type Track, type TrackLocal } from '../track/track';
 import { LIMELIGHT, type ShipParams } from './params';
 
 export const FIXED_DT = 1 / 120;
@@ -37,6 +37,10 @@ const DECK = 3.4;
 const NOSE = 3;
 /** Wer neben oder unter der Strecke so lange gleitet, kommt nicht mehr zurück. In Sekunden. */
 const LONGEST_FALL = 2.4;
+/** Ab dieser Wölbung nach außen rollt sich die Fahrbahn zur Röhre, und ihr Rand leitet um, statt anzuhalten. */
+const ROLLING = -0.6;
+/** So schnell dreht dieser Rand Tempo und Nase nach vorn, in 1/s. */
+const LIP_TURN = 10;
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const approach = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -355,12 +359,15 @@ export class ShipSim {
     track.locate(this.pos, local.s, local);
     const half = local.frame.width / 2;
 
-    if (track.zoneAt('gap', local.s) || (Math.abs(local.u) > half && track.zoneAt('open', local.s))) {
+    if (track.zoneAt('gap', local.s) || (Math.abs(local.u) > half && !isTube(local.frame) && track.zoneAt('open', local.s))) {
       this.takeOff();
       return;
     }
 
-    if (!track.zoneAt('open', local.s)) this.collideWalls(half - p.halfWidth, dt);
+    if (!track.zoneAt('open', local.s)) {
+      if (local.frame.curl < ROLLING) this.followLip(half, dt);
+      else this.collideWalls(half - p.halfWidth, dt);
+    }
 
     track.surface(local.frame, local.u, 0, surf);
     const load = this.normalLoad(surf.normal, dt);
@@ -390,6 +397,27 @@ export class ShipSim {
     this.vel.addScaledVector(this.normal, -this.vel.dot(this.normal));
     this.forward.addScaledVector(this.normal, -this.forward.dot(this.normal)).normalize();
     this.right.crossVectors(this.forward, this.normal);
+  }
+
+  /**
+   * Rand der Fahrbahn, wo sie sich zur Röhre rollt oder wieder öffnet. Wer dort gerade herumkreiselt, stößt nicht an: Der Rand
+   * lenkt Tempo und Nase weich nach vorn, bis die Röhre zu ist. Je schmaler der Spalt, desto näher lässt er heran.
+   */
+  private followLip(half: number, dt: number): void {
+    const { local, surf, vel } = this;
+    const slit = (half * 2 * (2 * Math.PI + local.frame.curl)) / -local.frame.curl;
+    const limit = half - this.params.halfWidth * Math.min(1, slit / 8);
+    if (Math.abs(local.u) <= limit) return;
+    const side = Math.sign(local.u);
+    local.u = side * limit;
+    this.track.surface(local.frame, local.u, 0, surf);
+    const out = vel.dot(surf.lateral) * side;
+    if (out <= 0) return;
+    const along = vel.dot(local.frame.tangent);
+    const turn = Math.atan2(out, Math.abs(along)) * approach(LIP_TURN, dt);
+    this.q.setFromAxisAngle(surf.normal, turn * side * (along < 0 ? -1 : 1));
+    vel.applyQuaternion(this.q);
+    this.forward.applyQuaternion(this.q);
   }
 
   private collideWalls(limit: number, dt: number): void {
