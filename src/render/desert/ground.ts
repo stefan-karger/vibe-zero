@@ -33,7 +33,7 @@ function rippleTexture(): Texture {
     const dx = h[y * n + ((x + 1) % n)]! - h[y * n + ((x + n - 1) % n)]!; const dy = h[((y + 1) % n) * n + x]! - h[((y + n - 1) % n) * n + x]!;
     data[(y * n + x) * 2] = Math.round(127.5 + 127 * Math.max(-1, Math.min(1, dx * 2.4))); data[(y * n + x) * 2 + 1] = Math.round(127.5 + 127 * Math.max(-1, Math.min(1, dy * 2.4)));
   }
-  const t = new DataTexture(data, n, n, RGFormat, UnsignedByteType); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  const t = new DataTexture(data, n, n, RGFormat, UnsignedByteType); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return t;
 }
 
@@ -43,10 +43,13 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
     uniforms: { uAir: shared.uAir, uRipple: { value: rippleTexture() }, ...sun.uniforms },
     vertexShader: /* glsl */ `
       attribute vec4 aLook; // Normale und Sonne
-      varying vec3 vN; varying vec4 vAt; varying vec3 vView;
+      varying vec3 vN; varying vec4 vAt; varying vec3 vView; // vAt: längs und quer zum Wind, Farbton, Sonne
       ${FOG_VERTEX} ${SUNMAP_VERTEX}
       void main() {
-        vN = aLook.xyz; vSun = sunAt(position, vN); vAt = vec4(position, aLook.w); vView = cameraPosition - position; vFog = fogAt(position);
+        vN = aLook.xyz; vSun = sunAt(position, vN);
+        vec2 at = vec2(dot(position.xz, ${`vec2(${Dunes.wind.map((x) => x.toFixed(6)).join(', ')})`}), dot(position.xz, ${`vec2(${(-Dunes.wind[1]).toFixed(6)}, ${Dunes.wind[0].toFixed(6)})`}));
+        float patch_ = sin(at.x / 83.0 + 1.7 * sin(at.y / 141.0)) * sin(at.y / 117.0 + 1.3 * sin(at.x / 190.0));
+        vAt = vec4(at, clamp(0.35 + 0.22 * patch_ + position.y * 0.008, 0.0, 1.0), aLook.w); vView = cameraPosition - position; vFog = fogAt(position);
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -55,16 +58,15 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
       ${FOG_FRAGMENT} ${DAYLIGHT} ${SUNMAP_FRAGMENT}
       void main() {
         float far = length(vView); vec3 v = vView / far;
-        vec2 at = vec2(dot(vAt.xz, ${`vec2(${Dunes.wind.map((x) => x.toFixed(6)).join(', ')})`}), dot(vAt.xz, ${`vec2(${(-Dunes.wind[1]).toFixed(6)}, ${Dunes.wind[0].toFixed(6)})`}));
         // Rippeln: nahe zu sehen, in der Ferne mittelt die Textur sie weg. An steilen Hängen rutscht der Sand und bleibt glatt
-        vec3 up = normalize(vN); vec2 lean = (texture2D(uRipple, at / 34.0).rg * 2.0 - 1.0) * 0.21 * exp(-far / 220.0) * smoothstep(0.80, 0.96, up.y);
+        vec3 up = normalize(vN); vec2 lean = (texture2D(uRipple, vAt.xy / 34.0).rg * 2.0 - 1.0) * 0.21 * exp(-far / 220.0) * smoothstep(0.80, 0.96, up.y);
         vec3 n = normalize(up - vec3(${Dunes.wind[0].toFixed(4)}, 0.0, ${Dunes.wind[1].toFixed(4)}) * lean.x - vec3(${(-Dunes.wind[1]).toFixed(4)}, 0.0, ${Dunes.wind[0].toFixed(4)}) * lean.y);
-        float patch_ = sin(at.x / 83.0 + 1.7 * sin(at.y / 141.0)) * sin(at.y / 117.0 + 1.3 * sin(at.x / 190.0));
         // Weit draußen, wo die Karte der Dünenschatten endet, gilt der Wert je Netzpunkt
-        vec2 q = abs(vDune.xy - 0.5); float lit = builtLit() * mix(duneLit(), vAt.w, smoothstep(0.46, 0.49, max(q.x, q.y)));
+        vec2 q = abs(vDune.xy - 0.5); float lit = mix(duneLit(), vAt.w, smoothstep(0.46, 0.49, max(q.x, q.y)));
+        if (lit > 0.0) lit *= builtLit();
         // Tief stehende Sonne: Flächen, die sich ihr zuwenden, werden schnell hell, streifendes Licht bleibt weich
         float sun = max(dot(n, SUN), 0.0); sun = sun / (0.62 + 0.38 * sun);
-        vec3 sand = mix(vec3(0.560, 0.262, 0.108), vec3(0.640, 0.345, 0.165), clamp(0.35 + 0.22 * patch_ + vAt.y * 0.008, 0.0, 1.0));
+        vec3 sand = mix(vec3(0.560, 0.262, 0.108), vec3(0.640, 0.345, 0.165), vAt.z);
         // Gegen die Sonne glimmt der Sand, weil jedes Korn nach vorn streut
         float toward = max(dot(-v, SUN), 0.0); toward *= toward; toward *= toward;
         vec3 col = sand * (SUNLIGHT * sun * lit + ambient(n) * (0.80 + 0.20 * lit)) + SUNLIGHT * sand * toward * lit * 0.35 * (1.0 - max(dot(n, v), 0.0));
@@ -82,7 +84,7 @@ export function sandMesh(track: Track, dunes: Dunes, material: ShaderMaterial): 
     let d = Infinity; for (const [a, b] of spots) d = Math.min(d, Math.hypot(Math.max(a0 - a, 0, a - a0 - size), Math.max(b0 - b, 0, b - b0 - size)));
     const level = Math.log2(size / LEAF);
     if (level > 0 && (level > RANGE.length || d < RANGE[level - 1]!)) { const h = size / 2; for (const [i, k] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) add(a0 + i * h, b0 + k * h, h); return; }
-    const mesh = new Mesh(tile(dunes, a0, b0, size, d < 200, index), material); mesh.name = 'duenen'; group.add(mesh);
+    const mesh = new Mesh(tile(dunes, a0, b0, size, d < 200, index), material); mesh.name = 'duenen'; mesh.renderOrder = 3; group.add(mesh); // nach allem, was ihn verdeckt, aber vor dem Himmel
   };
   add(middle[0] - FIELD, middle[1] - FIELD, FIELD * 2);
   return group;

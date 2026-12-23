@@ -92,6 +92,6 @@ export const SUNMAP_FRAGMENT = /* glsl */ `
     vec2 q = abs(vSun.xy - 0.5); if (max(q.x, q.y) > 0.499) return 1.0;
     // Vier Proben, eine allein ergäbe Treppen
     vec2 e = 0.8 / vec2(textureSize(uSunMap, 0));
-    return 0.25 * (texture(uSunMap, vSun + vec3(e.x, e.y, 0.0)) + texture(uSunMap, vSun + vec3(-e.x, e.y, 0.0)) + texture(uSunMap, vSun + vec3(e.x, -e.y, 0.0)) + texture(uSunMap, vSun - vec3(e, 0.0)));
+    return 0.25 * (textureLod(uSunMap, vSun + vec3(e.x, e.y, 0.0), 0.0) + textureLod(uSunMap, vSun + vec3(-e.x, e.y, 0.0), 0.0) + textureLod(uSunMap, vSun + vec3(e.x, -e.y, 0.0), 0.0) + textureLod(uSunMap, vSun - vec3(e, 0.0), 0.0));
   }
-  float sunny() { return builtLit() * duneLit(); }`;
+  float sunny() { float lit = duneLit(); return lit > 0.0 ? lit * builtLit() : 0.0; }`;
