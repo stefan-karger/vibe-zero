@@ -148,8 +148,8 @@ renderer.setAnimationLoop((now: number) => {
     const calls = renderer.info.render.calls - extra - 8;
     const triangles = renderer.info.render.triangles - post - 8;
     info.textContent = fleetSize
-      ? `${fleetSize} Gleiter, ${triangles} Dreiecke, ${calls} Draw Calls, ${fleet.object.children.map((m) => `${m.name} ${(m as unknown as { count: number }).count} x ${((m as Mesh).geometry.index?.count ?? 0) / 3}`).join(', ')}`
-      : `${triangles} Dreiecke, ${calls} Draw Calls, ${extent.x.toFixed(2)} x ${extent.y.toFixed(2)} x ${extent.z.toFixed(2)} m, y ab ${size.min.y.toFixed(2)}`;
+      ? `${fleetSize} gliders, ${triangles} triangles, ${calls} draw calls, ${fleet.object.children.map((m) => `${m.name} ${(m as unknown as { count: number }).count} x ${((m as Mesh).geometry.index?.count ?? 0) / 3}`).join(', ')}`
+      : `${triangles} triangles, ${calls} draw calls, ${extent.x.toFixed(2)} x ${extent.y.toFixed(2)} x ${extent.z.toFixed(2)} m, lowest y ${size.min.y.toFixed(2)}`;
   }
   document.body.dataset['ready'] = String(frames);
 });

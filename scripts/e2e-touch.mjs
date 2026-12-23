@@ -1,9 +1,9 @@
 // Fährt nur mit Fingern auf einem nachgestellten Handy: eine freie Runde, dann alle Funktionen, ein Rennen und das Drehen.
-// node scripts/e2e-touch.mjs hoch|quer [runde|griffe]   (BASE_URL überschreibt die Adresse, SCHOTT=ordner legt Bilder ab)
+// node scripts/e2e-touch.mjs portrait|landscape [runde|griffe]   (BASE_URL überschreibt die Adresse, SCHOTT=ordner legt Bilder ab)
 import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
-const upright = process.argv[2] !== 'quer';
+const upright = process.argv[2] !== 'landscape';
 const part = process.argv[3];
 const [W, H] = upright ? [390, 750] : [844, 340];
 const REACH = 48;
@@ -33,7 +33,7 @@ try {
     const { sim, race } = window.vibeZero; const g = document.querySelector('#game').dataset;
     return { v: sim.speed * 3.6, e: sim.energy, steer: sim.steer, lean: sim.lean, drift: sim.drift, boost: sim.boosting, lap: sim.lap, lastLap: sim.lastLap, lost: sim.lost, laps: sim.lapTime, phase: race.phase, clock: race.clock, flags: { ...g }, scale: visualViewport.scale, scroll: scrollY };
   });
-  const shot = async (name) => { if (process.env.SCHOTT) await page.screenshot({ path: `${process.env.SCHOTT}/${upright ? 'hoch' : 'quer'}-${name}.png`, scale: 'css' }); };
+  const shot = async (name) => { if (process.env.SCHOTT) await page.screenshot({ path: `${process.env.SCHOTT}/${upright ? 'portrait' : 'landscape'}-${name}.png`, scale: 'css' }); };
 
   const a = await read();
   check('Handy erkannt', a.flags.device === 'touch' && a.flags.deck === String(upright), `${a.flags.device}, ${a.flags.layout}, Bedienfeld ${a.flags.deck}`);

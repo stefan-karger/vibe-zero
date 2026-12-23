@@ -28,10 +28,10 @@ const chart = (y0: number, label: string, get: (r: (typeof rows)[number]) => num
   const pts = rows.map((r) => `${800 + (r.s / L) * 900},${y0 - get(r) * scale}`).join(' ');
   parts.push(`<line x1="800" x2="1700" y1="${y0}" y2="${y0}" stroke="#bbb"/><polyline points="${pts}" fill="none" stroke="#c33"/><text x="800" y="${y0 - 95}" font-size="13">${label}</text>`);
 };
-chart(150, 'Höhe (m)', (r) => r.f.pos.y, 0.6);
-chart(350, 'Seitliche Krümmung x250 (1.0 = R 250 m)', (r) => r.k.lateral * 250, 60);
-chart(550, 'Normale Krümmung x250', (r) => r.k.normal * 250, 60);
-chart(750, 'up.y (1 = aufrecht)', (r) => r.f.up.y, 70);
+chart(150, 'Elevation (m)', (r) => r.f.pos.y, 0.6);
+chart(350, 'Lateral curvature x250 (1.0 = R 250 m)', (r) => r.k.lateral * 250, 60);
+chart(550, 'Normal curvature x250', (r) => r.k.normal * 250, 60);
+chart(750, 'up.y (1 = upright)', (r) => r.f.up.y, 70);
 for (let t = 0; t < saltglassBarrage.points.length; t += 4) parts.push(`<text x="${800 + (track.sAtT(t) / L) * 900}" y="860" font-size="10">${t}</text>`);
 const out = process.argv[2] ?? '.shots/track.svg';
 mkdirSync('.shots', { recursive: true });

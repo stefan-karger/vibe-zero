@@ -1,8 +1,8 @@
 {
   "name": "Vibe Zero",
   "short_name": "Vibe Zero",
-  "description": "Anti-Grav-Racer im Browser: mit 1000 km/h durch eine Neon-Megacity.",
-  "lang": "de",
+  "description": "Anti-grav racing in your browser: 1000 km/h through a neon megacity.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

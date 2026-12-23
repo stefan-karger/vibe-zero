@@ -1,198 +1,198 @@
 # Vibe Zero
 
-![Platz 8 von 20: Der Gleiter mit der Nummer 25 hängt im Windschatten eines gelben Gegners, links drängt ein rosa Gleiter vorbei](docs/vibe-zero.jpg)
+![8th of 20: glider number 25 sits in the slipstream of a yellow rival while a pink one squeezes past on the left](docs/vibe-zero.jpg)
 
-### ▶ [Im Browser spielen](https://stefan-karger.github.io/vibe-zero/)
+### ▶ [Play in your browser](https://stefan-karger.github.io/vibe-zero/)
 
-Ein Rennen mit 1000 km/h durch eine Neon-Megacity zur blauen Stunde, gegen 19 Gegner, über Hauswände, kopfüber durch eine Rolle und mit einem weiten Sprung über einen tiefen Platz. Der Boost zieht seine Energie aus demselben Vorrat, den auch jede Bandenberührung kostet. Ist er leer, ist die Fahrt vorbei, mit einem Knall.
+Race at 1000 km/h through a neon megacity at blue hour. 19 rivals, a stretch along the side of a building, a full barrel roll and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang.
 
-Läuft am Rechner mit Tastatur oder Gamepad und am Smartphone mit Touch. Nichts zu installieren, kein Konto, kein Menü: Gas geben und los.
+Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account, no menu: hit the throttle and go.
 
-## In 30 Sekunden im Rennen
+## Racing in 30 seconds
 
-1. **Klasse wählen:** links oder rechts, am Handy antippen. Voreingestellt ist Mittel.
-2. **Gas geben**, am Handy „Start“. Die Ampel am Tor zündet, bei Grün geht es los.
-3. **Überholen:** Du startest als Letzter von 20 und hast drei Runden Zeit.
+1. **Pick a class:** left or right, on a phone just tap it. Medium is the default.
+2. **Hit the throttle**, or tap Start on a phone. The lights at the gate come on, and green means go.
+3. **Overtake:** you start last of 20 and have three laps.
 
-![Vier Augenblicke eines Rennens: die Ampel am Tor, das Feld kurz nach dem Start, ein Überholmanöver in der Rolle, Sieg mit Ergebnisliste](docs/rennen.jpg)
+![Four moments from a race: the lights at the gate, the field just after the start, a pass inside the barrel roll, victory with the results](docs/race.jpg)
 
-## Steuerung
+## Controls
 
-### Tastatur und Gamepad
+### Keyboard and gamepad
 
-| Aktion | Tastatur | Gamepad (Xbox-Belegung) |
+| Action | Keyboard | Gamepad (Xbox layout) |
 | --- | --- | --- |
-| Gas | W oder ↑ | A oder RT |
-| Bremse, in der Luft gleiten | S oder ↓ | B oder LT |
-| Lenken | A/D oder ←/→ | linker Stick, Steuerkreuz |
-| Seitenschub | Q/E | LB/RB |
-| Drift, in der Luft schneller sinken | Shift oder Q+E | Y oder LB+RB |
-| Boost | Leertaste | X |
-| Neu starten | R | Menütaste |
-| Musik an und aus | M | |
+| Throttle | W or ↑ | A or RT |
+| Brake, glide in the air | S or ↓ | B or LT |
+| Steer | A/D or ←/→ | left stick, D-pad |
+| Strafe | Q/E | LB/RB |
+| Drift, dive in the air | Shift or Q+E | Y or LB+RB |
+| Boost | Space | X |
+| Restart | R | Start (Menu) |
+| Music on and off | M | |
 
-### Smartphone und Tablet
+### Phone and tablet
 
-![Dasselbe Rennen am Handy, hochkant mit Bedienfeld unter dem Bild und quer mit Feldern in den Ecken](docs/handy.jpg)
+![The same race on a phone, portrait with the controls below the picture and landscape with the controls in the corners](docs/phone.jpg)
 
-| Aktion | Finger |
+| Action | Finger |
 | --- | --- |
-| Gas | gibt der Gleiter selbst, sobald du „Start“ tippst |
-| Lenken | links aufsetzen und ziehen, der Schieber entsteht unter dem Daumen |
-| Seitenschub | weiter ziehen, bis die Doppelpfeile grün werden |
-| Boost | große Taste rechts |
-| Bremse | kleine Taste, in der Luft gleitet sie |
-| Drift | kleine Taste beim Lenken |
-| Neu starten | runder Pfeil |
-| Musik an und aus | Lautsprecher |
+| Throttle | automatic once you tap Start |
+| Steer | touch the left side and drag, the slider appears under your thumb |
+| Strafe | keep dragging until the double arrows turn green |
+| Boost | big button on the right |
+| Brake | small button, glides in the air |
+| Drift | small button while steering |
+| Restart | round arrow |
+| Music on and off | speaker |
 
-Auf Android bestätigt ein kurzes Vibrieren Boost und Seitenschub. Quer siehst du mehr von der Strecke, hochkant liegt alles im Bild und die Daumen darunter. Drehen geht jederzeit, auch mitten im Rennen. Das Spiel erkennt, womit du steuerst: Berührst du den Bildschirm, erscheinen die Felder, drückst du eine Taste, verschwinden sie.
+On Android a short buzz confirms boost and strafe. Landscape shows more of the track, portrait keeps the whole picture above your thumbs. Rotate whenever you like, even mid-race. The game notices what you are using: touch the screen and the controls appear, press a key and they are gone.
 
-**Ohne Browserleiste:** Auf Android das Zeichen für Vollbild antippen. Auf dem iPhone in Safari „Teilen“ und dann „Zum Home-Bildschirm“ wählen, von dort startet das Spiel wie eine App.
+**Without the browser bar:** on Android, tap the full-screen icon. On an iPhone, open the page in Safari, choose Share and then Add to Home Screen, and start the game from there like an app.
 
-## Das Rennen
+## The race
 
-**Energie ist alles.** Sie ist Schild und Treibstoff zugleich. Boost, Bande und Rempler kosten, grüne Felder auf der Strecke laden nach. Unter einem Viertel warnen Anzeige und Gleiter in Bernstein, unter einem Zehntel in Rot. Bei null ist Schluss.
+**Energy is everything.** It is both shield and fuel. Boosts, walls and collisions cost energy, green strips on the track recharge it. Below a quarter, the display and the glider warn you in amber, below a tenth in red. At zero it is over.
 
-**Windschatten.** Dicht hinter einem anderen zieht es dich mit, bis zu 6 % schneller. Dann färbt sich die Tempoanzeige und das Wort „Windschatten“ erscheint. Dranbleiben, ausscheren, vorbei. Die Gegner können das auch.
+**Slipstream.** Tuck in behind someone and you go up to 6% faster. The speed display changes colour and the word Slipstream appears. Stay close, pull out, pass. Your rivals know this trick too.
 
-**Rempeln.** Gleiter stoßen aneinander. Das kostet beide etwas Energie und wenig Tempo. Wer dabei Seitenschub in Richtung des anderen gibt, teilt mehr aus und steckt weniger ein.
+**Bumping.** Gliders collide. It costs both of them some energy and a little speed. Strafe towards the other glider and you deal more and take less.
 
-**Abflug.** Wer neben die Strecke stürzt, kommt hinter dem Sprung mit weniger Tempo und Energie zurück. Wer keine Energie mehr hat, scheidet aus.
+**Off the track.** Fall off and you come back past the jump with less speed and energy. Without any energy left you are out.
 
-**Fair.** Für die Gegner gelten dieselbe Fahrphysik und dieselben Regeln wie für dich. Sie warten nicht und holen nicht künstlich auf.
+**Fair play.** Rivals use the same physics and the same rules as you. They never wait for you and never get a hidden boost to catch up.
 
-| Klasse | Bester Gegner über drei Runden | Passt zu |
+| Class | Best rival over three laps | Good for |
 | --- | --- | --- |
-| Leicht | rund 2:14 | ersten Rennen, ein paar Bandenberührungen sind drin |
-| Mittel | rund 2:03 | sauberer Linie und einigen Boosts je Runde |
-| Schwer | rund 1:53 | allen, die den Boost ständig im Griff haben |
+| Easy | about 2:14 | first races, you can afford to touch the wall |
+| Medium | about 2:03 | a clean line and a few boosts per lap |
+| Hard | about 1:53 | drivers who keep their boost under control |
 
-Wer lieber allein übt, wählt „Freie Fahrt“: keine Gegner, keine Ampel, nur die Bestzeit. Klasse und Bestzeit bleiben im Browser gespeichert.
+Prefer to practise alone? Pick Free run: no rivals, no lights, just your best lap. Your class and best lap are saved in the browser.
 
-### Das Feld
+### The field
 
-| Stil | Wer | Woran du sie erkennst |
+| Style | Who | How to spot them |
 | --- | --- | --- |
-| Sauber | Vesper, Kestrel, Wren, Bodo | fahren die Linie und machen kaum Fehler |
-| Drängler | Onyx, Marlow, Rook, Bracken | fahren dicht auf und rempeln |
-| Lauerer | Quill, Ilex, Pike, Nimbus | hängen sich in den Windschatten und scheren spät aus |
-| Vorsichtig | Tamsin, Halma, Oriel, Tern | halten Abstand und sparen Energie |
-| Wild | Sable, Juno, Umber | schnell, aber für einen Fehler gut |
+| Clean | Vesper, Kestrel, Wren, Bodo | stay on the line and rarely make mistakes |
+| Pushy | Onyx, Marlow, Rook, Bracken | drive up close and bump |
+| Stalkers | Quill, Ilex, Pike, Nimbus | sit in your slipstream and pull out late |
+| Careful | Tamsin, Halma, Oriel, Tern | keep their distance and save energy |
+| Wild | Sable, Juno, Umber | fast, but prone to mistakes |
 
-Tagesform und Startplätze werden jedes Mal neu ausgelost. Unter deinem Platz steht, wer vor dir fährt und wie viele Sekunden, in der Farbe seines Punkts auf der Karte. Führst du, steht dort dein Verfolger.
+Form and grid positions are shuffled for every race. Below your position you see who is ahead and by how many seconds, in the colour of their dot on the map. If you lead, it shows who is chasing you.
 
-### Schneller werden
+### Getting faster
 
-- Seitenschub in Kurvenrichtung verengt den Bogen, dagegen öffnet er ihn.
-- Drift dreht am stärksten, rutscht aber und kostet Tempo.
-- Tempo über 1000 km/h baut sich nur langsam ab. Kurze Boosts vor langen Geraden lohnen sich am meisten.
-- Gelbe Pfeile auf der Fahrbahn geben Schub ohne Kosten.
-- Der Sprung klappt ab etwa 750 km/h. Harte Landungen kosten Tempo, Gleiten macht sie weicher.
-- Der Rückspiegel zeigt, wer zum Überholen ansetzt.
+- Strafing into a corner tightens the turn, strafing out widens it.
+- Drifting turns the hardest, but it slides and costs speed.
+- Speed above 1000 km/h fades slowly. Short boosts before long straights pay off the most.
+- Yellow arrows on the road push you forward for free.
+- The jump works from about 750 km/h. Hard landings cost speed, gliding softens them.
+- The rear-view mirror shows who is about to attack.
 
-## Unscharf oder ruckelig?
+## Blurry or choppy?
 
-Das Spiel wählt beim Start die feinste Auflösung, die der Grafikchip flüssig schafft, auf 4K-Bildschirmen bis zu echten 3840 × 2160. Reicht die Leistung nicht, rechnet es gröber und schärft nach.
+At the start the game picks the sharpest resolution your graphics chip can handle smoothly, up to a true 3840 × 2160 on 4K screens. If that is too much, it renders at a lower resolution and sharpens the picture.
 
-- **Laptop mit zwei Grafikchips:** Chrome und Edge nehmen unter Windows meist den sparsamen. Unter „Einstellungen › System › Bildschirm › Grafik“ den Browser auf „Hohe Leistung“ stellen und neu starten.
-- **Handy:** Der Stromsparmodus halbiert auf vielen Geräten die Bildrate.
-- **Was passiert gerade?** [`?info`](https://stefan-karger.github.io/vibe-zero/?info) hinter der Adresse zeigt Bildschirm, gerechnete Auflösung, Bildrate und Grafikchip. Ein Foto davon hilft bei Rückmeldungen am meisten.
+- **Laptops with two graphics chips:** on Windows, Chrome and Edge usually take the slower one. Go to Settings › System › Display › Graphics, set your browser to High performance and restart it.
+- **Phones:** battery saver halves the frame rate on many devices.
+- **What is going on?** Add [`?info`](https://stefan-karger.github.io/vibe-zero/?info) to the address to see screen, rendered resolution, frame rate and graphics chip. A photo of that line is the most useful feedback you can send.
 
-## Die Strecke: Saltglass Barrage
+## The track: Saltglass Barrage
 
-![Vier Stellen der Strecke: quer an der Hauswand, offene Kanten am Sprung, gelbe Schubplatten in der Abfahrt, Halbröhre unter farbigen Bögen](docs/strecke.jpg)
+![Four places on the track: sideways along a building, open edges at the jump, yellow boost pads on the descent, the half-pipe under coloured arches](docs/track.jpg)
 
-[![Plan von Stadt und Strecke mit allen Gebäuden, Straßen und den acht Abschnitten](docs/stadtplan.webp)](docs/stadtplan.webp)
+[![Map of the city and the track with all buildings, roads and the eight sections](docs/city-map.webp)](docs/city-map.webp)
 
-Ein Rundkurs von rund 12 km durch die Megacity Saltglass, eine Runde dauert gut 40 Sekunden. Der Plan entsteht aus denselben Daten wie die Stadt im Spiel: Jedes Haus, jede Straße und jede Zone steht dort, wo man vorbeifährt.
+A 12 km circuit through the megacity of Saltglass, one lap takes a little over 40 seconds. The map is drawn from the same data as the city in the game: every building, road and zone is exactly where you race past it.
 
-## Der Gleiter: Limelight
+## The glider: Limelight
 
-![Der Gleiter Limelight in sechs Ansichten: vorn schräg, hinten schräg, Seite, oben, vorn, hinten](docs/gleiter.jpg)
+![The Limelight glider from six angles: front three-quarter, rear three-quarter, side, top, head-on and from behind](docs/glider.jpg)
 
-Startnummer 25, ein ausgewogener Allrounder in Weiß, Schwarz und Blau mit roten Akzenten: vorn eine gerade Schneide, Glaskanzel in der Mitte, zwei runde Haupttriebwerke und Bremsklappen, die sich beim Fahren bewegen.
+Number 25, a balanced all-rounder in white, black and blue with red accents: a straight blade at the front, a glass canopy in the middle, two round main engines and air brakes that move as you drive.
 
-## Selbst bauen
+## Build it yourself
 
-Gebaut mit [Three.js](https://threejs.org) und TypeScript. Voraussetzung: Node 24 oder neuer.
+Built with [Three.js](https://threejs.org) and TypeScript. You need Node 24 or newer.
 
 ```sh
 npm install
 npm run dev      # http://localhost:5188
-npm run build    # statische Fassung in dist/, läuft auf jedem Webserver
+npm run build    # static files in dist/, runs on any web server
 ```
 
-Am eigenen Handy testen: `npm run dev -- --host` und die angezeigte Adresse im selben WLAN öffnen.
+To test on your own phone, run `npm run dev -- --host` and open the address it prints on the same Wi-Fi. Code comments and test names are in German.
 
-| Pfad | Inhalt |
+| Path | Contents |
 | --- | --- |
-| `src/track/` | Streckendefinition, B-Spline, Abfragen wie „welche Fläche liegt unter diesem Punkt“ |
-| `src/sim/` | Fahrphysik, Fahrwerte, Ideallinie, Fahrer, Berührungen, Rennregeln. Ohne Rendering, deterministisch, 120 Ticks pro Sekunde |
-| `src/render/` | Fahrbahn, Gleiter, Kamera, Effekte, Bildpipeline, Qualitätsregler; die Stadt liegt in `env/` |
-| `src/game/` | Eingabe mit Tastatur, Gamepad und Touch, Bühne und Anzeige, Energiewarnung, Musik, das Feld der Gegner |
-| `scripts/` | Telemetrie, Leistungsmessung, Bewertung von Gleiter, Stadt und Handyansicht, Browsertests, Bilder für diese Seite |
-| `tools/blender/` | Backt die Detailtexturen des Gleiters, nur zum Ändern nötig |
-| `dev/` | Ansichtsseiten für Gleiter und Umgebung |
-| `docs/` | [Messbare Ziele](docs/GOALS.md) und [bekannte Schwächen](docs/ZURUECKGESTELLT.md) |
+| `src/track/` | Track definition, B-spline, queries such as "which surface is below this point" |
+| `src/sim/` | Physics, handling values, racing line, drivers, collisions, race rules. No rendering, deterministic, 120 ticks per second |
+| `src/render/` | Road, gliders, camera, effects, image pipeline, quality control; the city is in `env/` |
+| `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, music, the field of rivals |
+| `scripts/` | Telemetry, performance, scoring of glider, city and phone layout, browser tests, pictures for this page |
+| `tools/blender/` | Bakes the detail textures of the glider, only needed if you change it |
+| `dev/` | Viewers for the glider and the environment |
+| `docs/` | [Measurable goals](docs/GOALS.md) and [known issues](docs/KNOWN_ISSUES.md) |
 
 <details>
-<summary><b>Wie es funktioniert</b></summary>
+<summary><b>How it works</b></summary>
 
-**Fahrphysik.** Am Boden hält ein Magnetfeld den Gleiter an der Fläche. Tempo und Nase liegen in der Tangentialebene, die Flächennormale wird in jedem Tick mitgeführt, deshalb kosten Wandfahrt und Rolle kein Tempo. Die Haftung dreht das Tempo in Richtung Nase, mit einer Obergrenze für die Querbeschleunigung: Im Boost trägt es den Gleiter weiter nach außen. In der Luft gilt ein Wurf mit einstellbarer Schwerkraft. Alle Stellschrauben stehen in `src/sim/params.ts`.
+**Physics.** On the ground, a magnetic field holds the glider to the surface. Velocity and nose lie in the tangent plane and the surface normal is carried along in every tick, so wall rides and the barrel roll cost no speed. Grip turns the velocity towards the nose, with a cap on lateral acceleration: boost, and you drift wider. In the air it follows a ballistic arc with adjustable gravity. All tuning values are in `src/sim/params.ts`.
 
-**Gegner.** Beim Laden rechnet `src/sim/racing-line.ts` in rund 40 ms eine Ideallinie aus: möglichst wenig Krümmung und kurzer Weg, über alle Schubplatten, dazu eine zweite über die Ladestreifen. `src/sim/driver.ts` folgt ihr mit denselben Eingaben, die auch ein Mensch hat: Lenkung, Seitenschub, Gas und Boost. Er zündet, wenn die Bahn frei ist und der letzte Schub verbraucht, und holt sich Energie, sobald ein Ladestreifen genug bringt. `src/sim/traffic.ts` sind seine Augen: 20-mal je Sekunde wählt er unter 17 Spuren neben der Ideallinie die freieste, weicht aus, überholt oder geht vom Gas, wenn alles dicht ist.
+**Rivals.** While loading, `src/sim/racing-line.ts` computes a racing line in about 40 ms: as little curvature as possible, a short path, across all boost pads, plus a second line over the recharge strips. `src/sim/driver.ts` follows it with the same inputs a human has: steering, strafe, throttle and boost. It fires the boost when the road is clear and the last one is used up, and picks up energy when a recharge strip is worth it. `src/sim/traffic.ts` is its pair of eyes: 20 times a second it chooses the clearest of 17 lanes beside the racing line, avoids, overtakes, or lifts off when there is no way through.
 
-`src/game/drivers.ts` beschreibt Fahrstile und Klassen. Sie ändern nur Entscheidungen, etwa Abstand, Angriffslust und Boost-Pausen, nie die Physik. Fehler macht `src/sim/nerves.ts`: verreißen, zu früh bremsen, vor einer Kurve zünden.
+`src/game/drivers.ts` describes driving styles and classes. They only change decisions such as distance, aggression and pauses between boosts, never the physics. Mistakes come from `src/sim/nerves.ts`: a jerk at the wheel, braking too early, boosting right before a corner.
 
-**Berührungen.** `src/sim/contact.ts` behandelt alle Gleiter als Kapseln in Streckenkoordinaten, also auf der Hauswand und in der Röhre genauso wie auf der Geraden. Stöße, Energieverlust und Windschatten gelten für alle gleich, der Spieler ist nur einer von 20.
+**Collisions.** `src/sim/contact.ts` treats all gliders as capsules in track coordinates, so it works on the wall and in the half-pipe just like on a straight. Impacts, energy loss and slipstream are the same for everyone; the player is simply one of 20.
 
-**Musik.** `src/game/music.ts` lädt das Stück erst nach dem ersten Start nebenher, das Spiel wartet nie darauf. Nach dem Vorspiel läuft es in einer Schleife über 50 Takte. Die Naht ist in die MP3-Datei eingerechnet und liegt genau im Takt.
+**Music.** `src/game/music.ts` loads the track in the background after the first start; the game never waits for it. After the intro it loops over 50 bars. The seam is baked into the MP3 file and sits exactly on the beat.
 
-**Jeder Bildschirm.** `src/game/stage.ts` misst die Bühne und wählt eine von drei Anordnungen: Rechner, quer, hochkant. Alle Anzeigen liegen auf einer gewölbten Visierscheibe und haben je Anordnung einen festen Platz (`data-at-tall`, `data-at-flat` in `index.html`). Ist das Bild schmal, weitet die Kamera den Blick, damit die Strecke zu sehen bleibt. `src/game/touch.ts` macht aus Fingern dieselben Eingaben wie Tastatur und Gamepad.
+**Any screen.** `src/game/stage.ts` measures the stage and picks one of three layouts: desktop, landscape, portrait. All displays sit on a curved visor and have a fixed place in each layout (`data-at-tall`, `data-at-flat` in `index.html`). On narrow screens the camera widens its view so you can still read the track. `src/game/touch.ts` turns fingers into the same inputs as keyboard and gamepad.
 
-**Bild.** Die Szene wird in ein HDR-Ziel gerechnet, daraus entsteht in vier Stufen das Leuchten, und ein letzter Durchgang macht Kantenglättung, Tempo-Unschärfe und Farbumsetzung zusammen. Materialien geben lineares HDR aus: Alles ab Helligkeit 1 glüht. Dunst wird pro Eckpunkt gerechnet, die Stadt ist in wenige große Netze gebündelt.
+**Image.** The scene is rendered into an HDR target, the glow is built from it in four steps, and one final pass does anti-aliasing, speed blur and colour conversion together. Materials output linear HDR: anything above a brightness of 1 glows. Haze is computed per vertex, and the city is merged into a few large meshes.
 
-**Licht.** Beim Start sammelt `env/glow.ts` das Licht aller Schilder, Masten und Bögen entlang der Strecke in einer kleinen Tafel. Daraus spiegelt der nasse Asphalt, was wirklich dort steht, und `env/light.ts` leitet daraus ab, wie hell und in welcher Farbe der Gleiter an jeder Stelle beleuchtet wird.
+**Light.** At startup `env/glow.ts` collects the light of all signs, masts and arches along the track in a small table. The wet asphalt reflects what is really there, and `env/light.ts` derives how brightly and in which colour the glider is lit at every point.
 
-**Rückspiegel.** Eine zweite Kamera nimmt 30-mal pro Sekunde in ein kleines Bild auf, nie in zwei Bildern hintereinander.
+**Rear-view mirror.** A second camera renders a small image 30 times a second, never in two frames in a row.
 
-**Eine Strecke ändern.** `src/track/layout.ts` enthält Kontrollpunkte mit Position, Rollwinkel, Breite und Wölbung. Zonen (Ladestreifen, Schubplatten, Lücken, offene Kanten) hängen am Index der Kontrollpunkte. `node scripts/plot-track.ts` zeichnet Grundriss, Höhe und Krümmung nach `.shots/track.svg`.
+**Changing the track.** `src/track/layout.ts` holds control points with position, roll, width and curvature. Zones (recharge strips, boost pads, gaps, open edges) refer to the index of a control point. `node scripts/plot-track.ts` draws plan, elevation and curvature to `.shots/track.svg`.
 
 </details>
 
 <details>
-<summary><b>Prüfen und messen</b></summary>
+<summary><b>Testing and measuring</b></summary>
 
 ```sh
-npm test                      # Physik, Strecke, Stadt, Licht, Fahrer, Klassen, Berührungen, Rennregeln, Qualitätsregler, Energiewarnung, Musik
-npm run build                 # Typprüfung und Produktions-Build
-node scripts/telemetry.ts     # Fahrwerte ohne Browser
-node scripts/e2e.mjs          # freie Fahrt mit echten Tastendrücken in Chrome, braucht wie alles Folgende laufendes npm run dev
-node scripts/e2e-race.mjs     # ein Rennen von der Ampel bis ins Ziel
-node scripts/e2e-music.mjs    # Musik: Laden, Ausschalten, Merken und die Naht der Schleife
-node scripts/e2e-touch.mjs hoch   # eine Runde nur mit Fingern, danach alle Griffe. Auch mit „quer“
-node scripts/perf.mjs --rivals 19 --level 2   # Leistung über eine Runde, --vsync zählt verpasste Bilder, --boost zündet
-node scripts/perf.mjs --rivals 19 --phone 390x750 --cpu 4 --vsync   # dasselbe auf einem nachgestellten Handy
-node scripts/score-phone.mjs  # Anzeigen auf elf Handy- und Tabletgrößen gegen docs/GOALS.md
-node scripts/score-ship.mjs   # Form und Lack des Gleiters
-node scripts/score-world.mjs  # Stadt und Strecke
-node scripts/pictures.mjs     # alle Bilder dieser Seite, braucht zusätzlich ImageMagick
+npm test                      # physics, track, city, light, drivers, classes, collisions, race rules, quality control, energy warning, music
+npm run build                 # type check and production build
+node scripts/telemetry.ts     # driving data without a browser
+node scripts/e2e.mjs          # free run with real key presses in Chrome; like everything below it needs npm run dev to be running
+node scripts/e2e-race.mjs     # a race from the lights to the finish
+node scripts/e2e-music.mjs    # music: loading, muting, remembering and the seam of the loop
+node scripts/e2e-touch.mjs portrait   # a lap with fingers only, then every control. Also: landscape
+node scripts/perf.mjs --rivals 19 --level 2   # performance over a lap, --vsync counts missed frames, --boost uses the boost
+node scripts/perf.mjs --rivals 19 --phone 390x750 --cpu 4 --vsync   # the same on an emulated phone
+node scripts/score-phone.mjs  # HUD on eleven phone and tablet sizes, checked against docs/GOALS.md
+node scripts/score-ship.mjs   # shape and paint of the glider
+node scripts/score-world.mjs  # city and track
+node scripts/pictures.mjs     # all pictures on this page, also needs ImageMagick
 ```
 
-Zum Entwickeln gibt es Schalter hinter der Adresse. Zum Spielen braucht man keinen davon: `?auto` fährt die Ideallinie vor, `?auto=calm` folgt nur der Mitte und dient zum Messen, `?auto&skip=20&freeze` spult 20 Sekunden vor und hält das Bild an, `?klasse=hard` legt die Klasse fest (`easy`, `medium`, `hard`, `solo`), `?rivals=7` ändert die Zahl der Gegner, mit `?auto` sind es sonst keine, `?spiegel=0` schaltet den Rückspiegel ab.
+A few URL parameters help with development. You need none of them to play: `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, `solo`), `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
 
 </details>
 
-## Grenzen des Prototyps
+## Limits of the prototype
 
-- Eine Strecke, ein Gleiter, Musik, aber noch keine Geräusche.
-- Kein Rennen gegen andere Menschen.
-- Am iPhone gibt es Vollbild nur vom Home-Bildschirm aus, das lässt Safari nicht anders zu.
-- Gemessen ist die Bildrate auf integrierter Intel-Grafik (UHD 630): am Rechner rund 120 Bilder je Sekunde mit allen 19 Gegnern, im nachgestellten Handy durchgehend 60. Auf echten Handys ist sie noch nicht vermessen.
+- One track, one glider, music but no sound effects yet.
+- No racing against other people.
+- On iPhones, full screen only works from the home screen. Safari does not allow anything else.
+- The frame rate was measured on integrated Intel graphics (UHD 630): around 120 frames per second on desktop with all 19 rivals, a steady 60 on an emulated phone. It has not been measured on real phones yet.
 
-## Rechte
+## Rights
 
-Vibe Zero ist ein eigenständiges Spiel. Name, Gleiter, Strecke, Welt und Grafik sind eigene Entwürfe, Strecke und Stadt entstehen zur Laufzeit im Code, es gibt keine fremden Bilder oder Modelle. Das Musikstück „Neon Velocity“ ist mit Suno Pro erstellt. Es besteht keine Verbindung zu anderen Spielen oder Herstellern.
+Vibe Zero is an independent game. Name, glider, track, world and graphics are original work, track and city are generated in code at runtime, and there are no third-party images or models. The music track "Neon Velocity" was made with Suno Pro. Vibe Zero is not affiliated with any other game or manufacturer.
 
-Der Quellcode ist zum Ansehen öffentlich, eine Lizenz zur Weiterverwendung gibt es nicht: Alle Rechte vorbehalten. Three.js steht unter der MIT-Lizenz, siehe [lizenzen.txt](public/lizenzen.txt).
+The source code is public for you to read, but it is not licensed for reuse: all rights reserved. Three.js is available under the MIT License, see [licenses.txt](public/licenses.txt).

@@ -8,7 +8,7 @@ const { Track } = await import('../src/track/track.ts');
 const { saltglassBarrage } = await import('../src/track/layout.ts');
 const { buildCity } = await import('../src/render/env/build.ts');
 
-const out = process.argv[2] ?? 'docs/stadtplan.webp';
+const out = process.argv[2] ?? 'docs/city-map.webp';
 const [W, H, MAP] = [1600, 1120, 1120];
 const track = new Track(saltglassBarrage);
 const city = buildCity(track);
@@ -89,14 +89,14 @@ for (let i = 0; i < 16; i++) {
 
 // Abschnitte: Nummer neben der Strecke, Erklärung in der Spalte rechts
 const SECTIONS: readonly (readonly [number, number, string, string])[] = [
-  [2.2, 1, 'Boulevard', 'Gerade zwischen Hochhäusern, Ladestreifen rechts'],
-  [15.2, 1, 'Gasse', 'Die Strecke hängt quer an einer Hauswand'],
-  [21.6, 1, 'Rolle', 'Einmal um die Längsachse durch Leuchtringe'],
-  [27.0, 1, 'Sprung', 'Lücke über einem tiefen Platz, ab 750 km/h'],
-  [41.0, -1, 'Arkologie', 'Vollkreis um den größten Bau der Stadt'],
-  [53.0, -1, 'Abfahrt', 'Bergab zwischen Hochhäusern'],
-  [61.5, -1, 'Halbröhre', 'Gewölbte Bahn unter farbigen Bögen'],
-  [68.6, -1, 'Schilderwand', 'Letzte Kurve vor dem Ziel'],
+  [2.2, 1, 'Boulevard', 'Long straight with a recharge strip'],
+  [15.2, 1, 'Alley', 'The track runs sideways along a wall'],
+  [21.6, 1, 'Barrel roll', 'One full turn through rings of light'],
+  [27.0, 1, 'Jump', 'Gap above a deep plaza, 750 km/h or more'],
+  [41.0, -1, 'Arcology', 'Full circle around the biggest building'],
+  [53.0, -1, 'Descent', 'Downhill between high-rises'],
+  [61.5, -1, 'Half-pipe', 'Curved road under coloured arches'],
+  [68.6, -1, 'Sign wall', 'Last corner before the finish'],
 ];
 SECTIONS.forEach(([t, side], i) => {
   const f = track.frameAt(S(t)); const q = track.frameAt(S(t) + 10).pos; const p: P = [X(f.pos.x), Y(f.pos.z, f.pos.y)]; const dx = X(q.x) - p[0]; const dy = Y(q.z, q.y) - p[1]; const l = Math.hypot(dx, dy) || 1;
@@ -114,7 +114,7 @@ SECTIONS.forEach(([t, side], i) => {
 const x0 = MAP + 36; const col = W - x0 - 40; const side: string[] = [];
 const text = (x: number, y: number, cls: string, t: string): void => { side.push(`<text x="${x}" y="${y}" class="${cls}">${t}</text>`); };
 text(x0, 78, 'h', 'Saltglass Barrage');
-text(x0, 110, 'p', `Rundkurs, ${(track.length / 1000).toFixed(1).replace('.', ',')} km durch die Megacity Saltglass`);
+text(x0, 110, 'p', `${(track.length / 1000).toFixed(1)} km circuit through the megacity of Saltglass`);
 SECTIONS.forEach(([, , name, what], i) => {
   const y = 172 + i * 62;
   side.push(`<circle cx="${x0 + 15}" cy="${y - 2}" r="15" fill="none" stroke="#7fefff" stroke-width="1.8"/><text x="${x0 + 15}" y="${y + 4}" class="n">${i + 1}</text>`);
@@ -123,11 +123,11 @@ SECTIONS.forEach(([, , name, what], i) => {
 // Höhenprofil
 const top = 760; const base = 860; const high = Math.max(...spine.map((p) => p.y));
 const prof = spine.map((p, i): P => [x0 + (i / N) * col, base - (p.y / high) * (base - top)]);
-text(x0, top - 34, 'b', 'Höhe der Fahrbahn'); text(x0 + col, top - 34, 'p e', `höchster Punkt ${high.toFixed(0)} m`);
+text(x0, top - 34, 'b', 'Track elevation'); text(x0 + col, top - 34, 'p e', `highest point ${high.toFixed(0)} m`);
 side.push(`<path d="${poly([[x0, base], ...prof, [x0 + col, base]])}" fill="#35e0f0" opacity=".16"/><path d="${poly(prof, false)}" fill="none" stroke="#7fefff" stroke-width="2.4"/><path d="M${x0} ${base}H${x0 + col}" stroke="#34507a"/>`);
 SECTIONS.forEach(([t], i) => { const x = x0 + (S(t) / track.length) * col; side.push(`<path d="M${x.toFixed(1)} ${base}v6" stroke="#7fefff"/>`); text(x, base + 24, 'm', String(i + 1)); });
 // Zeichenerklärung
-const key: readonly (readonly [string, string])[] = [['#7fefff', 'Strecke'], ['#a4f04a', 'Ladestreifen'], ['#ffd866', 'Schubplatte'], ['#ff4fc3', 'Lücke'], ['#c9924a', 'Hochstraße'], ['#1f3350', 'Straße am Boden']];
+const key: readonly (readonly [string, string])[] = [['#7fefff', 'Track'], ['#a4f04a', 'Recharge strip'], ['#ffd866', 'Boost pad'], ['#ff4fc3', 'Gap'], ['#c9924a', 'Elevated road'], ['#1f3350', 'Street level']];
 key.forEach(([c, name], i) => { const x = x0 + (i % 2) * (col / 2); const y = 948 + Math.floor(i / 2) * 32; side.push(`<path d="M${x} ${y - 5}h28" stroke="${c}" stroke-width="7"/>`); text(x + 40, y, 'p', name); });
 side.push(`<path d="M${x0} ${1062}h${(500 * k).toFixed(1)}m0 -5v10M${x0} 1057v10" stroke="#fff" stroke-width="2" fill="none"/>`); text(x0 + 500 * k + 14, 1067, 'p', '500 m');
 

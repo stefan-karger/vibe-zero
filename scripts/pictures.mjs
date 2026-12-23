@@ -8,8 +8,8 @@ const base = process.env.BASE_URL ?? 'http://localhost:5188';
 const wanted = process.argv.slice(2);
 const want = (name) => !wanted.length || wanted.includes(name);
 /** Sekunden nach dem Zünden der Ampel. Der ruhige Autopilot bleibt mitten im Feld, der schnelle fährt vorneweg. Beide fahren jedes Mal gleich. */
-const FIELD = '?auto=calm&rivals=19&klasse=medium';
-const FAST = '?auto&rivals=19&klasse=hard';
+const FIELD = '?auto=calm&rivals=19&class=medium';
+const FAST = '?auto&rivals=19&class=hard';
 const TITLE = 28;
 const RACE = [2.4, 5.6, 18.4];
 const WIN = 124;
@@ -43,8 +43,8 @@ try {
   const four = (files, to) => magick('montage', ...files, '-tile', '2x', '-geometry', '800x450+3+3', '-background', '#0a1020', '-quality', '84', to);
   await page.setViewportSize({ width: 1600, height: 900 });
   if (want('titel')) magick(...(await stops(page, FIELD, [TITLE], 'titel')), '-quality', '88', 'docs/vibe-zero.jpg');
-  if (want('rennen')) four([...(await stops(page, FIELD, RACE, 'rennen')), ...(await stops(page, FAST, [WIN], 'ziel'))], 'docs/rennen.jpg');
-  if (want('strecke')) four(await stops(page, FAST, TRACK, 'strecke'), 'docs/strecke.jpg');
+  if (want('rennen')) four([...(await stops(page, FIELD, RACE, 'rennen')), ...(await stops(page, FAST, [WIN], 'ziel'))], 'docs/race.jpg');
+  if (want('strecke')) four(await stops(page, FAST, TRACK, 'strecke'), 'docs/track.jpg');
   if (want('handy')) {
     const shown = [];
     for (const [name, { at, width, height, show }] of Object.entries(PHONES)) {
@@ -57,7 +57,7 @@ try {
     await page.setContent(`<style>body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center; gap: 48px; background: #0a1020 } img { border: 9px solid #1c2438; border-radius: 40px; outline: 2px solid #46546f }</style>${shown.join('')}`);
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${dir}/handy.png` });
-    magick(`${dir}/handy.png`, '-quality', '86', 'docs/handy.jpg');
+    magick(`${dir}/handy.png`, '-quality', '86', 'docs/phone.jpg');
   }
   if (want('gleiter')) {
     await page.setViewportSize({ width: 960, height: 640 });
@@ -67,7 +67,7 @@ try {
       await page.waitForTimeout(250);
       await page.screenshot({ path: `${dir}/gleiter-${i}.png` });
     }
-    magick('montage', ...VIEWS.map((_, i) => `${dir}/gleiter-${i}.png`), '-tile', '2x', '-geometry', '800x533+3+3', '-background', '#0a1020', '-quality', '86', 'docs/gleiter.jpg');
+    magick('montage', ...VIEWS.map((_, i) => `${dir}/gleiter-${i}.png`), '-tile', '2x', '-geometry', '800x533+3+3', '-background', '#0a1020', '-quality', '86', 'docs/glider.jpg');
   }
 } finally {
   await browser.close();

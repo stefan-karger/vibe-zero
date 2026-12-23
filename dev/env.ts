@@ -229,7 +229,7 @@ renderer.setAnimationLoop(() => {
   draw(time, dt);
   frames++; acc += dt;
   if (acc > 0.8) {
-    if (q.has('stats')) info.textContent = `Aufbau ${built.toFixed(0)} ms, erstes Bild ${first.toFixed(0)} ms\n${(frames / acc).toFixed(0)} fps\nim Bild: ${renderer.info.render.calls} Aufrufe (mit Fahrbahn und Nachbearbeitung), ${renderer.info.render.triangles} Dreiecke\ngesamt: ${total.meshes} Netze, ${total.triangles} Dreiecke`;
+    if (q.has('stats')) info.textContent = `Set-up ${built.toFixed(0)} ms, first frame ${first.toFixed(0)} ms\n${(frames / acc).toFixed(0)} fps\nin view: ${renderer.info.render.calls} draw calls (with track and post-processing), ${renderer.info.render.triangles} triangles\ntotal: ${total.meshes} meshes, ${total.triangles} triangles`;
     frames = 0; acc = 0;
   }
 });

@@ -19,7 +19,7 @@ export function steerFrom(u: number): number {
 
 /** Was gerade zu tun ist: warten in der Aufstellung, fahren, im Ziel. Danach richtet sich die große Taste. */
 export type Stand = 'wait' | 'run' | 'done';
-const WORD: Record<Stand, string> = { wait: 'Start', run: 'Boost', done: 'Nochmal' };
+const WORD: Record<Stand, string> = { wait: 'Start', run: 'Boost', done: 'Again' };
 
 /**
  * Steuerung mit den Daumen. Gas gibt der Gleiter selbst. Links lenkt ein Schieber, der dort entsteht, wo der Daumen aufsetzt.

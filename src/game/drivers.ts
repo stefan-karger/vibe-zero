@@ -75,9 +75,9 @@ export interface Level {
 }
 
 export const LEVELS = {
-  easy: { name: 'Leicht', top: 0.885, spread: 0.05, rest: 20, restSpread: 14, slips: 1.6, ram: 0.35 },
-  medium: { name: 'Mittel', top: 0.955, spread: 0.05, rest: 8, restSpread: 9, slips: 1, ram: 0.8 },
-  hard: { name: 'Schwer', top: 1, spread: 0.04, rest: 0, restSpread: 6, slips: 0.6, ram: 1 },
+  easy: { name: 'Easy', top: 0.885, spread: 0.05, rest: 20, restSpread: 14, slips: 1.6, ram: 0.35 },
+  medium: { name: 'Medium', top: 0.955, spread: 0.05, rest: 8, restSpread: 9, slips: 1, ram: 0.8 },
+  hard: { name: 'Hard', top: 1, spread: 0.04, rest: 0, restSpread: 6, slips: 0.6, ram: 1 },
 } as const satisfies Record<string, Level>;
 
 export type LevelName = keyof typeof LEVELS;

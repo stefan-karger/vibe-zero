@@ -1,5 +1,5 @@
 // Misst die Leistung über eine Autopilot-Runde.
-// node scripts/perf.mjs [--rivals 0,19] [--seconds 46] [--size 1920x1080] [--level n] [--vsync] [--boost] [--query spiegel=0] [--phone 390x750] [--cpu 4]
+// node scripts/perf.mjs [--rivals 0,19] [--seconds 46] [--size 1920x1080] [--level n] [--vsync] [--boost] [--query mirror=0] [--phone 390x750] [--cpu 4]
 //
 // --phone: Handy mit dreifacher Pixeldichte und Touch, dazu bremst --cpu den Prozessor so viele Male.
 // Ohne Bildtakt (Standard):

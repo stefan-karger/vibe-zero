@@ -1,163 +1,170 @@
 # Changelog
 
-Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.7.1] - 2026-12-23
+
+### Changed
+
+- Everything you read is now in English: the game itself, README, changelog, goals and the city map.
+- The URL parameters are called `?class=` and `?mirror=` (before: `?klasse=` and `?spiegel=`).
 
 ## [0.7.0] - 2026-12-23
 
-Vibe Zero hat Musik.
+Vibe Zero has music.
 
-### Neu
+### Added
 
-- „Neon Velocity“ läuft zur Fahrt und wiederholt sich ohne hörbaren Bruch. Das Stück lädt nach dem ersten Start nebenher und setzt ein, sobald es da ist.
-- M schaltet die Musik aus und wieder ein, am Touchscreen das Lautsprecher-Symbol. Der Browser merkt sich die Wahl, ausgeschaltet wird nichts geladen.
-- Im verdeckten Tab ist Ruhe, danach geht das Stück an derselben Stelle weiter.
-- Browsertest für die Musik (`scripts/e2e-music.mjs`).
+- "Neon Velocity" plays while you race and loops without an audible break. It loads in the background after the first start and begins as soon as it is there.
+- M turns the music off and on; on touchscreens, the speaker icon does. The browser remembers your choice, and nothing is loaded while it is off.
+- Silence while the tab is hidden; afterwards the track continues where it stopped.
+- Browser test for the music (`scripts/e2e-music.mjs`).
 
 ## [0.6.1] - 2026-12-23
 
-### Geändert
+### Changed
 
-- Der eigene Gleiter hat vorn eine kantige, gerade Schneide statt der Spitze. Die Gegner behalten ihre spitze Nase.
+- The player's glider has a straight, angular blade at the front instead of the point. The rivals keep their pointed nose.
 
 ## [0.6.0] - 2026-12-23
 
-Vibe Zero läuft jetzt auch auf Smartphone und Tablet.
+Vibe Zero now runs on phones and tablets too.
 
-### Neu
+### Added
 
-- Steuerung mit den Fingern: Lenken und Seitenschub links mit einem Schieber, der unter dem Daumen entsteht, rechts Boost, Bremse und Drift. Gas gibt der Gleiter nach „Start“ selbst.
-- Das Spiel erkennt, womit gesteuert wird. Berührt jemand den Bildschirm, erscheinen die Felder, beim Tastendruck verschwinden sie, auch mitten in der Fahrt.
-- Eigene Anordnungen für hochkant und quer. Hochkant liegt das ganze Bild oben und das Bedienfeld darunter, die Kamera sieht weiter, damit die Strecke zu erkennen bleibt. Drehen geht jederzeit.
-- Aussparungen für Kamera und Wischleiste bleiben frei.
-- Vollbild auf Knopfdruck, wo der Browser es erlaubt. Vom Startbildschirm läuft das Spiel ohne Browserleiste und mit eigenem Symbol.
-- Mit Gamepad nennt die Hilfe im Stand dessen Tasten.
-- Browsertest nur mit Fingern (`scripts/e2e-touch.mjs`), Prüfung der Anzeigen auf elf Bildschirmgrößen (`scripts/score-phone.mjs`), Leistungsmessung mit nachgestelltem Handy (`perf.mjs --phone`).
+- Touch controls: steer and strafe on the left with a slider that appears under your thumb; boost, brake and drift on the right. After Start the glider keeps the throttle open by itself.
+- The game notices what you are using. Touch the screen and the controls appear, press a key and they are gone, even mid-race.
+- Separate layouts for portrait and landscape. In portrait the whole picture is on top with the controls below, and the camera sees more so the track stays readable. Rotate any time.
+- Camera cut-outs and the home bar stay clear.
+- Full screen at the tap of a button where the browser allows it. From the home screen the game runs without the browser bar and with its own icon.
+- With a gamepad, the help on the grid shows its buttons.
+- Browser test using fingers only (`scripts/e2e-touch.mjs`), HUD check on eleven screen sizes (`scripts/score-phone.mjs`), performance on an emulated phone (`perf.mjs --phone`).
 
-### Geändert
+### Changed
 
-- Handys rechnen höchstens zwei Bildpunkte je Punkt und Richtung und bei 120 Hz jedes zweite Bild. Das hält sie kühl und die Bildrate gleichmäßig.
-- Kann eine Grafikkarte das sparsame HDR-Format nicht, nimmt das Spiel ein anderes, statt schwarz zu bleiben.
-- Nimmt das System dem Spiel die Grafik weg, wartet es und macht danach weiter.
-- Ganz ohne 3D-Grafik erscheint ein Hinweis statt einer schwarzen Seite.
-- README neu geschrieben: erst spielen, dann Technik, mit Bildern vom Rennen und vom Handy.
+- Phones render at most two pixels per point in each direction, and every other frame at 120 Hz. That keeps them cool and the frame rate even.
+- If a graphics chip does not support the compact HDR format, the game uses another one instead of staying black.
+- If the system takes the graphics away from the game, it waits and then carries on.
+- Without any 3D graphics you get a message instead of a black page.
+- README rewritten: play first, technology second, with pictures from the race and from a phone.
 
-### Behoben
+### Fixed
 
-- Nach einem Rennen blieb die Platzspalte der Ergebnisliste in der freien Fahrt stehen.
+- After a race, the position column of the results stayed on screen in free run.
 
 ## [0.5.0] - 2026-12-23
 
-### Neu
+### Added
 
-- Rennen gegen 19 Gegner über drei Runden: Startaufstellung, Platz und Runde in der Anzeige, Gegner auf der Streckenkarte, Zieleinlauf auf die Tausendstel und Ergebnisliste. Für alle gelten dieselbe Fahrphysik und dieselben Regeln, niemand wird künstlich herangeholt.
-- Startampel am Tor und in der Anzeige: Drei Lampenpaare zünden von außen nach innen, bei Grün geht es los.
-- Links und rechts wählen in der Aufstellung und im Ziel zwischen freier Fahrt, Leicht, Mittel und Schwer. Die Wahl bleibt gespeichert. Im Ziel fährt der Autopilot weiter, R startet neu.
-- Nach einem Sturz geht es im Rennen hinter dem Sprung weiter, mit weniger Tempo und Energie. Ohne Energie ist das Rennen vorbei.
-- Die Gegner fahren eine berechnete Ideallinie mit Seitenschub, zünden den Boost auf freier Bahn und laden auf den grünen Feldern nach. Allein schaffen sie fliegend rund 35 Sekunden, ohne die Bande zu berühren. `?auto` zeigt es.
-- Gleiter fahren nicht mehr durcheinander hindurch: Rempler mit Blitz, Funken und Ruck, für alle nach denselben Regeln. Seitenschub in den Nachbarn macht sie stärker.
-- Windschatten: dicht hinter einem anderen bis zu 6 % mehr Spitze, zu sehen an Tempoanzeige und Luftstreifen.
-- Die Gegner schauen sich um, weichen aus, überholen und halten Abstand, wenn kein Platz ist. Wem die Energie ausgeht, der explodiert sichtbar.
-- 19 Fahrer mit Namen und fünf Fahrstilen: sauber, drängelnd, im Windschatten lauernd, vorsichtig, schnell mit Fehlern. Tagesform und Startplätze sind jedes Mal anders.
-- Unter dem Platz steht, wer vor dir fährt und wie weit, in der Farbe seines Punkts auf der Karte.
-- Browsertest für den ganzen Ablauf (`node scripts/e2e-race.mjs`).
+- Races against 19 rivals over three laps: starting grid, position and lap in the HUD, rivals on the map, finish times to the thousandth and a results list. The same physics and rules apply to everyone, nobody is pulled along artificially.
+- Starting lights at the gate and in the HUD: three pairs of lamps light up from the outside in, and green means go.
+- Left and right switch between free run, Easy, Medium and Hard on the grid and after the finish. Your choice is saved. After the finish the autopilot drives on, R restarts.
+- After a fall the race continues past the jump, with less speed and energy. Without energy the race is over.
+- Rivals follow a computed racing line with strafe, boost when the road is clear and recharge on the green strips. Alone they manage a flying lap of about 35 seconds without touching the wall. `?auto` shows it.
+- Gliders no longer pass through each other: collisions with flash, sparks and a jolt, the same rules for everyone. Strafing into your neighbour makes the impact stronger.
+- Slipstream: up to 6% more top speed right behind someone, visible in the speed display and the air streaks.
+- Rivals look around, avoid, overtake and keep their distance when there is no room. If one runs out of energy, it visibly explodes.
+- 19 drivers with names and five styles: clean, pushy, lurking in the slipstream, careful, and fast but error-prone. Form and grid positions differ every time.
+- Below your position you see who is ahead and by how much, in the colour of their dot on the map.
+- Browser test for the whole sequence (`node scripts/e2e-race.mjs`).
 
 ## [0.4.1] - 2026-12-23
 
-### Behoben
+### Fixed
 
-- Auf 4K-Bildschirmen war das Bild weich. Das Spiel nutzt jetzt bei jeder Skalierung bis zu echten 3840 × 2160 Bildpunkten, vorher waren es bei 200 % höchstens drei Viertel davon je Richtung.
-- Fiel die Messung beim Laden zu schlecht aus, blieb die Auflösung für immer niedrig. Jetzt probiert das Spiel im Stand die nächstfeinere Stufe.
-- Reicht die Leistung nicht für die volle Auflösung, schärft das Spiel nach. Das kostet keine messbare Zeit.
-- Leuchten, Tempostreifen und Funken sehen bei jeder Auflösung gleich stark aus.
+- The picture was soft on 4K screens. The game now uses up to a true 3840 × 2160 pixels at any scaling. At 200% it used to be no more than three quarters of that in each direction.
+- If the measurement during loading came out too low, the resolution stayed low for good. Now the game tries the next finer level while you are standing still.
+- If there is not enough power for full resolution, the game sharpens the picture. That costs no measurable time.
+- Glow, speed streaks and sparks look equally strong at any resolution.
 
-### Neu
+### Added
 
-- `?info` hinter der Adresse zeigt Bildschirm, gerechnete Auflösung, Bildrate und Grafikchip.
+- `?info` in the address shows screen, rendered resolution, frame rate and graphics chip.
 
 ## [0.4.0] - 2026-12-23
 
-Das Spiel heißt jetzt **Vibe Zero** (bis 0.3.0 Keelburn) und läuft unter https://stefan-karger.github.io/vibe-zero/. Alte Bestzeiten bleiben erhalten.
+The game is now called **Vibe Zero** (Keelburn up to 0.3.0) and runs at https://stefan-karger.github.io/vibe-zero/. Old best laps are kept.
 
-### Neu
+### Added
 
-- Warnung bei wenig Energie: Unter 25 % leuchten Schild, Energieleiste und Visierbogen in Bernstein, unter 10 % in Rot, weich pulsierend. Am Gleiter ziehen Schwebelicht, Positionslampen und Düsenmantel mit.
-- Explosion, wenn die Energie auf 0 fällt: Blitz, Druckwelle, Glutball, Trümmer in Lackfarben. Die Kamera gleitet aus, nach knapp zwei Sekunden geht es am Start weiter.
-- Stadt- und Streckenplan aus den echten Spieldaten (`node scripts/plot-city.ts`), alle Bilder fürs README per Skript (`node scripts/pictures.mjs`).
-- Der Browsertest verliert die letzte Energie an der Bande und prüft Warnung, Explosion und Neustart.
+- Low energy warning: below 25% the warning badge, energy bar and visor arc glow amber, below 10% red, with a soft pulse. Hover light, position lights and engine casing on the glider follow.
+- Explosion when energy hits 0: flash, shock wave, fireball, debris in the colours of the paint. The camera glides to a halt, and after just under two seconds you are back at the start.
+- City and track map drawn from the real game data (`node scripts/plot-city.ts`), all README pictures made by a script (`node scripts/pictures.mjs`).
+- The browser test loses its last energy against the wall and checks warning, explosion and restart.
 
-### Geändert
+### Changed
 
-- Der Gleiter hat vorn nur noch eine Spitze statt der Gabel und trägt Weiß, Schwarz und Blau mit roten Akzenten und die Startnummer 25.
-- VIBE ZERO steht am Start- und Zieltor, an den Häusern stehen nur noch Ortsnamen, auf dem Gleiter nur noch die Nummer.
-- Kartenmarke und Symbol in den neuen Farben.
-- Die erste große Meldung im Rennen kostet kein langsames Bild mehr, sie wird beim Start vorbereitet.
-- Die Bildrate liegt trotz der neuen Effekte gleichauf mit 0.3.0 (Intel UHD 630: rund 117 fps allein, rund 100 mit 19 Gegnern).
-- Der Quellcode ist öffentlich. Jede neue Version geht über GitHub Actions direkt aus diesem Repo online.
+- The glider has a single point at the front instead of the fork and wears white, black and blue with red accents and the number 25.
+- VIBE ZERO is written on the start and finish gate, buildings only carry place names, the glider only its number.
+- Map marker and icon in the new colours.
+- The first big message in a race no longer costs a slow frame; it is prepared at startup.
+- Despite the new effects, the frame rate is level with 0.3.0 (Intel UHD 630: about 117 fps alone, about 100 with 19 rivals).
+- The source code is public. Every new version goes online straight from this repository through GitHub Actions.
 
 ## [0.3.0] - 2026-12-23
 
-Die Kritikpunkte aus der Bewertung von 0.2.0, einzeln umgesetzt und einzeln abgenommen.
+The criticism from the review of 0.2.0, addressed and approved item by item.
 
-### Neu
+### Added
 
-- Der nasse Asphalt spiegelt die Lichter, die wirklich an der Strecke stehen, statt eines erfundenen Musters.
-- Das Licht auf dem Gleiter passt sich an: dunkler unter Überbauung und in der Halbröhre, ein zarter Schimmer an kräftigen Schildern.
-- Rückspiegel in der Anzeige, dazu eine leicht gewölbte Anzeige ohne dunkle Kästen. `?spiegel=0` schaltet ihn ab.
-- Der Boost zündet spürbar: Der Gleiter reißt der Kamera davon, das Sichtfeld weitet sich, Luftstriche werden lang und blauweiß.
-- Bremsklappen und rotes Bremslicht am Gleiter, aufrechte Heckflossen.
-- Enge Häuserschlucht an der Stelle, an der die Strecke auf der Seite liegt.
-- `node scripts/perf.mjs --boost` misst mit zündendem Autopiloten, `node scripts/start.mjs --vsync` den Start im Normalbetrieb.
-- `node scripts/publish.mjs --push` stellt das gebaute Spiel online: https://stefan-karger.github.io/keelburn-play/
+- The wet asphalt reflects the lights that really stand along the track instead of an invented pattern.
+- The light on the glider adapts: darker under structures and in the half-pipe, a soft shimmer next to strong signs.
+- Rear-view mirror in the HUD, and a slightly curved HUD without dark boxes. `?mirror=0` turns the mirror off.
+- You can feel the boost: the glider tears away from the camera, the field of view widens, air streaks turn long and blue-white.
+- Air brakes and a red brake light on the glider, upright tail fins.
+- A narrow canyon of buildings where the track lies on its side.
+- `node scripts/perf.mjs --boost` measures with a boosting autopilot, `node scripts/start.mjs --vsync` the start in normal use.
+- `node scripts/publish.mjs --push` puts the built game online: https://stefan-karger.github.io/keelburn-play/
 
-### Geändert
+### Changed
 
-- Stadt nach Plan: zehn Bauarten in 21 Varianten, nie zwei gleiche Nachbarn, alle Häuser und Masten lotrecht, nichts durchdringt sich.
-- Straßennetz mit Sinn: ein Stadtring, eine Autobahn, zwei echte Anschlüsse statt vieler Hochstraßen ohne Ziel.
-- Schilder mit eigenen Zeichen und mehr Abstand.
-- Heck mit zwei Hauptdüsen und klarem Trapez, Düsenstrahlen mit schmalem hellem Kern.
-- Klarlack, Carbon und Metall sind klar unterscheidbar, der Schriftzug KEELBURN ist auf beiden Seiten vollständig lesbar, Streifenkanten und Fugen sind ruhig.
-- Spiegelungen und Nassflecken auf der Fahrbahn haben weiche Ränder, Funken verblassen dicht vor der Kamera.
-- Das Spiel läuft auch, wenn der Browser den Speicher sperrt. Die Bestzeit gilt dann nur bis zum Neuladen.
-- Mehr Bild kostet Tempo: Auf einer Intel UHD 630 im Schnitt 122 fps statt 154, mit 19 Gegnern 110 statt 144. Der Start dauert rund 0,7 s länger.
+- A planned city: ten building types in 21 variants, never two identical neighbours, all buildings and masts upright, nothing intersects.
+- A road network that makes sense: one city ring, one motorway, two real junctions instead of many elevated roads leading nowhere.
+- Signs with their own symbols and more space between them.
+- Tail with two main engines and a clear trapezoid, flames with a narrow bright core.
+- Clear coat, carbon and metal are easy to tell apart, the KEELBURN lettering is fully readable on both sides, stripe edges and seams are calm.
+- Reflections and wet patches on the road have soft edges, sparks fade right in front of the camera.
+- The game also runs when the browser blocks storage. Your best lap then only lasts until you reload.
+- Richer visuals cost frame rate: on an Intel UHD 630 an average of 122 fps instead of 154, with 19 rivals 110 instead of 144. Startup takes about 0.7 s longer.
 
-### Entfernt
+### Removed
 
-- Knopf „Zum Start“ in der Anzeige. Die Taste R bleibt.
+- The restart button in the HUD. The R key stays.
 
 ## [0.2.0] - 2026-12-22
 
-Neuer Look und deutlich mehr Bilder pro Sekunde.
+A new look and far more frames per second.
 
-### Neu
+### Added
 
-- Gleiter „Limelight“ mit Glaskanzel, zwei runden Haupttriebwerken, Bugflossen und beweglichen Klappen. Er ersetzt „Diapason“.
-- Megacity Saltglass zur blauen Stunde: Hochstraßen mit Verkehr, Lichtbögen über der Strecke, Bildflächen, ein eigenes Wahrzeichen je Abschnitt. Sie ersetzt die Hafenstadt.
-- Fahrbahn aus nassem Asphalt mit Neon-Spiegelungen, Glasbanden mit Pfeilen und Lichtleisten.
-- HUD mit Energiesegmenten, Boost-Anzeige und Streckenkarte.
-- Lasttest mit bis zu 40 Gegnern (`?rivals=19`).
-- Messbare Ziele in `docs/GOALS.md` und Skripte, die sie prüfen.
+- The Limelight glider with a glass canopy, two round main engines, front fins and moving flaps. It replaces Diapason.
+- The megacity of Saltglass at blue hour: elevated roads with traffic, arches of light above the track, screens, a landmark of its own for every section. It replaces the harbour town.
+- Road made of wet asphalt with neon reflections, glass walls with arrows and light strips.
+- HUD with energy segments, boost display and track map.
+- Load test with up to 40 rivals (`?rivals=19`).
+- Measurable goals in `docs/GOALS.md` and scripts that check them.
 
-### Geändert
+### Changed
 
-- Eigene Bildpipeline: ein HDR-Ziel, Leuchten in vier Stufen, ein gemeinsamer letzter Durchgang.
-- Fahrbahn mit einem Bruchteil der Dreiecke, in Abschnitten, die einzeln ausgeblendet werden.
-- Alle Netze und Texturen liegen vor dem Losfahren auf der Grafikkarte, dadurch ruckelt auch die erste Runde nicht.
-- Auf einer Intel UHD 630 im Schnitt 154 fps bei 85 % von 1080p, vorher 71 fps bei 55 %.
-- Funken an der Bande und beim Boost rechnet die Grafikkarte selbst. Nachgeladene Punkte ließen das Bild vorher kurz nach dem letzten Funken hängen.
-- Die Stufe der Auflösung wird beim Start zuverlässiger gewählt und danach nicht mehr überschritten.
-- `tests/city.test.ts` prüft ohne Browser, dass in der Stadt nichts schwebt, sich nichts durchdringt und Fahrbahnen, Schilder und Bögen Abstand halten.
+- Custom image pipeline: one HDR target, glow in four steps, one shared final pass.
+- Road with a fraction of the triangles, in sections that are hidden individually.
+- All meshes and textures are on the graphics card before you set off, so even the first lap runs smoothly.
+- On an Intel UHD 630 an average of 154 fps at 85% of 1080p, before that 71 fps at 55%.
+- Sparks from the wall and the boost are computed by the graphics card itself. Uploading points used to stall the picture shortly after the last spark.
+- The resolution level is chosen more reliably at startup and is no longer exceeded afterwards.
+- `tests/city.test.ts` checks without a browser that nothing in the city floats, nothing intersects, and roads, signs and arches keep their distance.
 
 ## [0.1.0] - 2026-12-22
 
-Erster spielbarer Prototyp.
+First playable prototype.
 
-### Neu
+### Added
 
-- Fahrphysik mit festem Takt: magnetische Haftung an Wand und Decke, Lenkung, Seitenschub, Drift, Boost auf Kosten der Energie, Sprung mit Gleiten und Sinken, Banden mit Abprall und Schaden.
-- Strecke „Saltglass Barrage“, rund 12 km, mit Ladestreifen, Schubplatten, Wandfahrt, Rolle, Sprung und Halbröhre.
-- Gleiter „Diapason“ mit beweglichen Klappen und Triebwerken, die auf Gas und Boost reagieren.
-- Prozedurale Hafenstadt in der Dämmerung.
-- Fester Knopf „Zum Start“ (Taste R), Rundenzeiten mit gespeicherter Bestzeit.
-- Tastatur und Gamepad.
-- Automatische Anpassung der Auflösung an die Bildrate.
-- Autopilot, Telemetrie, Streckenplot und Browsertest für die Entwicklung.
+- Physics at a fixed rate: magnetic grip on walls and ceilings, steering, strafe, drift, boost at the cost of energy, a jump with gliding and diving, walls with bounce and damage.
+- The Saltglass Barrage track, about 12 km, with recharge strips, boost pads, wall ride, barrel roll, jump and half-pipe.
+- The Diapason glider with moving flaps and engines that react to throttle and boost.
+- Procedural harbour town at dusk.
+- Fixed restart button (R key), lap times with a saved best lap.
+- Keyboard and gamepad.
+- Resolution adapts to the frame rate automatically.
+- Autopilot, telemetry, track plot and browser test for development.

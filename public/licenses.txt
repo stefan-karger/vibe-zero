@@ -1,4 +1,4 @@
-Vibe Zero verwendet Three.js (https://threejs.org) unter der MIT-Lizenz:
+Vibe Zero uses Three.js (https://threejs.org) under the MIT License:
 
 The MIT License
 

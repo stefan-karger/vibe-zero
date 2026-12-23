@@ -1,155 +1,155 @@
-# Ziele
+# Goals
 
-Woran sich das Spiel messen lässt. Jedes Thema hat 100 Punkte, zwei Prüfungen laufen unabhängig voneinander. **Ein Thema ist fertig, wenn beide mindestens 90 Punkte ergeben und kein K.-o.-Kriterium verletzt ist.** Wo es geht, misst ein Skript, der Rest ist Urteil anhand fester Prüfbilder.
+How this game is measured. Every topic is worth 100 points and is judged by two independent reviews. **A topic is done when both give at least 90 points and no knockout criterion is violated.** Where possible a script does the measuring, the rest is judgement based on fixed test pictures.
 
-Vergleichsmaßstab ist ein Genre, der futuristische Hochgeschwindigkeits-Gleiter auf einer Arcade-Konsole der frühen 2000er, und kein bestimmtes Spiel. Vibe Zero ist ein eigenes Werk: Wird etwas einer bekannten Vorlage zu ähnlich, ist das ein Fehler und kein Pluspunkt.
+The benchmark is a genre, the futuristic high-speed glider on an arcade console of the early 2000s, not a particular game. Vibe Zero is its own work: if something gets too close to a well-known original, that is a defect and not a bonus.
 
-## A. Gleiter
+## A. Glider
 
-| Nr. | Kriterium | Messung | Punkte |
+| No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
-| A1 | Ein zusammenhängender Rumpf mit fest angesetzten Triebwerksgondeln | Füllgrad der Silhouette in ihrem Rechteck: Heck ≥ 0,50 (gemessen ohne Heckflossen), oben ≥ 0,45; keine losen Teile, zwischen Rumpf und Gondeln am Heck kein Durchblick, keine Triebwerke an Streben | 15 |
-| A2 | Breit und flach, sieht im Stand schnell aus | Breite zu Höhe 2,4 bis 3,6 (gemessen ohne Heckflossen); Länge zu Breite 1,4 bis 2,1; Urteil | 15 |
-| A3 | Lackierung mit Charakter: große kantige Farbflächen, Metall an Kanten und Triebwerken, Paneelfugen, Startnummer | Farbanteile nach F1; sichtbare Glanzlichter; Urteil | 15 |
-| A4 | Heckansicht mit Wucht | Zwei große runde Hauptdüsen, streng symmetrisch; kleine Zusatzdüsen nur paarweise gespiegelt; Urteil bei Gas und Boost | 15 |
-| A5 | Auf einen Blick lesbar | Bei 96 px Breite erkennt man vorn, hinten und Rolllage | 10 |
-| A6 | Blindtest: Eine Person ohne Vorwissen ordnet das Bild dem Genre zu | Nennt einen futuristischen Hochgeschwindigkeits-Gleiter, kein bestimmtes Spiel | 10 |
-| A7 | Handwerk | Keine Löcher, kein Flackern, saubere Kanten, bewegliche Teile | 10 |
-| A8 | Nah am Entwurf | Vorn eine gerade Schneide, keine Gabel, mittige Glaskanzel, zwei kräftige Gondeln, dunkler Mechanikrücken | 10 |
-| K.-o. | Eigenständig | Form, Farben, Nummer und Name sind mit keinem bekannten Fahrzeug zu verwechseln, nichts abgezeichnet | – |
+| A1 | One continuous hull with firmly attached engine pods | Silhouette fill ratio within its rectangle: rear ≥ 0.50 (measured without tail fins), top ≥ 0.45; no loose parts, no gap between hull and pods at the rear, no engines on struts | 15 |
+| A2 | Wide and flat, looks fast standing still | Width to height 2.4 to 3.6 (measured without tail fins); length to width 1.4 to 2.1; judgement | 15 |
+| A3 | Paint with character: large angular colour areas, metal on edges and engines, panel seams, race number | Colour shares as in F1; visible highlights; judgement | 15 |
+| A4 | A rear view with punch | Two large round main engines, strictly symmetrical; small extra nozzles only in mirrored pairs; judged at throttle and boost | 15 |
+| A5 | Readable at a glance | At a width of 96 px you can tell front, rear and roll | 10 |
+| A6 | Blind test: a person without prior knowledge names the genre | Says futuristic high-speed glider, not a particular game | 10 |
+| A7 | Craftsmanship | No holes, no flicker, clean edges, moving parts | 10 |
+| A8 | True to the design | A straight blade at the front, no fork, central glass canopy, two strong pods, dark mechanical spine | 10 |
+| Knockout | Original | Shape, colours, number and name cannot be confused with any known vehicle, nothing traced | – |
 
-## B. Welt
+## B. World
 
-Gemessen als Mittel über 12 feste Kamerapunkte.
+Measured as the average over 12 fixed camera positions.
 
-| Nr. | Kriterium | Messung | Punkte |
+| No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
-| B1 | Blaue Stunde und Neon | Dunkle Pixel (Helligkeit < 0,25) 30 bis 70 %; leuchtend und gesättigt ≥ 6 %; Himmel als Verlauf von Schieferblau zu warmem Horizont erkennbar | 10 |
-| B2 | Farbwelt | Magenta/Violett, Cyan/Blau und Warm je ≥ 12 % der gesättigten Pixel | 10 |
-| B3 | Man fährt durch die Stadt, nicht an ihr vorbei | Freier Himmel ≤ 45 % der oberen Bildhälfte; Bauten auf beiden Seiten der Fahrbahn an ≥ 9 von 12 Punkten. Liegt die Fahrbahn auf der Seite, zählt statt der Himmelsseite, was über ihr steht | 15 |
-| B4 | Schichten und Bewegung | Hochstraßen in der oberen Bildhälfte (≥ 3 %) an 2 bis 5 von 12 Punkten, nie mehr als zwei Straßen zugleich; ≥ 4 Arten Bewegung | 15 |
-| B5 | Tempo | ≥ 8 nahe Objekte pro Sekunde bei 1000 km/h; Urteil | 10 |
-| B6 | Strecke bleibt lesbar | Fahrbahnrand gegen Umgebung: Kontrast ≥ 3:1; Kurven ≥ 1,2 s vorher erkennbar | 15 |
-| B7 | Geschlossener Eindruck | Urteil: Gleiter, Strecke, Stadt und HUD wirken aus einem Guss | 10 |
-| B8 | Nah am Entwurf | Glasbanden mit Pfeilen, Lichtleisten am Bandenfuß, nasser Asphalt, Lichtbögen, HUD mit Rahmen, Energiesegmenten, Boost-Anzeige und Streckenkarte | 15 |
-| K.-o. | Eigenständig | Keine nachgebaute Strecke, Stadt oder Beschilderung, keine echten Marken | – |
+| B1 | Blue hour and neon | Dark pixels (brightness < 0.25) 30 to 70%; bright and saturated ≥ 6%; sky visible as a gradient from slate blue to a warm horizon | 10 |
+| B2 | Palette | Magenta/violet, cyan/blue and warm tones ≥ 12% each of the saturated pixels | 10 |
+| B3 | You drive through the city, not past it | Open sky ≤ 45% of the upper half; buildings on both sides of the road at ≥ 9 of 12 positions. Where the road lies on its side, what stands above it counts instead of the sky side | 15 |
+| B4 | Layers and movement | Elevated roads in the upper half (≥ 3%) at 2 to 5 of 12 positions, never more than two roads at once; ≥ 4 kinds of movement | 15 |
+| B5 | Speed | ≥ 8 nearby objects per second at 1000 km/h; judgement | 10 |
+| B6 | The track stays readable | Road edge against surroundings: contrast ≥ 3:1; corners visible ≥ 1.2 s ahead | 15 |
+| B7 | Coherent impression | Judgement: glider, track, city and HUD belong together | 10 |
+| B8 | True to the design | Glass walls with arrows, light strips along their base, wet asphalt, arches of light, HUD with frame, energy segments, boost display and map | 15 |
+| Knockout | Original | No copied track, city or signage, no real brands | – |
 
-## C. Leistung
+## C. Performance
 
-Messrechner: Intel UHD 630, i5-9500. Canvas 1920x1080, `node scripts/perf.mjs`, ohne Bildtakt-Limit, eine ganze Autopilot-Runde. Interne Auflösung mindestens 1344x756 (70 %), sonst gilt die Messung nicht. Die Gegner sind ein Lasttest: volle Fahrphysik, eigene Steuerung und Darstellung, dicht um die Kamera.
+Test machine: Intel UHD 630, i5-9500. Canvas 1920x1080, `node scripts/perf.mjs`, no vsync limit, one full autopilot lap. Internal resolution at least 1344x756 (70%), otherwise the run does not count. The rivals are a load test: full physics, their own controls and rendering, close around the camera.
 
-Rechenzeit heißt Spielcode plus Zeit auf der Grafikkarte je Bild, beides addiert. Das ist strenger als die Wirklichkeit, weil beides gleichzeitig läuft. Der reine Abstand zweier Bilder taugt ohne Bildtakt nur für den Durchschnitt: Chrome staut dann Bilder, und das Warten sieht wie ein Ruckler aus. Ob wirklich etwas ruckelt, zeigt der Lauf mit Bildtakt (`--vsync`). Nichts anderes darf den Rechner währenddessen belasten.
+Frame cost means game code plus time on the graphics card per frame, added up. That is stricter than reality because both run at the same time. Without vsync, the mere interval between two frames is only good for the average: Chrome queues frames, and the waiting looks like stutter. The run with vsync (`--vsync`) shows whether anything really stutters. Nothing else may use the machine while measuring.
 
-| Nr. | Kriterium | Messung | Punkte |
+| No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
-| C1 | Solo über 100 fps | Durchschnitt ≥ 100 fps in jedem Zwölftel der Strecke | 30 |
-| C2 | Solo gleichmäßig | Rechenzeit p99 ≤ 14 ms | 10 |
-| C3 | 19 Gegner nie unter 30 fps | Kein Bild mit mehr als 33,3 ms Rechenzeit; mit Bildtakt kein verpasstes Bild in der ganzen Runde | 30 |
-| C4 | 19 Gegner flüssig | Durchschnitt ≥ 60 fps | 10 |
-| C5 | Spiellogik für 20 Gleiter | ≤ 1,5 ms pro Bild bei 60 fps | 10 |
-| C6 | Keine Müllhalde | Kein Speicherwachstum durch die Spielschleife, kein GC-Hänger | 5 |
-| C7 | Kein Hänger beim Start | Erstes bewegtes Bild bis Sekunde 2: kein Bild über 50 ms | 5 |
+| C1 | Solo above 100 fps | Average ≥ 100 fps in every twelfth of the track | 30 |
+| C2 | Solo is even | Frame cost p99 ≤ 14 ms | 10 |
+| C3 | 19 rivals never below 30 fps | No frame above 33.3 ms; with vsync no missed frame in the whole lap | 30 |
+| C4 | 19 rivals run smoothly | Average ≥ 60 fps | 10 |
+| C5 | Game logic for 20 gliders | ≤ 1.5 ms per frame at 60 fps | 10 |
+| C6 | No garbage | No memory growth from the game loop, no garbage collection hang | 5 |
+| C7 | No hang at the start | First moving frame up to second 2: no frame above 50 ms | 5 |
 
-Teilpunkte: linear bis zur Hälfte des Zielwerts, darunter null.
+Partial points: linear down to half of the target, zero below that.
 
-## D. Warnung bei wenig Energie
+## D. Low energy warning
 
-| Nr. | Kriterium | Messung | Punkte |
+| No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
-| D1 | Sticht sofort ins Auge | Ab 25 % Restenergie an zwei Stellen zugleich sichtbar: in der Anzeige und am Gleiter. Jemand ohne Vorwissen nennt sie im Einzelbild am Pulsgipfel als Erstes oder Zweites; im Pulstal bleibt sie lesbar | 25 |
-| D2 | Eindeutig | Sagt, was fehlt. Auseinanderzuhalten in vier Vergleichsbildern: Vollbremsung, harter Bandentreffer, 20 % Energie, 8 % Energie beim Bremsen | 15 |
-| D3 | Steigert sich | Unter 10 % deutlich dringender als bei 25 % | 10 |
-| D4 | Stört nicht beim Fahren | Fahrbahn und nächste Kurve bleiben frei lesbar; weicher Puls bis 2,2 Hz, kein großflächiges Rot | 15 |
-| D5 | Kommt und geht sauber | Endet beim Laden sofort, flackert nicht an der Schwelle, nach dem Neustart weg | 10 |
-| D6 | Aus einem Guss | Formen und Farben der vorhandenen Anzeige, kein Aufkleber | 15 |
-| D7 | Leistung | Kein zusätzlicher Zeichenaufruf, ohne Warnung keine zusätzliche Arbeit, kein messbarer Rückgang in `perf.mjs` | 10 |
+| D1 | Catches the eye at once | From 25% energy visible in two places at the same time: in the HUD and on the glider. Someone without prior knowledge names it first or second in a still at the peak of the pulse; it stays readable at the low point | 25 |
+| D2 | Unambiguous | Says what is missing. Can be told apart in four stills: full braking, hard wall hit, 20% energy, 8% energy while braking | 15 |
+| D3 | Escalates | Clearly more urgent below 10% than at 25% | 10 |
+| D4 | Does not get in the way | Road and next corner stay readable; soft pulse up to 2.2 Hz, no large red areas | 15 |
+| D5 | Comes and goes cleanly | Ends as soon as you recharge, does not flicker at the threshold, gone after a restart | 10 |
+| D6 | Belongs to the rest | Shapes and colours of the existing HUD, not a sticker | 15 |
+| D7 | Performance | No extra draw call, no extra work without a warning, no measurable drop in `perf.mjs` | 10 |
 
-## E. Explosion bei leerer Energie
+## E. Explosion at zero energy
 
-| Nr. | Kriterium | Messung | Punkte |
+| No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
-| E1 | Sofort als Explosion des Gleiters erkennbar | Schon im Bild nach 0,08 s; der Gleiter ist danach weg | 20 |
-| E2 | Wucht in Phasen | Blitz, Druckwelle, Trümmer und Glut klingen nacheinander ab, geprüft an Bildern nach 0,08, 0,35 und 0,9 s | 20 |
-| E3 | Passt zur Neon-Welt | Farben und Machart der übrigen Effekte, Licht fällt auf die Fahrbahn | 15 |
-| E4 | Kamera und Ablauf | Kamera gleitet aus, Abblende frühestens nach 1,25 s, nach höchstens 2 s wieder am Start, R geht jederzeit | 15 |
-| E5 | Sauberer Neustart | Nichts bleibt zurück, der Gleiter ist vollständig | 10 |
-| E6 | Leistung | Shader vorab geladen, beim ersten Auslösen mit Bildtakt kein verpasstes Bild, ohne Explosion unsichtbar und kostenlos | 10 |
-| E7 | Nur, wenn die Energie auf 0 fällt | Ein Sturz von der Strecke bleibt wie bisher; ein Test löst sie über echte Bandenschäden aus | 10 |
+| E1 | Recognisable at once as the glider exploding | Already in the frame at 0.08 s; the glider is gone after that | 20 |
+| E2 | Power in phases | Flash, shock wave, debris and embers fade one after another, checked at 0.08, 0.35 and 0.9 s | 20 |
+| E3 | Fits the neon world | Colours and style of the other effects, light falls on the road | 15 |
+| E4 | Camera and sequence | Camera glides to a halt, fade-out after 1.25 s at the earliest, back at the start after 2 s at the latest, R works any time | 15 |
+| E5 | Clean restart | Nothing is left behind, the glider is complete | 10 |
+| E6 | Performance | Shaders loaded in advance, no missed frame with vsync when first triggered, invisible and free without an explosion | 10 |
+| E7 | Only when energy hits 0 | Falling off the track stays as it is; a test triggers the explosion through real wall damage | 10 |
 
-## F. Lackierung in Weiß, Schwarz, Blau und Rot
+## F. Paint in white, black, blue and red
 
-| Nr. | Kriterium | Messung | Punkte |
+| No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
-| F1 | Farbverteilung | Anteil an den lackierten Flächen, ohne Glas, Carbon, Metall und Düsen: Weiß 30 bis 45 %, Schwarz 25 bis 40 %, Blau 18 bis 30 %, Rot 3 bis 8 %; kein Orange. Gemessen von `score-ship.mjs` | 20 |
-| F2 | Haltung eines Langstrecken-Rennwagens | Große klare Flächen Weiß gegen Schwarz, Blau in kantigen Feldern, Rot nur als Akzent | 20 |
-| F3 | Lesbar bei Tempo | Hebt sich an 12 Streckenpunkten von Fahrbahn und Himmel ab; bei 96 px erkennt man vorn, hinten und Rolllage | 15 |
-| F4 | Handwerk | Saubere Kanten, kein Flimmern, Klarlack, Carbon und Metall unterscheidbar | 15 |
-| F5 | Aus einem Guss | Kartenmarke, Tastenhilfe und Symbol passen zu den neuen Farben; weißer Lack überstrahlt nicht | 10 |
-| F6 | Gegner unterscheidbar | Kein Gegner sieht dem Spieler ähnlich | 10 |
-| F7 | Eigenständig im Blindtest | Niemand nennt ein bekanntes Spielfahrzeug | 10 |
-| K.-o. | Keine Marken | Keine Logos, Schriftzüge oder Streifenfolgen eines Herstellers, die drei Farben nie als schräge Dreiergruppe nebeneinander, kein Pixelmosaik | – |
+| F1 | Colour distribution | Share of the painted areas, without glass, carbon, metal and engines: white 30 to 45%, black 25 to 40%, blue 18 to 30%, red 3 to 8%; no orange. Measured by `score-ship.mjs` | 20 |
+| F2 | The stance of an endurance racer | Large clear areas of white against black, blue in angular fields, red only as an accent | 20 |
+| F3 | Readable at speed | Stands out from road and sky at 12 points of the track; at 96 px you can tell front, rear and roll | 15 |
+| F4 | Craftsmanship | Clean edges, no shimmer, clear coat, carbon and metal easy to tell apart | 15 |
+| F5 | Belongs to the rest | Map marker, help and icon match the new colours; white paint does not blow out | 10 |
+| F6 | Rivals look different | No rival resembles the player | 10 |
+| F7 | Original in the blind test | Nobody names a known game vehicle | 10 |
+| Knockout | No brands | No logos, lettering or stripe sequences of any manufacturer, the three colours never side by side as a slanted group of three, no pixel mosaic | – |
 
-## G. Rennen
+## G. Race
 
-Bildrate als K.-o. für alle Rennthemen: höchstens 3 % weniger als die letzte Version mit `?rivals=19` bei gleicher Auflösung, im Wechsel gemessen; mit Bildtakt kein durch das Spiel verpasstes Bild; Spiellogik für 20 Gleiter höchstens 0,25 ms je Bild.
+Frame rate is a knockout for all race topics: at most 3% less than the last version with `?rivals=19` at the same resolution, measured alternately; with vsync no frame missed because of the game; game logic for 20 gliders at most 0.25 ms per frame.
 
-| Nr. | Kriterium | Messung | Punkte |
+| No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
-| G1 | Fairer Start | Ampel klar lesbar, höchstens 4 s, niemand bewegt sich vor Grün, eigener Entwurf | 20 |
-| G2 | Regeln stimmen | Platzierung, Runden, Zieleinlauf und Zeiten auf die Tausendstel, Ausgeschiedene hinten; mit Tests ohne Browser belegt | 20 |
-| G3 | Keine Tricks | Gegner fahren mit derselben Physik; ein Sturz kostet Zeit, Tempo und Energie, die Pause zählt zur Rundenzeit | 15 |
-| G4 | Anzeige | Platz und Runde sofort lesbar, Ergebnis verständlich, Gegner auf der Karte, nichts überladen | 20 |
-| G5 | Ablauf ohne Menü | Laden, Gas, Rennen, Ergebnis, R; freie Fahrt bleibt mit einem Tastendruck erreichbar | 15 |
-| G6 | Sauberer Neustart | Nichts bleibt aus dem vorigen Rennen stehen, keine Fehler (`node scripts/e2e-race.mjs`) | 10 |
-| K.-o. | Kein Gummiband | Kein Gegner richtet sein Tempo nach dem Spieler oder wird versetzt, außer nach eigenem Sturz | – |
+| G1 | Fair start | Lights easy to read, 4 s at most, nobody moves before green, original design | 20 |
+| G2 | The rules are right | Positions, laps, finish and times to the thousandth, retired gliders last; proven by tests without a browser | 20 |
+| G3 | No tricks | Rivals drive with the same physics; a fall costs time, speed and energy, and the pause counts towards the lap time | 15 |
+| G4 | HUD | Position and lap readable at once, results easy to understand, rivals on the map, nothing cluttered | 20 |
+| G5 | No menu needed | Load, throttle, race, result, R; free run stays one key press away | 15 |
+| G6 | Clean restart | Nothing is left over from the last race, no errors (`node scripts/e2e-race.mjs`) | 10 |
+| Knockout | No rubber band | No rival adapts its speed to the player or is moved, except after its own fall | – |
 
-## H. Fahrkönnen der Gegner
+## H. Driving skill of the rivals
 
-| Nr. | Kriterium | Messung | Punkte |
+| No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
-| H1 | Schnell | Fliegende Runde des besten Fahrers allein ≤ 39,5 s (mit dem alten Autopiloten 41,3 s) | 25 |
-| H2 | Sauber | Zehn Runden ohne Sturz, höchstens eine Bandenberührung je Runde, Energie nie unter 8; auch mit versetzter Spur und bei anderem Tempo | 20 |
-| H3 | Boost und Laden sinnvoll | Gezündet nur auf freier Bahn; Ladestreifen, wenn Energie fehlt | 20 |
-| H4 | Sieht natürlich aus | Weiche Linien, kein Zittern; Seitenschub nie kürzer als 0,3 s | 20 |
-| H5 | Gleiche Regeln | Gleiche Physik, gleiche Kosten, nur Eingaben wie ein Mensch | 15 |
+| H1 | Fast | Flying lap of the best driver alone ≤ 39.5 s (41.3 s with the old autopilot) | 25 |
+| H2 | Clean | Ten laps without a fall, at most one wall contact per lap, energy never below 8; also on an offset line and at other speeds | 20 |
+| H3 | Boosts and recharges sensibly | Boost only on a clear road; recharge strips when energy is low | 20 |
+| H4 | Looks natural | Smooth lines, no jitter; strafe never shorter than 0.3 s | 20 |
+| H5 | Same rules | Same physics, same costs, only inputs a human has | 15 |
 
-## I. Aufeinander reagieren
+## I. Reacting to each other
 
-| Nr. | Kriterium | Messung | Punkte |
+| No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
-| I1 | Kein Durchfahren | Tiefste Überdeckung zweier Gleiter ≤ 0,3 m und kürzer als 0,1 s, auch im Boost, in der Röhre, an der Hauswand und in der Luft | 20 |
-| I2 | Faire Berührungen | Links wie rechts gleich, kein Kleben, kein Katapult, kein Dauerschaden; ein Stoß kostet höchstens 8 % Tempo | 20 |
-| I3 | Vorbeikommen | Steht oder kriecht jemand im Weg, fahren mindestens 95 % vorbei; Schnellere überholen Langsamere | 20 |
-| I4 | Windschatten | Spürbar, erkennbar, nicht übermächtig; allein auf der Strecke bleibt die Physik bitgleich | 15 |
-| I5 | Start ohne Massenunfall | In fünf Läufen kommt das Feld geordnet durch die erste Kurve, niemand scheidet dort aus | 15 |
-| I6 | Rempler sichtbar | Blitz, Funken, Ruck an Kamera und Gleiter, nicht aufdringlich | 10 |
+| I1 | No passing through | Deepest overlap of two gliders ≤ 0.3 m and shorter than 0.1 s, also while boosting, in the half-pipe, on the wall and in the air | 20 |
+| I2 | Fair contacts | Same on the left and right, no sticking, no catapult, no constant damage; a hit costs 8% speed at most | 20 |
+| I3 | Getting past | If someone stands or crawls in the way, at least 95% get past; faster ones overtake slower ones | 20 |
+| I4 | Slipstream | Noticeable, visible, not overpowering; alone on the track the physics stay bit-identical | 15 |
+| I5 | Start without a pile-up | In five runs the field gets through the first corner in good order, nobody retires there | 15 |
+| I6 | Collisions are visible | Flash, sparks, a jolt to camera and glider, not intrusive | 10 |
 
-## J. Fahrstile und Klassen
+## J. Styles and classes
 
-| Nr. | Kriterium | Messung | Punkte |
+| No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
-| J1 | Stile unterscheidbar | Zeiten, Boosts, Stöße, Fehler und Windschatten je Stil über mindestens zehn Rennen messbar verschieden; nicht immer derselbe Sieger, Bessere öfter vorn | 25 |
-| J2 | Klassen passen | Zeiten des besten Gegners mindestens 5 s auseinander; ein simulierter Neuling kommt in Leicht aufs Podest, ein starker Fahrer hat in Schwer zu kämpfen | 25 |
-| J3 | Spannend ohne Tricks | Platz 1 bis 10 nach drei Runden innerhalb von 10 s, kein Gummiband | 20 |
-| J4 | Erkennbar | Namen und Farben im Ergebnis und dezent im Rennen, keine echten Personen oder Marken | 15 |
-| J5 | Bedienung ohne Menü | Wahl mit Tastatur und Gamepad, bleibt gespeichert, README erklärt sie | 15 |
+| J1 | Styles can be told apart | Times, boosts, contacts, mistakes and slipstream per style measurably different over at least ten races; not always the same winner, better drivers in front more often | 25 |
+| J2 | Classes fit | Times of the best rival at least 5 s apart; a simulated beginner reaches the podium on Easy, a strong driver has to fight on Hard | 25 |
+| J3 | Exciting without tricks | Positions 1 to 10 within 10 s after three laps, no rubber band | 20 |
+| J4 | Recognisable | Names and colours in the results and subtly during the race, no real people or brands | 15 |
+| J5 | No menu needed | Selection by keyboard and gamepad, saved automatically, explained in the README | 15 |
 
-## K. Smartphone
+## K. Phone
 
-K.-o.: Am Rechner bleibt alles gleich, kein Drehzwang, nichts fehlt am Handy.
+Knockout: everything stays the same on desktop, no forced rotation, nothing is missing on the phone.
 
-| Nr. | Kriterium | Messung | Punkte |
+| No. | Criterion | Measurement | Points |
 | --- | --- | --- | --- |
-| P1.1 | Hochkant | `score-phone.mjs`: von 360×640 bis 430×860 und auf dem Tablet ragt nichts hinaus, nichts überlappt, waagerecht mindestens 60 Grad | 35 |
-| P1.2 | Quer | Dasselbe von 640×300 bis 932×400, Aussparungen für Kamera und Wischleiste frei | 30 |
-| P1.3 | Lesbar | Kein Text unter 10 Pixeln, Platz und Tempo mindestens 22 | 20 |
-| P1.4 | Drehen in der Fahrt | Passt in weniger als 0,5 s, das Rennen läuft weiter | 15 |
-| P2.1 | Fahrbar | `e2e-touch.mjs`: eine Runde nur mit Fingern ohne Sturz unter 50 s; Seitenschub, Drift, Bremse, Boost beim Lenken, Neustart und Klasse nachgewiesen | 30 |
-| P2.2 | Erkennung | Handy zeigt Touch, Rechner Tasten; die zuletzt benutzte Eingabe gewinnt | 25 |
-| P2.3 | Daumentauglich | Felder mindestens 48 Pixel, Boost mindestens 72, dazwischen mindestens 12; Gleiter und Fahrbahnmitte frei | 20 |
-| P2.4 | Browser stört nicht | Kein Scrollen, Zoomen, Markieren; nach Anruf oder Tabwechsel hängt nichts | 15 |
-| P2.5 | Passt zum Look | Linien und Sechsecke statt Kästen, in einem Satz erklärt | 10 |
-| P3.1 | Flüssig | Dreifache Pixeldichte, Prozessor vierfach gebremst, 19 Gegner, hochkant und quer: Median 60 Bilder/s, p95 ≤ 25 ms | 45 |
-| P3.2 | Ohne Zusatzaufwand | Die Felder kosten je Bild keine Layout-Arbeit, der Rechner bleibt gleich schnell | 20 |
-| P3.3 | Robust | Verlorene Grafik, Tabwechsel, Adressleiste, fehlendes Vollbild, fehlende HDR-Formate | 20 |
-| P3.4 | Startbildschirm | Symbol, Vollbild ohne Browserleiste, README erklärt es | 15 |
+| P1.1 | Portrait | `score-phone.mjs`: from 360×640 to 430×860 and on tablets nothing sticks out, nothing overlaps, at least 60 degrees horizontally | 35 |
+| P1.2 | Landscape | The same from 640×300 to 932×400, camera cut-outs and home bar stay clear | 30 |
+| P1.3 | Readable | No text below 10 pixels, position and speed at least 22 | 20 |
+| P1.4 | Rotating while driving | Fits in less than 0.5 s, the race goes on | 15 |
+| P2.1 | Drivable | `e2e-touch.mjs`: one lap with fingers only, no fall, under 50 s; strafe, drift, brake, boost while steering, restart and class proven | 30 |
+| P2.2 | Detection | Phones show touch controls, desktops show keys; the last input used wins | 25 |
+| P2.3 | Thumb-friendly | Buttons at least 48 pixels, boost at least 72, at least 12 between them; glider and centre of the road stay clear | 20 |
+| P2.4 | The browser stays out of the way | No scrolling, zooming or selecting; nothing gets stuck after a call or a tab change | 15 |
+| P2.5 | Matches the look | Lines and hexagons instead of boxes, explained in one sentence | 10 |
+| P3.1 | Smooth | Three times the pixel density, CPU throttled 4×, 19 rivals, portrait and landscape: median 60 fps, p95 ≤ 25 ms | 45 |
+| P3.2 | No extra effort | The controls cost no layout work per frame, desktops stay just as fast | 20 |
+| P3.3 | Robust | Lost graphics, tab change, address bar, missing full screen, missing HDR formats | 20 |
+| P3.4 | Home screen | Icon, full screen without the browser bar, explained in the README | 15 |

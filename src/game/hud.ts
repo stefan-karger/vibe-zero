@@ -12,26 +12,32 @@ const SVG = 'http://www.w3.org/2000/svg';
 const MIRROR = { left: 29, right: 5, top: 2.8, height: 7, cut: 1.3 } as const;
 const LINE = 2.8;
 /** Mitten der vier Wörter der Auswahl in rem, dazu die Pfeile. Auf kleinen Bühnen enger. */
-const WORDS = { wide: [-14.6, -2.2, 7.4, 17.4, -22.6, 23.2], small: [-13.9, -2.3, 6.55, 16.05, -21.6, 21.6] } as const;
+const WORDS = { wide: [-13.4, -3.3, 6.1, 15.6, -19.9, 19.9], small: [-12.9, -3.1, 5.9, 14.9, -19.2, 19.2] } as const;
 const SEGMENTS = 20;
 
 /** Tasten vor dem Losfahren, für Tastatur und Gamepad. Am Touchscreen stehen die Hinweise an den Feldern selbst. */
 const KEYS: Record<'keys' | 'pad', readonly (readonly [string, string, string?])[]> = {
   keys: [
-    ['W', 'Gas'], ['S', 'Bremse', 'Luft: gleiten'], ['A D', 'Lenken'], ['Q E', 'Seitenschub'], ['Shift', 'Drift', 'Luft: sinken'],
-    ['Leertaste', 'Boost', 'kostet Energie'], ['M', 'Musik', 'an/aus'], ['R', 'Zum Start', 'Pad: Start'],
+    ['W', 'Throttle'], ['S', 'Brake', 'Air: glide'], ['A D', 'Steer'], ['Q E', 'Strafe'], ['Shift', 'Drift', 'Air: dive'],
+    ['Space', 'Boost', 'burns energy'], ['M', 'Music', 'on/off'], ['R', 'Restart', 'Pad: Start'],
   ],
   pad: [
-    ['A', 'Gas'], ['B', 'Bremse', 'Luft: gleiten'], ['Stick', 'Lenken'], ['LB RB', 'Seitenschub'], ['Y', 'Drift', 'Luft: sinken'],
-    ['X', 'Boost', 'kostet Energie'], ['M', 'Musik', 'an/aus'], ['Start', 'Zum Start'],
+    ['A', 'Throttle'], ['B', 'Brake', 'Air: glide'], ['Stick', 'Steer'], ['LB RB', 'Strafe'], ['Y', 'Drift', 'Air: dive'],
+    ['X', 'Boost', 'burns energy'], ['M', 'Music', 'on/off'], ['Start', 'Restart'],
   ],
 };
 /** Hinweise in Worten, je nach Eingabe. */
 const SAY = {
-  keys: { go: 'Gas', again: 'R: noch einmal', lost: 'Taste R: zum Start' },
-  pad: { go: 'Gas', again: 'Start: noch einmal', lost: 'Start-Taste: zum Start' },
-  touch: { go: 'Start', again: '', lost: 'Pfeil antippen: zum Start' },
+  keys: { go: 'Hit the throttle', again: 'R: race again', lost: 'Press R to restart' },
+  pad: { go: 'Hit the throttle', again: 'Start: race again', lost: 'Press Start to restart' },
+  touch: { go: 'Tap Start', again: '', lost: 'Tap the arrow to restart' },
 } as const;
+
+/** 2 → 2nd, 11 → 11th. */
+function ordinal(n: number): string {
+  const teen = n % 100 > 10 && n % 100 < 14;
+  return `${n}${(!teen && ['th', 'st', 'nd', 'rd'][n % 10]) || 'th'}`;
+}
 
 export interface HudState {
   kmh: number;
@@ -143,7 +149,7 @@ export class Hud {
   private warmUp(): void {
     const box = this.root.querySelector<SVGElement>('.message')!;
     box.ariaHidden = 'true';
-    this.text('message', 'Keine Energie mehr');
+    this.text('message', 'Out of energy');
     this.text('detail', '0:12.345');
     this.flag('warming', true);
     let left = 12;
@@ -331,7 +337,7 @@ export class Hud {
   wordBoxes(): { x: number; y: number; width: number; height: number }[] {
     const { width, rem } = this.visor;
     const top = parseFloat(this.root.querySelector<SVGElement>('.choice')!.style.top);
-    const edges = [-20.8, -6.7, 2.1, 11, 20.8];
+    const edges = [-19.6, -7.1, 0.7, 11, 19.6];
     const height = Math.max(48, 5.4 * rem);
     return CHOICES.map((_, i) => ({ x: width / 2 + edges[i]! * rem, y: top + 2.2 * rem - height / 2, width: (edges[i + 1]! - edges[i]!) * rem, height }));
   }
@@ -393,7 +399,8 @@ export class Hud {
     this.flag('choice', s.choice ?? 'none');
     const done = race !== null && me.finish > 0;
     const say = SAY[this.stage.device];
-    this.text('choiceHint', done ? say.again : s.choice === 'solo' ? `${say.go}: losfahren` : `${say.go === 'Gas' ? 'Gas: ' : ''}Start gegen ${(race?.racers.length ?? 20) - 1} Gegner`);
+    const rivals = (race?.racers.length ?? 20) - 1;
+    this.text('choiceHint', done ? say.again : `${say.go} to ${s.choice === 'solo' ? 'drive' : `race ${rivals} rival${rivals === 1 ? '' : 's'}`}`);
     this.flag('done', done);
     if (done) this.results(race, me, s);
     else this.resultAt = -1;
@@ -412,11 +419,11 @@ export class Hud {
     const beat = Math.floor(race.clock * 4);
     if (beat === this.chaseAt) return;
     this.chaseAt = beat;
-    this.text('chaseLabel', me.place === 1 ? 'Hinter dir' : 'Vor dir');
+    this.text('chaseLabel', me.place === 1 ? 'Behind' : 'Ahead');
     this.text('chaseName', DRIVERS[other.id % DRIVERS.length]!.name);
     this.flag('chasePaint', other.id % 8);
     const gap = other.finish ? 0 : Math.abs(other.sim.distance - me.sim.distance) / Math.max(60, me.place === 1 ? other.sim.speed : me.sim.speed);
-    this.text('chaseGap', other.finish ? '\u2002im Ziel' : `\u2002${Math.min(99, gap).toFixed(1)} s`);
+    this.text('chaseGap', other.finish ? '\u2002finished' : `\u2002${Math.min(99, gap).toFixed(1)} s`);
   }
 
   private results(race: Race, me: Racer, { fastest, level }: HudState): void {
@@ -427,11 +434,11 @@ export class Hud {
     this.resultAt = state;
     const lead = race.order[0]!.finish;
     this.flag('won', me.place === 1);
-    this.text('result', me.place === 1 ? 'Sieg' : `Platz ${me.place}`);
+    this.text('result', me.place === 1 ? 'Victory' : `${ordinal(me.place)} place`);
     // Auf kleinen Bühnen ist für die Auswahl kein Platz neben dem Ergebnis, sie erscheint wieder in der Aufstellung
     const { layout, device } = this.stage;
     const small = layout !== 'wide' && device !== 'touch';
-    this.text('resultDetail', `${level === 'solo' || small ? '' : `${LEVELS[level].name}\u2003`}Zeit ${formatTime(me.finish)}\u2003Beste Runde ${formatTime(fastest)}${small ? `\u2003${SAY[device].again}` : ''}`);
+    this.text('resultDetail', `${level === 'solo' || small ? '' : `${LEVELS[level].name}\u2003`}Time ${formatTime(me.finish)}\u2003Best lap ${formatTime(fastest)}${small ? `\u2003${SAY[device].again}` : ''}`);
     this.rows.forEach((row, i) => {
       const last = i === ROWS - 1;
       const r = last ? me : race.order[i];
@@ -442,8 +449,8 @@ export class Hud {
       row.dataset.paint = r === me ? 'me' : String(r.id % 8);
       this.text(`place${i}`, String(r.place));
       this.text(`nr${i}`, r === me ? '25' : String(driver.number));
-      this.text(`name${i}`, r === me ? 'Du' : driver.name);
-      this.text(`gap${i}`, !r.finish ? (r.out ? 'ausgeschieden' : 'unterwegs') : r.place === 1 ? formatTime(r.finish) : `+${(r.finish - lead).toFixed(3)}`);
+      this.text(`name${i}`, r === me ? 'You' : driver.name);
+      this.text(`gap${i}`, !r.finish ? (r.out ? 'out' : 'racing') : r.place === 1 ? formatTime(r.finish) : `+${(r.finish - lead).toFixed(3)}`);
     });
   }
 
@@ -462,7 +469,7 @@ export class Hud {
       this.cache.set('bar', dash);
       this.bar.setAttribute('stroke-dasharray', dash);
     }
-    this.text('boost', s.boosting ? 'Boost aktiv' : s.draft ? 'Windschatten' : s.boostReady ? 'Boost bereit' : 'Boost leer');
+    this.text('boost', s.boosting ? 'Boosting' : s.draft ? 'Slipstream' : s.boostReady ? 'Boost ready' : 'Boost empty');
     this.raceInfo(s);
     // Im Rennen zählt die ganze Zeit seit Grün, sie bleibt im Ziel stehen
     const clock = s.race ? s.me.finish || s.race.clock : s.lapTime;
@@ -471,7 +478,7 @@ export class Hud {
     this.text('best', formatTime(s.bestLap));
     const lost = s.wrongWay && !s.message;
     if (!this.warming) {
-      this.text('message', lost ? 'Falsche Richtung' : s.message);
+      this.text('message', lost ? 'Wrong way' : s.message);
       this.text('detail', lost ? SAY[this.stage.device].lost : s.detail);
     }
     this.flag('boosting', s.boosting);
@@ -479,8 +486,8 @@ export class Hud {
     this.flag('empty', !s.boosting && !s.boostReady);
     this.flag('recharging', s.recharging);
     // Der Takt geht nur ins DOM, solange gewarnt wird
-    const short = this.stage.layout === 'wide' ? 'Energie ' : '';
-    this.text('energy', s.alarm === 2 ? `${short}kritisch` : s.alarm ? `${short}niedrig` : 'Energie');
+    const wide = this.stage.layout === 'wide';
+    this.text('energy', s.alarm === 2 ? (wide ? 'Energy critical' : 'Critical') : s.alarm ? (wide ? 'Energy low' : 'Low') : 'Energy');
     this.flag('alarm', s.alarm);
     if (s.alarm) this.gaugeBox.style.setProperty('--pulse', s.pulse.toFixed(2));
     this.flag('hasBest', s.bestLap > 0);

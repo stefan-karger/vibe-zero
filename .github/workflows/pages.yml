@@ -1,4 +1,4 @@
-name: Spielen
+name: Publish
 # Veröffentlicht das Spiel auf GitHub Pages: bei jeder Version (Tag v*) oder von Hand
 on:
   push:

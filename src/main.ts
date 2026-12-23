@@ -76,7 +76,7 @@ function createRenderer(): WebGLRenderer {
 function apologize(): void {
   const sorry = document.querySelector('.sorry') ?? document.body.appendChild(document.createElement('p'));
   sorry.className = 'sorry';
-  sorry.textContent = 'Dieser Browser zeigt gerade keine 3D-Grafik. Meist hilft es, ihn neu zu starten, zu aktualisieren oder in seinen Einstellungen die Grafikbeschleunigung einzuschalten.';
+  sorry.textContent = 'This browser cannot show 3D graphics right now. It usually helps to restart or update it, or to turn on hardware acceleration in its settings.';
 }
 // Tonemapping und Farbraum macht der letzte Durchgang der Pipeline
 renderer.toneMapping = NoToneMapping;
@@ -132,8 +132,8 @@ const cruiseEyes = new Lookout(track, race, me, cruise);
 const lights = new StartLights(track);
 scene.add(lights.object);
 
-/** Freie Fahrt oder eine der drei Klassen, gewählt mit links und rechts in der Aufstellung und im Ziel. ?klasse=hard legt sie fest. */
-const wanted = query.get('klasse') as Choice;
+/** Freie Fahrt oder eine der drei Klassen, gewählt mit links und rechts in der Aufstellung und im Ziel. ?class=hard legt sie fest. */
+const wanted = query.get('class') as Choice;
 let choice: Choice = rivalCount === 0 ? 'solo' : CHOICES.includes(wanted) ? wanted : pilot ? 'medium' : loadChoice();
 let mode: 'solo' | 'race' = choice === 'solo' ? 'solo' : 'race';
 /** Gilt ab dem nächsten Start. */
@@ -171,7 +171,7 @@ function toggleMusic(): void {
   music.toggle();
   showMusic();
   // Im Stand steht es in der Tastenhilfe, am Touchscreen zeigt es das Symbol
-  if (!hudState.showHelp && stage.device !== 'touch') say(music.muted ? 'Musik aus' : 'Musik an', 1.2);
+  if (!hudState.showHelp && stage.device !== 'touch') say(music.muted ? 'Music off' : 'Music on', 1.2);
 }
 // M zählt nicht als Wechsel zur Tastatur, sonst ordnete sich mit Gamepad mitten in der Fahrt alles zweimal neu
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleMusic(); });
@@ -292,7 +292,7 @@ function tick(): void {
     }
     const before = race.phase;
     race.step(FIXED_DT);
-    if (race.phase === 'green' && before === 'lights') say('Los', 0.9);
+    if (race.phase === 'green' && before === 'lights') say('Go', 0.9);
   } else if (!waiting) sim.step(input);
   input.boost = false;
   shipQuaternion(currQuat);
@@ -322,13 +322,13 @@ function tick(): void {
         const gap = bestBefore > 0 ? `\u2003${e.time < bestBefore ? '\u2212' : '+'}${Math.abs(e.time - bestBefore).toFixed(3)}` : '';
         const last = mode === 'race' && sim.lap === race.laps;
         if (mode === 'race' && sim.lap > race.laps) say('', 0); // im Ziel spricht das Ergebnis
-        else say(best ? 'Bestzeit' : last ? 'Letzte Runde' : `Runde ${sim.lap - 1}`, 2.5, formatTime(e.time) + gap, best);
+        else say(best ? 'Best lap' : last ? 'Final lap' : `Lap ${sim.lap - 1}`, 2.5, formatTime(e.time) + gap, best);
         bestBefore = sim.bestLap;
         if (!pilot && best) saveBest(e.time);
         break;
       }
       case 'lost':
-        say(e.reason === 'fall' ? 'Von der Strecke gefallen' : mode === 'race' ? 'Ausgeschieden' : 'Keine Energie mehr', e.reason === 'fall' ? 1.6 : 2, mode === 'race' && e.reason === 'energy' ? 'Keine Energie mehr' : '');
+        say(e.reason === 'fall' ? 'Off the track' : mode === 'race' ? 'Eliminated' : 'Out of energy', e.reason === 'fall' ? 1.6 : 2, mode === 'race' && e.reason === 'energy' ? 'Out of energy' : '');
         lostFor = 1e-6;
         if (e.reason === 'energy') explode();
         break;
@@ -483,8 +483,8 @@ const forced = query.get('level');
 const period = await measureRefresh();
 const quality = new QualityGovernor(forced === null ? 0 : Number(forced), period);
 
-/** ?spiegel=0 schaltet den Rückspiegel ab, zum Messen. */
-const mirror = query.get('spiegel') !== '0';
+/** ?mirror=0 schaltet den Rückspiegel ab, zum Messen. */
+const mirror = query.get('mirror') !== '0';
 
 function resize(): void {
   const { width: w, height: h } = stage;
@@ -613,7 +613,7 @@ function advance(dt: number): void {
   if (waiting && throttle > 0.1) {
     waiting = false;
     driven = true;
-    if (!pilot || query.has('musik')) music.start();
+    if (!pilot || query.has('music')) music.start();
     if (mode === 'race') race.start();
   }
   pads.stand = waiting ? 'wait' : me.finish > 0 && mode === 'race' ? 'done' : 'run';
@@ -676,7 +676,7 @@ function createReport(): (ms: number) => void {
     frames++; sum += ms; worst = Math.max(worst, ms);
     if (sum < 1000) return;
     const full = fullRatio(stage.width, stage.height, devicePixelRatio, stage.phone);
-    line.textContent = `Bildschirm ${Math.round(innerWidth * devicePixelRatio)} × ${Math.round(innerHeight * devicePixelRatio)}, Skalierung ${Math.round(devicePixelRatio * 100)} % | gerechnet ${canvas.width} × ${canvas.height} (${Math.round((canvas.width / (stage.width * full)) * 100)} %) | ${Math.round((1000 * frames) / sum)} Bilder/s, längstes ${worst.toFixed(0)} ms | ${chip}`;
+    line.textContent = `Screen ${Math.round(innerWidth * devicePixelRatio)} × ${Math.round(innerHeight * devicePixelRatio)}, scaling ${Math.round(devicePixelRatio * 100)}% | rendered ${canvas.width} × ${canvas.height} (${Math.round((canvas.width / (stage.width * full)) * 100)}%) | ${Math.round((1000 * frames) / sum)} fps, longest frame ${worst.toFixed(0)} ms | ${chip}`;
     frames = sum = worst = 0;
   };
 }

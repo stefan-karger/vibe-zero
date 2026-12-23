@@ -50,15 +50,15 @@ async function keys() {
   await page.waitForTimeout(1000);
   check('Tastatur: vor dem Start wird nichts geladen', seen.songs === 0);
   const told = (state) => page.locator('.help .loud, .help .mute').evaluateAll((list) => list.filter((e) => getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility === 'visible').map((e) => e.textContent).join()).then((t) => t === state);
-  const on = await told('an');
+  const on = await told('on');
   await page.keyboard.press('KeyM');
-  const off = await told('aus');
+  const off = await told('off');
   await page.keyboard.press('KeyM');
-  check('Tastatur: im Stand zeigt die Hilfe, ob sie an ist', on && off && await told('an'));
+  check('Tastatur: im Stand zeigt die Hilfe, ob sie an ist', on && off && await told('on'));
   await page.keyboard.down('KeyW');
   check('Tastatur: nach dem Start spielt sie', await plays(page), `${seen.songs} Abruf`);
   await page.keyboard.press('KeyM');
-  const said = await until(page, async () => (await page.textContent('[data-hud=message]')) === 'Musik aus', 2000);
+  const said = await until(page, async () => (await page.textContent('[data-hud=message]')) === 'Music off', 2000);
   check('Tastatur: M hält sie an und sagt es', await quiet(page) && said);
   await page.keyboard.press('KeyM');
   check('Tastatur: M schaltet sie wieder ein', await plays(page) && seen.songs === 1);
@@ -95,7 +95,7 @@ async function gamepad() {
   await page.evaluate(() => { window.devices = []; new MutationObserver(() => window.devices.push(document.querySelector('#game').dataset.device)).observe(document.querySelector('#game'), { attributeFilter: ['data-device'] }); });
   check('Gamepad: die Datei ist da', seen.songs === 1);
   await page.keyboard.press('KeyM');
-  const said = await until(page, async () => (await page.textContent('[data-hud=message]')) === 'Musik aus', 2000);
+  const said = await until(page, async () => (await page.textContent('[data-hud=message]')) === 'Music off', 2000);
   check('Gamepad: M schaltet aus, ohne alles neu anzuordnen', said && await quiet(page) && (await page.evaluate(() => window.devices.length)) === 0);
   await page.keyboard.press('KeyM');
   check('Gamepad: und wieder ein', await plays(page));

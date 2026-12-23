@@ -1,9 +1,9 @@
 {
   "name": "vibe-zero",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
-  "description": "Anti-Grav-Racer im Browser: mit 1000 km/h durch eine Neon-Megacity. Der Boost verbrennt die eigene Energie.",
+  "description": "Anti-grav racing in your browser: 1000 km/h through a neon megacity. Boosting burns the energy that keeps you alive.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
