@@ -4,6 +4,33 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+Die Kritikpunkte aus der Bewertung von 0.2.0, einzeln umgesetzt und einzeln abgenommen.
+
+### Neu
+
+- Der nasse Asphalt spiegelt die Lichter, die wirklich an der Strecke stehen, statt eines erfundenen Musters.
+- Das Licht auf dem Gleiter passt sich an: dunkler unter Überbauung und in der Halbröhre, ein zarter Schimmer an kräftigen Schildern.
+- Rückspiegel in der Anzeige, dazu eine leicht gewölbte Anzeige ohne dunkle Kästen. `?spiegel=0` schaltet ihn ab.
+- Der Boost zündet spürbar: Der Gleiter reißt der Kamera davon, das Sichtfeld weitet sich, Luftstriche werden lang und blauweiß.
+- Bremsklappen und rotes Bremslicht am Gleiter, aufrechte Heckflossen.
+- Enge Häuserschlucht an der Stelle, an der die Strecke auf der Seite liegt.
+- `node scripts/perf.mjs --boost` misst mit zündendem Autopiloten.
+
+### Geändert
+
+- Stadt nach Plan: zehn Bauarten in 21 Varianten, nie zwei gleiche Nachbarn, alle Häuser und Masten lotrecht, nichts durchdringt sich.
+- Straßennetz mit Sinn: ein Stadtring, eine Autobahn, zwei echte Anschlüsse statt vieler Hochstraßen ohne Ziel.
+- Schilder mit eigenen Zeichen und mehr Abstand.
+- Heck mit zwei Hauptdüsen und klarem Trapez, Düsenstrahlen mit schmalem hellem Kern.
+- Klarlack, Carbon und Metall sind klar unterscheidbar, der Schriftzug KEELBURN ist auf beiden Seiten vollständig lesbar, Streifenkanten und Fugen sind ruhig.
+- Spiegelungen und Nassflecken auf der Fahrbahn haben weiche Ränder, Funken verblassen dicht vor der Kamera.
+- Das Spiel läuft auch, wenn der Browser den Speicher sperrt. Die Bestzeit gilt dann nur bis zum Neuladen.
+- Mehr Bild kostet Tempo: Auf einer Intel UHD 630 im Schnitt 127 fps statt 154, mit 19 Gegnern 115 statt 144. Der Start dauert rund 0,7 s länger.
+
+### Entfernt
+
+- Knopf „Zum Start“ in der Anzeige. Die Taste R bleibt.
+
 ## [0.2.0] - 2026-12-22
 
 Neuer Look und deutlich mehr Bilder pro Sekunde.

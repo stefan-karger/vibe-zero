@@ -72,6 +72,8 @@ Alle Stellschrauben stehen in `src/sim/params.ts`. Nach einer Änderung zeigt `n
 
 Die Szene wird in ein HDR-Ziel gerechnet, daraus entsteht in vier Stufen das Leuchten, und ein letzter Durchgang macht Kantenglättung, Tempo-Unschärfe und Farbumsetzung zusammen. Materialien geben lineares HDR aus: Alles ab Helligkeit 1 glüht. Dunst wird pro Eckpunkt gerechnet, die Stadt ist in wenige große Netze gebündelt, Gegner werden instanziert und in drei Detailstufen gezeichnet.
 
+Beim Start sammelt `env/glow.ts` das Licht aller Schilder, Masten und Bögen entlang der Strecke in einer kleinen Tafel. Daraus spiegelt der nasse Asphalt, was wirklich dort steht, und `env/light.ts` leitet daraus ab, wie hell und in welcher Farbe der Gleiter an jeder Stelle beleuchtet wird.
+
 `?rivals=19` startet den Lasttest: 19 weitere Gleiter mit voller Fahrphysik und eigener Steuerung, die sich um den Spieler halten. Berührungen untereinander gibt es noch nicht.
 
 Der Rückspiegel ist eine zweite Kamera in ein kleines Bild. Er nimmt 30-mal pro Sekunde auf, nie in zwei Bildern hintereinander, und die Anzeige legt ihn auf dieselbe Wölbung wie Zahlen und Karte. `?spiegel=0` schaltet ihn ab.
@@ -87,7 +89,7 @@ npm test                      # Physik, Strecke, Qualitätsregler
 npm run build                 # Typprüfung und Produktions-Build
 node scripts/telemetry.ts     # Fahrwerte headless
 node scripts/e2e.mjs          # echte Tastendrücke in Chrome, braucht wie alles Folgende laufendes npm run dev
-node scripts/perf.mjs --rivals 0,19 --level 4   # Leistung über eine Runde, --vsync zählt verpasste Bilder
+node scripts/perf.mjs --rivals 0,19 --level 4   # Leistung über eine Runde, --vsync zählt verpasste Bilder, --boost zündet
 node scripts/score-ship.mjs   # Form und Lack des Gleiters gegen docs/GOALS.md
 node scripts/score-world.mjs  # Stadt und Strecke gegen docs/GOALS.md
 ```
@@ -98,4 +100,4 @@ Nützliche URL-Parameter: `?auto` fährt mit Autopilot, `?auto=calm` ohne Boost,
 
 - Kein Ton, keine Touch-Steuerung.
 - Gegner gibt es nur als Lasttest, ohne Berührungen, Platzierung und Angriffe.
-- Beim Start wählt das Spiel die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Gemessen über eine ganze Runde ohne Bildtakt: allein im Schnitt 154 fps, mit 19 Gegnern 144 fps, in keinem Zwölftel der Strecke unter 136 fps. Mit Bildtakt fällt dabei kein Bild aus.
+- Beim Start wählt das Spiel die Auflösung passend zu Grafikchip und Bildschirm. Auf einer Intel UHD 630 sind das 85 % von 1080p. Gemessen über eine ganze Runde ohne Bildtakt: allein im Schnitt 127 fps, mit 19 Gegnern 115 fps, in keinem Zwölftel der Strecke unter 108 fps. Mit Bildtakt fällt dabei höchstens ein Bild je Runde aus. Ohne Rückspiegel (`?spiegel=0`) sind es 132 und 124 fps.

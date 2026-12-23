@@ -34,6 +34,19 @@ Gesammelt bei vier Beteiligten: Hauptprüfer und Blindprüfer (Neon 4 High) und 
 
 Erledigt ist der Verdacht auf ein Speicherleck (C6). Über vier Runden mit 19 Gegnern wächst der bereinigte Speicher um 0,17, 0,06, 0,01 und 0,04 MB.
 
+## Offen nach 0.3.0
+
+Hinweise aus der Hauptprüfung und dem Blindtest vom 23.12.2026. Keiner davon war ein Ausschlussgrund.
+
+| Punkt | Beim Fahren sichtbar | Was zu tun wäre |
+| --- | --- | --- |
+| Düsenflammen wirken im Normalflug steif | etwas | Länge und Rand leicht flackern lassen, ohne die ruhige Kegelform aufzugeben |
+| Rechte Seite am Ende der Gasse ist kahl (12,4 s) | etwas | Ein bis zwei hohe Bauten im Mittelgrund, nichts dicht an der Strecke |
+| Fahrspurlinie verschmilzt in Kurven mit dem Düsenstrahl | deutlich | Linie dicht am Gleiter abdunkeln oder den Strahl stärker blau färben |
+| Keine Warnpfeile vor zwei blinden Kuppen | etwas | Pfeiltafeln wie an den anderen Kurven |
+| Zeitanzeige vor sehr hellen Schildern (4,0 s) | etwas | Dunklen Saum der Ziffern verstärken |
+| Flossenwurzel und Flanken wirken in Nahaufnahme flach | nein | Übergang zum Rumpf ausformen, danach neu backen |
+
 ## Weitere Hinweise der Agenten
 
 Nicht in der Matrix, aber gut zu wissen:
