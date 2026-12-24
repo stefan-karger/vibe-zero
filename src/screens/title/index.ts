@@ -4,7 +4,6 @@ import type { Screen } from '../../app/screen';
 import type { Drive } from '../../audio/soundscape';
 import { EnergyAlarm } from '../../game/alarm';
 import type { Presses } from '../../game/input';
-import { shared } from '../../render/shading';
 import { FIXED_DT, NEUTRAL_INPUT, type ShipInput } from '../../sim/ship-sim';
 import { GateSign } from './sign';
 
@@ -158,15 +157,10 @@ export class TitleScreen implements Screen {
   draw(dt: number): void {
     const { game, input, look, drive, since } = this;
     const { audio, display: { chase, fx, sparks, streaks }, race: { craft }, time, venue } = game;
-    const { environment, lights, sim, trackVisual } = venue;
     const waiting = Number.isNaN(since);
     if (waiting) input.throttle = 0.42 + 0.06 * Math.sin(time * 1.9);
     craft.update(venue, input, this.alarm, 0, this.rest / FIXED_DT, dt, time);
-    // Er schwebt auf der Stelle
-    const sway = this.calm.matches ? 0 : waiting ? 1 : Math.max(0, 1 - since * 4);
-    craft.object.position.y += sway * 0.055 * Math.sin(time * 1.35);
-    craft.object.rotateZ(sway * 0.01 * Math.sin(time * 0.8));
-    craft.object.rotateX(sway * 0.006 * Math.sin(time * 1.1 + 1));
+    craft.hover(this.calm.matches ? 0 : waiting ? 1 : Math.max(0, 1 - since * 4), time);
 
     // Erst der ruhige Blick auf Gleiter und Schild, dann zieht es ihn in die Kamera der Fahrt
     const pulled = waiting ? 0 : smooth((since - PULL.from) / PULL.over);
@@ -178,11 +172,7 @@ export class TitleScreen implements Screen {
     this.sign?.update(this.age, time, this.calm.matches);
     streaks.update(chase.camera.position, STILL, 0, 0);
     sparks.update(time);
-    environment.light(sim.local, dt);
-    environment.update(chase.camera, dt, time);
-    trackVisual.update(chase.camera);
-    lights.update(0, waiting ? -1 : since);
-    shared.uTime.value = time;
+    venue.draw(chase.camera, dt, time, 0, waiting ? -1 : since);
     look.blur = 0.16 * pulled;
     look.rush = craft.glow;
     if (game.hudDue(dt)) {

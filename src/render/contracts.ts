@@ -32,13 +32,17 @@ export interface ShipModel {
   /** Austrittspunkte der Triebwerke in lokalen Koordinaten, für Partikel. */
   nozzles: readonly Vector3[];
   update(state: ShipVisualState, dt: number, time: number): void;
+  /** Fertig, wenn alle Bilder da sind oder endgültig fehlen. */
+  readonly ready: Promise<unknown>;
+  /** Gibt den Speicher auf der Grafikkarte frei. Danach ist er nicht mehr zu gebrauchen. */
+  dispose(): void;
 }
 
 /** Viele Gleiter auf einmal, als Instanzen mit Detailstufen: die Gegner. */
 export interface ShipFleet {
   object: Object3D;
-  /** Nimmt Bauarten auf, die inzwischen geladen sind. Kostet beim ersten Bild danach Zeit, also nur hinter der Blende. */
-  adopt(): void;
+  /** Nimmt Bauarten auf, die inzwischen geladen sind. True, wenn eine dazukam: Das kostet beim ersten Bild danach Zeit, also nur hinter der Blende. */
+  adopt(): boolean;
   /** Weltlage und Triebwerksleistung (0..1, im Boost bis 2) eines Gleiters. */
   set(index: number, matrix: Matrix4, power: number): void;
   /** Einmal pro Bild nach allen set()-Aufrufen: sortiert in Detailstufen und lädt die Puffer hoch. */

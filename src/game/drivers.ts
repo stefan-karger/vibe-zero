@@ -1,4 +1,6 @@
-/** Fahrstil. Er bestimmt nur Entscheidungen, nie die Physik: Alle haben denselben Gleiter wie der Spieler. */
+import { VEHICLES, type Vehicle } from '../vehicles';
+
+/** Fahrstil. Er bestimmt nur Entscheidungen, nie die Physik: Jeder Gleiter fährt beim Gegner genau wie beim Spieler. */
 export interface Style {
   /** So viel Luft lässt er beim Vorbeifahren zur Seite, in Metern. */
   berth: number;
@@ -35,30 +37,35 @@ export interface Pilot {
   /** 0 bis 1, wie schnell er ist. */
   pace: number;
   style: keyof typeof STYLES;
+  /** Sein Gleiter, siehe src/vehicles. Er passt zum Stil: Wer drängelt, nimmt den mit dem dicken Schild, wer im Windschatten fährt, den schnellsten. */
+  glider: string;
 }
 
 /** Das Feld. Die Lackierung folgt aus dem Platz in dieser Liste. */
 export const DRIVERS: readonly Pilot[] = [
-  { name: 'Vesper', number: 7, pace: 1, style: 'clean' },
-  { name: 'Quill', number: 31, pace: 0.95, style: 'tow' },
-  { name: 'Onyx', number: 88, pace: 0.93, style: 'push' },
-  { name: 'Kestrel', number: 12, pace: 0.96, style: 'clean' },
-  { name: 'Marlow', number: 54, pace: 0.82, style: 'push' },
-  { name: 'Tamsin', number: 19, pace: 0.9, style: 'calm' },
-  { name: 'Rook', number: 66, pace: 0.76, style: 'push' },
-  { name: 'Halma', number: 3, pace: 0.7, style: 'calm' },
-  { name: 'Ilex', number: 41, pace: 0.8, style: 'tow' },
-  { name: 'Sable', number: 95, pace: 0.92, style: 'wild' },
-  { name: 'Juno', number: 28, pace: 0.86, style: 'wild' },
-  { name: 'Bracken', number: 77, pace: 0.55, style: 'push' },
-  { name: 'Oriel', number: 16, pace: 0.5, style: 'calm' },
-  { name: 'Pike', number: 62, pace: 0.6, style: 'tow' },
-  { name: 'Wren', number: 9, pace: 0.45, style: 'clean' },
-  { name: 'Umber', number: 83, pace: 0.65, style: 'wild' },
-  { name: 'Tern', number: 37, pace: 0.3, style: 'calm' },
-  { name: 'Nimbus', number: 50, pace: 0.2, style: 'tow' },
-  { name: 'Bodo', number: 99, pace: 0.05, style: 'clean' },
+  { name: 'Vesper', number: 7, pace: 1, style: 'clean', glider: 'limelight' },
+  { name: 'Quill', number: 31, pace: 0.95, style: 'tow', glider: 'longshot' },
+  { name: 'Onyx', number: 88, pace: 0.93, style: 'push', glider: 'parallax' },
+  { name: 'Kestrel', number: 12, pace: 0.96, style: 'clean', glider: 'longshot' },
+  { name: 'Marlow', number: 54, pace: 0.82, style: 'push', glider: 'parallax' },
+  { name: 'Tamsin', number: 19, pace: 0.9, style: 'calm', glider: 'limelight' },
+  { name: 'Rook', number: 66, pace: 0.76, style: 'push', glider: 'parallax' },
+  { name: 'Halma', number: 3, pace: 0.7, style: 'calm', glider: 'parallax' },
+  { name: 'Ilex', number: 41, pace: 0.8, style: 'tow', glider: 'longshot' },
+  { name: 'Sable', number: 95, pace: 0.92, style: 'wild', glider: 'undertow' },
+  { name: 'Juno', number: 28, pace: 0.86, style: 'wild', glider: 'undertow' },
+  { name: 'Bracken', number: 77, pace: 0.55, style: 'push', glider: 'parallax' },
+  { name: 'Oriel', number: 16, pace: 0.5, style: 'calm', glider: 'undertow' },
+  { name: 'Pike', number: 62, pace: 0.6, style: 'tow', glider: 'longshot' },
+  { name: 'Wren', number: 9, pace: 0.45, style: 'clean', glider: 'undertow' },
+  { name: 'Umber', number: 83, pace: 0.65, style: 'wild', glider: 'undertow' },
+  { name: 'Tern', number: 37, pace: 0.3, style: 'calm', glider: 'limelight' },
+  { name: 'Nimbus', number: 50, pace: 0.2, style: 'tow', glider: 'limelight' },
+  { name: 'Bodo', number: 99, pace: 0.05, style: 'clean', glider: 'limelight' },
 ];
+
+/** Die Gleiter der ersten `count` Fahrer. Sind es mehr als im Feld, geht es von vorn los. */
+export const garage = (count: number): Vehicle[] => Array.from({ length: count }, (_, i) => VEHICLES.find((v) => v.id === DRIVERS[i % DRIVERS.length]!.glider) ?? VEHICLES[0]);
 
 /** Schwierigkeit: verschiebt das ganze Feld, unabhängig davon, wo der Spieler fährt. */
 export interface Level {

@@ -14,6 +14,6 @@ export function expose(game: Game): void {
     get sim() { return venues.current.sim; }, get race() { return venues.current.race; }, get field() { return venues.current.field; }, get me() { return venues.current.me; },
     get blast() { return venues.current.wreck.blast; }, get world() { return venues.current.world.id; },
     get titled() { return game.screen === game.title; }, press() { game.title.press(); },
-    get choosing() { return game.screen === game.choose; }, get dark() { return curtain.closing; },
+    get choosing() { return game.screen === game.choose; }, get hangar() { return game.screen === game.hangar; }, get glider() { return game.vehicle.id; }, get dark() { return curtain.closing; },
   } });
 }

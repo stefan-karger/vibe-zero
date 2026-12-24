@@ -17,9 +17,9 @@ export function steerFrom(u: number): number {
   return Math.sign(u) * m ** 1.3;
 }
 
-/** Was gerade zu tun ist: Strecke wählen, warten in der Aufstellung, fahren, im Ziel. Danach richtet sich die große Taste. */
-export type Stand = 'title' | 'pick' | 'wait' | 'run' | 'done';
-const WORD: Record<Stand, string> = { title: 'Start', pick: 'Race', wait: 'Start', run: 'Boost', done: 'Again' };
+/** Was gerade zu tun ist: Strecke wählen, Gleiter wählen, warten in der Aufstellung, fahren, im Ziel. Danach richtet sich die große Taste. */
+export type Stand = 'title' | 'pick' | 'hangar' | 'wait' | 'run' | 'done';
+const WORD: Record<Stand, string> = { title: 'Start', pick: 'Next', hangar: 'Race', wait: 'Start', run: 'Boost', done: 'Again' };
 
 /** Was angetippt wurde. */
 export interface Taps { boost: boolean; reset: boolean; enter: boolean; leave: boolean; choice: Choice | null }
@@ -103,7 +103,7 @@ export class TouchPads {
       this.drag(e.clientX);
     } else if (pad === 'go') {
       if (this.stand === 'wait') this.go = true;
-      else if (this.stand === 'pick') this.taps.enter = true;
+      else if (this.stand === 'pick' || this.stand === 'hangar') this.taps.enter = true;
       else if (this.stand === 'done') this.taps.reset = true;
       else this.taps.boost = true;
       navigator.vibrate?.(12);

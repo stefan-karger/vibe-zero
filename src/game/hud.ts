@@ -98,7 +98,7 @@ export class Hud {
   private readonly slots = new Map<string, Element>();
   private readonly root: HTMLElement;
   /** Startnummer des Spielers. */
-  private readonly number: string;
+  private number = '';
   private readonly stage: Stage;
   private readonly visor: Visor;
   private readonly map: Minimap;
@@ -112,10 +112,9 @@ export class Hud {
   private chaseAt = NaN;
   private warming = true;
 
-  constructor(root: HTMLElement, stage: Stage, track: Track, vehicle: Pick<Vehicle, 'number' | 'color'>) {
+  constructor(root: HTMLElement, stage: Stage, track: Track, vehicle: Vehicle) {
     this.root = root;
-    this.number = vehicle.number;
-    root.style.setProperty('--me', vehicle.color);
+    this.board(vehicle);
     this.stage = stage;
     this.visor = new Visor(stage);
     // Texte liegen auf Bögen: der Inhalt wandert in einen textPath, dessen Linie layout() zeichnet
@@ -216,6 +215,12 @@ export class Hud {
     this.prompt();
   }
 
+  /** Nummer und Farbe des Spielers. */
+  board({ number, color }: Vehicle): void {
+    this.number = number;
+    this.root.style.setProperty('--me', color);
+  }
+
   /** Karte für eine andere Strecke. */
   chart(track: Track): void {
     this.map.chart(track);
@@ -241,6 +246,12 @@ export class Hud {
   choose(world: World | null): void {
     if (world) this.chooser.show(world);
     this.flag('choosing', world !== null);
+  }
+
+  /** Auswahl des Gleiters: zeigt Name, Eigenart und seine Balken. Null beendet sie. */
+  pick(vehicle: Vehicle | null): void {
+    if (vehicle) this.chooser.show(vehicle);
+    this.flag('choosing', vehicle !== null);
   }
 
   /** Energiebalken aus schrägen Segmenten auf dem unteren Bogen, darüber das Feld für den Boost. */

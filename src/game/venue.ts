@@ -1,10 +1,10 @@
-import { Group, type IUniform, type Mesh, type Object3D, type ShaderMaterial, type WebGLRenderer } from 'three';
+import { Group, type IUniform, type Mesh, type Object3D, type PerspectiveCamera, type ShaderMaterial, type WebGLRenderer } from 'three';
 import type { Environment, ShipFleet } from '../render/contracts';
 import { shared } from '../render/shading';
 import { StartLights } from '../render/start-lights';
 import { createTrackVisual } from '../render/track-mesh';
 import { Autopilot } from '../sim/autopilot';
-import { createCourse, Driver } from '../sim/driver';
+import { courseOf, Driver } from '../sim/driver';
 import { CRUISE, Race, type Racer } from '../sim/race';
 import { ShipSim } from '../sim/ship-sim';
 import { Lookout } from '../sim/traffic';
@@ -16,10 +16,11 @@ import { Wreck } from './wreck';
 
 export interface Guests {
   renderer: WebGLRenderer;
+  /** Der Gleiter des Spielers. */
   vehicle: Vehicle;
-  /** Die Gleiter der Gegner fahren auf jeder Strecke dieselben. */
+  /** Die der Gegner, und die Flotte, die sie zeichnet. Sie fahren auf jeder Strecke dieselben. */
+  garage: readonly Vehicle[];
   fleet: ShipFleet;
-  rivals: number;
   dice: () => number;
   /** Wer statt des Spielers fährt: niemand, der geübte Fahrer oder die ruhige Messfahrt. */
   auto: 'none' | 'race' | 'calm';
@@ -34,21 +35,25 @@ export class Venue {
   readonly environment: Environment;
   readonly trackVisual: ReturnType<typeof createTrackVisual>;
   readonly lights: StartLights;
-  readonly wreck: Wreck;
+  wreck: Wreck;
   readonly sim: ShipSim;
-  readonly pilot: Autopilot | Driver | null;
+  pilot!: Autopilot | Driver | null;
   readonly field: Field;
   readonly race: Race;
   /** Der Spieler startet als Letzter: Überholen macht mehr Spaß als überholt zu werden, und in Kurve 1 fährt ihm niemand hinein. */
   readonly me: Racer;
   /** Im Ziel übernimmt der Autopilot das Steuer. */
-  readonly cruise: Driver;
-  readonly cruiseEyes: Lookout;
+  cruise!: Driver;
+  cruiseEyes!: Lookout;
   private readonly renderer: WebGLRenderer;
+  private readonly auto: Guests['auto'];
+  private vehicle: Vehicle;
 
-  constructor(world: World, { renderer, vehicle, fleet, rivals, dice, auto }: Guests) {
+  constructor(world: World, { renderer, vehicle, garage, fleet, dice, auto }: Guests) {
     this.world = world;
     this.renderer = renderer;
+    this.auto = auto;
+    this.vehicle = vehicle;
     const track = this.track = trackOf(world);
     this.object.name = world.id;
     this.object.matrixAutoUpdate = false;
@@ -58,16 +63,45 @@ export class Venue {
     this.lights = new StartLights(track);
     this.wreck = new Wreck(track, vehicle);
     this.sim = new ShipSim(track, vehicle.handling);
-    const course = createCourse(track, vehicle.handling);
-    this.pilot = auto === 'none' ? null : auto === 'calm' ? new Autopilot(this.sim) : new Driver(this.sim, course, { boost: true });
-    this.field = new Field(track, course, fleet, vehicle, rivals, dice);
+    this.field = new Field(track, garage, fleet, dice);
     this.race = new Race(track, [...this.field.ships, this.sim]);
     this.me = this.race.racers.at(-1)!;
     this.field.join(this.race);
-    this.cruise = new Driver(this.sim, course, { speedLimit: CRUISE });
-    this.cruiseEyes = new Lookout(track, this.race, this.me, this.cruise);
+    this.crew();
     this.object.add(this.trackVisual.object, this.wreck.blast.object, ...this.field.wrecks.map((w) => w.blast.object), this.lights.object);
     this.bake();
+  }
+
+  /** Der Spieler steigt in einen anderen Gleiter. Danach muss das Rennen neu aufgestellt werden. */
+  board(vehicle: Vehicle): void {
+    if (vehicle === this.vehicle) return;
+    this.vehicle = vehicle;
+    this.sim.params = vehicle.handling;
+    this.sim.reset();
+    const old = this.wreck.blast.object;
+    this.wreck = new Wreck(this.track, vehicle);
+    old.removeFromParent();
+    release(old);
+    this.object.add(this.wreck.blast.object);
+    this.crew();
+  }
+
+  /** Wer für den Spieler lenkt, kennt die Linie für dessen Fahrwerte. */
+  private crew(): void {
+    const { auto, track, sim, race, me } = this;
+    const course = courseOf(track, sim.params);
+    this.pilot = auto === 'none' ? null : auto === 'calm' ? new Autopilot(sim) : new Driver(sim, course, { boost: true });
+    this.cruise = new Driver(sim, course, { speedLimit: CRUISE });
+    this.cruiseEyes = new Lookout(track, race, me, this.cruise);
+  }
+
+  /** Welt, Fahrbahn und Tor für ein Bild aus dieser Kamera. `lamps` und `clock` wie bei StartLights. */
+  draw(camera: PerspectiveCamera, dt: number, time: number, lamps: number, clock: number): void {
+    this.environment.light(this.sim.local, dt);
+    this.environment.update(camera, dt, time);
+    this.trackVisual.update(camera);
+    this.lights.update(lamps, clock);
+    shared.uTime.value = time;
   }
 
   /** Aufnahmen, die nur auf der Grafikkarte liegen. Auch nötig, wenn sie alles vergessen hat. */

@@ -5,11 +5,12 @@ import type { Stage } from '../game/stage';
 import type { TouchPads } from '../game/touch';
 import type { Venue } from '../game/venue';
 import { ChooseScreen } from '../screens/choose';
+import { HangarScreen } from '../screens/hangar';
 import { RaceScreen } from '../screens/race';
 import type { Craft } from '../screens/race/craft';
 import { TitleScreen } from '../screens/title';
-import { texturesReady } from '../vehicles/shared/hull';
-import type { Vehicle } from '../vehicles/types';
+import { reloadTextures, texturesReady } from '../vehicles/shared/hull';
+import { VEHICLES, type Vehicle } from '../vehicles';
 import type { Config } from './config';
 import { Curtain } from './curtain';
 import type { Display } from './display';
@@ -40,7 +41,8 @@ interface Parts {
 /** Hält alles zusammen, was über einen Bildschirm hinaus lebt, und zeigt immer genau einen davon. */
 export class Game {
   readonly config: Config;
-  readonly vehicle: Vehicle;
+  /** Der Gleiter des Spielers. */
+  vehicle: Vehicle;
   readonly display: Display;
   readonly venues: Venues;
   readonly stage: Stage;
@@ -51,6 +53,7 @@ export class Game {
   readonly tuning: Tuning;
   readonly curtain: Curtain;
   readonly choose: ChooseScreen;
+  readonly hangar: HangarScreen;
   readonly race: RaceScreen;
   readonly title: TitleScreen;
   /** Was gerade zu sehen ist. */
@@ -78,11 +81,12 @@ export class Game {
     this.curtain = new Curtain((on) => hud.fade(on));
     this.tuning = new Tuning({ config, display, stage, hud, draw: () => this.draw(0) });
     this.choose = new ChooseScreen(this);
+    this.hangar = new HangarScreen(this);
     this.race = new RaceScreen(this, craft);
     this.title = new TitleScreen(this);
     this.screen = this.race;
     const { domElement: canvas } = display.renderer;
-    this.recovery = new Recovery(canvas, () => { venues.bake(); this.shifted = true; });
+    this.recovery = new Recovery(canvas, () => { venues.bake(); reloadTextures(); this.shifted = true; });
     window.addEventListener('resize', () => this.arrange());
     // Halb herum gedreht bleibt die Größe gleich, aber die Aussparung der Kamera wechselt die Seite
     screen.orientation?.addEventListener('change', () => { this.shifted = true; });
@@ -105,7 +109,9 @@ export class Game {
     await tuning.measure();
     this.arrange();
     race.restart();
-    await Promise.race([Promise.all([texturesReady(), config.direct || title.ready()]), new Promise((done) => setTimeout(done, LONGEST_WAIT))]);
+    // Wessen Gleiter nicht rechtzeitig da ist, der fährt zuerst im Limelight und beim nächsten Rennen im eigenen
+    const forms = config.rivals > 0 ? VEHICLES.map(({ form }) => form.load?.().catch(() => console.warn(`Gleiter fehlt: ${form.name}`))) : [];
+    await Promise.race([Promise.all([...forms, config.direct || title.ready()]).then(() => { this.venues.adopt(); return texturesReady(); }), new Promise((done) => setTimeout(done, LONGEST_WAIT))]);
     tuning.warmUp();
     if (!config.direct) {
       const { any } = this.poll();
@@ -118,6 +124,19 @@ export class Game {
     this.draw(0); // damit es fertig ist, wenn das Ladebild verschwindet
     this.hud.ready();
     this.run();
+  }
+
+  /** Der Spieler steigt um. Der Gleiter muss geladen sein, siehe Craft.prepare(). */
+  board(vehicle: Vehicle): void {
+    this.vehicle = vehicle;
+    this.race.craft.wear(vehicle, this.stage.phone);
+    this.venues.board(vehicle);
+    this.hud.board(vehicle);
+  }
+
+  /** Holt die Gleiter der Gegner dazu, sobald sie geladen sind. Das ruckelt kurz, also nur hinter der Blende aufrufen. */
+  gather(): void {
+    if (this.venues.adopt()) this.tuning.compile();
   }
 
   /** Wechselt den Bildschirm. Der alte bleibt, wie er ist, und kann wiederkommen. Sieht der neue ganz anders aus, gehört das hinter die Blende. */

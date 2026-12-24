@@ -1,7 +1,8 @@
+import { garage } from '../game/drivers';
 import { Venue } from '../game/venue';
 import type { ShipFleet } from '../render/contracts';
 import { createFleet } from '../vehicles/shared/fleet';
-import type { Vehicle } from '../vehicles/types';
+import { VEHICLES, type Vehicle } from '../vehicles';
 import type { World } from '../worlds';
 import type { Config } from './config';
 import type { Display } from './display';
@@ -14,7 +15,8 @@ export class Venues {
   readonly dice: Dice;
   private readonly built = new Map<World, Venue>();
   private readonly display: Display;
-  private readonly vehicle: Vehicle;
+  private vehicle: Vehicle;
+  private readonly garage: readonly Vehicle[];
   private readonly fleet: ShipFleet;
   private readonly config: Config;
 
@@ -23,9 +25,21 @@ export class Venues {
     this.vehicle = vehicle;
     this.config = config;
     this.dice = new Dice(config.auto !== 'none');
-    this.fleet = createFleet(Array.from({ length: Math.max(1, config.rivals) }, () => vehicle.form), vehicle.form);
+    this.garage = garage(config.rivals);
+    this.fleet = createFleet(this.garage.length ? this.garage.map((v) => v.form) : [VEHICLES[0].form], VEHICLES[0].form);
     display.scene.add(this.fleet.object);
     this.current = this.open(first);
+  }
+
+  /** Der Spieler fährt ab jetzt diesen Gleiter, auf jeder Strecke. */
+  board(vehicle: Vehicle): void {
+    this.vehicle = vehicle;
+    for (const venue of this.built.values()) venue.board(vehicle);
+  }
+
+  /** Holt Gleiter der Gegner dazu, die inzwischen geladen sind. True, wenn es welche gab. */
+  adopt(): boolean {
+    return this.fleet.adopt();
   }
 
   /** Wechselt die Strecke. Das dauert beim ersten Mal über eine Sekunde, darum nur hinter der Abblende. `alone`: Mehr als eine zugleich ist hier zu viel. */
@@ -51,10 +65,10 @@ export class Venues {
 
   /** Holt eine Strecke in die Szene, beim ersten Mal wird sie gebaut. */
   private open(world: World): Venue {
-    const { display: { renderer, scene }, vehicle, fleet, config: { rivals, auto }, dice } = this;
+    const { display: { renderer, scene }, vehicle, garage, fleet, config: { auto }, dice } = this;
     let venue = this.built.get(world);
     if (!venue) {
-      venue = new Venue(world, { renderer, vehicle, fleet, rivals, dice: dice.roll, auto });
+      venue = new Venue(world, { renderer, vehicle, garage, fleet, dice: dice.roll, auto });
       venue.sim.bestLap = loadBest(world.bestKey);
       this.built.set(world, venue);
     }

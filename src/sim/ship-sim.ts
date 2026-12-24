@@ -56,7 +56,8 @@ const approach = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
  */
 export class ShipSim {
   readonly track: Track;
-  readonly params: ShipParams;
+  /** Fahrwerte. Wechseln nur, wenn der Spieler in einen anderen Gleiter steigt, danach reset(). */
+  params: ShipParams;
   readonly pos = new Vector3();
   readonly vel = new Vector3();
   readonly forward = new Vector3();

@@ -61,10 +61,14 @@ export function createFleet(members: readonly Form[], standIn: Form): ShipFleet 
     return made;
   };
   const build = ({ form, first }: Kind): Kind['hulls'] => {
-    const hull = (level: 1 | 2 | 3, name: string): Layer => layer(form.mesh(level), hullMaterial(SCHEMES, 0, form.drawing(), level < 3 ? baked(form.shades[level as 1 | 2], plain(255, 0, 0)) : null, {}), hullStream, first[level - 1]!, `${form.name} ${name}`);
+    const hull = (level: 1 | 2 | 3, name: string): Layer => layer(form.mesh(level), hullMaterial(SCHEMES, 0, form.drawing(false), level < 3 ? baked(form.shades[level as 1 | 2], plain(255, 0, 0)) : null, {}), hullStream, first[level - 1]!, `${form.name} ${name}`);
     return [hull(1, 'near'), hull(2, 'middle'), hull(3, 'far')];
   };
-  const adopt = (): void => { for (const k of kinds) if (!k.hulls && k.form.loaded !== false) k.hulls = build(k); };
+  const adopt = (): boolean => {
+    const fresh = kinds.filter((k) => !k.hulls && k.form.loaded !== false);
+    for (const k of fresh) k.hulls = build(k);
+    return fresh.length > 0;
+  };
   adopt();
   const plumes = layer(plumeGeometry(8), plumeMaterial({ value: new Vector4() }, time01, { value: new Vector4() }, kinds.flatMap((k) => k.form.jets)), jetStream, 0, 'plumes');
   plumes.mesh.renderOrder = 2;

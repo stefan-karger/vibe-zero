@@ -12,11 +12,14 @@ const ready = async (page, what = () => window.vibeZero?.choosing) => { await pa
 /** Durch den Startbildschirm hindurch. */
 const pass = async (page) => { await page.waitForFunction(() => window.vibeZero?.titled, null, { timeout: 60000 }); await page.keyboard.press('Enter'); await ready(page); };
 const watch = (page) => { page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); };
+/** Von der Strecke über den Gleiter in die Aufstellung. */
+const inHangar = (page) => page.waitForFunction(() => window.vibeZero.hangar && !window.vibeZero.dark, null, { timeout: 30000 });
+const inGrid = (page) => page.waitForFunction(() => !window.vibeZero.choosing && !window.vibeZero.hangar && !window.vibeZero.dark, null, { timeout: 10000 });
 /** Was gerade zu sehen ist. */
 const read = (page) => page.evaluate(() => {
   const z = window.vibeZero; const { flags } = { flags: { ...document.querySelector('#game').dataset } };
   const seen = (q) => { const e = document.querySelector(q); return Boolean(e) && e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0; };
-  return { choosing: z.choosing, dark: z.dark, world: z.world, flags, name: document.querySelector('.title .name').textContent, where: document.querySelector('.title .where').textContent, map: document.querySelector('.plan .road').getAttribute('d') ?? '', mapAt: document.querySelector('.plan .road').getBoundingClientRect().toJSON(),
+  return { choosing: z.choosing, hangar: z.hangar, dark: z.dark, world: z.world, flags, name: document.querySelector('.title .name').textContent, where: document.querySelector('.title .where').textContent, map: document.querySelector('.plan .road').getAttribute('d') ?? '', mapAt: document.querySelector('.plan .road').getBoundingClientRect().toJSON(),
     race: ['.lap', '.time', '.speed', '.marker', '.dots', '.mirror', '.map .road', '.choice text', '.help .key'].filter(seen), pick: ['.title .name', '.title .where', '.plan .road', '.turn'].filter(seen), v: z.sim.speed * 3.6, phase: z.race.phase, kept: localStorage.getItem('vibe-zero.track.v1'), memory: { ...z.renderer.info.memory } };
 });
 const settled = (page, world) => page.waitForFunction((w) => window.vibeZero.world === w && !window.vibeZero.dark && document.querySelector('#game').dataset.fade !== 'true', world, { timeout: 30000 });
@@ -45,10 +48,11 @@ async function ablauf() {
   await page.mouse.click(1480, 280); await settled(page, 'mirage'); check('Klick auf den Pfeil blättert', (await read(page)).name === 'Mirage Meridian');
   await page.mouse.click(1480, 280, { button: 'right' }); await page.waitForTimeout(400); check('die rechte Maustaste nicht', (await read(page)).name === 'Mirage Meridian');
 
-  // Mit W bestätigt und festgehalten: Das Rennen darf noch nicht beginnen
-  await page.keyboard.down('KeyW'); await page.waitForFunction(() => !window.vibeZero.choosing && !window.vibeZero.dark, null, { timeout: 10000 }); await page.waitForTimeout(500);
+  // Mit W bestätigt und festgehalten: Beim Gleiter ist erst einmal Schluss, danach darf das Rennen noch nicht beginnen
+  await page.keyboard.down('KeyW'); await inHangar(page); await page.waitForTimeout(500); check('W führt zum Gleiter und festgehalten nicht weiter', (await read(page)).hangar);
+  await page.keyboard.up('KeyW'); await page.waitForTimeout(80); await page.keyboard.down('KeyW'); await inGrid(page); await page.waitForTimeout(500);
   const d = await read(page);
-  check('W führt in die Aufstellung', !d.choosing && d.world === 'mirage' && d.flags.choosing === 'false' && d.race.includes('.speed') && d.pick.length === 0, d.pick.join(' '));
+  check('noch einmal W führt in die Aufstellung', !d.choosing && d.world === 'mirage' && d.flags.choosing === 'false' && d.race.includes('.speed') && d.pick.length === 0, d.pick.join(' '));
   check('festgehalten startet es noch nicht', d.phase === 'grid');
   await page.keyboard.up('KeyW'); await page.waitForTimeout(80); await page.keyboard.down('KeyW'); await page.waitForTimeout(300);
   check('neu gedrückt läuft die Ampel', (await read(page)).phase === 'lights');
@@ -61,14 +65,14 @@ async function ablauf() {
   const e = await read(page); check('und räumt Boost und Warnung ab', hot.flags.boosting === 'true' && hot.flags.alarm !== '0' && e.flags.boosting !== 'true' && e.flags.alarm === '0', `${hot.flags.boosting}/${hot.flags.alarm} → ${e.flags.boosting}/${e.flags.alarm}`);
   check('Esc führt zur Auswahl zurück', e.choosing && e.world === 'mirage' && e.race.length === 0 && e.pick.length === 4);
   await page.keyboard.press('KeyD'); await page.waitForTimeout(60); await page.keyboard.press('Enter');
-  await page.waitForFunction(() => !window.vibeZero.choosing && !window.vibeZero.dark && window.vibeZero.world === 'saltglass', null, { timeout: 30000 });
-  check('Enter gilt auch, während die Blende noch zugeht', true);
+  await inHangar(page); check('Enter gilt auch, während die Blende noch zugeht', (await read(page)).world === 'saltglass');
+  await page.keyboard.press('Enter'); await inGrid(page);
 
   // Speicher: Nach dem Bestätigen liegt nur noch eine Strecke auf der Grafikkarte, und beim Hin und Her wächst nichts
   const sizes = [];
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press('Escape'); await ready(page); await page.keyboard.press('KeyD'); await settled(page, i % 2 ? 'saltglass' : 'mirage'); await page.keyboard.press('Enter');
-    await page.waitForFunction(() => !window.vibeZero.choosing && !window.vibeZero.dark, null, { timeout: 10000 }); await page.waitForTimeout(300); const { memory } = await read(page); sizes.push([memory.geometries, memory.textures]);
+    await inHangar(page); await page.keyboard.press('Enter'); await inGrid(page); await page.waitForTimeout(300); const { memory } = await read(page); sizes.push([memory.geometries, memory.textures]);
   }
   check('Speicher wächst nicht', String(sizes[0]) === String(sizes[2]) && String(sizes[1]) === String(sizes[3]), JSON.stringify(sizes));
   await page.reload({ waitUntil: 'load' }); await pass(page); check('merkt sich die letzte Strecke', (await read(page)).name === 'Saltglass Barrage');
@@ -85,7 +89,7 @@ async function finger() {
     const box = (q) => page.evaluate((n) => { const r = document.querySelector(n).getBoundingClientRect(); return { x: r.x, y: r.y, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, q);
     const tap = async (q) => { const r = await box(q); await page.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2); };
     const a = await read(page); const [go, plan, title, where, turn] = [await box('.go'), await box('.plan .road'), await box('.title .name'), await box('.title .where'), await box('.title .turn:not(.under)')];
-    check(`${name}: Auswahl mit Taste „Race“`, a.choosing && a.pick.length === 4 && a.race.length === 0 && (await page.textContent('.go b')) === 'Race', a.race.join(' '));
+    check(`${name}: Auswahl mit Taste „Next“`, a.choosing && a.pick.length === 4 && a.race.length === 0 && (await page.textContent('.go b')) === 'Next', a.race.join(' '));
     check(`${name}: Lenkung und Bremse sind weg`, (await box('.brake')).w === 0 && (await box('.steer')).w === 0);
     const apart = (p, q) => p.r < q.x || q.r < p.x || p.b < q.y || q.b < p.y;
     check(`${name}: Taste, Karte und Name liegen frei`, apart(go, plan) && apart(plan, title) && apart(plan, where) && apart(go, where) && title.x > turn.x && title.r < turn.r && turn.x >= 0 && turn.r <= W && plan.r <= W, `Name ${title.x.toFixed(0)}–${title.r.toFixed(0)}`);
@@ -96,7 +100,7 @@ async function finger() {
     await send('touchStart', W * 0.4); await send('touchMove', W * 0.5); await send('touchMove', W * 0.65); await send('touchEnd'); await settled(page, 'saltglass'); check(`${name}: wischen blättert`, (await read(page)).name === 'Saltglass Barrage');
     await page.touchscreen.tap(W * 0.07, title.y + 10); await settled(page, 'mirage'); const two = (await read(page)).memory;
     check(`${name}: nur eine Strecke im Speicher`, two.geometries === one.geometries && two.textures === one.textures, `${two.geometries} Netze, ${two.textures} Bilder`);
-    await tap('.go'); await page.waitForFunction(() => !window.vibeZero.choosing && !window.vibeZero.dark, null, { timeout: 10000 }); await page.waitForTimeout(400);
+    await tap('.go'); await inHangar(page); await page.waitForTimeout(300); await tap('.go'); await inGrid(page); await page.waitForTimeout(400);
     const b = await read(page); check(`${name}: „Race“ führt in die Aufstellung`, b.flags.stand === 'wait' && b.phase === 'grid' && (await page.textContent('.go b')) === 'Start');
     const [tracks, sound] = [await box('.tracks'), await box('.sound')]; check(`${name}: Taste für die Auswahl ist da`, tracks.w >= 48 && tracks.h >= 48 && apart(tracks, sound), `${tracks.x.toFixed(0)}, ${tracks.y.toFixed(0)}`);
     await tap('.go'); await page.waitForTimeout(400); const c = await read(page); check(`${name}: „Start“ zündet die Ampel, die Taste verschwindet`, c.phase === 'lights' && (await box('.tracks')).w === 0);
@@ -123,7 +127,7 @@ async function bild() {
     const load = async (s) => { const i = new Image(); i.src = `data:image/png;base64,${s}`; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data; };
     const [x, y] = [await load(p), await load(q)]; let n = 0; for (let k = 0; k < x.length; k += 4) if (Math.abs(x[k] - y[k]) + Math.abs(x[k + 1] - y[k + 1]) + Math.abs(x[k + 2] - y[k + 2]) > 6) n++; return n;
   }, [a, b]);
-  const cases = [['mirage', [['Space', 2], ['KeyD', 3], ['Enter', 4]]], ['saltglass', [['Space', 2], ['KeyD', 2.5], ['KeyD', 3], ['Enter', 4]]]];
+  const cases = [['mirage', [['Space', 2], ['KeyD', 3], ['Enter', 3.5], ['Enter', 4]]], ['saltglass', [['Space', 2], ['KeyD', 2.5], ['KeyD', 3], ['Enter', 3.5], ['Enter', 4]]]];
   await Promise.all(cases.map(async ([world, moves]) => {
     const direct = await shot(`&track=${world}`, []); const changed = await shot('', moves);
     const n = []; for (let i = 0; i < direct.length; i++) n.push(await differ(direct[i], changed[i]));

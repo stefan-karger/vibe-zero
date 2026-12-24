@@ -3,6 +3,7 @@
  * für diesen Besuch. Wer einen Schlüssel umbenennt, verliert die Bestzeiten der Spieler.
  */
 const TRACK = 'vibe-zero.track.v1';
+const GLIDER = 'vibe-zero.glider.v1';
 const CHOICE = 'vibe-zero.choice.v1';
 const MUTED = 'vibe-zero.muted';
 const RELOADED = 'vibe-zero.reloaded';
@@ -25,6 +26,10 @@ function write(key: string, value: string): void {
 /** Zuletzt gewählte Strecke. */
 export const loadTrack = (): string | null => read(TRACK);
 export const saveTrack = (id: string): void => write(TRACK, id);
+
+/** Zuletzt geflogener Gleiter. */
+export const loadGlider = (): string | null => read(GLIDER);
+export const saveGlider = (id: string): void => write(GLIDER, id);
 
 /** Zuletzt gewählte Klasse oder freie Fahrt. */
 export const loadChoice = (): string | null => read(CHOICE);

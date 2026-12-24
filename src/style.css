@@ -125,7 +125,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .help text { font-size: 1.35rem; }
 .help .fine { font-size: 1.1rem; fill: #c4e6ee; }
 
-/* Auswahl der Strecke: Nur ihr Name, der Ort und die Karte stehen auf der Scheibe, dazu die Linien in den Ecken */
+/* Auswahl der Strecke und des Gleiters: Nur Name, Ort oder Eigenart und die Karte oder die Balken stehen auf der Scheibe, dazu die Linien in den Ecken */
 .pick { visibility: hidden; z-index: 1; }
 [data-choosing='true'] .pick { visibility: visible; }
 [data-choosing='true'] #hud > svg:not(.pick) > :not(.visor, linearGradient), [data-choosing='true'] :is(.marker, .dots) { display: none; }
@@ -137,6 +137,11 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .turn.under { stroke: rgb(var(--night) / 0.8); stroke-width: 1.1rem; }
 .plan .road { stroke-width: 0.4rem; }
 .plan .casing { stroke-width: 1.3rem; stroke: rgb(var(--night) / 0.76); }
+#hud > .pick[hidden] { display: none; }
+.rates text { font-size: 1.45rem; letter-spacing: 0.04em; text-anchor: end; text-transform: uppercase; fill: #c4e6ee; }
+.rates .bed { fill: rgb(var(--night) / 0.72); }
+.rates .empty { fill: rgb(127 239 255 / 0.2); }
+.rates .full { fill: var(--cyan); }
 .pickkeys text { font-size: 1.35rem; }
 /* Der Schriftzug sitzt dort, wo im Rennen die Rundenzeit steht */
 .brand { position: absolute; left: calc(5rem + env(safe-area-inset-left, 0px)); top: calc(5rem + env(safe-area-inset-top, 0px)); width: 21rem; aspect-ratio: 755.2 / 108; filter: drop-shadow(0 0 0.25rem rgb(var(--night) / 0.9)) drop-shadow(0 0 0.7rem rgb(var(--night) / 0.6)); }
@@ -183,7 +188,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 :is(.again, .whole, .sound, .tracks) { width: 48px; height: 48px; right: 12px; top: calc(100% - var(--deck) + 10px); }
 .sound { right: 72px; }
 #pads .tracks { display: none; right: 132px; }
-#game:is([data-stand='wait'], [data-stand='done']) .tracks { display: block; }
+#game:is([data-stand='hangar'], [data-stand='wait'], [data-stand='done']) .tracks { display: block; }
 [data-muted='true'] .loud, #game:not([data-muted='true']) .mute { display: none; }
 :is(.again, .whole, .sound, .tracks) svg { width: 24px; height: 24px; margin: 12px; display: block; overflow: visible; }
 /* Leer: grau, Boost läuft: weiß. Dieselben Farben wie im Energiefeld */
@@ -191,23 +196,23 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-stand='run'][data-empty='true'] .go { color: #9fb6c4 !important; }
 [data-boosting='true'] .go path { stroke: #fff !important; }
 [data-draft='true'] .go path { stroke: var(--cyan) !important; }
-:is([data-stand='pick'], [data-stand='wait'], [data-stand='done']) :is(.again, .up) { display: none; }
-:is([data-stand='pick'], [data-stand='wait'], [data-stand='done']) .go { padding-top: 0 !important; }
+:is([data-stand='pick'], [data-stand='hangar'], [data-stand='wait'], [data-stand='done']) :is(.again, .up) { display: none; }
+:is([data-stand='pick'], [data-stand='hangar'], [data-stand='wait'], [data-stand='done']) .go { padding-top: 0 !important; }
 /* Im Ziel fährt der Autopilot, zu lenken gibt es nichts mehr */
 [data-stand='done'] :is(.steer, .brake) { visibility: hidden; }
-[data-stand='pick'] #pads :is(.steer, .brake) { display: none; }
+:is([data-stand='pick'], [data-stand='hangar']) #pads :is(.steer, .brake) { display: none; }
 #game:not([data-stand='wait']) .word, #game:not([data-help='true']) .grip p { display: none; }
 /* Quer liegen die Felder auf dem Bild: Lenken in der ganzen linken Hälfte, rechts unten die Tasten */
 [data-layout='flat'] #pads { --big: clamp(76px, 24dvh, 96px); }
 [data-layout='flat'] .steer { top: 0; width: 46%; }
 [data-layout='flat'] .grip { transform: translate(calc(env(safe-area-inset-left, 0px) + 112px), calc(100dvh - var(--floor) - 46px)); }
-[data-layout='flat'][data-stand='pick'] .go { right: calc(50% - var(--big) / 2); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+[data-layout='flat']:is([data-stand='pick'], [data-stand='hangar']) .go { right: calc(50% - var(--big) / 2); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 [data-layout='flat'] .brake { right: calc(var(--side) + var(--big) + 12px); bottom: calc(var(--floor) - 8px); }
 .sorry { position: fixed; inset: 0; background: #0a0d1c; display: grid; place-content: center; margin: 0; padding: 24px; font-size: 18px; line-height: 1.5; text-align: center; }
 
 /* Vollbild teilt sich den Platz mit dem Pfeil: im Stand das eine, in der Fahrt der andere. Nur, wo der Browser es kann */
 .whole { display: none; }
-[data-full='true']:is([data-stand='pick'], [data-stand='wait'], [data-stand='done']) .whole { display: block; }
+[data-full='true']:is([data-stand='pick'], [data-stand='hangar'], [data-stand='wait'], [data-stand='done']) .whole { display: block; }
 [data-layout='flat'] :is(.again, .whole, .sound, .tracks) { right: auto; left: calc(50% + 3.4rem); top: calc(env(safe-area-inset-top, 0px) + 10px); }
 [data-layout='flat'] .sound { left: calc(50% + 3.4rem - 60px); }
 [data-layout='flat'] #pads .tracks { right: auto; left: calc(50% + 3.4rem + 60px); }

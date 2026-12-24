@@ -4,7 +4,6 @@ import type { Screen } from '../app/screen';
 import { saveTrack } from '../app/storage';
 import type { Presses } from '../game/input';
 import { PLAIN } from '../render/pipeline';
-import { shared } from '../render/shading';
 import { FIXED_DT } from '../sim/ship-sim';
 import { WORLDS, type World } from '../worlds';
 
@@ -66,11 +65,10 @@ export class ChooseScreen implements Screen {
     }
   }
 
-  /** Zurück an den Start der gewählten Strecke. */
+  /** Weiter zum Gleiter, er steht am Start der gewählten Strecke. */
   private confirm(): void {
     const { game } = this;
-    game.show(game.race);
-    game.race.begin();
+    game.show(game.hangar);
   }
 
   /** Blättert zur nächsten oder vorigen Strecke. */
@@ -102,16 +100,12 @@ export class ChooseScreen implements Screen {
   /** Die Kamera schwebt fast auf der Stelle, das hält das Bild lebendig. */
   draw(dt: number): void {
     const { audio, display: { chase, fx, sparks, streaks }, pads, time, venue } = this.game;
-    const { environment, field, lights, race, sim, trackVisual, world: { view: { from, at, fov } } } = venue;
+    const { field, race, world: { view: { from, at, fov } } } = venue;
     this.eye.set(from[0] + 14 * Math.sin(time * 0.21), from[1] + 4 * Math.sin(time * 0.17), from[2] + 14 * Math.cos(time * 0.13));
     chase.watch(this.eye, this.spot.set(...at), fov);
     streaks.update(chase.camera.position, STILL, 0, 0);
     sparks.update(time);
-    environment.light(sim.local, dt);
-    environment.update(chase.camera, dt, time);
-    trackVisual.update(chase.camera);
-    lights.update(0, 99);
-    shared.uTime.value = time;
+    venue.draw(chase.camera, dt, time, 0, 99);
     field.place(race, this.rest / FIXED_DT, dt, 1);
     field.show(chase.camera, time);
     if (this.game.hudDue(dt)) {

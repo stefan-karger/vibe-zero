@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, ShaderMaterial, TextureLoader, Vector3, Vector4, type IUniform, type Texture,
+  CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, ShaderMaterial, Texture, TextureLoader, Vector3, Vector4, type IUniform,
 } from 'three';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../render/shading';
 import { clamp01, type P2, type P3 } from './math';
@@ -45,17 +45,39 @@ function reflectionTexture(): CanvasTexture {
 
 /** Ein Pixel, der nichts verändert: Bis das Bild da ist, steht der Gleiter einfach ohne Feinschatten da. */
 export function plain(r: number, g: number, b: number): Texture { const t = new DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; }
-const loading: Promise<void>[] = [];
+const loading = new Set<Promise<void>>();
+/** Holt jedes Bild, das gerade in Gebrauch ist, noch einmal. */
+const again = new Set<() => void>();
 /** Fertig, sobald alle bisher angeforderten Bilder da sind oder endgültig fehlen. */
 export function texturesReady(): Promise<unknown> { return Promise.all(loading); }
+/** Wenn die Grafikkarte alles vergessen hat: Ausgepackt hält die Bilder sonst niemand vor. */
+export function reloadTextures(): void { for (const load of [...again]) load(); }
+
+/** Packt das Bild nebenher aus. Beim ersten Zeichnen hielte das sonst für jedes große bis zu 50 ms lang alles an. Danach braucht es nur noch die Grafikkarte. */
+async function picture(url: string): Promise<Texture> {
+  try {
+    const answer = await fetch(url);
+    if (!answer.ok) throw new Error(String(answer.status));
+    const image = await createImageBitmap(await answer.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const t = new Texture(image); t.onUpdate = () => image.close(); t.needsUpdate = true;
+    return t;
+  } catch { return new TextureLoader().loadAsync(url); } // ältere Browser
+}
+
 /** Lädt im Hintergrund und tauscht dann das Bild im Uniform aus. */
 export function baked(url: string, rest: Texture): IUniform<Texture> {
   const slot = { value: rest };
-  loading.push(new TextureLoader().loadAsync(url).then((t) => {
-    t.flipY = false; t.colorSpace = NoColorSpace; t.anisotropy = 4;
-    t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter;
-    slot.value = t; rest.dispose();
-  }, () => console.warn(`Gleitertextur fehlt: ${url}`)));
+  const load = (): void => {
+    slot.value = rest;
+    const coming: Promise<void> = picture(url).then((t) => {
+      t.flipY = false; t.colorSpace = NoColorSpace; t.anisotropy = 4;
+      t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter;
+      t.addEventListener('dispose', () => again.delete(load));
+      slot.value = t; rest.dispose();
+    }, () => console.warn(`Gleitertextur fehlt: ${url}`)).finally(() => loading.delete(coming));
+    loading.add(coming);
+  };
+  again.add(load); load();
   return slot;
 }
 
@@ -293,13 +315,13 @@ const HULL_FRAGMENT = /* glsl */ `
     gl_FragColor = vec4(applyFog(c, vFog), 1.0);
   }`;
 
-export function hullMaterial(schemes: readonly (readonly P3[])[], own: number, drawing: Texture, shade: IUniform<Texture> | null, uniforms: Record<string, IUniform>): ShaderMaterial {
+export function hullMaterial(schemes: readonly (readonly P3[])[], own: number, drawing: IUniform<Texture>, shade: IUniform<Texture> | null, uniforms: Record<string, IUniform>): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: HULL_VERTEX, fragmentShader: HULL_FRAGMENT, // Three.js setzt USE_INSTANCING nur im Vertex-Shader, deshalb ein eigener Schalter für die Flotte
     defines: { ...(shade ? { BAKED: 1 } : {}), ...(own ? {} : { FLEET: 1 }) },
     uniforms: {
       uAir: shared.uAir, uFrame: shared.uFrame, uShine: shared.uShine, uOpen: shared.uOpen,
-      uSky: { value: reflectionTexture() }, uDrawing: { value: drawing }, uOwn: { value: own },
+      uSky: { value: reflectionTexture() }, uDrawing: drawing, uOwn: { value: own },
       uPaint: { value: schemes.flatMap((s) => s.map((c) => new Vector3(...c))) },
       uGlow: { value: new Vector4(1, 1.5, 0, 0.8) },
       ...(shade ? { uShade: shade } : {}), ...uniforms,

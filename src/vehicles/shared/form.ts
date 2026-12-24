@@ -1,4 +1,4 @@
-import type { BufferGeometry, Texture } from 'three';
+import type { BufferGeometry, IUniform, Texture } from 'three';
 import type { P2, P3 } from './math';
 
 /** 0 = Spieler, 1 bis 3 = Flotte nah, mittel, fern. */
@@ -45,8 +45,8 @@ export interface Form {
   mesh(level: Level): BufferGeometry;
   /** Höchstens zwei. Gilt erst, wenn das Netz des Spielers steht. */
   joints(): readonly Joint[];
-  /** Fugen, Schrift und Nummer. */
-  drawing(): Texture;
+  /** Fugen, beim Spieler auch Schrift und Nummer. */
+  drawing(own: boolean): IUniform<Texture>;
   /** Adressen der gebackenen Verschattung für Spieler, nah und mittel. */
   shades: readonly [string, string, string];
   /** Adresse der gebackenen Kanten und Fugen, nur für den Spieler. */

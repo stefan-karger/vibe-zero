@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DRIVERS, LEVELS, STYLES, type LevelName } from '../src/game/drivers';
+import { DRIVERS, garage, LEVELS, STYLES, type LevelName } from '../src/game/drivers';
 import { Field } from '../src/game/field';
 import type { ShipFleet } from '../src/render/contracts';
 import { createCourse } from '../src/sim/driver';
@@ -8,7 +8,6 @@ import { Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
 import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 import { Track } from '../src/track/track';
-import { LIMELIGHT } from '../src/vehicles/limelight';
 import { HANDLING } from '../src/vehicles/limelight/handling';
 
 const track = new Track(saltglassBarrage);
@@ -18,7 +17,7 @@ const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 21
 
 /** Ein ganzes Rennen der 19 Gegner unter sich. */
 function run(level: LevelName, seed: number) {
-  const field = new Field(track, course, fleet, LIMELIGHT, 19, seeded(seed));
+  const field = new Field(track, garage(19), fleet, seeded(seed));
   const race = new Race(track, [...field.ships, new ShipSim(track, HANDLING)]);
   field.join(race);
   race.lineUp(field.grid);
@@ -43,7 +42,7 @@ describe('Fahrer und Klassen', () => {
   });
 
   it('lost jedes Mal eine andere Aufstellung aus, der Spieler steht immer hinten', () => {
-    const field = new Field(track, course, fleet, LIMELIGHT, 19, seeded(3));
+    const field = new Field(track, garage(19), fleet, seeded(3));
     const race = new Race(track, [...field.ships, new ShipSim(track, HANDLING)]);
     const grids = [1, 2, 3].map(() => { field.draw(); return [...field.grid]; });
     for (const grid of grids) {

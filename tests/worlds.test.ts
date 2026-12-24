@@ -10,7 +10,7 @@ import { CRUISE, Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
 import type { Track } from '../src/track/track';
 import { trackOf, WORLDS, type World } from '../src/worlds';
-import { LIMELIGHT } from '../src/vehicles/limelight';
+import { garage } from '../src/game/drivers';
 import { HANDLING } from '../src/vehicles/limelight/handling';
 
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -59,7 +59,7 @@ describe('Auswahl der Strecke', () => {
 
   it.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s: Dahinter fahren die Gegner verteilt über die ganze Strecke', { timeout: 30000 }, (_, world) => {
     const track = trackOf(world); const fleet = { object: { visible: true }, set() {}, commit() {} } as unknown as ShipFleet;
-    const field = new Field(track, createCourse(track, HANDLING), fleet, LIMELIGHT, 19, seeded(4)); const race = new Race(track, [...field.ships, new ShipSim(track, HANDLING)]);
+    const field = new Field(track, garage(19), fleet, seeded(4)); const race = new Race(track, [...field.ships, new ShipSim(track, HANDLING)]);
     field.join(race); field.parade(race, world.view.at);
     // Schon beim Öffnen fährt jemand durchs Bild
     const seen = new Vector3(...world.view.at); expect(Math.min(...field.ships.map((s) => s.pos.distanceTo(seen)))).toBeLessThan(200);

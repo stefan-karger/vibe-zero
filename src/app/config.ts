@@ -1,10 +1,13 @@
 import { CHOICES, DRIVERS, type Choice } from '../game/drivers';
+import { VEHICLES, type Vehicle } from '../vehicles';
 import { WORLDS, type World } from '../worlds';
 
 /** Was in der Adresse steht, etwa ?track=mirage&class=hard. Zum Teilen, für Bilder, Messungen und Prüfungen. */
 export interface Config {
   /** ?track=mirage legt die Strecke fest. */
   world: World | undefined;
+  /** ?glider=longshot legt den Gleiter fest. Ohne Auswahl ist es sonst der erste, damit jede Messung denselben fährt. */
+  vehicle: Vehicle | undefined;
   /** Ohne Auswahl gleich in die Aufstellung. */
   direct: boolean;
   /** ?auto fährt vor, wie es geht. ?auto=calm folgt nur der Mitte und fährt in jeder Version gleich, das ist die Messfahrt. */
@@ -46,6 +49,7 @@ export function readConfig(search: string, dev: boolean): Config {
   const auto = !query.has('auto') ? 'none' : query.get('auto') === 'calm' ? 'calm' : 'race';
   return {
     world, auto,
+    vehicle: VEHICLES.find((v) => v.id === query.get('glider')),
     direct: world !== undefined || auto !== 'none',
     rivals: Math.min(MOST_RIVALS, Math.max(0, number(query.get('rivals') ?? (auto === 'none' ? String(DRIVERS.length) : null)))),
     choice: CHOICES.find((c) => c === query.get('class')),

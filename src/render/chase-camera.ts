@@ -9,6 +9,8 @@ export interface CameraTarget {
   speed: number;
   boost: number;
   airborne: boolean;
+  /** Zusätzlicher Abstand für diesen Gleiter, in Metern. */
+  room: number;
   /** Fährt auf der Röhre: Wer dort kreiselt, dreht sich so schnell, dass die Kamera sonst schräg hinterherhinge. */
   round?: boolean;
 }
@@ -82,7 +84,7 @@ export class ChaseCamera {
     this.push *= Math.exp(-3.6 * dt);
 
     const k = Math.min(1.45, t.speed);
-    const dist = 9.4 - 0.9 * k + 0.9 * this.stretch + 2.2 * this.recoil;
+    const dist = 9.4 + t.room - 0.9 * k + 0.9 * this.stretch + 2.2 * this.recoil;
     const height = 3.5 - 0.3 * k - 0.35 * this.stretch;
     const cam = this.camera;
     cam.position.copy(t.pos).addScaledVector(this.fwd, -dist).addScaledVector(this.up, height);

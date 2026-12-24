@@ -2,6 +2,7 @@
 // ?angle=<Grad> 0 = von vorn, 90 = rechte Seite, 180 = von hinten. Ohne angle dreht sich die Kamera.
 // ?pitch=<Grad>&dist=<m>&fov=<Grad>, dazu throttle, boost, brake, steer, lean, speed, roll=<Grad>, air=1, alarm=1|2 mit pulse=0..1
 // ?fleet=<n> zeigt ein Feld aus n Gleitern, ?bg=neon|grey|black|white
+// ?form=parallax|undertow|longshot zeigt einen Gleiter aus Blender
 // ?flossen=0 blendet beim einzelnen Gleiter die Heckflossen aus
 // ?licht=links-magenta zeigt eine Lichtlage der Strecke: links, rechts oder oben mit magenta, cyan, violett oder amber, dazu dunkel,
 // mit Komma verbunden (links-magenta,rechts-cyan,dunkel). Ohne den Parameter ist das Licht neutral
@@ -9,12 +10,16 @@
 import { BackSide, Box3, Color, Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer } from 'three';
 import type { ShipVisualState } from '../src/render/contracts';
 import { Pipeline } from '../src/render/pipeline';
-import { FINLESS, FORM } from '../src/vehicles/limelight/model';
+import { FINLESS, FORM as LIMELIGHT } from '../src/vehicles/limelight/model';
+import { VEHICLES } from '../src/vehicles';
 import { createFleet } from '../src/vehicles/shared/fleet';
 import { createPlayer } from '../src/vehicles/shared/player';
-import { shared } from '../src/render/shading';
+import { setAir, shared } from '../src/render/shading';
 
 const query = new URLSearchParams(location.search);
+const kind = query.get('form');
+const FORM = VEHICLES.find((v) => v.id === kind)?.form ?? LIMELIGHT;
+await FORM.load?.();
 const num = (key: string, fallback: number): number => {
   const v = Number.parseFloat(query.get(key) ?? '');
   return Number.isFinite(v) ? v : fallback;
@@ -84,6 +89,8 @@ const state: ShipVisualState = {
   alarm: num('alarm', 0), pulse: num('pulse', 1),
 };
 
+// Klare Luft: Auf dem Drehteller soll nichts im Dunst verschwinden
+setAir({ low: [0.02, 0.02, 0.05], high: [0.01, 0.01, 0.03], mid: [0.02, 0.02, 0.05], cool: [0.05, 0.03, 0.08], warm: [0.05, 0.03, 0.08], sun: [1, 0], density: 0, end: 9000, rise: 1, haze: [], tint: [0, 0, 0], hazeGain: 0, dip: { at: [0, 0, 1], by: 0 } });
 const NEON: Record<string, readonly [number, number, number]> = { magenta: [0.17, 0.01, 0.13], cyan: [0.00, 0.12, 0.17], violett: [0.09, 0.02, 0.18], amber: [0.17, 0.09, 0.01] };
 for (const part of (query.get('licht') ?? '').split(',')) {
   const [side = '', color = ''] = part.split('-'); const column = ['links', 'rechts', 'oben'].indexOf(side); const c = NEON[color];

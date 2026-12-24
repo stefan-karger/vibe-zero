@@ -115,7 +115,7 @@ describe('Außenröhre', () => {
     const pipe = track.zones.find((z) => z.kind === 'open' && isTube(track.frameAt(z.s0)))!;
     for (const speed of [80, 270, 380]) for (const steer of [1, -1]) for (const lean of [false, true]) for (let s = pipe.s0 - 60; s < pipe.s1 - 800; s += 130) {
       const sim = new ShipSim(track, HANDLING); sim.placeAt(s, 0, speed);
-      const target: CameraTarget = { pos: sim.pos, forward: sim.forward, normal: sim.normal, vel: sim.vel, speed: 1, boost: 0, airborne: false, round: false };
+      const target: CameraTarget = { pos: sim.pos, forward: sim.forward, normal: sim.normal, vel: sim.vel, speed: 1, boost: 0, airborne: false, room: 0, round: false };
       const chase = new ChaseCamera(); chase.snap(target);
       const eye = { s, u: 0, h: 0, frame: createFrame() };
       const input = { ...FULL, throttle: speed < 100 ? 0.3 : 1, steer, leanLeft: lean && steer < 0, leanRight: lean && steer > 0 };

@@ -7,7 +7,6 @@ import { CHOICES, type Choice } from '../../game/drivers';
 import { formatTime, type HudState } from '../../game/hud';
 import type { Presses } from '../../game/input';
 import type { FrameLook } from '../../render/pipeline';
-import { shared } from '../../render/shading';
 import { Driver } from '../../sim/driver';
 import { FIXED_DT, NEUTRAL_INPUT, type ShipInput } from '../../sim/ship-sim';
 import type { Craft } from './craft';
@@ -64,12 +63,12 @@ export class RaceScreen implements Screen {
   constructor(game: Game, craft: Craft) {
     this.game = game;
     this.craft = craft;
-    const { config, audio, display, vehicle } = game;
+    const { config, audio, display } = game;
     this.ears = new Ears(audio, craft, display.chase);
     this.choice = config.rivals === 0 ? 'solo' : config.choice ?? (config.auto === 'none' ? CHOICES.find((c) => c === loadChoice()) : undefined) ?? 'medium';
     this.nextChoice = this.choice;
     this.panel = {
-      kmh: 0, energy: 0, maxEnergy: vehicle.handling.maxEnergy, boosting: false, draft: false, boostReady: true, recharging: false, lap: 1,
+      kmh: 0, energy: 0, maxEnergy: 100, boosting: false, draft: false, boostReady: true, recharging: false, lap: 1,
       lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', detail: '', record: false, showHelp: false, x: 0, z: 0,
       alarm: 0, pulse: 0, race: null, me: game.venue.me, fastest: 0, choice: null, level: this.choice,
     };
@@ -102,9 +101,11 @@ export class RaceScreen implements Screen {
   /** Das Rennen steht still, solange ein anderer Bildschirm zu sehen ist. */
   leave(): void {}
 
-  /** Von vorn auf der Strecke, die gerade gilt. Alle anderen gibt es frei. */
+  /** Von vorn auf der Strecke und im Gleiter, die gerade gelten. Alle anderen gibt es frei. */
   begin(): void {
     this.game.venues.letGo();
+    this.craft.wear(this.game.vehicle, true);
+    this.game.gather();
     this.settle();
     this.restart();
   }
@@ -124,6 +125,7 @@ export class RaceScreen implements Screen {
     const { audio, venue, display } = this.game;
     audio.tune(venue.world.songs);
     this.panel.me = venue.me;
+    this.panel.maxEnergy = venue.sim.params.maxEnergy;
     this.bestBefore = venue.sim.bestLap;
     this.notInMirror = [this.craft.object, display.streaks.object, display.sparks.object, venue.wreck.blast.object];
     // Auch in der Auswahl fahren sie, dort ist davon nichts zu hören
@@ -326,7 +328,7 @@ export class RaceScreen implements Screen {
   draw(dt: number): void {
     const { game, craft, look, racing } = this;
     const { venue, time, config, display: { renderer, scene, chase, fx, rear, streaks, sparks } } = game;
-    const { sim, race, field, environment, trackVisual, lights, wreck } = venue;
+    const { sim, race, field, wreck } = venue;
     const { target } = craft;
     const alpha = this.rest / FIXED_DT;
     craft.update(venue, this.input, this.alarm, config.brake, alpha, dt, time);
@@ -338,12 +340,8 @@ export class RaceScreen implements Screen {
     // Im Windschatten zieht die Luft sichtbar dichter vorbei
     const draft = wreck.blast.active ? 0 : sim.draft;
     streaks.update(chase.camera.position, target.vel, target.speed + draft * 0.35, Math.max(craft.glow, draft * 0.7));
-    environment.light(sim.local, dt);
-    environment.update(chase.camera, dt, time);
-    trackVisual.update(chase.camera);
+    venue.draw(chase.camera, dt, time, racing ? race.lamps : 0, !racing ? 99 : race.phase === 'green' ? race.clock : -1);
     if (racing) field.place(race, alpha, dt, race.phase === 'lights' ? 0.55 + 0.45 * Math.sin(time * 9) ** 2 : 0.2);
-    lights.update(racing ? race.lamps : 0, !racing ? 99 : race.phase === 'green' ? race.clock : -1);
-    shared.uTime.value = time;
     if (rear.tick(dt)) {
       rear.aim(target.pos, chase.fwd, chase.up);
       if (racing) field.show(rear.camera, time);

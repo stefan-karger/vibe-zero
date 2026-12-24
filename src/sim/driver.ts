@@ -48,6 +48,16 @@ export function createCourse(track: Track, params: ShipParams): Course {
   return { track, line, charge, clear: (s) => free[Math.floor(track.wrap(s) / h) % n]!, recharges: track.zones.filter((z) => z.kind === 'recharge') };
 }
 
+const courses = new WeakMap<Track, Map<ShipParams, Course>>();
+/** Dasselbe, aber je Strecke und Fahrwerte nur einmal gerechnet. */
+export function courseOf(track: Track, params: ShipParams): Course {
+  let known = courses.get(track);
+  if (!known) courses.set(track, known = new Map());
+  let course = known.get(params);
+  if (!course) known.set(params, course = createCourse(track, params));
+  return course;
+}
+
 export interface DriverOptions {
   boost?: boolean;
   /** Obergrenze für das Tempo in m/s. */

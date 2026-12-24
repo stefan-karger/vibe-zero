@@ -7,7 +7,7 @@ import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../src/sim/shi
 import { Lookout } from '../src/sim/traffic';
 import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 import { Track } from '../src/track/track';
-import { LIMELIGHT } from '../src/vehicles/limelight';
+import { garage } from '../src/game/drivers';
 import { HANDLING } from '../src/vehicles/limelight/handling';
 
 const track = new Track(saltglassBarrage);
@@ -122,7 +122,7 @@ describe('Verkehr', () => {
 
   /** 19 Gegner und ein Spieler, der nach `park` Sekunden stehen bleibt. */
   function race(seconds: number, park = Infinity) {
-    const field = new Field(track, course, fleet, LIMELIGHT, 19, seeded(11));
+    const field = new Field(track, garage(19), fleet, seeded(11));
     const me = new ShipSim(track, HANDLING);
     const run = new Race(track, [...field.ships, me]);
     const mine = new Driver(me, course, { boost: true });

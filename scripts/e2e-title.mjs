@@ -48,7 +48,7 @@ async function tasten() {
   check('Esc führt zurück, jetzt vor das Tor der anderen Strecke', d.world === 'mirage' && d.sign && d.shown.join() === '.prompt span' && d.speed === 0, d.shown.join(' '));
   t = Date.now(); await page.keyboard.press('KeyR'); await page.waitForTimeout(120); await page.keyboard.press('KeyR'); await chosen(page); const quick = Date.now() - t;
   check('ein zweiter Druck kürzt ab', quick < took - 300, `${quick} statt ${took} ms`);
-  await page.keyboard.press('Enter'); await page.waitForFunction(() => !window.vibeZero.choosing && !window.vibeZero.titled && !window.vibeZero.dark, null, { timeout: 10000 }); await page.waitForTimeout(400);
+  await page.keyboard.press('Enter'); await page.waitForFunction(() => window.vibeZero.hangar && !window.vibeZero.dark, null, { timeout: 10000 }); await page.keyboard.press('Enter'); await page.waitForFunction(() => !window.vibeZero.hangar && !window.vibeZero.choosing && !window.vibeZero.titled && !window.vibeZero.dark, null, { timeout: 10000 }); await page.waitForTimeout(400);
   const e = await read(page); const start = await page.evaluate(() => { const { sim, race } = window.vibeZero; return { s: Math.abs(sim.track.delta(sim.track.startS, sim.local.s)), v: sim.speed, lap: sim.lapTime, best: sim.bestLap, phase: race.phase, energy: sim.energy }; });
   check('das Rennen beginnt davon unberührt', e.shown.includes('.speed') && e.shown.includes('.lap') && start.s < 130 && start.v === 0 && start.lap === 0 && start.best === 0 && start.phase === 'grid' && start.energy === 100, JSON.stringify(start));
 
@@ -85,7 +85,7 @@ async function finger() {
     await page.setViewportSize({ width: H + 60, height: W }); await page.waitForTimeout(400); await page.setViewportSize({ width: W, height: H }); await page.waitForTimeout(400);
     await page.touchscreen.tap(W / 2, H * 0.4); await chosen(page); await page.waitForTimeout(300); const c = await read(page);
     check(`${name}: tippen startet, danach ist das Bedienfeld da`, c.choosing && c.flags.deck === String(name === 'hochkant') && c.pads.some((p) => p === 'go'), c.pads.join(' '));
-    const go = await page.locator('.go').boundingBox(); await page.touchscreen.tap(go.x + go.width / 2, go.y + go.height / 2); await page.waitForFunction(() => !window.vibeZero.choosing && !window.vibeZero.dark, null, { timeout: 10000 }); await page.waitForTimeout(400);
+    for (const there of [() => window.vibeZero.hangar && !window.vibeZero.dark, () => !window.vibeZero.hangar && !window.vibeZero.choosing && !window.vibeZero.dark]) { const go = await page.locator('.go').boundingBox(); await page.touchscreen.tap(go.x + go.width / 2, go.y + go.height / 2); await page.waitForFunction(there, null, { timeout: 10000 }); } await page.waitForTimeout(400);
     const places = () => page.evaluate(() => ['.lap', '.time', '.speed', '.map .road', '.choice text', '.go', '.sound'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }).join(' '));
     const after = await places(); const race = await canvas(); check(`${name}: er zeichnet nicht mehr Bildpunkte als das Rennen`, tw * th <= race[0] * race[1] * 1.01, `${tw} × ${th}, im Rennen ${race.join(' × ')}`); await page.goto(`${base}/?level=4&track=saltglass`, { waitUntil: 'load' }); await page.waitForFunction(() => window.vibeZero); await page.waitForTimeout(500);
     check(`${name}: im Rennen sitzt jede Anzeige wie ohne Startbildschirm`, after === await places() && race.join() === (await canvas()).join(), after);

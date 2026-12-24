@@ -698,13 +698,13 @@ function buildShip(level: Level, fins = true, apart = false): BufferGeometry {
 }
 
 /** Alles, was tools/blender/bake-ship.mjs zum Backen braucht. Im Spiel ruft das niemand auf. */
-export function shipBakeSource(level: Level): { size: number; drawing: string; index: number[]; attributes: Record<string, number[]> } {
+export function shipBakeSource(level: Level): { size: number; soot: Record<string, number>[]; drawing: string; index: number[]; attributes: Record<string, number[]> } {
   const g = buildShip(level, true, true);
   // Carbon hat keine Fugen: Fürs Backen zeigt es auf die leere Stelle der Zeichnung
   const plan = g.attributes.aMap!; const surf = g.attributes.aSurf!; const [u, v] = mapPoint(0, [0, 0, 0]);
   for (let i = 0; i < plan.count; i++) if (surf.getZ(i) > 0.5) plan.setXY(i, u, v);
   const attributes = Object.fromEntries(['position', 'normal', 'aBake', 'aMap', 'aId', 'aColor'].map((k) => [k, Array.from(g.attributes[k]!.array)]));
-  return { size: BAKE[level], drawing: (drawingTexture(true).image as HTMLCanvasElement).toDataURL(), index: Array.from(g.index!.array), attributes };
+  return { size: BAKE[level], soot: [{ x: NX, y: -0.02, sx: 1, sy: 1, near: 0.50, far: 0.80, from: 2.45, to: 3.40 }], drawing: (drawingTexture(true).image as HTMLCanvasElement).toDataURL(), index: Array.from(g.index!.array), attributes };
 }
 
 /** Umkreis in Metern. */
@@ -725,7 +725,7 @@ export const FORM: Form = {
   seat: [0, 0, 0],
   mesh: buildShip,
   joints: () => JOINTS,
-  drawing: drawingTexture,
+  drawing: () => ({ value: drawingTexture() }),
   shades: [new URL('./player-shade.webp', import.meta.url).href, new URL('./near-shade.webp', import.meta.url).href, new URL('./middle-shade.webp', import.meta.url).href],
   relief: new URL('./player-relief.webp', import.meta.url).href,
 };

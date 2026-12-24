@@ -19,7 +19,7 @@ export class Craft {
   /** Trägt das Modell, geneigt und an seinem Platz. */
   readonly object = new Group();
   /** Worauf die Kamera schaut. Nach einem Unglück ist das die Explosion. */
-  readonly target: CameraTarget = { pos: new Vector3(), forward: new Vector3(), normal: new Vector3(), vel: new Vector3(), speed: 0, boost: 0, airborne: false };
+  readonly target: CameraTarget = { pos: new Vector3(), forward: new Vector3(), normal: new Vector3(), vel: new Vector3(), speed: 0, boost: 0, airborne: false, room: 0 };
   /** Rollwinkel. Ein Stoß von der Seite schlägt ihn aus, danach findet er in die Lage zurück, die zur Kurve passt. */
   roll = 0;
   /** Glüht beim Boost auf und klingt danach weich aus, 0 bis 1. */
@@ -27,10 +27,11 @@ export class Craft {
   boosting = false;
   /** Schrammt gerade an der Bande. */
   scraping = false;
-  private readonly model: ShipModel;
+  private model!: ShipModel;
+  private readonly models = new Map<Vehicle, ShipModel>();
   private readonly visual: ShipVisualState = { throttle: 0, boost: 0, brake: 0, steer: 0, lean: 0, speed: 0, airborne: false };
   /** Die großen Düsen, aus ihnen sprüht es abwechselnd. */
-  private readonly jets: readonly Vector3[];
+  private jets: readonly Vector3[] = [];
   private jet = 0;
   private sparkIn = 0;
   private pitch = 0;
@@ -44,9 +45,33 @@ export class Craft {
   private readonly spot = new Vector3();
 
   constructor(vehicle: Vehicle) {
-    this.model = createPlayer(vehicle.form);
+    this.wear(vehicle, false);
+  }
+
+  /** Baut diesen Gleiter, ohne ihn schon zu zeigen. Fertig, wenn auch seine Bilder da sind. */
+  async prepare(vehicle: Vehicle): Promise<void> {
+    await vehicle.form.load?.();
+    await this.build(vehicle).ready;
+  }
+
+  /** Zeigt ab jetzt diesen Gleiter. `alone`: Mehr als einer zugleich ist hier zu viel für den Speicher. */
+  wear(vehicle: Vehicle, alone: boolean): void {
+    this.model = this.build(vehicle);
     this.jets = this.model.nozzles.slice(0, 2);
-    this.object.add(this.model.object);
+    this.target.room = vehicle.room;
+    this.object.clear().add(this.model.object);
+    if (!alone) return;
+    for (const [other, model] of this.models) {
+      if (other === vehicle) continue;
+      model.dispose();
+      this.models.delete(other);
+    }
+  }
+
+  private build(vehicle: Vehicle): ShipModel {
+    const model = this.models.get(vehicle) ?? createPlayer(vehicle.form);
+    this.models.set(vehicle, model);
+    return model;
   }
 
   /** Wieder ganz und ohne Übergang dort, wo die Simulation ihn hat. */
@@ -129,6 +154,14 @@ export class Craft {
     visual.alarm = alarm.level;
     visual.pulse = alarm.pulse;
     this.model.update(visual, dt, time);
+  }
+
+  /** Er schwebt auf der Stelle. `amount` 0 bis 1, nach update() aufrufen. */
+  hover(amount: number, time: number): void {
+    const { object } = this;
+    object.position.y += amount * 0.055 * Math.sin(time * 1.35);
+    object.rotateZ(amount * 0.01 * Math.sin(time * 0.8));
+    object.rotateX(amount * 0.006 * Math.sin(time * 1.1 + 1));
   }
 
   /** Funken an der Bande und beim Boost aus den großen Düsen. Nach update() aufrufen. */

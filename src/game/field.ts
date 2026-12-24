@@ -1,11 +1,12 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import type { ShipFleet } from '../render/contracts';
-import { Driver, type Course, type DriverOptions } from '../sim/driver';
+import { courseOf, Driver, type DriverOptions } from '../sim/driver';
 import { CRUISE, type Race } from '../sim/race';
 import { Nerves } from '../sim/nerves';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../sim/ship-sim';
 import { Lookout } from '../sim/traffic';
 import { createFrame, type Track } from '../track/track';
+import { LIMELIGHT } from '../vehicles/limelight';
 import type { Vehicle } from '../vehicles/types';
 import { DRIVERS, LEVELS, STYLES, type LevelName } from './drivers';
 import { Wreck } from './wreck';
@@ -47,13 +48,15 @@ export class Field {
   private readonly up = new Vector3();
   private readonly back = new Vector3();
 
-  constructor(track: Track, course: Course, fleet: ShipFleet, vehicle: Pick<Vehicle, 'handling' | 'debris'>, count: number, dice: () => number = Math.random) {
+  /** `garage` nennt je Gegner seinen Gleiter, in derselben Reihenfolge wie die Flotte. */
+  constructor(track: Track, garage: readonly Pick<Vehicle, 'handling'>[], fleet: ShipFleet, dice: () => number = Math.random) {
     this.dice = dice;
     this.track = track;
     this.fleet = fleet;
-    this.wrecks = [new Wreck(track, vehicle), new Wreck(track, vehicle)];
-    for (let i = 0; i < count; i++) {
-      const sim = new ShipSim(track, vehicle.handling);
+    this.wrecks = [new Wreck(track, LIMELIGHT), new Wreck(track, LIMELIGHT)];
+    for (const { handling } of garage) {
+      const sim = new ShipSim(track, handling);
+      const course = courseOf(track, handling);
       const options: DriverOptions = {};
       this.all.push({ sim, options, eyes: null, nerves: new Nerves(sim, course, dice), form: 0, pilot: new Driver(sim, course, options), input: { ...NEUTRAL_INPUT }, prev: new Vector3(), roll: 0, gone: false, power: 0 });
     }

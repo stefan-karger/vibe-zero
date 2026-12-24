@@ -1,7 +1,7 @@
-import { Group, Mesh, Vector3, Vector4 } from 'three';
+import { Group, Mesh, Vector3, Vector4, type Texture } from 'three';
 import type { ShipModel, ShipVisualState } from '../../render/contracts';
 import type { Form } from './form';
-import { baked, FLAPS, hullMaterial, plain, TOW } from './hull';
+import { baked, FLAPS, hullMaterial, plain, texturesReady, TOW } from './hull';
 import type { P3 } from './math';
 import { plumeGeometry, plumeMaterial } from './plume';
 
@@ -19,7 +19,7 @@ export function createPlayer(form: Form): ShipModel {
   const glow = new Vector4(1, 1.5, 0, 0.8);
   const power = { value: new Vector4() }; const time01 = { value: 0 };
   const alarm = { value: new Vector4(...WARN[0]!, 0) };
-  const material = hullMaterial([form.paint], 1, form.drawing(), baked(form.shades[0], plain(255, 0, 0)), {
+  const material = hullMaterial([form.paint], 1, form.drawing(true), baked(form.shades[0], plain(255, 0, 0)), {
     uAlarm: alarm,
     uRelief: baked(form.relief, plain(128, 128, 128)),
     uWeave: { value: 8 / TOW },
@@ -64,5 +64,12 @@ export function createPlayer(form: Form): ShipModel {
   };
   update({ throttle: 0, boost: 0, brake: 0, steer: 0, lean: 0, speed: 0, airborne: false }, 0, 0);
 
-  return { object, nozzles: form.jets.map((j) => new Vector3(j.x, j.y, j.exit)), update };
+  return {
+    object, update, ready: texturesReady(),
+    nozzles: form.jets.map((j) => new Vector3(j.x, j.y, j.exit)),
+    dispose() {
+      for (const { geometry, material } of [hull, plumes]) { geometry.dispose(); material.dispose(); }
+      for (const name of ['uShade', 'uRelief', 'uDrawing']) (material.uniforms[name]!.value as Texture).dispose();
+    },
+  };
 }
