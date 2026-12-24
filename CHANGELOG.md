@@ -2,6 +2,19 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.10.1] - 2026-12-24
+
+A new logo.
+
+### Added
+
+- The track selection shows the new wordmark.
+- Links to the game now come with a preview picture.
+
+### Changed
+
+- New logo: a track that loops in front of the neon city, in the colours of glider number 25. It replaces the old icon in browser tabs, on phone home screens and in the README. All ideas that were considered are in `design/logo/ideas`.
+
 ## [0.10.0] - 2026-12-24
 
 A second track in a new world, and a screen to choose between them.

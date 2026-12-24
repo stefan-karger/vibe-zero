@@ -1,4 +1,4 @@
-# Vibe Zero
+<h1><img src="docs/banner.jpg" alt="Vibe Zero" /></h1>
 
 ![8th of 20: glider number 25 sits in the slipstream of a yellow rival while a pink one squeezes past on the left](docs/vibe-zero.jpg)
 
