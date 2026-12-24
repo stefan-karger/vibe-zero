@@ -121,7 +121,8 @@ export class RaceScreen implements Screen {
 
   /** Richtet sich auf der Strecke ein, die jetzt gilt. */
   private settle(): void {
-    const { venue, display } = this.game;
+    const { audio, venue, display } = this.game;
+    audio.tune(venue.world.songs);
     this.panel.me = venue.me;
     this.bestBefore = venue.sim.bestLap;
     this.notInMirror = [this.craft.object, display.streaks.object, display.sparks.object, venue.wreck.blast.object];

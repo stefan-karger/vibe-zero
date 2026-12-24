@@ -149,7 +149,8 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 | `src/render/` | Road, camera, effects, image pipeline, quality control |
 | `src/screens/` | One file or folder per screen: choosing a track, the race |
 | `src/app/` | The frame around the screens: start, loop, image output, quality, fades, URL options, what the browser remembers |
-| `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, music and sounds, the field of rivals, everything that comes with a built track |
+| `src/audio/` | Music with its songs, sounds, volume switch |
+| `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, the field of rivals, everything that comes with a built track |
 | `scripts/` | Telemetry, performance, scoring of glider, city and phone layout, browser tests, pictures for this page |
 | `tools/blender/` | Bakes the detail textures of the glider, only needed if you change it |
 | `dev/` | Viewers for the glider and the environment |
@@ -166,9 +167,9 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Collisions.** `src/sim/contact.ts` treats all gliders as capsules in track coordinates, so it works on the wall and in the half-pipe just like on a straight. Impacts, energy loss and slipstream are the same for everyone; the player is simply one of 20.
 
-**Music.** `src/game/music.ts` loads the track in the background after the first start; the game never waits for it. After the intro it loops over 50 bars. The seam is baked into the MP3 file and sits exactly on the beat.
+**Music.** `src/audio/music.ts` loads the song in the background after the first start; the game never waits for it. After its intro, “Neon Velocity” loops over 50 bars; the seam is baked into the MP3 file and sits exactly on the beat. Every track lists its own songs in its `index.ts`: on a new track the music fades over to one of them, and on every visit it is the turn of the next one. Phones never hold two songs in memory, so there one ends before the other begins.
 
-**Sounds.** There are no recordings. `src/game/sounds.ts` holds a small recipe of tones and noise for every impact, boost and signal; the browser renders them once, right after loading, while you are still on the grid. Engine, wind, scraping and recharging in `src/game/soundscape.ts` run all the time and only change pitch and volume. All signals use the notes E, B and F sharp, which fit the music anywhere.
+**Sounds.** There are no recordings. `src/audio/sounds.ts` holds a small recipe of tones and noise for every impact, boost and signal; the browser renders them once, right after loading, while you are still on the grid. Engine, wind, scraping and recharging in `src/audio/soundscape.ts` run all the time and only change pitch and volume. All signals use the notes E, B and F sharp, which fit the music anywhere.
 
 **Screens.** `src/main.ts` only puts the parts together. `src/app/game.ts` holds everything that outlives a screen, runs the loop and shows exactly one screen at a time. A screen (`src/app/screen.ts`) can enter, leave, calculate and draw. A new one is a file in `src/screens/` plus one field in `Game`; `game.show(...)` switches to it, `game.curtain.close(() => ...)` does so behind a fade. The screen that leaves keeps its state, so a race can go on later. `Game.start()` says which one comes first.
 
@@ -187,6 +188,8 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 **Changing the track.** Each track draws its control points in `layout.ts` in its own folder below `src/worlds/`, with position, roll, width and curvature. There are two tools for that in `src/track/pen.ts`: one puts points on a map, the other drives and steers like a pen and can close the lap by itself. Zones (recharge strips, boost pads, gaps, open edges) refer to the index of a control point. `node scripts/plot-track.ts mirage` draws plan, elevation and curvature to `.shots/track.svg`.
 
 **Adding a track.** A new track is a folder in `src/worlds/` with the same four files as the other two, `layout.ts`, `road.ts`, `environment.ts` and `index.ts`, plus one entry in `src/worlds/index.ts`. The selection, the maps, the rivals, the best time and the general track tests pick it up from that list. `tests/worlds.test.ts` also needs one line in `SOLID` that says what counts as a building there.
+
+**Adding a song.** Put the MP3 file into `src/audio/songs/` and describe it in `index.ts` there: title, the loop in seconds and the volume. Then add it to the `songs` of a track. The end of the loop has to sound like its beginning, there has to be some intro before the loop, and the file has to go on for at least 0.3 seconds after it; `node scripts/e2e-sound.mjs seam` checks that. Every minute takes 23 MB of memory while it plays, 15 on a phone. Because the signals of the game use E, B and F sharp, songs in E minor or a related key fit best.
 
 </details>
 

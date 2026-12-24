@@ -1,6 +1,6 @@
 import type { Hud } from '../game/hud';
 import type { InputReader, Presses } from '../game/input';
-import type { Mixer } from '../game/mixer';
+import type { Mixer } from '../audio/mixer';
 import type { Stage } from '../game/stage';
 import type { TouchPads } from '../game/touch';
 import type { Venue } from '../game/venue';

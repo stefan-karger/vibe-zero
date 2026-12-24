@@ -1,4 +1,4 @@
-import type { Mixer } from '../../game/mixer';
+import type { Mixer } from '../../audio/mixer';
 import type { ChaseCamera } from '../../render/chase-camera';
 import type { FrameLook } from '../../render/pipeline';
 import type { SimEvent } from '../../sim/ship-sim';

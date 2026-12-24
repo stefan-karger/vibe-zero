@@ -35,6 +35,10 @@ describe('Auswahl der Strecke', () => {
     for (const pick of [(w: World) => w.id, (w: World) => w.layout.name, (w: World) => w.place, (w: World) => w.bestKey]) expect(new Set(WORLDS.map(pick)).size).toBe(WORLDS.length);
   });
 
+  it('jede Strecke hat Musik, deren Schleife nach vorn läuft', () => {
+    for (const { songs } of WORLDS) for (const { title, from, to, volume } of songs) expect(title !== '' && from > 0 && to > from && volume > 0 && volume <= 1, title).toBe(true);
+  });
+
   it.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s: Die Kamera steht frei, neben der Strecke, und sieht sie', { timeout: 30000 }, (_, world) => {
     const free = openAir(world); const track = trackOf(world);
     const from = new Vector3(...world.view.from); const at = new Vector3(...world.view.at);

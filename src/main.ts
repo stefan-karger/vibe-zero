@@ -7,7 +7,7 @@ import { loadTrack } from './app/storage';
 import { Venues } from './app/venues';
 import { Hud } from './game/hud';
 import { InputReader } from './game/input';
-import { Mixer } from './game/mixer';
+import { Mixer } from './audio/mixer';
 import { Stage } from './game/stage';
 import { TouchPads } from './game/touch';
 import { Craft } from './screens/race/craft';

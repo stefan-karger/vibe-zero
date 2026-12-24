@@ -3,13 +3,11 @@ import type { Game } from '../app/game';
 import type { Screen } from '../app/screen';
 import { saveTrack } from '../app/storage';
 import type { Presses } from '../game/input';
-import type { Drive } from '../game/soundscape';
 import { PLAIN } from '../render/pipeline';
 import { shared } from '../render/shading';
 import { FIXED_DT } from '../sim/ship-sim';
 import { WORLDS, type World } from '../worlds';
 
-const QUIET: Drive = { alive: false, speed: 0, throttle: 0, boost: 0, airborne: false, draft: 0, scraping: false, recharging: false, rival: 0, side: 0, doppler: 1 };
 const STILL = new Vector3();
 
 /** Auswahl der Strecke: Blick von außen, die Gegner fahren über die ganze Strecke verteilt. */
@@ -120,7 +118,7 @@ export class ChooseScreen implements Screen {
     field.place(race, this.rest / FIXED_DT, dt, 1);
     field.show(chase.camera, time);
     if (this.game.hudDue(dt)) {
-      audio.drive(QUIET);
+      audio.idle();
       pads.update();
     }
     fx.render(PLAIN);

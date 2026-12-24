@@ -89,10 +89,12 @@ class Kit {
   }
 }
 
-/** Länge in Sekunden und Bauanleitung. */
+/** Länge in Sekunden und Bauanleitung. Ausgerechnet wird in dieser Reihenfolge, also vorn, was als Erstes zu hören ist. */
 type Recipe = readonly [seconds: number, build: (k: Kit) => void];
 
 const RECIPES = {
+  /** Auswahl in der Aufstellung. */
+  pick: [0.12, (k) => { k.tone({ type: 'triangle', from: E * 8, peak: 0.4, decay: 0.07 }); }],
   /** Eine Startlampe geht an. */
   lamp: [0.4, (k) => {
     k.tone({ type: 'triangle', from: E * 4, peak: 0.6, decay: 0.26 });
@@ -169,8 +171,6 @@ const RECIPES = {
   danger: [0.7, (k) => {
     for (const at of [0, 0.11, 0.22]) k.tone({ at, type: 'square', from: H * 8, peak: 0.4, attack: 0.004, decay: 0.13 });
   }],
-  /** Auswahl in der Aufstellung. */
-  pick: [0.12, (k) => { k.tone({ type: 'triangle', from: E * 8, peak: 0.4, decay: 0.07 }); }],
 } satisfies Record<string, Recipe>;
 
 export type SoundName = keyof typeof RECIPES;

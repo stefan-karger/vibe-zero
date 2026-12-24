@@ -1,7 +1,10 @@
-import { Music, NEON_VELOCITY } from './music';
+import { Music } from './music';
+import type { Song } from './songs';
 import { Stock, type SoundName } from './sounds';
 import { Soundscape, type Drive } from './soundscape';
 import { Speaker } from './speaker';
+
+const PARKED: Drive = { alive: false, speed: 0, throttle: 0, boost: 0, airborne: false, draft: 0, scraping: false, recharging: false, rival: 0, side: 0, doppler: 1 };
 
 /** Alles, was zu hören ist: Musik und Geräusche mit einem gemeinsamen Schalter. Bis der Browser Ton erlaubt, bleibt jeder Aufruf still. */
 export class Mixer {
@@ -12,11 +15,11 @@ export class Mixer {
   private readonly music: Music;
   private sounds: Soundscape | null = null;
 
-  /** Entpackt belegt die Musik 55 MB, mit weniger Höhen 37. Das gilt mit `small`, wo Speicher knapp ist. */
+  /** Mit `small`, wo Speicher knapp ist, fehlen die höchsten Höhen, dafür belegt Musik ein Drittel weniger. */
   constructor(small: boolean) {
     this.speaker = new Speaker(small ? 32_000 : undefined);
     this.stock = new Stock(small ? 32_000 : 48_000);
-    this.music = new Music(NEON_VELOCITY, this.speaker);
+    this.music = new Music(this.speaker, small);
     this.speaker.listen((context) => {
       if (!this.sounds) {
         this.sounds = new Soundscape(context, context.destination, this.stock, () => this.speaker.live);
@@ -49,6 +52,11 @@ export class Mixer {
     if (!this.muted) void this.stock.fill();
   }
 
+  /** Zu dieser Strecke gehören diese Stücke. Läuft schon Musik, blendet sie über. */
+  tune(songs: readonly Song[]): void {
+    this.music.choose(songs);
+  }
+
   /** Ab jetzt läuft die Musik. */
   startMusic(): void {
     this.music.start();
@@ -62,6 +70,11 @@ export class Mixer {
   /** Triebwerk, Fahrtwind und alles, was dauernd klingt. */
   drive(state: Drive): void {
     this.sounds?.drive(state);
+  }
+
+  /** Niemand fährt: Davon ist nichts zu hören. */
+  idle(): void {
+    this.drive(PARKED);
   }
 
   /** Lässt verklingen, was noch nachhallt. */

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
-import type { Mixer } from '../../game/mixer';
-import type { Drive } from '../../game/soundscape';
+import type { Mixer } from '../../audio/mixer';
+import type { Drive } from '../../audio/soundscape';
 import type { Venue } from '../../game/venue';
 import type { ChaseCamera } from '../../render/chase-camera';
 import type { ShipSim } from '../../sim/ship-sim';

@@ -1,12 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Music } from '../src/game/music';
-import { Speaker } from '../src/game/speaker';
+import { Music } from '../src/audio/music';
+import type { Song } from '../src/audio/songs';
+import { Speaker } from '../src/audio/speaker';
 
-const SONG = { url: 'stueck.mp3', from: 10, to: 30 };
+const song = (name: string, from: number): Song => ({ title: name, url: `${name}.mp3`, from, to: from + 20, volume: 0.6 });
+const SONG = song('stueck', 10);
+const OTHER = song('anderes', 50);
 const settled = (): Promise<void> => new Promise((done) => setTimeout(done));
+function make(speaker: Speaker, lean = false): Music {
+  const music = new Music(speaker, lean);
+  music.choose([SONG]);
+  return music;
+}
 /** Eine Eingabe öffnet den Ton, dann geht es los. */
 function begin(speaker = new Speaker()): Speaker {
-  const music = new Music(SONG, speaker);
+  const music = make(speaker);
   speaker.free();
   music.start();
   return speaker;
@@ -31,12 +39,29 @@ function browser(): { fetches: string[]; contexts: FakeContext[]; doc: EventTarg
   return { fetches, contexts, doc, store, online };
 }
 
+interface FakeGain { value: number; to: number | null; setValueAtTime(value: number): void; linearRampToValueAtTime(to: number): void }
+interface FakeNode { gain: FakeGain; next: FakeNode | null; connect(node: FakeNode): FakeNode; disconnect(): void }
+interface FakeSource extends FakeNode { loop: boolean; loopStart: number; loopEnd: number; stopAt: number; readonly volume: FakeGain; readonly exit: FakeGain; onended: (() => void) | null; start(): void; stop(at: number): void }
 class FakeContext {
   state = 'running';
-  destination = {};
-  source = { buffer: null as unknown, loop: false, loopStart: 0, loopEnd: 0, started: 0, connect: (node: unknown) => node, start() { this.started++; } };
-  createBufferSource(): unknown { return this.source; }
-  createGain(): unknown { return { gain: { value: 1 }, connect: () => {} }; }
+  destination = this.createGain();
+  currentTime = 0;
+  /** Alles, was je zu spielen begann, mit den beiden Reglern dahinter. */
+  readonly sources: FakeSource[] = [];
+  createBufferSource(): unknown {
+    const node = this.createGain();
+    const source: FakeSource = Object.assign(node, {
+      loop: false, loopStart: 0, loopEnd: 0, stopAt: Infinity, onended: null, volume: node.gain, exit: node.gain,
+      start: () => { Object.assign(source, { volume: source.next!.gain, exit: source.next!.next!.gain }); this.sources.push(source); },
+      stop: (at: number) => { source.stopAt = at; },
+    });
+    return source;
+  }
+  createGain(): FakeNode {
+    const gain: FakeGain = { value: 1, to: null, setValueAtTime(value) { gain.value = value; }, linearRampToValueAtTime(to) { gain.to = to; } };
+    const node: FakeNode = { gain, next: null, connect: (to) => (node.next = to), disconnect: () => { node.next = null; } };
+    return node;
+  }
   async decodeAudioData(): Promise<unknown> { return {}; }
   async resume(): Promise<void> { this.state = 'running'; }
   async suspend(): Promise<void> { this.state = 'suspended'; }
@@ -99,14 +124,14 @@ describe('Musik und Lautsprecher', () => {
 
   it('holt die Musik nach, wenn der Ton erst nach dem Start aufgeht, und auch, wenn er schon offen war', async () => {
     const first = new Speaker();
-    new Music(SONG, first).start();
+    make(first).start();
     await settled();
     expect(b.fetches).toHaveLength(0);
     window.dispatchEvent(new Event('pointerup'));
     await settled();
     expect(b.fetches).toHaveLength(1);
     const second = new Speaker();
-    const music = new Music(SONG, second);
+    const music = make(second);
     second.free();
     music.start();
     await settled();
@@ -114,7 +139,7 @@ describe('Musik und Lautsprecher', () => {
   });
 
   it('lädt erst mit dem Start und nur einmal, dann läuft sie in der Schleife', async () => {
-    const music = new Music(SONG, new Speaker());
+    const music = make(new Speaker());
     window.dispatchEvent(new Event('keydown'));
     await settled();
     expect(b.fetches).toEqual([]);
@@ -123,7 +148,8 @@ describe('Musik und Lautsprecher', () => {
     await settled();
     expect(b.fetches).toEqual(['stueck.mp3']);
     expect(b.contexts).toHaveLength(1);
-    expect(b.contexts[0]!.source).toMatchObject({ loop: true, loopStart: 10, loopEnd: 30, started: 1 });
+    expect(b.contexts[0]!.sources).toHaveLength(1);
+    expect(b.contexts[0]!.sources[0]).toMatchObject({ loop: true, loopStart: 10, loopEnd: 30, volume: { value: 0.6, to: null } });
     expect(b.contexts[0]!.state).toBe('running');
   });
 
@@ -175,7 +201,7 @@ describe('Musik und Lautsprecher', () => {
     b.online.value = false;
     begin();
     await settled();
-    expect(b.contexts[0]!.source.started).toBe(0);
+    expect(b.contexts[0]!.sources).toHaveLength(0);
     b.online.value = true;
     // Nicht bei jedem Tastendruck, erst nach einer Pause
     window.dispatchEvent(new Event('keydown'));
@@ -185,6 +211,137 @@ describe('Musik und Lautsprecher', () => {
     window.dispatchEvent(new Event('keydown'));
     await settled();
     expect(b.contexts).toHaveLength(1);
-    expect(b.contexts[0]!.source.started).toBe(1);
+    expect(b.contexts[0]!.sources).toHaveLength(1);
+  });
+
+  /** Läuft schon mit SONG. */
+  async function playing(lean = false): Promise<{ music: Music; sources: FakeSource[] }> {
+    const speaker = new Speaker();
+    const music = make(speaker, lean);
+    speaker.free();
+    music.start();
+    await settled();
+    return { music, sources: b.contexts[0]!.sources };
+  }
+
+  it('blendet auf einer anderen Strecke in deren Stück über', async () => {
+    const { music, sources } = await playing();
+    music.choose([OTHER]);
+    expect(sources).toHaveLength(1); // bis das neue da ist, läuft das alte
+    await settled();
+    expect(b.fetches).toEqual(['stueck.mp3', 'anderes.mp3']);
+    expect(sources[0]).toMatchObject({ stopAt: 2.5, volume: { value: 0.6, to: null }, exit: { value: 1, to: 0 } });
+    expect(sources[1]).toMatchObject({ loopStart: 50, stopAt: Infinity, volume: { value: 0, to: 0.6 }, exit: { value: 1, to: null } });
+    // Verklungen hängt es nicht mehr am Ausgang, sonst bliebe sein Speicher belegt
+    expect(sources[0]!.next).not.toBeNull();
+    sources[0]!.onended!();
+    expect(sources[0]!.next).toBeNull();
+  });
+
+  it('geht mitten im Kommen wieder, ohne dass sich am Kommen etwas ändert', async () => {
+    const { music, sources } = await playing();
+    music.choose([OTHER]);
+    await settled();
+    music.choose([SONG]);
+    await settled();
+    expect(sources.map((s) => s.loopStart)).toEqual([10, 50, 10]);
+    expect(sources[1]).toMatchObject({ stopAt: 2.5, volume: { value: 0, to: 0.6 }, exit: { value: 1, to: 0 } });
+  });
+
+  it('lässt dasselbe Stück einfach weiterlaufen und wechselt sich bei mehreren ab', async () => {
+    const { music, sources } = await playing();
+    music.choose([SONG]);
+    await settled();
+    expect(sources).toHaveLength(1);
+    const here = [SONG, OTHER, song('drittes', 90)]; const there = [song('viertes', 130)];
+    const heard: number[] = [];
+    // Auch wenn dazwischen immer die andere Strecke dran ist
+    for (const songs of [here, here, there, here, there, here, there, there]) {
+      music.choose(songs);
+      await settled();
+      heard.push(sources.at(-1)!.loopStart);
+    }
+    expect(heard).toEqual([10, 50, 130, 90, 130, 10, 130, 130]);
+  });
+
+  it('vor dem Start wechselt nichts: Dann beginnt es mit dem ersten Stück der Strecke', async () => {
+    const speaker = new Speaker();
+    const music = make(speaker);
+    speaker.free();
+    music.choose([OTHER, SONG]);
+    music.choose([OTHER, SONG]);
+    music.start();
+    await settled();
+    expect(b.fetches).toEqual(['anderes.mp3']);
+  });
+
+  it('spielt am Ende das richtige, auch wenn schon beim Laden wieder gewechselt wird', async () => {
+    const speaker = new Speaker();
+    const music = make(speaker);
+    speaker.free();
+    music.start();
+    music.choose([OTHER]);
+    await settled();
+    await settled();
+    expect(b.contexts[0]!.sources.map((s) => s.loopStart)).toEqual([50]);
+    expect(b.contexts[0]!.sources[0]).toMatchObject({ volume: { value: 0.6, to: null } });
+  });
+
+  it('entpackt bei knappem Speicher das neue erst, wenn das alte verklungen ist', async () => {
+    const { music, sources } = await playing(true);
+    const decode = vi.spyOn(b.contexts[0]!, 'decodeAudioData');
+    music.choose([OTHER]);
+    await settled();
+    expect(sources[0]!.exit.to).toBe(0);
+    expect(decode).not.toHaveBeenCalled();
+    sources[0]!.onended!();
+    await settled();
+    expect(sources.map((s) => s.loopStart)).toEqual([10, 50]);
+    expect(sources[1]).toMatchObject({ volume: { value: 0.6, to: null } });
+  });
+
+  it('entpackt auch dann nur das richtige, wenn beim Verklingen wieder gewechselt wird', async () => {
+    const { music, sources } = await playing(true);
+    const decode = vi.spyOn(b.contexts[0]!, 'decodeAudioData');
+    music.choose([OTHER]);
+    await settled();
+    music.choose([SONG]);
+    sources[0]!.onended!();
+    await settled();
+    await settled();
+    expect(decode).toHaveBeenCalledTimes(1);
+    expect(sources.map((s) => s.loopStart)).toEqual([10, 10]);
+  });
+
+  it('entpackt nichts, was schon nicht mehr an der Reihe ist', async () => {
+    const { music, sources } = await playing(true);
+    const decode = vi.spyOn(b.contexts[0]!, 'decodeAudioData');
+    music.choose([OTHER]);
+    music.choose([SONG]); // noch beim Laden zurück
+    await settled();
+    expect(b.fetches).toEqual(['stueck.mp3', 'anderes.mp3']);
+    expect(decode).not.toHaveBeenCalled();
+    expect(sources[0]).toMatchObject({ stopAt: Infinity, volume: { value: 0.6, to: null } });
+  });
+
+  it('lässt das alte Stück laufen, wenn das neue nicht zu laden ist', async () => {
+    const { music, sources } = await playing();
+    b.online.value = false;
+    music.choose([OTHER]);
+    await settled();
+    expect(sources).toHaveLength(1);
+    expect(sources[0]!.exit.to).toBeNull();
+  });
+
+  it.each(['beim Laden', 'danach'])('wartet nach einem Fehler nicht mit einem anderen Stück, gewechselt %s', async (when) => {
+    const { music, sources } = await playing();
+    b.online.value = false;
+    music.choose([OTHER]);
+    if (when === 'danach') await settled();
+    b.online.value = true;
+    music.choose([song('drittes', 90)]);
+    await settled();
+    await settled();
+    expect(sources.at(-1)!.loopStart).toBe(90);
   });
 });
