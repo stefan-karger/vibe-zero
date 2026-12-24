@@ -18,6 +18,7 @@ Three new gliders.
 ### Changed
 
 - The number on your chosen glider and its colour also show in the race, on the map and in the results.
+- Black paint stays black in the desert sun instead of turning brown.
 
 ## [0.12.0] - 2026-12-24
 
