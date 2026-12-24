@@ -1,6 +1,6 @@
 import { Matrix3, Vector3 } from 'three';
-import { createFrame, createSurfacePoint, type Track, type TrackLocal } from '../../track/track';
-import { shared } from '../shading';
+import { createFrame, createSurfacePoint, type Track, type TrackLocal } from '../../../track/track';
+import { shared } from '../../../render/shading';
 import { GLOW, glowPart } from './glow';
 import type { Holograms } from './kit';
 import type { Solid } from './solids';

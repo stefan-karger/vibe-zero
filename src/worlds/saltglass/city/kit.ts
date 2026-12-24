@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, Vector3, type ShaderMaterial } from 'three';
-import { createFrame, type Track, type TrackFrame } from '../../track/track';
+import { createFrame, type Track, type TrackFrame } from '../../../track/track';
 import { L, type LayerId } from './atlas';
 import { Batch, makeRandom, type Style } from './batch';
 import type { Corridor } from './clearance';

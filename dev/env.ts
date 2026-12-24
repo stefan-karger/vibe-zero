@@ -5,8 +5,8 @@
  * &fly=<m/s> fährt die Runde ab, &stats=1 blendet Zahlen ein, &check=0 überspringt die Korridorprüfung.
  */
 import { type InstancedBufferGeometry, Matrix4, Mesh, NoToneMapping, PerspectiveCamera, Scene, ShaderMaterial, BackSide, Vector3, WebGLRenderTarget, WebGLRenderer, type Material, type Object3D } from 'three';
-import type { City } from '../src/render/env/kit';
-import { createEnvironment } from '../src/render/environment';
+import type { City } from '../src/worlds/saltglass/city/kit';
+import { createEnvironment } from '../src/worlds/saltglass/environment';
 import { Pipeline } from '../src/render/pipeline';
 import { shared } from '../src/render/shading';
 import { createTrackVisual } from '../src/render/track-mesh';

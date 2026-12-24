@@ -1,5 +1,5 @@
 import { DoubleSide, ShaderMaterial } from 'three';
-import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
 import { AFTERNOON } from './air';
 import { DAYLIGHT } from './ground';
 import { SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './sunmap';

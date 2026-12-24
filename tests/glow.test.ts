@@ -1,8 +1,8 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Batch } from '../src/render/env/batch';
-import { gatherGlow, GLOW, glowPart, glowTexture } from '../src/render/env/glow';
-import type { City } from '../src/render/env/kit';
+import { Batch } from '../src/worlds/saltglass/city/batch';
+import { gatherGlow, GLOW, glowPart, glowTexture } from '../src/worlds/saltglass/city/glow';
+import type { City } from '../src/worlds/saltglass/city/kit';
 import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 import { Track } from '../src/track/track';
 

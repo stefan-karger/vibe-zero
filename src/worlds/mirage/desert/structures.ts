@@ -1,7 +1,7 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
-import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
-import { LOOP, MARKS } from '../../worlds/mirage/layout';
-import { isTube, type Track } from '../../track/track';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
+import { LOOP, MARKS } from '../layout';
+import { isTube, type Track } from '../../../track/track';
 import type { Dunes } from './dunes';
 import { Body, Skin, type Look } from './kit';
 

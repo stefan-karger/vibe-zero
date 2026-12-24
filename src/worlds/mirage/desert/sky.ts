@@ -1,5 +1,5 @@
 import { BackSide, Mesh, ShaderMaterial, SphereGeometry } from 'three';
-import { FOG_VERTEX, shared } from '../shading';
+import { FOG_VERTEX, shared } from '../../../render/shading';
 import { AFTERNOON, SUN } from './air';
 
 /** Himmel über der Wüste: Verlauf je Eckpunkt, darauf die Sonne mit ihrem Hof und ein paar Schleier in großer Höhe. */

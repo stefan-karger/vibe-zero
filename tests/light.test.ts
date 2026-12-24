@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { GLOW, glowPart } from '../src/render/env/glow';
-import { addHolograms, LIGHT, lowest, openSky, round, sideGlow } from '../src/render/env/light';
-import type { Solid } from '../src/render/env/solids';
+import { GLOW, glowPart } from '../src/worlds/saltglass/city/glow';
+import { addHolograms, LIGHT, lowest, openSky, round, sideGlow } from '../src/worlds/saltglass/city/light';
+import type { Solid } from '../src/worlds/saltglass/city/solids';
 import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 import { createSurfacePoint, Track } from '../src/track/track';
 

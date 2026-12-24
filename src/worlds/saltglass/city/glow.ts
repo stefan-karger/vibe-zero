@@ -1,5 +1,5 @@
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector3 } from 'three';
-import { createFrame, type Track, type TrackLocal } from '../../track/track';
+import { createFrame, type Track, type TrackLocal } from '../../../track/track';
 import { FOCAL, type Batch } from './batch';
 import type { City } from './kit';
 

@@ -1,14 +1,11 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { saltglassBarrage } from '../src/worlds/saltglass/layout';
-import { mirageMeridian } from '../src/worlds/mirage/layout';
-import { createFrame, Track, type TrackLocal } from '../src/track/track';
+import { createFrame, type TrackLocal } from '../src/track/track';
+import { trackOf, WORLDS } from '../src/worlds';
 
-const TRACKS = [
-  { track: new Track(saltglassBarrage), apart: 60 },
-  // Ein- und Ausfahrt des Loopings liegen nebeneinander
-  { track: new Track(mirageMeridian), apart: 54 },
-];
+/** So viel Luft bleibt zwischen zwei Stellen der Strecke, in Metern. In Mirage liegen Ein- und Ausfahrt des Loopings nebeneinander. */
+const APART: Record<string, number> = { mirage: 54 };
+const TRACKS = WORLDS.map((world) => ({ track: trackOf(world), apart: APART[world.id] ?? 60 }));
 
 describe.each(TRACKS)('Strecke $track.name', ({ track, apart }) => {
   it('ist geschlossen, auch in Lage und Rollwinkel', () => {
@@ -57,10 +54,10 @@ describe.each(TRACKS)('Strecke $track.name', ({ track, apart }) => {
 
 describe('Ladestreifen', () => {
   it('liegen auf jeder Strecke immer auf beiden Seiten, damit im Gedränge eine frei bleibt', () => {
-    for (const layout of [saltglassBarrage, mirageMeridian]) {
-      const strips = new Track(layout).zones.filter((z) => z.kind === 'recharge');
+    for (const { track } of TRACKS) {
+      const strips = track.zones.filter((z) => z.kind === 'recharge');
       expect(strips.length).toBeGreaterThanOrEqual(4);
-      for (const z of strips) expect(strips.some((o) => o.s0 === z.s0 && o.s1 === z.s1 && o.u0 === -z.u1 && o.u1 === -z.u0), `${layout.name} s=${z.s0.toFixed(0)}`).toBe(true);
+      for (const z of strips) expect(strips.some((o) => o.s0 === z.s0 && o.s1 === z.s1 && o.u0 === -z.u1 && o.u1 === -z.u0), `${track.name} s=${z.s0.toFixed(0)}`).toBe(true);
     }
   });
 });

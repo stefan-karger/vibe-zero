@@ -1,4 +1,4 @@
-import { Matrix3, type IUniform, type Texture } from 'three';
+import { Matrix3, type IUniform } from 'three';
 
 /**
  * Gemeinsame Regeln für alle Materialien.
@@ -9,9 +9,9 @@ import { Matrix3, type IUniform, type Texture } from 'three';
  * - Dunst wird pro Eckpunkt gerechnet: im Vertex-Shader `vFog = fogAt(world.xyz);`,
  *   im Fragment-Shader `col = applyFog(col, vFog);`. Das Material braucht dafür `uAir: shared.uAir`.
  */
-export const shared: { uTime: IUniform<number>; uGlow: IUniform<Texture | null>; uFar: IUniform<Texture | null>; uFrame: IUniform<Matrix3>; uShine: IUniform<Matrix3>; uOpen: IUniform<number>; uAir: IUniform<Float32Array> } = {
-  uTime: { value: 0 }, uGlow: { value: null }, uFar: { value: null },
-  // Licht am Gleiter (env/light.ts): Welt nach Strecke, farbiger Schein von links, rechts und oben als Spalten, Himmelslicht. So wie hier ist es neutral
+export const shared: { uTime: IUniform<number>; uFrame: IUniform<Matrix3>; uShine: IUniform<Matrix3>; uOpen: IUniform<number>; uAir: IUniform<Float32Array> } = {
+  uTime: { value: 0 },
+  // Licht am Gleiter (light.ts bei jeder Strecke): Welt nach Strecke, farbiger Schein von links, rechts und oben als Spalten, Himmelslicht. So wie hier ist es neutral
   uFrame: { value: new Matrix3() }, uShine: { value: new Matrix3().set(0, 0, 0, 0, 0, 0, 0, 0, 0) }, uOpen: { value: 1 },
   uAir: { value: new Float32Array((8 + 2 * 7) * 4) }, // siehe setAir()
 };

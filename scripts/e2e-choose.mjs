@@ -52,11 +52,12 @@ async function ablauf() {
   check('neu gedrückt läuft die Ampel', (await read(page)).phase === 'lights');
   await page.waitForFunction(() => window.vibeZero.sim.speed > 60, null, { timeout: 10000 }); await page.keyboard.up('KeyW');
   // Abbruch mitten im Boost und mit fast leerer Energie: Die Farben am Visier dürfen nicht stehen bleiben
-  await page.evaluate(() => { window.vibeZero.sim.energy = 16; }); await page.keyboard.press('Space');
-  await page.waitForFunction(() => { const { boosting, alarm } = document.querySelector('#game').dataset; return boosting === 'true' || (alarm ?? '0') !== '0'; }, null, { timeout: 3000 }).catch(() => {}); const hot = await read(page);
-  await page.keyboard.press('Escape'); await ready(page);
-  const e = await read(page); check('und räumt Boost und Warnung ab', (hot.flags.boosting === 'true' || hot.flags.alarm !== '0') && e.flags.boosting !== 'true' && e.flags.alarm === '0', `${hot.flags.boosting}/${hot.flags.alarm} → ${e.flags.boosting}/${e.flags.alarm}`);
-   check('Esc führt zur Auswahl zurück', e.choosing && e.world === 'mirage' && e.race.length === 0 && e.pick.length === 4);
+  // Festgehalten, weil der Gleiter mit dem Rest sonst an der nächsten Bande ausscheidet, bevor die Prüfung hinsieht
+  await page.evaluate(() => { window.hold = setInterval(() => { const { sim } = window.vibeZero; sim.energy = sim.boosting ? 3 : 16; }, 4); }); await page.keyboard.press('Space');
+  await page.waitForFunction(() => { const { boosting, alarm } = document.querySelector('#game').dataset; return boosting === 'true' && (alarm ?? '0') !== '0'; }, null, { timeout: 5000 }).catch(() => {}); const hot = await read(page);
+  await page.keyboard.press('Escape'); await page.evaluate(() => clearInterval(window.hold)); await ready(page);
+  const e = await read(page); check('und räumt Boost und Warnung ab', hot.flags.boosting === 'true' && hot.flags.alarm !== '0' && e.flags.boosting !== 'true' && e.flags.alarm === '0', `${hot.flags.boosting}/${hot.flags.alarm} → ${e.flags.boosting}/${e.flags.alarm}`);
+  check('Esc führt zur Auswahl zurück', e.choosing && e.world === 'mirage' && e.race.length === 0 && e.pick.length === 4);
   await page.keyboard.press('KeyD'); await page.waitForTimeout(60); await page.keyboard.press('Enter');
   await page.waitForFunction(() => !window.vibeZero.choosing && !window.vibeZero.dark && window.vibeZero.world === 'saltglass', null, { timeout: 30000 });
   check('Enter gilt auch, während die Blende noch zugeht', true);

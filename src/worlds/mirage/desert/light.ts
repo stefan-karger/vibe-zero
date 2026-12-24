@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
-import { createFrame, createSurfacePoint, type Track, type TrackLocal } from '../../track/track';
-import { shared } from '../shading';
+import { createFrame, createSurfacePoint, type Track, type TrackLocal } from '../../../track/track';
+import { shared } from '../../../render/shading';
 import { SUN } from './air';
 
 /** Stützstellen je Runde und Zeit in Sekunden, in der das Licht zu zwei Dritteln nachzieht. */

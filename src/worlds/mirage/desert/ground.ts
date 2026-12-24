@@ -1,6 +1,6 @@
 import { BatchedMesh, BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGFormat, ShaderMaterial, UnsignedByteType, type Texture } from 'three';
-import type { Track } from '../../track/track';
-import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
+import type { Track } from '../../../track/track';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
 import { BOUNCE, SKYLIGHT, SUN, SUNLIGHT } from './air';
 import { Dunes } from './dunes';
 import { onShade, SHADE_EDGE, SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './sunmap';

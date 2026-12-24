@@ -1,5 +1,5 @@
 import { InstancedMesh, Matrix4, Mesh, Vector3, type Object3D } from 'three';
-import { createFrame, type Track, type TrackFrame } from '../../track/track';
+import { createFrame, type Track, type TrackFrame } from '../../../track/track';
 import { SUPPORT, type Batch, type Mark } from './batch';
 import type { Streaks } from './kit';
 

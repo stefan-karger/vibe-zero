@@ -1,5 +1,5 @@
-import { createDesert } from '../../render/desert/desert';
 import type { World } from '../types';
+import { createDesert } from './environment';
 import { mirageMeridian } from './layout';
 
 /** Nachmittag in der Wüste vor Neo Dubai. */

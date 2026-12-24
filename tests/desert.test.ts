@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Vector3, type BufferGeometry } from 'three';
-import { buildBodies, solidAt } from '../src/render/desert/desert';
-import { CITY, Dunes } from '../src/render/desert/dunes';
-import { SUN } from '../src/render/desert/air';
-import { sandTiles } from '../src/render/desert/ground';
-import { hoopSpots, type Post } from '../src/render/desert/structures';
-import { duneShade, duneShadeAt } from '../src/render/desert/sunmap';
-import { TOWERS } from '../src/render/desert/towers';
+import { buildBodies, solidAt } from '../src/worlds/mirage/environment';
+import { CITY, Dunes } from '../src/worlds/mirage/desert/dunes';
+import { SUN } from '../src/worlds/mirage/desert/air';
+import { sandTiles } from '../src/worlds/mirage/desert/ground';
+import { hoopSpots, type Post } from '../src/worlds/mirage/desert/structures';
+import { duneShade, duneShadeAt } from '../src/worlds/mirage/desert/sunmap';
+import { TOWERS } from '../src/worlds/mirage/desert/towers';
 import { MARKS, mirageMeridian } from '../src/worlds/mirage/layout';
 import { isTube, Track, type TrackFrame } from '../src/track/track';
 

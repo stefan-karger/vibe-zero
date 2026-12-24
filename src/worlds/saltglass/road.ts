@@ -1,27 +1,25 @@
-import { DoubleSide, ShaderMaterial } from 'three';
-import { GLOW_GLSL } from '../../render/env/glow';
+import { DoubleSide, ShaderMaterial, type Texture } from 'three';
+import { GLOW_GLSL } from './city/glow';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../render/shading';
 import { linear, roadTexture, type RoadLook } from '../../render/track-mesh';
 import type { Track } from '../../track/track';
+import { ARCHES } from './layout';
 
-/** Nasser Asphalt bei Nacht. Für die Spiegelung zählen halbe Breite und Krümmung quer und senkrecht. */
-export const NIGHT: RoadLook = {
+/** Nasser Asphalt bei Nacht, in dem sich die Lichter der Stadt spiegeln: `near` und `far` kommen aus glow.ts. Dafür zählen halbe Breite und Krümmung quer und senkrecht. */
+export const nightRoad = (near: Texture, far: Texture): RoadLook => ({
   concrete: linear(0x6b7080), top: linear(0x8a92a6), back: linear(0x33384a), under: linear(0x12141f), edge: linear(0x3a4056),
   extra: (half, _, bow) => [half, bow.lateral, bow.normal],
-  material: roadMaterial,
-};
+  material: (track, tile) => roadMaterial(track, tile, near, far),
+});
 
 /** So oft wiederholen sich die Lichtleisten am Bandenfuß je Kachel. */
 const BARS = 4;
 
-/** Leuchtbögen der Halbröhre: Beginn als Kontrollpunkt, Abstand in Metern. Sie spiegeln sich in der gewölbten Fahrbahn. */
-const ARCHES = { from: 57.9, every: 43 } as const;
-
-function roadMaterial(track: Track, tile: number): ShaderMaterial {
+function roadMaterial(track: Track, tile: number, near: Texture, far: Texture): ShaderMaterial {
   return new ShaderMaterial({
     name: 'fahrbahn',
     side: DoubleSide,
-    uniforms: { uAir: shared.uAir, uMap: { value: roadTexture() }, uGlow: shared.uGlow, uFar: shared.uFar, uLap: { value: 1 / track.length } },
+    uniforms: { uAir: shared.uAir, uMap: { value: roadTexture() }, uGlow: { value: near }, uFar: { value: far }, uLap: { value: 1 / track.length } },
     vertexShader: /* glsl */ `
       ${FOG_VERTEX}
       attribute vec4 aCol; attribute vec3 aRoad;
@@ -77,7 +75,7 @@ function roadMaterial(track: Track, tile: number): ShaderMaterial {
             // Halbröhre: Der gespiegelte Strahl trifft die Röhre der Leuchtbögen ein Stück weiter vorn
             float along = dot(h, normalize(vCol.rgb));
             float ahead = 54.0 * max(dot(h, n), 0.0) * along / max(1.0 - along * along, 0.03);
-            float k = (vUv.y * ${tile.toFixed(4)} - ${track.sAtT(ARCHES.from).toFixed(2)} + ahead) / ${ARCHES.every}.0;
+            float k = (vUv.y * ${tile.toFixed(4)} - ${track.sAtT(ARCHES.from).toFixed(2)} + ahead) / ${ARCHES.every.toFixed(2)};
             float arch = smoothstep(0.17, 0.03, abs(fract(k + 0.5) - 0.5)) * exp(-abs(ahead) / 160.0);
             vec3 lit = mod(floor(k + 0.5), 2.0) > 0.5 ? vec3(1.25, 0.08, 0.80) : vec3(0.05, 0.62, 0.95);
             neon = mix(neon, lit * arch * 1.3, bend);

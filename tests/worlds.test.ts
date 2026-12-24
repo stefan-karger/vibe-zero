@@ -2,27 +2,28 @@ import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { Field } from '../src/game/field';
 import type { ShipFleet } from '../src/render/contracts';
-import { solidAt } from '../src/render/desert/desert';
-import { Dunes } from '../src/render/desert/dunes';
-import { buildCity } from '../src/render/env/build';
-import { createCourse } from '../src/sim/driver';
-import { Race } from '../src/sim/race';
-import { FIXED_DT, ShipSim } from '../src/sim/ship-sim';
+import { buildBodies, solidAt } from '../src/worlds/mirage/environment';
+import { Dunes } from '../src/worlds/mirage/desert/dunes';
+import { buildCity } from '../src/worlds/saltglass/city/build';
+import { createCourse, Driver } from '../src/sim/driver';
+import { CRUISE, Race } from '../src/sim/race';
+import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
+import type { Track } from '../src/track/track';
 import { trackOf, WORLDS, type World } from '../src/worlds';
 import { LIMELIGHT } from '../src/vehicles/limelight';
 import { HANDLING } from '../src/vehicles/limelight/handling';
 
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-/** Prüft, ob ein Punkt frei in der Luft liegt. */
+/** Je Strecke: Steckt ein Punkt in einem Bauwerk oder im Boden? Eine neue Strecke braucht hier einen Eintrag. */
+const SOLID: Record<string, (track: Track) => (at: Vector3) => boolean> = {
+  saltglass: (track) => { const { solids } = buildCity(track); return (at) => solids.inside(at.x, at.y, at.z); },
+  mirage: (track) => { const dunes = new Dunes(track); const { posts } = buildBodies(track, dunes); return (at) => solidAt(at, dunes, posts); },
+};
 function openAir(world: World): (at: Vector3) => boolean {
-  const track = trackOf(world);
-  if (world.id === 'mirage') {
-    const dunes = new Dunes(track);
-    return (at) => !solidAt(at, dunes, []);
-  }
-  const city = buildCity(track);
-  return (at) => !city.solids.inside(at.x, at.y, at.z);
+  const make = SOLID[world.id]; if (!make) throw new Error(`In SOLID fehlt ein Eintrag für ${world.id}`);
+  const solid = make(trackOf(world));
+  return (at) => !solid(at);
 }
 
 describe('Auswahl der Strecke', () => {
@@ -67,5 +68,19 @@ describe('Auswahl der Strecke', () => {
     race.lineUp(field.grid);
     expect(race.phase).toBe('grid');
     expect(race.racers.some((r) => r.out || r.finish || r.sim.speed > 0)).toBe(false);
+  });
+});
+
+describe.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s lässt sich fahren', (_, world) => {
+  const track = trackOf(world); const course = createCourse(track, HANDLING);
+  it.each([['mit vollem Einsatz', { boost: true }], ['im Ausrolltempo nach dem Ziel', { speedLimit: CRUISE }]] as const)('%s: zwei Runden ohne Sturz und ohne Berührung', (_, options) => {
+    const sim = new ShipSim(track, HANDLING); const driver = new Driver(sim, course, { ...options }); const input = { ...NEUTRAL_INPUT };
+    let t = 0;
+    for (; sim.lap < 3 && t < 200; t += FIXED_DT) {
+      sim.step(driver.read(input));
+      for (const e of sim.events) expect(['wall', 'lost']).not.toContain(e.type);
+      sim.events.length = 0;
+    }
+    expect(sim.lap).toBe(3);
   });
 });

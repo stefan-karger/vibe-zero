@@ -1206,7 +1206,7 @@ function reflectionTexture(): CanvasTexture {
   }
   /** Leuchtlinie längs der Bahn: läuft als schmaler Strich über Schulter und Flanke. */
   const neon = (points: readonly P2[], thick: number, color: string): void => { g.strokeStyle = color; g.lineWidth = thick; g.beginPath(); points.forEach(([a, b], i) => (i ? g.lineTo(x(a), y(b)) : g.moveTo(x(a), y(b)))); g.stroke(); };
-  // Nur die Glasbanden knapp unter dem Horizont: Sie stehen wirklich überall an der Strecke. Das Neon der Stadt kommt aus env/light.ts
+  // Nur die Glasbanden knapp unter dem Horizont: Sie stehen wirklich überall an der Strecke. Alles andere kommt aus light.ts der Strecke
   neon([[-0.10, 0.0], [-0.95, -0.10]], 4, '#35b0be'); neon([[0.10, 0.0], [0.95, -0.10]], 4, '#35b0be');
   reflection = new CanvasTexture(canvas);
   reflection.colorSpace = NoColorSpace;
@@ -1328,7 +1328,7 @@ const HULL_VERTEX = /* glsl */ `
 
 const HULL_FRAGMENT = /* glsl */ `
   uniform sampler2D uSky; uniform sampler2D uDrawing; uniform float uOwn;
-  uniform mat3 uFrame; uniform mat3 uShine; uniform float uOpen; // Licht der Umgebung, siehe env/light.ts
+  uniform mat3 uFrame; uniform mat3 uShine; uniform float uOpen; // Licht der Umgebung, siehe shading.ts
   #ifdef BAKED
     uniform sampler2D uShade; varying vec3 vBake; varying vec2 vRim; varying vec3 vNext;
     #ifndef FLEET

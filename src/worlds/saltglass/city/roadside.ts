@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
-import type { TrackFrame } from '../../track/track';
+import type { TrackFrame } from '../../../track/track';
+import { ARCHES } from '../layout';
 import { L } from './atlas';
 import { Batch, FOCAL, GROUND, makeRandom, polygon, SUPPORT } from './batch';
 import { City, flatSide, frameMatrix, local, solid, v3 } from './kit';
@@ -266,13 +267,13 @@ export function buildRoadside(city: City): void {
   // Rolle über der Schleuse: Ringe wie Spanten eines Rumpfs
   for (let s = S(19.2), k = 0; s < S(23.6); s += 52, k++) ring(city, s, city.district(s), k % 2 ? N.magenta : N.glass, { r: 27, h: 4, wide: 4, thick: 3.6, segs: 20, near: true, lit: 2 });
   // Überlaufrinne: Leuchtbögen von Lippe zu Lippe
-  for (let s = S(57.9), k = 0; s < S(65.6); s += 43, k++) {
+  for (let s = S(ARCHES.from), k = 0; s < S(ARCHES.to); s += ARCHES.every, k++) {
     const f = city.frame(s); const q = Math.min(1, f.curl / 2.6);
     ring(city, s, city.district(s), k % 2 ? N.magenta : N.glass, { r: 27, h: 14 * q, wide: 4.5, thick: 3.6, segs: 20, from: -0.25, to: Math.PI + 0.25, near: true, lit: 1.7 });
   }
 
   // Schlanke Leuchtstäbe außen an der Rinne, auf halbem Weg zwischen den Bögen
-  for (let s = S(57.9) + 21.5, k = 0; s < S(65.6); s += 43, k++) for (const side of [-1, 1]) {
+  for (let s = S(ARCHES.from) + ARCHES.every / 2, k = 0; s < S(ARCHES.to); s += ARCHES.every, k++) for (const side of [-1, 1]) {
     const f = city.frame(s); const d = city.district(s); const p = f.pos.clone().addScaledVector(flatSide(f), side * (f.width / 2 + 13.5)); const b = city.fineAt(p.x, p.z, d); const y = f.pos.y + 24;
     city.count(city.claim(b, 'mast', city.solids.owner(), 1, 0, () => { b.stand(p.x, 0, p.z).style({ layer: L.Tech, body: DARK.steel }).prism(polygon(4, 0.9), [GROUND, y], { cap: false }); b.style(solid(k & 1 ? N.pink : N.cyan, 2.4)).prism(polygon(4, 1.1), [y - 9, y], { stretch: true, cap: false }); }), s);
   }

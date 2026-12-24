@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 import './ts-resolve.mjs';
 const { Track } = await import('../src/track/track.ts');
 const { saltglassBarrage } = await import('../src/worlds/saltglass/layout.ts');
-const { buildCity } = await import('../src/render/env/build.ts');
+const { buildCity } = await import('../src/worlds/saltglass/city/build.ts');
 
 const out = process.argv[2] ?? 'docs/city-map.webp';
 const [W, H, MAP] = [1600, 1120, 1120];

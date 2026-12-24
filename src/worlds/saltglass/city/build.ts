@@ -1,4 +1,4 @@
-import type { Track } from '../../track/track';
+import type { Track } from '../../../track/track';
 import { buildAlley } from './alley';
 import { Corridor } from './clearance';
 import { makeRandom } from './batch';

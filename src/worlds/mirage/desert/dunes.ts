@@ -1,4 +1,4 @@
-import { createFrame, isTube, type Track } from '../../track/track';
+import { createFrame, isTube, type Track } from '../../../track/track';
 import { SUN } from './air';
 
 /**

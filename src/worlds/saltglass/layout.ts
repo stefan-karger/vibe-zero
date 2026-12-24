@@ -72,6 +72,9 @@ plot.at(-75, 27, -695, -336);
 plot.at(0, 26, -560, -346);
 plot.at(0, 26, -430, -360);
 
+/** Leuchtbögen über der Halbröhre: von und bis als Kontrollpunkt, Abstand in Metern. Sie spiegeln sich in der gewölbten Fahrbahn. */
+export const ARCHES = { from: 57.9, to: 65.6, every: 43 } as const;
+
 /** Länge einer Schubplatte. */
 const PLATE = 0.16;
 

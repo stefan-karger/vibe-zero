@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import type { Air } from '../shading';
+import type { Air } from '../../../render/shading';
 
 /** Richtung zur Sonne: tief im Westen. Sie steht hinter dem Start und genau vor den Gleitern, wenn es zurück zum Ziel geht. */
 export const SUN = new Vector3(-0.94, 0.33, -0.34).normalize();

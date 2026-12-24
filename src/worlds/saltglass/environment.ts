@@ -1,15 +1,15 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, SphereGeometry, type Object3D } from 'three';
-import type { Track } from '../track/track';
-import type { Environment } from './contracts';
-import { createAtlas } from './env/atlas';
-import { GROUND } from './env/batch';
-import { BLOCK, buildCity } from './env/build';
-import { farGlow, gatherGlow, glowTexture } from './env/glow';
-import { CraftLight } from './env/light';
-import { cityMaterial, groundMaterial, hologramMaterial, skyMaterial, streakMaterial } from './env/materials';
-import { DUSK } from './env/air';
-import { setAir, shared } from './shading';
-import { NIGHT } from '../worlds/saltglass/road';
+import type { Track } from '../../track/track';
+import type { Environment } from '../../render/contracts';
+import { createAtlas } from './city/atlas';
+import { GROUND } from './city/batch';
+import { BLOCK, buildCity } from './city/build';
+import { farGlow, gatherGlow, glowTexture } from './city/glow';
+import { CraftLight } from './city/light';
+import { cityMaterial, groundMaterial, hologramMaterial, skyMaterial, streakMaterial } from './city/materials';
+import { DUSK } from './city/air';
+import { setAir } from '../../render/shading';
+import { nightRoad } from './road';
 
 /** Baut Saltglass, die senkrechte Megastadt rund um die Strecke. */
 export function createEnvironment(scene: Object3D, track: Track): Environment {
@@ -39,11 +39,11 @@ export function createEnvironment(scene: Object3D, track: Track): Environment {
   scene.add(root);
   root.updateMatrixWorld(true);
 
-  const enter = (): void => { setAir(DUSK); shared.uGlow.value = near; shared.uFar.value = far; };
+  const enter = (): void => setAir(DUSK);
   enter();
   return {
     enter,
-    road: NIGHT,
+    road: nightRoad(near, far),
     light(at, dt) { craft.update(at, dt); },
     update(camera) { city.cull(camera.position.x, camera.position.z, DUSK.end); },
     solid(at) { return city.solids.inside(at.x, at.y, at.z); },

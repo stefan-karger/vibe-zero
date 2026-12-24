@@ -142,11 +142,11 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 | Path | Contents |
 | --- | --- |
-| `src/worlds/` | One folder per track with its layout; `index.ts` is the list the track selection shows |
+| `src/worlds/` | One folder per track: layout, road and everything around it; `index.ts` is the list the track selection shows |
 | `src/vehicles/` | One folder per glider: handling values, model, textures |
 | `src/track/` | What every track is built on: drawing tools, B-spline, queries such as "which surface is below this point" |
 | `src/sim/` | Physics, racing line, drivers, collisions, race rules. No rendering, deterministic, 120 ticks per second |
-| `src/render/` | Road, camera, effects, image pipeline, quality control; the city is in `env/`, the desert in `desert/` |
+| `src/render/` | Road, camera, effects, image pipeline, quality control |
 | `src/app/` | What the browser remembers between visits |
 | `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, music and sounds, the field of rivals, track selection |
 | `scripts/` | Telemetry, performance, scoring of glider, city and phone layout, browser tests, pictures for this page |
@@ -173,15 +173,17 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Image.** The scene is rendered into an HDR target, the glow is built from it in four steps, and one final pass does anti-aliasing, speed blur and colour conversion together. Materials output linear HDR: anything above a brightness of 1 glows. Haze is computed per vertex, and the city is merged into a few large meshes.
 
-**Light.** At startup `env/glow.ts` collects the light of all signs, masts and arches along the track in a small table. The wet asphalt reflects what is really there, and `env/light.ts` derives how brightly and in which colour the glider is lit at every point.
+**Light.** At startup `glow.ts` in `src/worlds/saltglass/city/` collects the light of all signs, masts and arches along the track in a small table. The wet asphalt reflects what is really there, and `light.ts` next to it derives how brightly and in which colour the glider is lit at every point.
 
 **Rear-view mirror.** A second camera renders a small image 30 times a second, never in two frames in a row.
 
-**Desert.** `src/render/desert/` computes the dunes from a few wave trains and cuts them back wherever the track needs room. The sun never moves, so the shadows of the dunes are calculated once and those of all buildings are rendered once into a depth map. During the race every pixel only looks them up.
+**Desert.** `src/worlds/mirage/desert/` computes the dunes from a few wave trains and cuts them back wherever the track needs room. The sun never moves, so the shadows of the dunes are calculated once and those of all buildings are rendered once into a depth map. During the race every pixel only looks them up.
 
 **Two worlds.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. Switching swaps the whole bundle behind a short fade. While you choose, a desktop keeps both worlds ready; a phone and every race hold just one.
 
 **Changing the track.** Each track draws its control points in `layout.ts` in its own folder below `src/worlds/`, with position, roll, width and curvature. There are two tools for that in `src/track/pen.ts`: one puts points on a map, the other drives and steers like a pen and can close the lap by itself. Zones (recharge strips, boost pads, gaps, open edges) refer to the index of a control point. `node scripts/plot-track.ts mirage` draws plan, elevation and curvature to `.shots/track.svg`.
+
+**Adding a track.** A new track is a folder in `src/worlds/` with the same four files as the other two, `layout.ts`, `road.ts`, `environment.ts` and `index.ts`, plus one entry in `src/worlds/index.ts`. The selection, the maps, the rivals, the best time and the general track tests pick it up from that list. `tests/worlds.test.ts` also needs one line in `SOLID` that says what counts as a building there.
 
 </details>
 

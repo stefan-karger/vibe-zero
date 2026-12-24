@@ -1,8 +1,8 @@
 import { DoubleSide, ShaderMaterial } from 'three';
-import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
-import { linear, roadTexture, type RoadLook } from '../track-mesh';
-import { DAYLIGHT } from './ground';
-import { SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './sunmap';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../render/shading';
+import { linear, roadTexture, type RoadLook } from '../../render/track-mesh';
+import { DAYLIGHT } from './desert/ground';
+import { SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './desert/sunmap';
 
 /** Trockene Fahrbahn in der Sonne, heller Beton, Kanten aus Bronze. */
 export function desertRoad(sun: SunMap): RoadLook {

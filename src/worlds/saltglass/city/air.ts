@@ -1,4 +1,4 @@
-import type { Air } from '../shading';
+import type { Air } from '../../../render/shading';
 
 /**
  * Blaue Stunde über Saltglass, linear. `high` ist der Himmel oben, `low` die Tiefe der Straßen.

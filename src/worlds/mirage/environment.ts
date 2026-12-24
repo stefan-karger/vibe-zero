@@ -1,18 +1,18 @@
 import { Group, Mesh, type Object3D } from 'three';
 import type { Track } from '../../track/track';
-import type { Environment } from '../contracts';
-import { setAir } from '../shading';
-import { AFTERNOON } from './air';
-import { Dunes } from './dunes';
-import { facadeMaterial } from './facade';
-import { sandMaterial, sandMesh, sandTiles } from './ground';
-import { Body } from './kit';
-import { SunOnCraft } from './light';
+import type { Environment } from '../../render/contracts';
+import { setAir } from '../../render/shading';
+import { AFTERNOON } from './desert/air';
+import { Dunes } from './desert/dunes';
+import { facadeMaterial } from './desert/facade';
+import { sandMaterial, sandMesh, sandTiles } from './desert/ground';
+import { Body } from './desert/kit';
+import { SunOnCraft } from './desert/light';
 import { desertRoad } from './road';
-import { skyDome } from './sky';
-import { cradle, gate, gateSign, hoops, pillars, type Post } from './structures';
-import { SunMap } from './sunmap';
-import { buildTowers, inTower } from './towers';
+import { skyDome } from './desert/sky';
+import { cradle, gate, gateSign, hoops, pillars, type Post } from './desert/structures';
+import { SunMap } from './desert/sunmap';
+import { buildTowers, inTower } from './desert/towers';
 
 /** Alle Bauwerke als Netze, dazu die Stützen für die Kollision. */
 export function buildBodies(track: Track, dunes: Dunes): { city: Body; rings: Body; under: Body; posts: Post[] } {

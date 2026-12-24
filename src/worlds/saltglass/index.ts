@@ -1,5 +1,5 @@
-import { createEnvironment } from '../../render/environment';
 import type { World } from '../types';
+import { createEnvironment } from './environment';
 import { saltglassBarrage } from './layout';
 
 /** Blaue Stunde in einer Megastadt. */

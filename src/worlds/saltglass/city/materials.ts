@@ -1,5 +1,5 @@
 import { AdditiveBlending, BackSide, DoubleSide, ShaderMaterial, type DataArrayTexture } from 'three';
-import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
 import { DUSK } from './air';
 import { L } from './atlas';
 
