@@ -1,4 +1,4 @@
-// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, die Auswahl, je vier Stellen beider Strecken, Handys, Gleiter rundum, Stadtplan.
+// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, die Auswahl, je vier Stellen beider Strecken, Handys, Gleiter rundum, die Pläne beider Strecken.
 // node scripts/pictures.mjs [titel] [rennen] [auswahl] [strecke] [wueste] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -52,8 +52,10 @@ try {
   if (want('auswahl')) {
     const files = [];
     await page.goto(new URL('?level=0', base).href, { waitUntil: 'load', timeout: 60000 });
+    await page.waitForFunction(() => window.vibeZero?.titled, null, { timeout: 60000 });
+    await page.keyboard.press('Space');
     for (const world of ['saltglass', 'mirage']) {
-      await page.waitForFunction((w) => window.vibeZero?.choosing && window.vibeZero.world === w && !window.vibeZero.dark, world, { timeout: 60000 });
+      await page.waitForFunction((w) => window.vibeZero.choosing && window.vibeZero.world === w && !window.vibeZero.dark, world, { timeout: 60000 });
       await page.waitForTimeout(1500);
       files.push(`${dir}/auswahl-${world}.png`);
       await page.screenshot({ path: files.at(-1) });
@@ -100,4 +102,4 @@ try {
 } finally {
   await browser.close();
 }
-if (want('plan')) execFileSync(process.execPath, ['scripts/plot-city.ts'], { stdio: 'inherit' });
+if (want('plan')) for (const track of ['saltglass', 'mirage']) execFileSync(process.execPath, ['scripts/plot-map.ts', track], { stdio: 'inherit' });
