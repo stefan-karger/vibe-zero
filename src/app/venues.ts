@@ -1,5 +1,6 @@
 import { Venue } from '../game/venue';
 import type { ShipFleet } from '../render/contracts';
+import { createFleet } from '../vehicles/shared/fleet';
 import type { Vehicle } from '../vehicles/types';
 import type { World } from '../worlds';
 import type { Config } from './config';
@@ -22,7 +23,7 @@ export class Venues {
     this.vehicle = vehicle;
     this.config = config;
     this.dice = new Dice(config.auto !== 'none');
-    this.fleet = vehicle.createFleet(Math.max(1, config.rivals));
+    this.fleet = createFleet(Array.from({ length: Math.max(1, config.rivals) }, () => vehicle.form), vehicle.form);
     display.scene.add(this.fleet.object);
     this.current = this.open(first);
   }

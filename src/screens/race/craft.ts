@@ -8,6 +8,7 @@ import type { Sparks } from '../../render/effects';
 import { BLAST } from '../../render/explosion';
 import type { ShipInput, ShipSim } from '../../sim/ship-sim';
 import { isTube } from '../../track/track';
+import { createPlayer } from '../../vehicles/shared/player';
 import type { Vehicle } from '../../vehicles/types';
 
 /** Stöße Funken je Sekunde, gleich viele bei jeder Bildrate. */
@@ -43,7 +44,7 @@ export class Craft {
   private readonly spot = new Vector3();
 
   constructor(vehicle: Vehicle) {
-    this.model = vehicle.createModel();
+    this.model = createPlayer(vehicle.form);
     this.jets = this.model.nozzles.slice(0, 2);
     this.object.add(this.model.object);
   }

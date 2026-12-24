@@ -85,8 +85,8 @@ try {
   const page = await browser.newPage();
   await page.goto(`${base}/dev/ship.html?info=0`, { waitUntil: 'load', timeout: 15000 });
   shares = await page.evaluate(async (views) => {
-    const { createShipModel } = await import('/src/vehicles/limelight/model.ts');
-    const { geometry } = createShipModel().object.getObjectByName('hull');
+    const { FORM } = await import('/src/vehicles/limelight/model.ts');
+    const geometry = FORM.mesh(0);
     const at = geometry.attributes.position; const id = geometry.attributes.aId; const index = geometry.index.array;
     const W = 700; const SCALE = 80; const count = [0, 0, 0, 0, 0];
     for (const [angle, pitch] of views) {

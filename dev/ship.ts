@@ -9,7 +9,9 @@
 import { BackSide, Box3, Color, Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer } from 'three';
 import type { ShipVisualState } from '../src/render/contracts';
 import { Pipeline } from '../src/render/pipeline';
-import { createShipFleet, createShipModel } from '../src/vehicles/limelight/model';
+import { FINLESS, FORM } from '../src/vehicles/limelight/model';
+import { createFleet } from '../src/vehicles/shared/fleet';
+import { createPlayer } from '../src/vehicles/shared/player';
 import { shared } from '../src/render/shading';
 
 const query = new URLSearchParams(location.search);
@@ -92,8 +94,8 @@ for (const part of (query.get('licht') ?? '').split(',')) {
 const fleetSize = Math.max(0, Math.round(num('fleet', 0)));
 const root = new Group();
 scene.add(root);
-const ship = createShipModel(num('flossen', 1) !== 0);
-const fleet = createShipFleet(Math.max(1, fleetSize));
+const ship = createPlayer(num('flossen', 1) === 0 ? FINLESS : FORM);
+const fleet = createFleet(Array.from({ length: Math.max(1, fleetSize) }, () => FORM), FORM);
 if (fleetSize) root.add(fleet.object); else root.add(ship.object);
 if (num('plumes', 1) === 0) root.traverse((o) => { if (o.name === 'plumes') o.scale.setScalar(1e-6); });
 // Wie im Spiel: Lenken und Seitenschub legen den Gleiter in die Kurve

@@ -37,6 +37,8 @@ export interface ShipModel {
 /** Viele Gleiter auf einmal, als Instanzen mit Detailstufen: die Gegner. */
 export interface ShipFleet {
   object: Object3D;
+  /** Nimmt Bauarten auf, die inzwischen geladen sind. Kostet beim ersten Bild danach Zeit, also nur hinter der Blende. */
+  adopt(): void;
   /** Weltlage und Triebwerksleistung (0..1, im Boost bis 2) eines Gleiters. */
   set(index: number, matrix: Matrix4, power: number): void;
   /** Einmal pro Bild nach allen set()-Aufrufen: sortiert in Detailstufen und lädt die Puffer hoch. */

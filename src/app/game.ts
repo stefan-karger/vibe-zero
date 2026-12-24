@@ -8,6 +8,7 @@ import { ChooseScreen } from '../screens/choose';
 import { RaceScreen } from '../screens/race';
 import type { Craft } from '../screens/race/craft';
 import { TitleScreen } from '../screens/title';
+import { texturesReady } from '../vehicles/shared/hull';
 import type { Vehicle } from '../vehicles/types';
 import type { Config } from './config';
 import { Curtain } from './curtain';
@@ -100,11 +101,11 @@ export class Game {
 
   /** Misst, legt alles hin, wärmt die Grafikkarte auf und beginnt mit dem Startbildschirm oder gleich in der Aufstellung. */
   async start(): Promise<void> {
-    const { config, vehicle, tuning, audio, race, title } = this;
+    const { config, tuning, audio, race, title } = this;
     await tuning.measure();
     this.arrange();
     race.restart();
-    await Promise.race([Promise.all([vehicle.ready(), config.direct || title.ready()]), new Promise((done) => setTimeout(done, LONGEST_WAIT))]);
+    await Promise.race([Promise.all([texturesReady(), config.direct || title.ready()]), new Promise((done) => setTimeout(done, LONGEST_WAIT))]);
     tuning.warmUp();
     if (!config.direct) {
       const { any } = this.poll();
