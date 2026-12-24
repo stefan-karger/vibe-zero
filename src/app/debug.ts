@@ -13,6 +13,7 @@ export function expose(game: Game): void {
     run(seconds: number) { for (let t = 0; t < seconds - 1e-6; t += 1 / 120) game.advance(1 / 120); },
     get sim() { return venues.current.sim; }, get race() { return venues.current.race; }, get field() { return venues.current.field; }, get me() { return venues.current.me; },
     get blast() { return venues.current.wreck.blast; }, get world() { return venues.current.world.id; },
+    get titled() { return game.screen === game.title; }, press() { game.title.press(); },
     get choosing() { return game.screen === game.choose; }, get dark() { return curtain.closing; },
   } });
 }

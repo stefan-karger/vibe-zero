@@ -17,14 +17,19 @@ const ALSO_ENTER = ['throttle', 'boost', 'enter'];
 /** So weit muss ein Finger wischen, damit es kein Tippen mehr ist, in Pixeln. */
 const SWIPE = 40;
 
+/** Diese Tasten gehören dem Browser, dem System oder dem Ton. Esc heißt überall zurück. */
+const SILENT = /^(Escape|KeyM|Tab|F\d+|Shift|Control|Alt|Meta|CapsLock|NumLock|ScrollLock|Print|Pause|Audio|Volume|Media|ContextMenu)/;
+
 const DEADZONE = 0.12;
 /** Tasten am Gamepad, die beim Drücken zählen, als Bits ihrer Nummern. */
 const PAD = { a: 1 << 0, b: 1 << 1, x: 1 << 2, back: 1 << 8, start: 1 << 9, left: 1 << 14, right: 1 << 15 } as const;
 
-const NOTHING: Presses & { boost: boolean } = { step: 0, tap: null, enter: false, leave: false, back: false, reset: false, choice: null, boost: false };
+const NOTHING: Presses & { boost: boolean } = { any: false, step: 0, tap: null, enter: false, leave: false, back: false, reset: false, choice: null, boost: false };
 
 /** Was in diesem Bild neu gedrückt wurde. Jeder Druck zählt genau einmal, auch wenn die Taste liegen bleibt. */
 export interface Presses {
+  /** Irgendetwas, für den Startbildschirm. */
+  any: boolean;
   /** Nach links oder rechts. */
   step: -1 | 0 | 1;
   /** Wohin ins Bild getippt oder geklickt wurde: links, rechts oder mit der Maus in die Mitte. Wischen zählt wie Blättern. */
@@ -70,7 +75,9 @@ export class InputReader {
       else if (Number.isFinite(way)) this.next.tap = u < 0.33 ? -1 : u > 0.67 ? 1 : e.pointerType === 'mouse' ? 0 : null;
     });
     target.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') this.device = 'touch'; }, true);
+    target.addEventListener('pointerup', (e) => { if (e.button === 0 && !(e.target as Element).closest?.('button')) this.next.any = true; });
     target.addEventListener('keydown', (e) => {
+      if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !SILENT.test(e.code)) this.next.any = true;
       const action = KEYS[e.code];
       if (!action || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
@@ -112,6 +119,7 @@ export class InputReader {
     for (let i = 0; i < buttons.length; i++) if (buttons[i]!.pressed) held |= 1 << i;
     const fresh = held & ~this.padHeld;
     this.padHeld = held;
+    if (fresh) next.any = true;
     if (fresh & (PAD.a | PAD.start)) next.enter = true;
     if (fresh & PAD.b) next.back = true;
     if (fresh & PAD.x) next.boost = true;

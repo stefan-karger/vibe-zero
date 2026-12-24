@@ -110,13 +110,13 @@ export class RaceScreen implements Screen {
   }
 
   /** Bricht das Rennen ab und geht zur Auswahl der Strecke. */
-  quit(): void {
+  quit(to: Screen = this.game.choose): void {
     this.restart();
     this.game.refreshHud();
     this.draw(0); // räumt die Anzeigen auf, bevor sie verschwinden
     this.game.audio.hush();
     this.craft.object.visible = false;
-    this.game.show(this.game.choose);
+    this.game.show(to);
   }
 
   /** Richtet sich auf der Strecke ein, die jetzt gilt. */

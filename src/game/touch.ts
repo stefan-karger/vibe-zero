@@ -18,8 +18,8 @@ export function steerFrom(u: number): number {
 }
 
 /** Was gerade zu tun ist: Strecke wählen, warten in der Aufstellung, fahren, im Ziel. Danach richtet sich die große Taste. */
-export type Stand = 'pick' | 'wait' | 'run' | 'done';
-const WORD: Record<Stand, string> = { pick: 'Race', wait: 'Start', run: 'Boost', done: 'Again' };
+export type Stand = 'title' | 'pick' | 'wait' | 'run' | 'done';
+const WORD: Record<Stand, string> = { title: 'Start', pick: 'Race', wait: 'Start', run: 'Boost', done: 'Again' };
 
 /** Was angetippt wurde. */
 export interface Taps { boost: boolean; reset: boolean; enter: boolean; leave: boolean; choice: Choice | null }

@@ -186,7 +186,8 @@ const icon = (radius) => svg(512, 512, () => sky(512, 512) + towers(512, BLOCKS,
 const masked = () => svg(512, 512, () => sky(512, 512) + towers(512, BLOCKS.map(([x, w, h, c], i) => [x, w, h * (i === 2 ? 1 : 0.86), c]), [[30, 330], [58, 346], [128, 446], [376, 408], [376, 440], [456, 322], [484, 340]]) + glowing({ size: 344, cx: 256, cy: 250 }, 13));
 /** Bis 48 Pixel: breiteres Band, helleres Blau, keine Häuser. */
 const small = (radius) => svg(512, 512, () => sky(512, 512) + loop({ size: 424, cx: 256, cy: 244, wide: 176, edge: 0, rim: 9, blue: '#4A92FF' }), radius);
-const wordmark = (torn, ink) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WORD_BOX.x} ${WORD_BOX.y} ${WORD_BOX.width} ${WORD_BOX.height}">${word(torn, ink)}</svg>\n`;
+/** Mit Breite und Höhe, sonst zeichnet Firefox vor 120 ihn nicht auf eine Leinwand. */
+const wordmark = (torn, ink) => `<svg xmlns="http://www.w3.org/2000/svg" width="${WORD_BOX.width}" height="${WORD_BOX.height}" viewBox="${WORD_BOX.x} ${WORD_BOX.y} ${WORD_BOX.width} ${WORD_BOX.height}">${word(torn, ink)}</svg>\n`;
 const WIDE = [[-20, 120, 270, 24], [118, 70, 190, 0], [560, 84, 226, 0], [664, 110, 96, 0], [820, 74, 256, 0], [980, 132, 176, 24], [1160, 80, 226, 0], [1262, 110, 150, 0], [1420, 90, 232, -24], [1520, 120, 196, 0]];
 const WIDE_LIT = [[34, 304], [66, 304], [592, 430], [592, 462], [846, 326], [846, 354], [1012, 412], [1186, 356], [1186, 388], [1448, 366], [1476, 384], [1560, 388]];
 const banner = () => svg(1600, 560, () => sky(1600, 560) + towers(560, WIDE, WIDE_LIT) + glowing({ size: 356, cx: 350, cy: 226 }, 14) + placed(640, 140, 800));
@@ -194,7 +195,7 @@ const share = () => svg(1200, 630, () => sky(1200, 630) + towers(630, [[-16, 110
   + glowing({ size: 470, cx: 290, cy: 292 }, 17) + placed(500, 190, 610));
 
 for (const dir of ['design/logo', 'public', '.shots/bilder']) mkdirSync(dir, { recursive: true });
-const files = { 'design/logo/icon.svg': icon(112), 'design/logo/icon-small.svg': small(112), 'design/logo/wordmark.svg': wordmark(true), 'design/logo/wordmark-plain.svg': wordmark(false), 'design/logo/wordmark-dark.svg': wordmark(true, SKY[0][1]), 'public/icon.svg': small(112), 'public/wordmark.svg': wordmark(true) };
+const files = { 'design/logo/icon.svg': icon(112), 'design/logo/icon-small.svg': small(112), 'design/logo/wordmark.svg': wordmark(true), 'design/logo/wordmark-plain.svg': wordmark(false), 'design/logo/wordmark-dark.svg': wordmark(true, SKY[0][1]), 'public/icon.svg': small(112), 'public/wordmark.svg': wordmark(true), 'public/wordmark-plain.svg': wordmark(false) };
 for (const [name, text] of Object.entries(files)) writeFileSync(name, text);
 
 const browser = await chromium.launch({ channel: 'chrome' });

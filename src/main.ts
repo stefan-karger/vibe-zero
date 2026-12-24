@@ -22,6 +22,9 @@ const reader = new InputReader(pads, box);
 const stage = new Stage(root, box, reader.device);
 const display = new Display(document.querySelector<HTMLCanvasElement>('#view')!, config.hdr);
 
+// Der Aufbau hält die Seite an. Vorher soll der Schriftzug zu sehen sein
+await new Promise((done) => { requestAnimationFrame(() => setTimeout(done)); setTimeout(done, 100); });
+
 // Vor den Strecken, denn ab hier laden seine Texturen, während sie entstehen
 const vehicle = LIMELIGHT;
 const craft = new Craft(vehicle);

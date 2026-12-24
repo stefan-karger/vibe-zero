@@ -95,6 +95,22 @@ async function keys() {
   await page.context().close();
 }
 
+/** Der erste Druck auf dem Startbildschirm öffnet den Ton: Klänge, Musik, und sie spielt in der Auswahl und im Rennen weiter. */
+async function title(name, options, press) {
+  const { page, seen } = await open(options, undefined, '?rivals=3');
+  await page.waitForFunction(() => window.vibeZero.titled);
+  await record(page);
+  await cooked(page);
+  check(`${name}: vor dem ersten Druck ist Ruhe`, seen.songs === 0 && (await level(page)) === null);
+  await press(page);
+  const [loud, all] = await heard(page, 'go', 'boost');
+  check(`${name}: der erste Druck ist zu hören`, loud, all);
+  await page.waitForFunction(() => window.vibeZero.choosing);
+  check(`${name}: in der Auswahl spielt die Musik`, await plays(page) && seen.songs === 1);
+  check(`${name}: keine Fehler`, seen.errors.length === 0, seen.errors.join(' | '));
+  await page.context().close();
+}
+
 /** Mit Gamepad ändert M nichts an der Anordnung, und ohne Tastendruck geht der Ton trotzdem an. */
 async function gamepad() {
   const { page, seen } = await open({ viewport: { width: 960, height: 540 } }, () => {
@@ -353,6 +369,10 @@ async function change() {
 const parts = {
   effects: [effects], keys: [keys], gamepad: [gamepad],
   touch: [direct, () => touch('Handy hochkant', { width: 390, height: 750 }), () => touch('Handy quer', { width: 844, height: 390 })],
+  title: [
+    () => title('Startbildschirm', { viewport: { width: 960, height: 540 } }, (page) => page.keyboard.press('Space')),
+    () => title('Startbildschirm am Handy', { viewport: { width: 390, height: 750 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, (page) => page.touchscreen.tap(190, 300)),
+  ],
   early: [
     () => early('Früh aus, vor dem Start', async (page) => { await page.keyboard.press('KeyM'); await page.keyboard.down('KeyW'); }),
     () => early('Früh aus, gleich danach', async (page) => { await page.keyboard.down('KeyW'); await page.waitForTimeout(120); await page.keyboard.press('KeyM'); }),

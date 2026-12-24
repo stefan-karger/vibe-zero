@@ -187,8 +187,10 @@ export class Field {
     this.fleet.commit(this.all.length, camera, time);
   }
 
+  /** Niemand ist zu sehen, auch keine Explosion von eben. */
   hide(): void {
     this.fleet.object.visible = false;
+    for (const w of this.wrecks) w.blast.stop();
   }
 
   unhide(): void {

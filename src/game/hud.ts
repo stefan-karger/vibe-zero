@@ -213,11 +213,28 @@ export class Hud {
     }
     this.map.layout();
     this.chooser.layout();
+    this.prompt();
   }
 
   /** Karte für eine andere Strecke. */
   chart(track: Track): void {
     this.map.chart(track);
+  }
+
+  /** Startbildschirm: `wait` zeigt nur die Aufforderung, `go` gar nichts. Null beendet ihn. */
+  title(state: 'wait' | 'go' | null): void {
+    this.flag('title', state ?? 'none');
+    this.flag('opening', false);
+  }
+
+  /** Das Spiel ist bereit, der Schriftzug vom Laden geht weg. */
+  ready(): void {
+    this.flag('loading', false);
+    this.flag('opening', this.root.dataset.title === 'wait');
+  }
+
+  private prompt(): void {
+    this.root.querySelector('.prompt span')!.textContent = { keys: 'Press any key', pad: 'Press any button', touch: 'Tap to start' }[this.stage.device];
   }
 
   /** Auswahl der Strecke: zeigt Name, Ort und Karte statt aller anderen Anzeigen. Null beendet sie. */

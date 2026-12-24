@@ -50,12 +50,13 @@ export class Tuning {
   resize(): void {
     const { quality, fixed } = this;
     const { config, display, stage, hud } = this.parts;
-    const { width, height, phone } = stage;
+    const { width, height, phone, share } = stage;
     const full = fullRatio(width, height, window.devicePixelRatio, phone);
     quality.last = lastLevel(height * full, phone ? height * 1.1 : undefined);
     if (!fixed) quality.level = Math.min(quality.level, quality.last);
     const { scale } = quality.current;
-    const ratio = full * scale;
+    // Gemessen ist das Rennen. Füllt der Startbildschirm das ganze Handy, bekommt er nicht mehr Bildpunkte als dieses
+    const ratio = full * scale * Math.sqrt(share);
     // Was der Browser hochrechnet, wird weich. Dagegen hilft Nachschärfen, bei voller Auflösung reicht ein Hauch
     const shown = phone ? ratio / window.devicePixelRatio : scale;
     display.resize(stage, ratio, 0.25 + 0.7 * Math.min(1, (1 - shown) / 0.3), config.mirror ? hud.mirrorShape(MIRROR_COLUMNS) : null);

@@ -30,7 +30,7 @@
   </head>
   <body>
     <!-- Bühne und, hochkant am Handy, darunter das Bedienfeld. Siehe src/game/stage.ts -->
-    <div id="game">
+    <div id="game" data-loading="true">
     <div id="stage">
     <canvas id="view"></canvas>
     <!-- Anzeigen auf der Visierscheibe, siehe src/game/hud.ts.
@@ -102,12 +102,15 @@
         <ellipse fill="url(#soft)" />
         <text class="name"></text><text class="where"></text><path class="turn under" /><path class="turn" />
       </svg>
-      <img class="pick brand" src="wordmark.svg" alt="Vibe Zero" />
+      <img class="pick brand" src="wordmark.svg" alt="Vibe Zero" fetchpriority="high" />
+      <p class="prompt"><span></span></p>
       <svg class="pick plan" data-corner="rb 46 30" data-corner-flat="rb 40 24" data-corner-tall="rb 34 26" role="img" aria-label="Track map"><path class="casing" /><path class="road" /><path class="finish" /></svg>
       <svg class="center pick pickkeys" data-corner="mb 40 12" role="note" aria-label="Controls"><ellipse fill="url(#soft)" /><g></g></svg>
     </div>
     </div>
     <div id="deck"></div>
+    <!-- Nicht zu sehen: So ist der Schriftzug für das Schild am Starttor schon geladen, wenn ihn das Spiel braucht -->
+    <img src="wordmark-plain.svg" alt="" hidden />
     <!-- Steuerung mit den Daumen, siehe src/game/touch.ts -->
     <div id="pads">
       <div class="steer" data-pad="steer" data-lean="0" role="group" aria-label="Steer, strafe at the far ends">

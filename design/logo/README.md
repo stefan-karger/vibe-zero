@@ -22,4 +22,4 @@ A track that loops in front of the city of the first circuit, in the white, blue
 
 ![Second round: eleven cyberpunk variants, seven of them loops](ideas/round-2.jpg)
 
-**Round 2** takes the loop into the neon city and adds four other motifs. J became the logo. K, the glider seen from behind, is a candidate for the start screen. Every idea has an icon, a small icon and a wordmark.
+**Round 2** takes the loop into the neon city and adds four other motifs. J became the logo. K, the glider seen from behind, lives on in the start screen. Every idea has an icon, a small icon and a wordmark.

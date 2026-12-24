@@ -17,6 +17,8 @@ export interface World {
   bestKey: string;
   /** Blick für die Auswahl: von einer Stelle neben der Strecke auf eine auf ihr, dazu der Öffnungswinkel in Grad. */
   view: { from: Spot; at: Spot; fov: number };
+  /** Wo am Starttor das Schild hängt: Höhe über der Fahrbahn, Abstand vor der Linie, Breite und Höhe, in Metern. Auf dem Startbildschirm steht dort der Name des Spiels. */
+  gate: { high: number; out: number; wide: number; tall: number };
   /** Bei jedem Besuch ist das nächste an der Reihe. */
   songs: readonly [Song, ...Song[]];
   build(scene: Object3D, track: Track): Environment;

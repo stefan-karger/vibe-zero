@@ -20,6 +20,10 @@ export class Stage {
   rem = 10;
   layout: Layout = 'wide';
   device: Device;
+  /** Hochkant ohne Bedienfeld: Der Startbildschirm füllt alles. */
+  bare = false;
+  /** Größe des Bildes im Rennen als Anteil der jetzigen. Unter 1 nur, solange `bare` das Bedienfeld weglässt. */
+  share = 1;
   /** Ein Handy, kein Tablet und kein Rechner. */
   phone = false;
   /** Aussparungen des Geräts: Kamera, runde Ecken, Leiste zum Wischen. */
@@ -46,16 +50,20 @@ export class Stage {
     root.dataset.device = device;
     const upright = root.clientWidth < root.clientHeight;
     this.phone = touch && Math.min(root.clientWidth, root.clientHeight) < 600;
-    root.dataset.deck = String(touch && upright);
+    const deck = touch && upright;
+    root.dataset.deck = String(deck);
+    const played = box.clientHeight;
+    if (deck && this.bare) root.dataset.deck = 'false';
     this.width = box.clientWidth;
     this.height = box.clientHeight;
+    this.share = played / this.height || 1;
     this.layout = upright ? 'tall' : touch || this.height < 480 || this.width < 760 ? 'flat' : 'wide';
     root.dataset.layout = this.layout;
     const safe = getComputedStyle(box);
     inset.top = parseFloat(safe.paddingTop) || 0;
     inset.right = parseFloat(safe.paddingRight) || 0;
     inset.left = parseFloat(safe.paddingLeft) || 0;
-    inset.bottom = (!(touch && upright) && parseFloat(safe.paddingBottom)) || 0;
+    inset.bottom = ((!deck || this.bare) && parseFloat(safe.paddingBottom)) || 0;
     const page = document.documentElement;
     if (this.layout === 'wide') {
       page.style.fontSize = '';

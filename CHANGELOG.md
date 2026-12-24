@@ -2,6 +2,22 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - 2026-12-24
+
+A start screen.
+
+### Added
+
+- Glider number 25 waits in front of the starting gate, where the name of the game glows in neon. Press any key, any gamepad button or tap: the lights turn green, the glider shoots through the gate and the track selection opens. In a hurry? Press again.
+- It is the gate of the track you drove last, so the desert has its own start screen.
+- While the game loads you see its name instead of an empty page.
+- Esc, or B on a gamepad, leads from the track selection back to the start screen.
+- The README has a map of Mirage Meridian too, with every dune, tower and shadow drawn from the game data (`node scripts/plot-map.ts mirage`).
+
+### Changed
+
+- The music starts with your first key press instead of with the race, and there is sound from the start.
+
 ## [0.11.1] - 2026-12-24
 
 The game itself is unchanged.

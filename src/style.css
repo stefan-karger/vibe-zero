@@ -129,7 +129,8 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .pick { visibility: hidden; z-index: 1; }
 [data-choosing='true'] .pick { visibility: visible; }
 [data-choosing='true'] #hud > svg:not(.pick) > :not(.visor, linearGradient), [data-choosing='true'] :is(.marker, .dots) { display: none; }
-[data-choosing='true'] .curtain { transition-duration: 0.25s; }
+[data-choosing='true'] .curtain { transition: opacity 0.25s, visibility 0s 0.25s; }
+[data-choosing='true'][data-fade='true'] .curtain { transition: opacity 0.25s; }
 .title .name { font-size: 6.6rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; stroke-width: 0.7rem; }
 .title .where { font-size: 2.8rem; stroke: rgb(var(--night) / 0.78); stroke-width: 0.55rem; letter-spacing: 0.14em; text-transform: uppercase; fill: var(--cyan); }
 .turn { fill: none; stroke: var(--cyan); stroke-width: 0.5rem; stroke-linecap: round; stroke-linejoin: round; }
@@ -138,7 +139,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .plan .casing { stroke-width: 1.3rem; stroke: rgb(var(--night) / 0.76); }
 .pickkeys text { font-size: 1.35rem; }
 /* Der Schriftzug sitzt dort, wo im Rennen die Rundenzeit steht */
-.brand { position: absolute; left: calc(5rem + env(safe-area-inset-left, 0px)); top: calc(5rem + env(safe-area-inset-top, 0px)); width: 21rem; filter: drop-shadow(0 0 0.25rem rgb(var(--night) / 0.9)) drop-shadow(0 0 0.7rem rgb(var(--night) / 0.6)); }
+.brand { position: absolute; left: calc(5rem + env(safe-area-inset-left, 0px)); top: calc(5rem + env(safe-area-inset-top, 0px)); width: 21rem; aspect-ratio: 755.2 / 108; filter: drop-shadow(0 0 0.25rem rgb(var(--night) / 0.9)) drop-shadow(0 0 0.7rem rgb(var(--night) / 0.6)); }
 [data-layout='flat'] .brand { top: calc(3.7rem + env(safe-area-inset-top, 0px)); }
 [data-layout='tall'] .brand { left: calc(3.4rem + env(safe-area-inset-left, 0px)); top: calc(3.9rem + env(safe-area-inset-top, 0px)); }
 /* Quer am Handy hängt die Anzeige für die Energie in halber Höhe, ihre Linie allein ergäbe keinen Rahmen. Die Karte steht unten rechts, die Taste in der Mitte */
@@ -228,3 +229,43 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 
 .curtain { position: absolute; inset: 0; background: #070a18; opacity: 0; transition: opacity 0.45s; visibility: hidden; }
 [data-fade='true'] .curtain { opacity: 1; visibility: visible; }
+
+/* Laden: Der Schriftzug steht mitten auf der geschlossenen Blende. Beide hängen weder an rem noch an der Bühne, die legt erst das Spiel fest */
+[data-loading='true'] #hud { contain: none; }
+[data-loading='true'] :is(.curtain, .brand) { position: fixed; }
+[data-loading='true'] .curtain { opacity: 1; visibility: visible; }
+[data-loading='true'] :is(#deck, #pads) { opacity: 0; }
+[data-loading='true'] #pads > * { pointer-events: none; }
+:is([data-loading='true'], [data-opening='true']) .brand { visibility: visible; left: 50%; top: 46%; width: min(72vw, 88vh); transform: translate(-50%, -50%); }
+[data-loading='false']:is([data-title='wait'], [data-title='go']) .brand { visibility: hidden; opacity: 0; }
+
+/* Nach dem Laden geht erst der Schriftzug, dann die Blende auf. Wer aus der Auswahl zurückkommt, sieht nur die Blende */
+[data-title='wait'] .curtain { transition: opacity 0.5s, visibility 0s 0.5s; }
+[data-opening='true'] .brand { transition: opacity 0.2s, visibility 0.2s; }
+[data-opening='true'] .curtain { transition-delay: 0.15s, 0.65s; }
+[data-title='go'] .curtain { transition-duration: 0.25s; }
+
+/* Startbildschirm: Der Name des Spiels hängt als Schild in der Szene, auf dem Bild steht nur die Aufforderung */
+:is([data-title='wait'], [data-title='go']) #hud > :not(.brand, .prompt, .curtain) { display: none; }
+.prompt { visibility: hidden; opacity: 0; position: absolute; inset: auto 0 0; padding: 12rem 0 calc(4rem + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, rgb(var(--night) / 0.72)); text-align: center; pointer-events: none; }
+.prompt span { font-size: 2.1rem; font-weight: 600; letter-spacing: 0.2em; margin-right: -0.2em; text-transform: uppercase; text-shadow: 0 0 0.5rem rgb(var(--night) / 0.95), 0 0 0.2rem rgb(var(--night) / 0.9); animation: breathe 2.6s ease-in-out infinite; }
+[data-loading='false'][data-title='wait'] .prompt { visibility: visible; opacity: 1; transition: opacity 0.4s 0.6s; }
+[data-title='go'] .prompt { transition: opacity 0.3s, visibility 0.3s; }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .prompt span { animation: none; } }
+/* Quer und am Rechner steht links der Gleiter, der soll hell bleiben */
+:not([data-layout='tall']) > #stage .prompt { background: radial-gradient(40rem 13rem at 62% 100%, rgb(var(--night) / 0.78), rgb(var(--night) / 0.5) 50%, transparent); }
+:not([data-layout='tall']) > #stage .prompt span { position: relative; left: 12%; }
+[data-layout='flat'] > #stage .prompt span { left: 16%; }
+[data-layout='tall'] .prompt { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
+[data-layout='tall'] .prompt span { font-size: 2.4rem; }
+/* Am Touchscreen bleiben nur Ton und Vollbild, oben rechts. Sie liegen über der Blende und gehen darum mit ihr */
+[data-stand='title'] #pads { transition: opacity 0.5s 0.15s; }
+[data-stand='title'][data-fade='true'] #pads { opacity: 0; transition: opacity 0.2s; }
+[data-stand='title'][data-fade='true'] #pads > * { pointer-events: none; }
+[data-choosing='true'] #pads { transition: opacity 0.25s; }
+[data-stand='title'] #pads :is(.steer, .brake, .go, .again, .tracks) { display: none !important; }
+[data-full='true'][data-stand='title'] .whole { display: block; }
+[data-stand='title'][data-layout='tall'] #pads :is(.whole, .sound) { top: calc(env(safe-area-inset-top, 0px) + 10px); }
+[data-stand='title'][data-layout='flat'] #pads :is(.whole, .sound) { left: auto; right: calc(env(safe-area-inset-right, 0px) + 12px); }
+[data-stand='title'][data-layout='flat'] #pads .sound { right: calc(env(safe-area-inset-right, 0px) + 72px); }

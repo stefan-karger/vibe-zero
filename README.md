@@ -6,14 +6,15 @@
 
 Race at 1000 km/h through a neon megacity at blue hour or across the dunes of Neo Dubai. 19 rivals, two tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang.
 
-Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account: choose a track, hit the throttle and go.
+Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account: press any key, choose a track and go.
 
 ## Racing in 30 seconds
 
-1. **Choose a track:** left or right, then Enter. On a phone, tap the arrows, then Race.
-2. **Pick a class:** left or right again, on a phone just tap it. Medium is the default.
-3. **Hit the throttle**, or tap Start on a phone. The lights at the gate come on, and green means go.
-4. **Overtake:** you start last of 20 and have three laps.
+1. **Press any key**, or tap the screen on a phone. Your glider takes off and the music starts.
+2. **Choose a track:** left or right, then Enter. On a phone, tap the arrows, then Race.
+3. **Pick a class:** left or right again, on a phone just tap it. Medium is the default.
+4. **Hit the throttle**, or tap Start on a phone. The lights at the gate come on, and green means go.
+5. **Overtake:** you start last of 20 and have three laps.
 
 ![Four moments from a race: the lights at the gate, the field just after the start, a pass inside the barrel roll, victory with the results](docs/race.jpg)
 
@@ -31,6 +32,7 @@ Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to in
 | Boost | Space | X |
 | Restart | R | Start (Menu) |
 | Back to the tracks | Esc | Back (View) |
+| From the tracks to the start screen | Esc | B or Back (View) |
 | Sound on and off | M | |
 
 ### Phone and tablet
@@ -120,7 +122,9 @@ A 12 km circuit through the megacity of Saltglass, one lap takes a little over 4
 
 ![Four places on the track: the grid below the towers, spiralling around the pipe, the bend where the towers appear on the horizon, the loop](docs/mirage.jpg)
 
-A 14.7 km circuit through the desert, one lap takes a little over 50 seconds. Behind the first corner there is nothing but sand. The road rolls up into a pipe, and you drive on the outside of it. Spiral around it as often as you like, there is no edge. The boost pads are on the underside, for those who dare. A high bridge without walls carries you back to the towers, where the rich watch you dive into the loop.
+[![Map of the desert and the track with all dunes, towers, their shadows and the eight sections](docs/desert-map.webp)](docs/desert-map.webp)
+
+A 14.7 km circuit through the desert, one lap takes a little over 50 seconds. Behind the first corner there is nothing but sand. The road rolls up into a pipe, and you drive on the outside of it. Spiral around it as often as you like, there is no edge. The boost pads are on the underside, for those who dare. A high bridge without walls carries you back to the towers, where the rich watch you dive into the loop. This map comes from the game data as well: every dune, every tower and every shadow is where you race past it.
 
 ## The glider: Limelight
 
@@ -147,7 +151,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 | `src/track/` | What every track is built on: drawing tools, B-spline, queries such as "which surface is below this point" |
 | `src/sim/` | Physics, racing line, drivers, collisions, race rules. No rendering, deterministic, 120 ticks per second |
 | `src/render/` | Road, camera, effects, image pipeline, quality control |
-| `src/screens/` | One file or folder per screen: choosing a track, the race |
+| `src/screens/` | One file or folder per screen: start screen, choosing a track, the race |
 | `src/app/` | The frame around the screens: start, loop, image output, quality, fades, URL options, what the browser remembers |
 | `src/audio/` | Music with its songs, sounds, volume switch |
 | `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, the field of rivals, everything that comes with a built track |
@@ -167,11 +171,11 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Collisions.** `src/sim/contact.ts` treats all gliders as capsules in track coordinates, so it works on the wall and in the half-pipe just like on a straight. Impacts, energy loss and slipstream are the same for everyone; the player is simply one of 20.
 
-**Music.** `src/audio/music.ts` loads the song in the background after the first start; the game never waits for it. After its intro, “Neon Velocity” loops over 50 bars; the seam is baked into the MP3 file and sits exactly on the beat. Every track lists its own songs in its `index.ts`: on a new track the music fades over to one of them, and on every visit it is the turn of the next one. Phones never hold two songs in memory, so there one ends before the other begins.
+**Music.** `src/audio/music.ts` loads the song in the background after your first key press or tap; the game never waits for it. After its intro, “Neon Velocity” loops over 50 bars; the seam is baked into the MP3 file and sits exactly on the beat. Every track lists its own songs in its `index.ts`: on a new track the music fades over to one of them, and on every visit it is the turn of the next one. Phones never hold two songs in memory, so there one ends before the other begins.
 
-**Sounds.** There are no recordings. `src/audio/sounds.ts` holds a small recipe of tones and noise for every impact, boost and signal; the browser renders them once, right after loading, while you are still on the grid. Engine, wind, scraping and recharging in `src/audio/soundscape.ts` run all the time and only change pitch and volume. All signals use the notes E, B and F sharp, which fit the music anywhere.
+**Sounds.** There are no recordings. `src/audio/sounds.ts` holds a small recipe of tones and noise for every impact, boost and signal; the browser renders them once, right after loading, while you are still on the start screen. Engine, wind, scraping and recharging in `src/audio/soundscape.ts` run all the time and only change pitch and volume. All signals use the notes E, B and F sharp, which fit the music anywhere.
 
-**Screens.** `src/main.ts` only puts the parts together. `src/app/game.ts` holds everything that outlives a screen, runs the loop and shows exactly one screen at a time. A screen (`src/app/screen.ts`) can enter, leave, calculate and draw. A new one is a file in `src/screens/` plus one field in `Game`; `game.show(...)` switches to it, `game.curtain.close(() => ...)` does so behind a fade. The screen that leaves keeps its state, so a race can go on later. `Game.start()` says which one comes first.
+**Screens.** `src/main.ts` only puts the parts together. `src/app/game.ts` holds everything that outlives a screen, runs the loop and shows exactly one screen at a time. A screen (`src/app/screen.ts`) can enter, leave, calculate and draw. A new one is a file in `src/screens/` plus one field in `Game`; `game.show(...)` switches to it, `game.curtain.close(() => ...)` does so behind a fade. The screen that leaves keeps its state, so a race can go on later. `Game.start()` says which one comes first: the start screen in `src/screens/title/`. It is no video but the real gate of the track you drove last, with the name of the game hanging on it, and the glider flies off with the same physics as in a race.
 
 **Any display.** `src/game/stage.ts` measures the stage and picks one of three layouts: desktop, landscape, portrait. All displays sit on a curved visor and have a fixed place in each layout (`data-at-tall`, `data-at-flat` in `index.html`). On narrow screens the camera widens its view so you can still read the track. `src/game/touch.ts` turns fingers into the same inputs as keyboard and gamepad.
 
@@ -185,9 +189,9 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Two worlds.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. `src/app/venues.ts` swaps the whole bundle while the picture is faded out. While you choose, a desktop keeps both worlds ready; a phone and every race hold just one.
 
-**Changing the track.** Each track draws its control points in `layout.ts` in its own folder below `src/worlds/`, with position, roll, width and curvature. There are two tools for that in `src/track/pen.ts`: one puts points on a map, the other drives and steers like a pen and can close the lap by itself. Zones (recharge strips, boost pads, gaps, open edges) refer to the index of a control point. `node scripts/plot-track.ts mirage` draws plan, elevation and curvature to `.shots/track.svg`.
+**Changing the track.** Each track draws its control points in `layout.ts` in its own folder below `src/worlds/`, with position, roll, width and curvature. There are two tools for that in `src/track/pen.ts`: one puts points on a map, the other drives and steers like a pen and can close the lap by itself. Zones (recharge strips, boost pads, gaps, open edges) refer to the index of a control point. `node scripts/plot-track.ts mirage` draws plan, elevation and curvature to `.shots/track.svg`, `node scripts/plot-map.ts mirage` the map in this README. What is special about each map is in `scripts/maps/`.
 
-**Adding a track.** A new track is a folder in `src/worlds/` with the same four files as the other two, `layout.ts`, `road.ts`, `environment.ts` and `index.ts`, plus one entry in `src/worlds/index.ts`. The selection, the maps, the rivals, the best time and the general track tests pick it up from that list. `tests/worlds.test.ts` also needs one line in `SOLID` that says what counts as a building there.
+**Adding a track.** A new track is a folder in `src/worlds/` with the same four files as the other two, `layout.ts`, `road.ts`, `environment.ts` and `index.ts`, plus one entry in `src/worlds/index.ts`. The selection, the maps, the rivals, the best time and the general track tests pick it up from that list. `gate` in `index.ts` says where the sign of the start screen hangs. `tests/worlds.test.ts` also needs one line in `SOLID` that says what counts as a building there.
 
 **Adding a song.** Put the MP3 file into `src/audio/songs/` and describe it in `index.ts` there: title, the loop in seconds and the volume. Then add it to the `songs` of a track. The end of the loop has to sound like its beginning, there has to be some intro before the loop, and the file has to go on for at least 0.3 seconds after it; `node scripts/e2e-sound.mjs seam` checks that. Every minute takes 23 MB of memory while it plays, 15 on a phone. Because the signals of the game use E, B and F sharp, songs in E minor or a related key fit best.
 
@@ -204,6 +208,7 @@ node scripts/e2e.mjs          # free run with real key presses in Chrome; like e
 node scripts/e2e-race.mjs     # a race from the lights to the finish
 node scripts/e2e-sound.mjs    # music and sounds: loading, muting, the seam of the loop, every sound at the right moment
 node scripts/e2e-touch.mjs portrait   # a lap with fingers only, then every control. Also: landscape
+node scripts/e2e-title.mjs    # start screen: loading, any key, gamepad button or tap, and back
 node scripts/e2e-choose.mjs   # track selection with keys, mouse and fingers, memory and picture after switching
 node scripts/perf.mjs --rivals 19 --level 2   # performance over a lap, --vsync counts missed frames, --boost uses the boost
 node scripts/perf.mjs --rivals 19 --phone 390x750 --cpu 4 --vsync   # the same on an emulated phone
@@ -213,7 +218,7 @@ node scripts/score-world.mjs  # city and track
 node scripts/pictures.mjs     # all pictures on this page, also needs ImageMagick
 ```
 
-A few URL parameters help with development. You need none of them to play: `?track=mirage` skips the track selection (the browser tests take `TRACK=mirage`), `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, `solo`), `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
+A few URL parameters help with development. You need none of them to play: `?track=mirage` skips the start screen and the track selection (the browser tests take `TRACK=mirage`), `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, `solo`), `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
 
 </details>
 

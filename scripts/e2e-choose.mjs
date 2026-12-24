@@ -9,6 +9,8 @@ let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FEHL'} ${name} ${detail}`); };
 const errors = [];
 const ready = async (page, what = () => window.vibeZero?.choosing) => { await page.waitForFunction(what, null, { timeout: 60000 }); await page.waitForTimeout(400); };
+/** Durch den Startbildschirm hindurch. */
+const pass = async (page) => { await page.waitForFunction(() => window.vibeZero?.titled, null, { timeout: 60000 }); await page.keyboard.press('Enter'); await ready(page); };
 const watch = (page) => { page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); };
 /** Was gerade zu sehen ist. */
 const read = (page) => page.evaluate(() => {
@@ -21,9 +23,9 @@ const settled = (page, world) => page.waitForFunction((w) => window.vibeZero.wor
 
 async function ablauf() {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }); watch(page);
-  await page.goto(`${base}/?level=4`, { waitUntil: 'load' }); await ready(page);
+  await page.goto(`${base}/?level=4`, { waitUntil: 'load' }); await pass(page);
   const a = await read(page);
-  check('beginnt mit der Auswahl', a.choosing && a.name === 'Saltglass Barrage' && a.where === 'Saltglass City', `${a.name}, ${a.where}`);
+  check('nach dem Startbildschirm kommt die Auswahl', a.choosing && a.name === 'Saltglass Barrage' && a.where === 'Saltglass City', `${a.name}, ${a.where}`);
   check('zeigt Name, Ort, Pfeile und Karte', a.pick.length === 4 && a.map.length > 500, a.pick.join(' '));
   check('zeigt keine Anzeige aus dem Rennen', a.race.length === 0, a.race.join(' '));
   check('Karte steht unten rechts', a.mapAt.x > 1200 && a.mapAt.y > 500 && a.mapAt.right < 1590 && a.mapAt.bottom < 890, `${a.mapAt.x.toFixed(0)}, ${a.mapAt.y.toFixed(0)}`);
@@ -69,7 +71,7 @@ async function ablauf() {
     await page.waitForFunction(() => !window.vibeZero.choosing && !window.vibeZero.dark, null, { timeout: 10000 }); await page.waitForTimeout(300); const { memory } = await read(page); sizes.push([memory.geometries, memory.textures]);
   }
   check('Speicher wächst nicht', String(sizes[0]) === String(sizes[2]) && String(sizes[1]) === String(sizes[3]), JSON.stringify(sizes));
-  await page.reload({ waitUntil: 'load' }); await ready(page); check('merkt sich die letzte Strecke', (await read(page)).name === 'Saltglass Barrage');
+  await page.reload({ waitUntil: 'load' }); await pass(page); check('merkt sich die letzte Strecke', (await read(page)).name === 'Saltglass Barrage');
   await page.goto(`${base}/?level=4&track=mirage`, { waitUntil: 'load' }); await ready(page, () => window.vibeZero); const f = await read(page);
   check('?track= geht an der Auswahl vorbei', !f.choosing && f.world === 'mirage');
   await page.close();
@@ -78,7 +80,8 @@ async function ablauf() {
 async function finger() {
   for (const [name, W, H] of [['hochkant', 390, 750], ['quer', 844, 340]]) {
     const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    const page = await context.newPage(); watch(page); await page.goto(`${base}/?level=4`, { waitUntil: 'load' }); await ready(page);
+    const page = await context.newPage(); watch(page); await page.goto(`${base}/?level=4`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.vibeZero?.titled, null, { timeout: 60000 }); await page.touchscreen.tap(W / 2, H / 2); await ready(page);
     const box = (q) => page.evaluate((n) => { const r = document.querySelector(n).getBoundingClientRect(); return { x: r.x, y: r.y, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, q);
     const tap = async (q) => { const r = await box(q); await page.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2); };
     const a = await read(page); const [go, plan, title, where, turn] = [await box('.go'), await box('.plan .road'), await box('.title .name'), await box('.title .where'), await box('.title .turn:not(.under)')];
@@ -110,7 +113,7 @@ async function bild() {
     for (const [key, t] of moves) { await page.keyboard.press(key); await page.evaluate((s) => window.vibeZero.clockTo(s), t); }
     const out = [];
     for (const [i, s] of [0, 3000, 7000, 11000].entries()) {
-      await page.evaluate(([at, t]) => { const z = window.vibeZero; z.clockTo(t); z.sim.placeAt(at, 0, 0); z.clockTo(t + 1 / 60); }, [s, 4 + i]);
+      await page.evaluate(([at, t]) => { const z = window.vibeZero; z.clockTo(t); z.sim.placeAt(at, 0, 0); z.clockTo(t + 1 / 60); }, [s, 5 + i]);
       await page.addStyleTag({ content: '#hud, #pads { visibility: hidden !important } #hud * { visibility: hidden !important }' }); await page.waitForTimeout(120); out.push((await page.screenshot()).toString('base64'));
     }
     await page.close(); return out;
@@ -120,7 +123,7 @@ async function bild() {
     const load = async (s) => { const i = new Image(); i.src = `data:image/png;base64,${s}`; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data; };
     const [x, y] = [await load(p), await load(q)]; let n = 0; for (let k = 0; k < x.length; k += 4) if (Math.abs(x[k] - y[k]) + Math.abs(x[k + 1] - y[k + 1]) + Math.abs(x[k + 2] - y[k + 2]) > 6) n++; return n;
   }, [a, b]);
-  const cases = [['mirage', [['KeyD', 2], ['Enter', 3]]], ['saltglass', [['KeyD', 1], ['KeyD', 2], ['Enter', 3]]]];
+  const cases = [['mirage', [['Space', 2], ['KeyD', 3], ['Enter', 4]]], ['saltglass', [['Space', 2], ['KeyD', 2.5], ['KeyD', 3], ['Enter', 4]]]];
   await Promise.all(cases.map(async ([world, moves]) => {
     const direct = await shot(`&track=${world}`, []); const changed = await shot('', moves);
     const n = []; for (let i = 0; i < direct.length; i++) n.push(await differ(direct[i], changed[i]));

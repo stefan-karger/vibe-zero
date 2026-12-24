@@ -28,18 +28,14 @@ export class ChooseScreen implements Screen {
     this.named = game.venue.world;
   }
 
-  /** Name und Karte stehen schon da, während beim ersten Laden der Rest noch auf die Grafikkarte wandert. */
-  announce(): void {
+  enter(): void {
     const { hud, pads, venue } = this.game;
     this.named = venue.world;
     hud.choose(this.named);
     pads.stand = 'pick';
     pads.update();
-  }
-
-  enter(): void {
-    this.announce();
     this.parade();
+    void this.game.title.ready(); // Esc führt dorthin
   }
 
   leave(): void {
@@ -49,11 +45,12 @@ export class ChooseScreen implements Screen {
   /** Hier ist kein Platz dafür. */
   notice(): void {}
 
-  update(dt: number, { step, tap, enter }: Presses): void {
-    const { audio, config, curtain, venue: { field, race } } = this.game;
+  update(dt: number, { step, tap, enter, leave, back }: Presses): void {
+    const { audio, config, curtain, title, venue: { field, race } } = this.game;
     const turn = step || (tap ?? 0);
     const go = enter || tap === 0;
-    if (turn) this.turn(turn);
+    if ((leave || back) && !curtain.closing) curtain.close(() => this.game.show(title));
+    else if (turn) this.turn(turn);
     else if (go) curtain.add(() => this.confirm());
     if (turn || go) {
       this.game.openSound();

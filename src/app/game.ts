@@ -7,6 +7,7 @@ import type { Venue } from '../game/venue';
 import { ChooseScreen } from '../screens/choose';
 import { RaceScreen } from '../screens/race';
 import type { Craft } from '../screens/race/craft';
+import { TitleScreen } from '../screens/title';
 import type { Vehicle } from '../vehicles/types';
 import type { Config } from './config';
 import { Curtain } from './curtain';
@@ -50,6 +51,7 @@ export class Game {
   readonly curtain: Curtain;
   readonly choose: ChooseScreen;
   readonly race: RaceScreen;
+  readonly title: TitleScreen;
   /** Was gerade zu sehen ist. */
   screen: Screen;
   /** Seit dem Laden, in Sekunden. Steht still, wenn das Spiel stillsteht. */
@@ -76,6 +78,7 @@ export class Game {
     this.tuning = new Tuning({ config, display, stage, hud, draw: () => this.draw(0) });
     this.choose = new ChooseScreen(this);
     this.race = new RaceScreen(this, craft);
+    this.title = new TitleScreen(this);
     this.screen = this.race;
     const { domElement: canvas } = display.renderer;
     this.recovery = new Recovery(canvas, () => { venues.bake(); this.shifted = true; });
@@ -95,19 +98,24 @@ export class Game {
     return this.venues.current;
   }
 
-  /** Misst, legt alles hin, wärmt die Grafikkarte auf und beginnt mit der Auswahl oder gleich in der Aufstellung. */
+  /** Misst, legt alles hin, wärmt die Grafikkarte auf und beginnt mit dem Startbildschirm oder gleich in der Aufstellung. */
   async start(): Promise<void> {
-    const { config, vehicle, tuning, audio, race, choose } = this;
+    const { config, vehicle, tuning, audio, race, title } = this;
     await tuning.measure();
     this.arrange();
     race.restart();
-    if (!config.direct) choose.announce();
-    await Promise.race([vehicle.ready(), new Promise((done) => setTimeout(done, LONGEST_WAIT))]);
+    await Promise.race([Promise.all([vehicle.ready(), config.direct || title.ready()]), new Promise((done) => setTimeout(done, LONGEST_WAIT))]);
     tuning.warmUp();
-    if (!config.direct) race.quit();
+    if (!config.direct) {
+      const { any } = this.poll();
+      race.quit(title);
+      if (any) title.press(); // schon beim Laden gedrückt
+    }
     audio.prepare();
     this.rush(config.skip, 1.5);
     if (config.blast !== null) this.detonate(config.blast);
+    this.draw(0); // damit es fertig ist, wenn das Ladebild verschwindet
+    this.hud.ready();
     this.run();
   }
 
@@ -162,7 +170,7 @@ export class Game {
   }
 
   /** Neue Größe, gedreht oder andere Eingabe: Bühne messen, Anzeigen neu legen, Leinwand anpassen. */
-  private arrange(): void {
+  arrange(): void {
     const { stage, hud, pads } = this;
     stage.measure();
     hud.layout();
