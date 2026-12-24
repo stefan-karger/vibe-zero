@@ -29,5 +29,5 @@ export const HANDLING: ShipParams = {
   bodyLength: 2.5,
   bodyHeight: 1.6,
   nose: 2.7,
-  wallDamage: 0.22,
+  wallDamage: 0.24,
 };

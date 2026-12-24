@@ -1,5 +1,5 @@
-// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, die Auswahl, je vier Stellen beider Strecken, Handys, Gleiter rundum, die Pläne beider Strecken.
-// node scripts/pictures.mjs [titel] [rennen] [auswahl] [strecke] [wueste] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
+// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, die Auswahl der Strecke und des Gleiters, je vier Stellen beider Strecken, Handys, alle Gleiter im Studio, die Pläne beider Strecken.
+// node scripts/pictures.mjs [titel] [rennen] [auswahl] [umsteigen] [strecke] [wueste] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -19,8 +19,9 @@ const TRACK = [12, 18.4, 31.2, 34.4];
 const DUNES = [3.2, 33, 41.6];
 const PIPE = { s: 3700, after: 1.3 };
 const PHONES = { hoch: { at: 28, width: 390, height: 844, show: 352 }, quer: { at: 18.4, width: 844, height: 390, show: 1120 } };
+const GLIDERS = ['limelight', 'parallax', 'undertow', 'longshot'];
 /** Winkel um den Gleiter (0 = von vorn), Neigung, Abstand. */
-const VIEWS = [[35, 22, 8.6], [215, 24, 8.6], [90, 6, 8.6], [180, 89, 9.4], [0, 12, 8.6], [180, 18, 8.6]];
+const VIEWS = [[36, 22, 9.2], [180, 88, 11.5], [214, 24, 9.2]];
 const dir = '.shots/bilder';
 mkdirSync(dir, { recursive: true });
 const magick = (...args) => execFileSync('magick', args);
@@ -63,6 +64,25 @@ try {
     }
     four(files, 'docs/tracks.jpg');
   }
+  if (want('umsteigen')) {
+    const files = await Promise.all(GLIDERS.map(async (glider, i) => {
+      const own = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+      const on = await own.newPage();
+      await on.addInitScript(([track, id]) => { localStorage.setItem('vibe-zero.track.v1', track); localStorage.setItem('vibe-zero.glider.v1', id); }, [i % 2 ? 'mirage' : 'saltglass', glider]);
+      await on.goto(new URL('?level=0', base).href, { waitUntil: 'load', timeout: 60000 });
+      await on.waitForFunction(() => window.vibeZero?.titled, null, { timeout: 60000 });
+      await on.keyboard.press('Space');
+      await on.waitForFunction(() => window.vibeZero.choosing && !window.vibeZero.dark, null, { timeout: 60000 });
+      await on.keyboard.press('Enter');
+      await on.waitForFunction(() => window.vibeZero.hangar && !window.vibeZero.dark, null, { timeout: 60000 });
+      await on.waitForTimeout(1500);
+      const file = `${dir}/umsteigen-${glider}.png`;
+      await on.screenshot({ path: file });
+      await own.close();
+      return file;
+    }));
+    four(files, 'docs/gliders.jpg');
+  }
   if (want('wueste')) {
     const [start, bend, loop] = await stops(page, DESERT, DUNES, 'wueste');
     const pipe = `${dir}/wueste-roehre.png`;
@@ -91,13 +111,15 @@ try {
   }
   if (want('gleiter')) {
     await page.setViewportSize({ width: 960, height: 640 });
-    for (const [i, [angle, pitch, dist]] of VIEWS.entries()) {
-      await page.goto(new URL(`dev/ship.html?info=0&angle=${angle}&pitch=${pitch}&dist=${dist}&fov=45`, base).href, { waitUntil: 'load', timeout: 40000 });
+    const files = [];
+    for (const [i, [angle, pitch, dist]] of VIEWS.entries()) for (const glider of GLIDERS) {
+      await page.goto(new URL(`dev/ship.html?info=0&form=${glider}&angle=${angle}&pitch=${pitch}&dist=${dist}&fov=45`, base).href, { waitUntil: 'load', timeout: 40000 });
       await page.waitForFunction(() => Number(document.body.dataset.ready) > 12, null, { timeout: 40000 });
       await page.waitForTimeout(250);
-      await page.screenshot({ path: `${dir}/gleiter-${i}.png` });
+      files.push(`${dir}/gleiter-${glider}-${i}.png`);
+      await page.screenshot({ path: files.at(-1) });
     }
-    magick('montage', ...VIEWS.map((_, i) => `${dir}/gleiter-${i}.png`), '-tile', '2x', '-geometry', '800x533+3+3', '-background', '#0a1020', '-quality', '86', 'docs/glider.jpg');
+    magick('montage', ...files, '-tile', '4x', '-geometry', '480x320+3+3', '-background', '#0a1020', '-quality', '86', 'docs/glider.jpg');
   }
 } finally {
   await browser.close();

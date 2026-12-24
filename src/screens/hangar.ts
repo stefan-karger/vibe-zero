@@ -13,11 +13,13 @@ import { VEHICLES, type Vehicle } from '../vehicles';
 interface View { angle: number; away: number; up: number; side: number; high: number; fov: number }
 const VIEW: Record<'wide' | 'flat' | 'tall', View> = {
   wide: { angle: -43, away: 12.2, up: 2.8, side: 0.7, high: 0.95, fov: 42 },
-  flat: { angle: -43, away: 12.2, up: 2.8, side: 0.7, high: 1.05, fov: 42 },
-  tall: { angle: -38, away: 12.6, up: 3.2, side: 0, high: 1.15, fov: 48 },
+  flat: { angle: -43, away: 13.4, up: 3.1, side: 0.8, high: 0.7, fov: 42 },
+  tall: { angle: -38, away: 12.6, up: 3.9, side: 0, high: 0.6, fov: 39 },
 };
 /** So weit hinter dem Tor steht er, in Metern. Es rahmt ihn von hinten. */
 const STAND = 30;
+/** und so weit neben der Mitte, von -1 bis 1: zwischen dem weißen Strich und der türkisen Linie. */
+const LANE = -0.27;
 /** Beim Wechsel schießt der eine an der Kamera vorbei: Beschleunigung in m/s² und ab wo er nicht mehr zu sehen ist, in Metern. */
 const AWAY = { thrust: 420, gone: 24 } as const;
 /** Der andere rollt durch das Tor heran: von wo, in Metern, und wie schnell er ausrollt. */
@@ -92,7 +94,7 @@ export class HangarScreen implements Screen {
     const turn = step || (tap ?? 0);
     const go = enter || tap === 0;
     if ((leave || back) && !curtain.closing) curtain.close(() => game.show(game.choose));
-    else if (turn && !this.wanted) this.turn(turn);
+    else if (turn && !curtain.closing) this.turn(turn);
     else if (go) this.wanted = true;
     if (turn || go) {
       game.openSound();
@@ -112,14 +114,26 @@ export class HangarScreen implements Screen {
   /** Nennt den nächsten oder vorigen Gleiter. */
   private turn(by: number): void {
     this.named = VEHICLES[(VEHICLES.indexOf(this.named) + by + VEHICLES.length) % VEHICLES.length]!;
-    saveGlider(this.named.id);
+    this.wanted = false; // hat es sich anders überlegt, während der vorige noch lud
     this.game.hud.pick(this.named);
+    if (this.game.stage.phone) this.free();
     this.prepare(this.named);
+  }
+
+  /** Behält nur den, der zu sehen ist, und den genannten. */
+  private free(): void {
+    this.game.race.craft.keep(this.named);
+    for (const v of this.prepared) if (v !== this.named && v !== this.game.vehicle) this.prepared.delete(v);
+  }
+
+  /** Will ihn noch jemand? Am Handy zählt nur der genannte, dort ist mehr als einer zu viel für den Speicher. */
+  private wants(vehicle: Vehicle): boolean {
+    return this.game.screen === this && (!this.game.stage.phone || vehicle === this.named);
   }
 
   private prepare(vehicle: Vehicle): void {
     if (this.prepared.has(vehicle)) return;
-    this.game.race.craft.prepare(vehicle).then(() => this.prepared.add(vehicle), () => {
+    this.game.race.craft.prepare(vehicle, () => this.wants(vehicle)).then((ready) => { if (ready) this.prepared.add(vehicle); }, () => {
       console.warn(`Gleiter fehlt: ${vehicle.name}`);
       if (this.named !== vehicle || this.game.screen !== this) return;
       // Ohne ihn bleibt es beim bisherigen
@@ -144,11 +158,11 @@ export class HangarScreen implements Screen {
       return;
     }
     if (!this.prepared.has(named)) return;
-    if (!stays) game.board(named);
-    if (game.stage.phone) {
-      this.prepared.clear();
-      this.prepared.add(named);
+    if (!stays) {
+      game.board(named);
+      saveGlider(named.id);
     }
+    if (game.stage.phone) this.free();
     this.speed = 0;
     this.along = this.calm.matches ? 0 : NEAR.from;
     this.park();
@@ -158,7 +172,7 @@ export class HangarScreen implements Screen {
   private park(): void {
     const { venue: { sim, track }, race: { craft } } = this.game;
     sim.reset();
-    sim.recover(track.wrap(STAND), 0, 0, 0, sim.params.maxEnergy, 0);
+    sim.recover(track.wrap(STAND), LANE, 0, 0, sim.params.maxEnergy, 0);
     sim.events.length = 0;
     this.start.copy(sim.pos);
     craft.settle();

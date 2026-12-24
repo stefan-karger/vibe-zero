@@ -151,6 +151,7 @@ export class CraftLight {
       let top = 0; for (let c = 0; c < 3; c++) { e[side + c] = SHINE.gain * (side < 6 ? 1 : SHINE.top) * Math.max(0, lum + (e[side + c]! - lum) * SHINE.chroma); top = Math.max(top, e[side + c]!); }
       for (let c = 0; c < 3; c++) e[side + c]! /= 1 + top / SHINE.peak;
     }
+    shared.uVeil.value = 1;
     shared.uOpen.value = SHADE.floor + (1 - SHADE.floor) * smoothstep(SHADE.shut, SHADE.clear, now[9]!);
   }
 }

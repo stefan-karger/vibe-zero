@@ -4,17 +4,18 @@
 
 ### ▶ [Play in your browser](https://stefan-karger.github.io/vibe-zero/)
 
-Race at 1000 km/h through a neon megacity at blue hour or across the dunes of Neo Dubai. 19 rivals, two tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang.
+Race at 1000 km/h through a neon megacity at blue hour or across the dunes of Neo Dubai. Four gliders, 19 rivals, two tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang.
 
-Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account: press any key, choose a track and go.
+Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account: press any key, choose a track and a glider and go.
 
 ## Racing in 30 seconds
 
 1. **Press any key**, or tap the screen on a phone. Your glider takes off and the music starts.
-2. **Choose a track:** left or right, then Enter. On a phone, tap the arrows, then Race.
-3. **Pick a class:** left or right again, on a phone just tap it. Medium is the default.
-4. **Hit the throttle**, or tap Start on a phone. The lights at the gate come on, and green means go.
-5. **Overtake:** you start last of 20 and have three laps.
+2. **Choose a track:** left or right, then Enter. On a phone, tap the arrows, then Next.
+3. **Choose a glider:** the same again. The four bars show what it is good at.
+4. **Pick a class:** left or right once more, on a phone just tap it. Medium is the default.
+5. **Hit the throttle**, or tap Start on a phone. The lights at the gate come on, and green means go.
+6. **Overtake:** you start last of 20 and have three laps.
 
 ![Four moments from a race: the lights at the gate, the field just after the start, a pass inside the barrel roll, victory with the results](docs/race.jpg)
 
@@ -32,7 +33,7 @@ Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to in
 | Boost | Space | X |
 | Restart | R | Start (Menu) |
 | Back to the tracks | Esc | Back (View) |
-| From the tracks to the start screen | Esc | B or Back (View) |
+| From the gliders to the tracks, from there to the start screen | Esc | B or Back (View) |
 | Sound on and off | M | |
 
 ### Phone and tablet
@@ -75,17 +76,17 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 
 Times are for three laps.
 
-Prefer to practise alone? Pick Free run: no rivals, no lights, just your best lap. Your track, your class and the best lap on each track are saved in the browser.
+Prefer to practise alone? Pick Free run: no rivals, no lights, just your best lap. Your track, your glider, your class and the best lap on each track are saved in the browser.
 
 ### The field
 
-| Style | Who | How to spot them |
-| --- | --- | --- |
-| Clean | Vesper, Kestrel, Wren, Bodo | stay on the line and rarely make mistakes |
-| Pushy | Onyx, Marlow, Rook, Bracken | drive up close and bump |
-| Stalkers | Quill, Ilex, Pike, Nimbus | sit in your slipstream and pull out late |
-| Careful | Tamsin, Halma, Oriel, Tern | keep their distance and save energy |
-| Wild | Sable, Juno, Umber | fast, but prone to mistakes |
+| Style | Who | How to spot them | Favourite glider |
+| --- | --- | --- | --- |
+| Clean | Vesper, Kestrel, Wren, Bodo | stay on the line and rarely make mistakes | mixed, mostly Limelight |
+| Pushy | Onyx, Marlow, Rook, Bracken | drive up close and bump | Parallax |
+| Stalkers | Quill, Ilex, Pike, Nimbus | sit in your slipstream and pull out late | Longshot |
+| Careful | Tamsin, Halma, Oriel, Tern | keep their distance and save energy | mixed, mostly Limelight |
+| Wild | Sable, Juno, Umber | fast, but prone to mistakes | Undertow |
 
 Form and grid positions are shuffled for every race. Below your position you see who is ahead and by how many seconds, in the colour of their dot on the map. If you lead, it shows who is chasing you.
 
@@ -126,11 +127,20 @@ A 12 km circuit through the megacity of Saltglass, one lap takes a little over 4
 
 A 14.7 km circuit through the desert, one lap takes a little over 50 seconds. Behind the first corner there is nothing but sand. The road rolls up into a pipe, and you drive on the outside of it. Spiral around it as often as you like, there is no edge. The boost pads are on the underside, for those who dare. A high bridge without walls carries you back to the towers, where the rich watch you dive into the loop. This map comes from the game data as well: every dune, every tower and every shadow is where you race past it.
 
-## The glider: Limelight
+## The gliders
 
-![The Limelight glider from six angles: front three-quarter, rear three-quarter, side, top, head-on and from behind](docs/glider.jpg)
+![Choosing a glider: Limelight, Parallax, Undertow and Longshot at the starting gate, each with bars for top speed, thrust, agility and shield](docs/gliders.jpg)
 
-Number 25, a balanced all-rounder in white, black and blue with red accents: a straight blade at the front, a glass canopy in the middle, two round main engines and air brakes that move as you drive.
+| No. | Glider | What it is | Made for |
+| --- | --- | --- | --- |
+| 25 | **Limelight** | One hull with a straight blade at the front, two round main engines and two fins | Everyone. No weak spot, a good first choice |
+| 11 | **Parallax** | Two hulls under an arch, the cockpit hangs between them with an engine of its own | Bumping. The strongest shield, but it takes its time to turn and accelerate |
+| 64 | **Undertow** | A flying wing whose tips rise like sickles, four flat engines in a row | Corners. Turns and accelerates best, but runs out of top speed on the straights |
+| 47 | **Longshot** | A needle on two curved blades, with one big ring turbine around its tail | Clean lines. The fastest of them all, but every scrape hurts |
+
+A practised driver gets around either track in almost the same time with any of them: the difference is less than one percent. Your rivals drive all four as well.
+
+![The four gliders side by side: from the front, from above and from behind](docs/glider.jpg)
 
 ## Build it yourself
 
@@ -151,23 +161,23 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 | `src/track/` | What every track is built on: drawing tools, B-spline, queries such as "which surface is below this point" |
 | `src/sim/` | Physics, racing line, drivers, collisions, race rules. No rendering, deterministic, 120 ticks per second |
 | `src/render/` | Road, camera, effects, image pipeline, quality control |
-| `src/screens/` | One file or folder per screen: start screen, choosing a track, the race |
+| `src/screens/` | One file or folder per screen: start screen, choosing a track, choosing a glider, the race |
 | `src/app/` | The frame around the screens: start, loop, image output, quality, fades, URL options, what the browser remembers |
 | `src/audio/` | Music with its songs, sounds, volume switch |
 | `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, the field of rivals, everything that comes with a built track |
 | `scripts/` | Telemetry, performance, scoring of glider, city and phone layout, browser tests, pictures for this page |
-| `tools/blender/` | Bakes the detail textures of the glider, only needed if you change it |
-| `dev/` | Viewers for the glider and the environment |
+| `tools/blender/` | Builds Parallax, Undertow and Longshot and bakes the detail textures of all gliders, only needed if you change one |
+| `dev/` | Viewers for the gliders and the environment |
 | `docs/` | [Measurable goals](docs/GOALS.md) and [known issues](docs/KNOWN_ISSUES.md) |
 
 <details>
 <summary><b>How it works</b></summary>
 
-**Physics.** On the ground, a magnetic field holds the glider to the surface. Velocity and nose lie in the tangent plane and the surface normal is carried along in every tick, so wall rides and the barrel roll cost no speed. Grip turns the velocity towards the nose, with a cap on lateral acceleration: boost, and you drift wider. In the air it follows a ballistic arc with adjustable gravity, and below the road the pillars and buildings are solid. All tuning values are in `src/vehicles/limelight/handling.ts`, `src/sim/params.ts` says what they mean.
+**Physics.** On the ground, a magnetic field holds the glider to the surface. Velocity and nose lie in the tangent plane and the surface normal is carried along in every tick, so wall rides and the barrel roll cost no speed. Grip turns the velocity towards the nose, with a cap on lateral acceleration: boost, and you drift wider. In the air it follows a ballistic arc with adjustable gravity, and below the road the pillars and buildings are solid. The tuning values of each glider are in its `handling.ts` below `src/vehicles/`, `src/sim/params.ts` says what they mean. `node scripts/bench-gliders.ts` lets the same driver lap both tracks with every glider.
 
 **Rivals.** While loading, `src/sim/racing-line.ts` computes a racing line in about 40 ms: as little curvature as possible, a short path, across all boost pads, plus a second line over the recharge strips. `src/sim/driver.ts` follows it with the same inputs a human has: steering, strafe, throttle and boost. It fires the boost when the road is clear and the last one is used up, and picks up energy when a recharge strip is worth it. `src/sim/traffic.ts` is its pair of eyes: 20 times a second it chooses the clearest of 17 lanes beside the racing line, avoids, overtakes, or lifts off when there is no way through.
 
-`src/game/drivers.ts` describes driving styles and classes. They only change decisions such as distance, aggression and pauses between boosts, never the physics. Mistakes come from `src/sim/nerves.ts`: a jerk at the wheel, braking too early, boosting right before a corner.
+`src/game/drivers.ts` describes driving styles and classes. They only change decisions such as distance, aggression and pauses between boosts, never the physics. They also say who drives which glider. Mistakes come from `src/sim/nerves.ts`: a jerk at the wheel, braking too early, boosting right before a corner.
 
 **Collisions.** `src/sim/contact.ts` treats all gliders as capsules in track coordinates, so it works on the wall and in the half-pipe just like on a straight. Impacts, energy loss and slipstream are the same for everyone; the player is simply one of 20.
 
@@ -193,6 +203,8 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Adding a track.** A new track is a folder in `src/worlds/` with the same four files as the other two, `layout.ts`, `road.ts`, `environment.ts` and `index.ts`, plus one entry in `src/worlds/index.ts`. The selection, the maps, the rivals, the best time and the general track tests pick it up from that list. `gate` in `index.ts` says where the sign of the start screen hangs. `tests/worlds.test.ts` also needs one line in `SOLID` that says what counts as a building there.
 
+**Adding a glider.** A glider is a folder in `src/vehicles/` with `handling.ts`, `paint.ts` and `index.ts`, plus one entry in `src/vehicles/index.ts`. The selection, its bars, the rivals and the general tests pick it up from that list. The three newer ones are drawn as code in `tools/blender/gliders/forms.py` and painted in `liveries.ts` next to it. `node tools/blender/gliders/build.mjs undertow --bake` turns that into four levels of detail and their textures; it needs [Blender](https://www.blender.org), its path goes into `BLENDER`. All four share the same style: broad flat surfaces, crisp edges, about 6000 to 8500 triangles for the player.
+
 **Adding a song.** Put the MP3 file into `src/audio/songs/` and describe it in `index.ts` there: title, the loop in seconds and the volume. Then add it to the `songs` of a track. The end of the loop has to sound like its beginning, there has to be some intro before the loop, and the file has to go on for at least 0.3 seconds after it; `node scripts/e2e-sound.mjs seam` checks that. Every minute takes 23 MB of memory while it plays, 15 on a phone. Because the signals of the game use E, B and F sharp, songs in E minor or a related key fit best.
 
 </details>
@@ -210,6 +222,7 @@ node scripts/e2e-sound.mjs    # music and sounds: loading, muting, the seam of t
 node scripts/e2e-touch.mjs portrait   # a lap with fingers only, then every control. Also: landscape
 node scripts/e2e-title.mjs    # start screen: loading, any key, gamepad button or tap, and back
 node scripts/e2e-choose.mjs   # track selection with keys, mouse and fingers, memory and picture after switching
+node scripts/e2e-glider.mjs   # the same for the glider selection
 node scripts/perf.mjs --rivals 19 --level 2   # performance over a lap, --vsync counts missed frames, --boost uses the boost
 node scripts/perf.mjs --rivals 19 --phone 390x750 --cpu 4 --vsync   # the same on an emulated phone
 node scripts/score-phone.mjs  # HUD on eleven phone and tablet sizes, checked against docs/GOALS.md
@@ -218,19 +231,19 @@ node scripts/score-world.mjs  # city and track
 node scripts/pictures.mjs     # all pictures on this page, also needs ImageMagick
 ```
 
-A few URL parameters help with development. You need none of them to play: `?track=mirage` skips the start screen and the track selection (the browser tests take `TRACK=mirage`), `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, `solo`), `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
+A few URL parameters help with development. You need none of them to play: `?track=mirage` skips the start screen and the track selection (the browser tests take `TRACK=mirage`), `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, `solo`), `?glider=undertow` the glider, `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
 
 </details>
 
 ## Limits of the prototype
 
-- Two tracks, one glider.
+- Two tracks, four gliders.
 - No racing against other people.
 - On iPhones, full screen only works from the home screen. Safari does not allow anything else.
 - The frame rate was measured on integrated Intel graphics (UHD 630): around 120 frames per second on desktop with all 19 rivals, a steady 60 on an emulated phone. It has not been measured on real phones yet.
 
 ## Rights
 
-Vibe Zero is an independent game. Name, glider, track, world and graphics are original work, track and city are generated in code at runtime, and there are no third-party images or models. The music track "Neon Velocity" was made with Suno Pro. Vibe Zero is not affiliated with any other game or manufacturer.
+Vibe Zero is an independent game. Name, gliders, tracks, worlds and graphics are original work, tracks and worlds are generated in code at runtime, and there are no third-party images or models. The music track "Neon Velocity" was made with Suno Pro. Vibe Zero is not affiliated with any other game or manufacturer.
 
 The source code is public for you to read, but it is not licensed for reuse: all rights reserved. Three.js is available under the MIT License, see [licenses.txt](public/licenses.txt).

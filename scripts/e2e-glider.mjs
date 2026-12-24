@@ -40,8 +40,8 @@ async function tasten() {
 
   const seen = new Map([[a.name, a]]);
   for (const name of [...NAMES.slice(1), NAMES[0]]) {
-    const gap = await worst(page, async () => { await page.keyboard.press('KeyD'); await page.waitForTimeout(60); const now = await read(page); check(`D nennt sofort ${name}`, now.name === name && now.kept === name.toLowerCase()); await parked(page, name); });
-    const b = await read(page); seen.set(name, b); check(`und zeigt ihn mit seinen Werten`, b.glider === name.toLowerCase() && b.model === name && b.shown && b.pick.length === 3, `${b.trait}, ${(b.top * 3.6).toFixed(0)} km/h, längstes Bild ${gap.toFixed(0)} ms`);
+    const gap = await worst(page, async () => { await page.keyboard.press('KeyD'); await page.waitForTimeout(60); const now = await read(page); check(`D nennt sofort ${name}`, now.name === name && now.kept !== name.toLowerCase()); await parked(page, name); });
+    const b = await read(page); seen.set(name, b); check(`und zeigt ihn mit seinen Werten`, b.glider === name.toLowerCase() && b.kept === b.glider && b.model === name && b.shown && b.pick.length === 3, `${b.trait}, ${(b.top * 3.6).toFixed(0)} km/h, längstes Bild ${gap.toFixed(0)} ms`);
   }
   check('jeder sieht anders aus und fährt anders', ['trait', 'bars', 'top', 'me'].every((k) => new Set([...seen.values()].map((s) => s[k])).size === NAMES.length));
   const full = (await read(page)).memory; for (let i = 0; i < 4; i++) { await page.keyboard.press('KeyA'); await page.waitForTimeout(700); }

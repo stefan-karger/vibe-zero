@@ -49,7 +49,7 @@ Weak spots and ideas that are deliberately left open. "Visible" means you notice
 
 ## Good to know
 
-- **Rivals:** they all share one shape, with a pointed nose instead of the blade and without brake lights, and their detail levels switch abruptly. You hardly notice while driving, and you tell them apart by colour.
-- **Baked textures:** they fit exactly one hull shape. After any change to the shape, `tools/blender/bake-ship.mjs` has to run.
+- **Rivals:** they drive simplified versions of the four gliders without brake lights, and their detail levels switch abruptly. You hardly notice while driving.
+- **Baked textures:** they fit exactly one hull shape. After any change to the shape, `tools/blender/bake-ship.mjs` has to run for the Limelight, `tools/blender/gliders/build.mjs --bake` for the others.
 - **Facades:** they look blotchy up close (about 9 cm per pixel). Details appear from about 400 m (`FINE_RANGE` in `kit.ts`).
 - **Ledges and balcony rings:** the clearance test ignores them, so a ledge can run through a sign.

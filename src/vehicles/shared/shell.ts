@@ -214,16 +214,22 @@ export class Shell {
     const planes = poly.map((a, i) => {
       const b = poly[(i + 1) % poly.length]!;
       const dx = b[0] - a[0]; const dy = b[1] - a[1]; const l = Math.hypot(dx, dy) * Math.sign(area);
-      return [-dy / l, dx / l, (a[0] * dy - a[1] * dx) / l] as const;
+      const nx = -dy / l; const ny = dx / l; const d = (a[0] * dy - a[1] * dx) / l;
+      return (p: P3): number => p[u]! * nx + p[w]! * ny + d;
     });
+    return this.carve(planes, paint, (t) => (!sign || (t.v[0].n[axis] + t.v[1].n[axis] + t.v[2].n[axis]) * sign >= 0.25) && only(t), flap);
+  }
+
+  /** Lackiert, was vor allen `planes` liegt, und schneidet die Dreiecke dafür genau an ihnen durch. Jede nennt den Abstand eines Punktes, davor ist er positiv. */
+  carve(planes: readonly ((p: P3) => number)[], paint: Skin | null, only: (t: Tri) => boolean, flap = 0): this {
     const out: Tri[] = [];
     for (const t of this.tris) {
-      if ((t.v[0].n[axis] + t.v[1].n[axis] + t.v[2].n[axis]) * sign < 0.25 || !only(t)) { out.push(t); continue; }
+      if (!only(t)) { out.push(t); continue; }
       let inside: Vert[] = [...t.v];
       const rest: Vert[][] = [];
-      for (const [nx, ny, d] of planes) {
+      for (const plane of planes) {
         const keep: Vert[] = []; const cut: Vert[] = [];
-        const dist = inside.map((v) => { const s = v.p[u] * nx + v.p[w] * ny + d; return Math.abs(s) < 1e-5 ? 0 : s; });
+        const dist = inside.map((v) => { const s = plane(v.p); return Math.abs(s) < 1e-5 ? 0 : s; });
         for (let i = 0; i < inside.length; i++) {
           const k = (i + 1) % inside.length;
           const a = inside[i]!; const b = inside[k]!; const da = dist[i]!; const db = dist[k]!;

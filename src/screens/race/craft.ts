@@ -48,10 +48,25 @@ export class Craft {
     this.wear(vehicle, false);
   }
 
-  /** Baut diesen Gleiter, ohne ihn schon zu zeigen. Fertig, wenn auch seine Bilder da sind. */
-  async prepare(vehicle: Vehicle): Promise<void> {
+  /**
+   * Baut diesen Gleiter, ohne ihn schon zu zeigen. Fertig, wenn auch seine Bilder da sind. True, wenn er dann wirklich bereitsteht:
+   * `still` fragt nach dem Laden, ob ihn überhaupt noch jemand will, und solange die Bilder kommen, kann ihn keep() freigeben.
+   */
+  async prepare(vehicle: Vehicle, still: () => boolean): Promise<boolean> {
     await vehicle.form.load?.();
-    await this.build(vehicle).ready;
+    if (!still()) return false;
+    const model = this.build(vehicle);
+    await model.ready;
+    return this.models.get(vehicle) === model;
+  }
+
+  /** Gibt alle frei außer dem, der zu sehen ist, und diesem. */
+  keep(vehicle: Vehicle): void {
+    for (const [other, model] of this.models) {
+      if (other === vehicle || model === this.model) continue;
+      model.dispose();
+      this.models.delete(other);
+    }
   }
 
   /** Zeigt ab jetzt diesen Gleiter. `alone`: Mehr als einer zugleich ist hier zu viel für den Speicher. */
@@ -60,12 +75,7 @@ export class Craft {
     this.jets = this.model.nozzles.slice(0, 2);
     this.target.room = vehicle.room;
     this.object.clear().add(this.model.object);
-    if (!alone) return;
-    for (const [other, model] of this.models) {
-      if (other === vehicle) continue;
-      model.dispose();
-      this.models.delete(other);
-    }
+    if (alone) this.keep(vehicle);
   }
 
   private build(vehicle: Vehicle): ShipModel {

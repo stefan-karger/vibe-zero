@@ -111,7 +111,11 @@ export class Game {
     race.restart();
     // Wessen Gleiter nicht rechtzeitig da ist, der fährt zuerst im Limelight und beim nächsten Rennen im eigenen
     const forms = config.rivals > 0 ? VEHICLES.map(({ form }) => form.load?.().catch(() => console.warn(`Gleiter fehlt: ${form.name}`))) : [];
-    await Promise.race([Promise.all([...forms, config.direct || title.ready()]).then(() => { this.venues.adopt(); return texturesReady(); }), new Promise((done) => setTimeout(done, LONGEST_WAIT))]);
+    // Kommen sie später, holt sie erst gather() dazu, nicht mitten im Bild
+    let late = false;
+    const all = Promise.all([...forms, config.direct || title.ready()]).then(() => late || (this.venues.adopt(), texturesReady()));
+    await Promise.race([all, new Promise((done) => setTimeout(done, LONGEST_WAIT))]);
+    late = true;
     tuning.warmUp();
     if (!config.direct) {
       const { any } = this.poll();

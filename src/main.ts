@@ -11,7 +11,7 @@ import { Mixer } from './audio/mixer';
 import { Stage } from './game/stage';
 import { TouchPads } from './game/touch';
 import { Craft } from './screens/race/craft';
-import { VEHICLES } from './vehicles';
+import { VEHICLES, type Vehicle } from './vehicles';
 import { WORLDS } from './worlds';
 
 const config = readConfig(location.search, import.meta.env.DEV);
@@ -25,9 +25,10 @@ const display = new Display(document.querySelector<HTMLCanvasElement>('#view')!,
 // Der Aufbau hält die Seite an. Vorher soll der Schriftzug zu sehen sein
 await new Promise((done) => { requestAnimationFrame(() => setTimeout(done)); setTimeout(done, 100); });
 
-// Vor den Strecken, denn ab hier laden seine Texturen, während sie entstehen. Fehlt der vom letzten Mal, steht der erste bereit
+// Vor den Strecken, denn ab hier laden seine Texturen, während sie entstehen. Fehlt der vom letzten Mal oder hängt die Leitung, steht der erste bereit
 const wanted = config.vehicle ?? (config.direct ? undefined : VEHICLES.find((v) => v.id === loadGlider())) ?? VEHICLES[0];
-const vehicle = await Promise.resolve(wanted.form.load?.()).then(() => wanted, () => VEHICLES[0]);
+const slow = config.vehicle ? new Promise<never>(() => {}) : new Promise<Vehicle>((done) => setTimeout(() => done(VEHICLES[0]), 5000));
+const vehicle = await Promise.race([Promise.resolve(wanted.form.load?.()).then(() => wanted, () => VEHICLES[0]), slow]);
 const craft = new Craft(vehicle);
 display.scene.add(craft.object);
 

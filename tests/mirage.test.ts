@@ -5,6 +5,7 @@ import { Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../src/sim/ship-sim';
 import { LOOP, MARKS, mirageMeridian } from '../src/worlds/mirage/layout';
 import { ChaseCamera, type CameraTarget } from '../src/render/chase-camera';
+import { VEHICLES } from '../src/vehicles';
 import { aside, createFrame, isTube, Track } from '../src/track/track';
 import { HANDLING } from '../src/vehicles/limelight/handling';
 
@@ -113,9 +114,9 @@ describe('Außenröhre', () => {
 
   it('macht aus gehaltenem Lenken eine Schraube nach vorn, und die Kamera bleibt draußen über dem Gleiter', () => {
     const pipe = track.zones.find((z) => z.kind === 'open' && isTube(track.frameAt(z.s0)))!;
-    for (const speed of [80, 270, 380]) for (const steer of [1, -1]) for (const lean of [false, true]) for (let s = pipe.s0 - 60; s < pipe.s1 - 800; s += 130) {
-      const sim = new ShipSim(track, HANDLING); sim.placeAt(s, 0, speed);
-      const target: CameraTarget = { pos: sim.pos, forward: sim.forward, normal: sim.normal, vel: sim.vel, speed: 1, boost: 0, airborne: false, room: 0, round: false };
+    for (const { handling, room, name } of VEHICLES) for (const speed of [80, 270, 380]) for (const steer of [1, -1]) for (const lean of [false, true]) for (let s = pipe.s0 - (speed < 100 ? 0 : 60); s < pipe.s1 - 800; s += 260) {
+      const sim = new ShipSim(track, handling); sim.placeAt(s, 0, speed);
+      const target: CameraTarget = { pos: sim.pos, forward: sim.forward, normal: sim.normal, vel: sim.vel, speed: 1, boost: 0, airborne: false, room, round: false };
       const chase = new ChaseCamera(); chase.snap(target);
       const eye = { s, u: 0, h: 0, frame: createFrame() };
       const input = { ...FULL, throttle: speed < 100 ? 0.3 : 1, steer, leanLeft: lean && steer < 0, leanRight: lean && steer > 0 };
@@ -129,9 +130,9 @@ describe('Außenröhre', () => {
         track.locate(chase.camera.position, sim.local.s, eye);
         low = Math.min(low, eye.h); tilt = Math.max(tilt, chase.up.angleTo(sim.normal));
       }
-      expect(low).toBeGreaterThan(2.5);
-      expect(tilt).toBeLessThan(0.75);
-      expect((sim.local.s - from) / way).toBeGreaterThan(speed < 100 ? 0.4 : 0.8);
+      expect(low, name).toBeGreaterThan(2.5);
+      expect(tilt, name).toBeLessThan(0.75);
+      expect((sim.local.s - from) / way, name).toBeGreaterThan(speed < 100 ? 0.4 : 0.8);
     }
   });
 

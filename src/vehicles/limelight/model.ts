@@ -716,6 +716,9 @@ const JOINTS: readonly Joint[] = [
   { get axis() { return joint.axis; }, get hinge() { return joint.foot; }, angle: (brake) => strutAngle(FLAP_OPEN * brake) },
 ];
 
+/** Der Aufbau dauert bis zu 200 ms, darum nur einmal je Stufe. */
+const built: BufferGeometry[] = [];
+
 /** Die Bilder backt tools/blender/bake-ship.mjs. Sie gelten nur für genau diese Form: Nach jeder Änderung am Netz neu backen. */
 export const FORM: Form = {
   name: 'Limelight',
@@ -723,9 +726,9 @@ export const FORM: Form = {
   reach: REACH,
   paint: PAINT,
   seat: [0, 0, 0],
-  mesh: buildShip,
+  mesh: (level) => built[level] ??= buildShip(level),
   joints: () => JOINTS,
-  drawing: () => ({ value: drawingTexture() }),
+  drawing: () => { const value = drawingTexture(); return { value, dispose: () => value.dispose() }; },
   shades: [new URL('./player-shade.webp', import.meta.url).href, new URL('./near-shade.webp', import.meta.url).href, new URL('./middle-shade.webp', import.meta.url).href],
   relief: new URL('./player-relief.webp', import.meta.url).href,
 };

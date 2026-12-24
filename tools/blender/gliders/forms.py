@@ -5,6 +5,10 @@ from mathutils import Vector
 import kit
 from kit import P, box, curve, cut, hull, lathe, loft, make, nozzle, pick, plate, pod, port, rows, seam, warp, wing
 
+def slots(target, angles, at, z0, z1, r0, r1, wide=.022):
+    """Schlitze zwischen Düsenblättern, wie am Limelight."""
+    cut(target, [loft('schlitz', [[(at[0] + math.cos(a) * q - math.sin(a) * d, at[1] + math.sin(a) * q + math.cos(a) * d, z) for q, d in ((r0, -wide / 2), (r1, -wide / 2), (r1, wide / 2), (r0, wide / 2))] for z in (z0, z1)], 'dark', bevel=0) for a in angles])
+
 def longshot():
     """Nadel mit einer großen Ringturbine, durch die der Rumpf hindurchläuft. Das Heck steht auf zwei geschwungenen Klingen."""
     H = lambda z, w, y0, ym, y1, t=.45: (z, [(0, y0), (w * .55, y0 + .02), (w, ym), (w * t, y1), (0, y1 + .015)])
@@ -37,24 +41,26 @@ def longshot():
         n = pick(14, 9, 5, 3); an = [math.radians(g0 + (g1 - g0) * j / n) for j in range(n + 1)]
         ring = lambda ro, ri, z: [(math.cos(q) * ro, Y + math.sin(q) * ro, z) for q in an] + [(math.cos(q) * ri, Y + math.sin(q) * ri, z) for q in reversed(an)]
         loft('schale', pick([ring(r - .055, r - .13, 2.74), ring(r - .045, r - .125, 3.00), ring(r - .085, r - .15, 3.36), ring(r - .165, r - .205, 3.72)], [ring(r - .055, r - .13, 2.74), ring(r - .085, r - .15, 3.36), ring(r - .165, r - .205, 3.72)], [ring(r - .055, r - .13, 2.74), ring(r - .165, r - .205, 3.72)]), 'second', bevel=.008)
+        if kit.LEVEL < 1: slots(kit.parts[-1], [math.radians(g0 + (g1 - g0) * q) for q in ((1 / 3, 2 / 3) if g1 - g0 < 120 else (.2, .4, .6, .8))], (0, Y), 3.12, 3.8, r - .5, r + .2)
     lathe('schacht', [(r - .15, 0), (r - .17, .42), (r - .30, .40), (r - .30, 0)], (0, Y, 2.70), 'dark', 44, closed=True, bevel=0)
     lathe('glut', [(r - .24, .26), (r - .30, .28), (.30, .28), (.28, .26)], (0, Y, 2.72), 'heat', 44, closed=True, bevel=0)
-    lathe('dorn', pick([(.34, .20), (.33, .42), (.25, .72), (.13, 1.02), (.012, 1.24)], [(.34, .20), (.33, .42), (.18, .90), (.012, 1.24)]), (0, Y, 2.72), 'metal', 32, bevel=0)
+    lathe('dorn', pick([(.34, .20), (.33, .38), (.25, .52), (.13, .61), (.012, .64)], [(.34, .20), (.33, .38), (.18, .57), (.012, .64)]), (0, Y, 2.72), 'metal', 32, bevel=0)
     if kit.LEVEL < 2: lathe('bremslicht', [(r - .052, 1.19), (r - .046, 1.215), (r - .085, 1.215), (r - .09, 1.19)], (0, Y, 1.66), 'brake', 56, closed=True, bevel=0)
     # Drei Klingen: eine flache auf dem Rücken, zwei als geschwungene Kufen
     wing('klinge', [(0, .66, 1.50, 3.20, .13), (0, .90, 1.95, 3.46, .11), (0, 1.10, 2.72, 3.86, .045)], both=False, bevel=.008)
     c, s = math.cos(math.radians(LEG)), math.sin(math.radians(LEG))
     wing('bein', [(c * .64, Y + s * .64, 1.50, 3.10, .13), (1.16, -.20, 1.74, 3.24, .13), (1.56, -.31, 2.10, 3.48, .11), (1.82, -.50, 2.46, 3.74, .08), (1.92, -.74, 2.78, 3.96, .05)], n=16, bevel=.008)
     if kit.LEVEL < 2: box('leuchte', 1.915, 1.94, -.70, -.60, 3.45, 3.80, 'lamp', both=True, bevel=0)
-    return {'jets': [{'x': 0, 'y': Y, 'r': .52, 'exit': 3.42, 'hearth': 3.0}], 'seat': [0, -.05, .52], 'reach': 5.0}
+    return {'jets': [{'x': 0, 'y': Y, 'r': .52, 'exit': 3.42, 'hearth': 3.0, 'stretch': [.84, .84]}], 'seat': [0, -.05, .52], 'reach': 5.0}
 
 def undertow():
     """Nurflügel: Rumpf und Flügel sind ein Körper, die Spitzen steigen als Sicheln auf."""
     secs = [(0, -.02, -3.15, 2.30, .84), (.38, -.03, -2.86, 2.42, .78), (.80, -.06, -2.00, 2.42, .57), (1.28, -.10, -1.02, 2.30, .36), (1.74, -.10, -.10, 2.36, .235), (2.10, -.02, .74, 2.70, .15), (2.34, .24, 1.52, 3.24, .10), (2.42, .68, 2.50, 3.94, .05)]
     f = [curve([(i / 7, s[a]) for i, s in enumerate(secs)]) for a in range(5)]; N = pick(28, 18, 10, 7); rings = []
     line = [[g(i / N) for g in f] for i in range(N + 1)]; line = [[-s[0], *s[1:]] for s in reversed(line[1:])] + line
-    up = pick(((0, 0), (.06, .30), (.18, .62), (.36, .93), (.52, 1), (.70, .88), (.86, .62), (1, .34)), ((0, 0), (.06, .30), (.18, .62), (.36, .93), (.52, 1), (.80, .73), (1, .34)), ((0, 0), (.10, .42), (.36, .93), (.60, .96), (1, .34)), ((0, 0), (.36, .93), (1, .34)))
-    down = pick(((1, .20), (.80, .50), (.45, .62), (.18, .44), (.05, .18)), ((1, .20), (.80, .50), (.45, .62), (.12, .34)), ((1, .20), (.45, .62), (.12, .34)), ((1, .20), (.45, .62)))
+    # Vorn eine schräge Fläche bis zu einer scharfen Kante, die von der Nase bis in die Spitzen läuft, dahinter ruhige Flächen
+    up = pick(((0, 0), (.036, .56), (.22, .84), (.44, 1), (.62, .95), (.82, .68), (1, .34)), ((0, 0), (.036, .56), (.24, .86), (.48, 1), (.76, .78), (1, .34)), ((0, 0), (.04, .58), (.44, 1), (1, .34)), ((0, 0), (.36, .93), (1, .34)))
+    down = pick(((1, .20), (.80, .50), (.45, .62), (.20, .56), (.034, .40)), ((1, .20), (.80, .50), (.45, .62), (.034, .40)), ((1, .20), (.45, .62), (.04, .40)), ((1, .20), (.45, .62)))
     for i, (x, y, z0, z1, t) in enumerate(line):
         a, b = line[max(0, i - 1)], line[min(len(line) - 1, i + 1)]; dx, dy = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dy); nx, ny = -dy / l, dx / l; c = z1 - z0
         rings.append([(x + nx * h * t * .62, y + ny * h * t * .62, z0 + c * u) for u, h in up] + [(x - nx * h * t * .62, y - ny * h * t * .62, z0 + c * u) for u, h in down])
@@ -113,7 +119,8 @@ def parallax():
     hull('glas', [(-2.05, [(0, .1), (.055, .12), (.07, .17), (.045, .222), (0, .235)]), (-1.2, [(0, .3), (.33, .3), (.36, .40), (.20, .62), (0, .65)]), (-.2, [(0, .4), (.41, .4), (.43, .54), (.23, .84), (0, .87)]), (.80, [(0, .5), (.32, .5), (.33, .64), (.20, .90), (0, .92)])], 'glass', n=18, bevel=.01)
     hull('steg', [(.35, [(0, .6), (.05, .6), (.06, .86), (.04, .915), (0, .92)]), (.85, [(0, .5), (.35, .5), (.36, .66), (.22, .92), (0, .94)]), (2.3, [(0, .5), (.28, .5), (.29, .66), (.15, .95), (0, .97)])], n=10)
     lathe('kragen', [(.24, -.22), (.375, -.14), (.40, -.02), (.395, .10), (.36, .15), (.30, .15)], (0, .40, 2.44), 'body', 36, bevel=.008); nozzle('mitte', (0, .40, 2.46), .33, .48, sides=36)
-    wing('sichel', [(1.36, -.04, .30, 2.05, .15), (1.70, .15, .58, 2.34, .15), (2.02, .42, 1.26, 2.96, .13), (2.18, .80, 2.18, 3.48, .08), (2.15, 1.22, 3.10, 3.98, .035)], n=16, blunt=.12, bevel=.008)
+    if kit.LEVEL < 1: slots(next(p for p in kit.parts if p['part'] == 'mitte'), [math.radians(30 + i * 60) for i in range(6)], (0, .40), 2.70, 3.2, .16, .5, .02)
+    wing('sichel', [(1.36, -.04, .30, 2.05, .13), (1.70, .15, .58, 2.34, .12), (2.02, .42, 1.26, 2.96, .10), (2.18, .80, 2.18, 3.48, .08), (2.15, 1.22, 3.10, 3.98, .035)], n=16, blunt=.12, bevel=.008)
     if kit.LEVEL < 2: wing('leuchte', [(2.185, .86, 3.40, 3.56, .03), (2.17, 1.06, 3.62, 3.76, .03)], 'lamp', bevel=0)
     jets = [{'x': s * 1.42, 'y': -.09, 'r': .30, 'exit': 3.30, 'hearth': 2.98, 'stretch': [.70, .97]} for s in (-1, 1)] + [{'x': 0, 'y': .40, 'r': .25, 'exit': 2.94, 'hearth': 2.69}]
     return {'jets': jets, 'seat': [0, .07, -.10], 'reach': 4.7}

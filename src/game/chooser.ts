@@ -8,7 +8,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 /** Lage in rem von der Bildmitte aus: Grundlinien von Name und Ort, Abstand der Pfeile, Größe der Karte und ihr Abstand vom rechten und unteren Rand. */
 const PLACE = {
   wide: { name: -13.5, where: -9.2, arrows: 43, map: { size: 19, room: 24, right: 5.6, bottom: 5.6 } },
-  flat: { name: -8.4, where: -4.6, arrows: 38, map: { size: 14, room: 18, right: 4.6, bottom: 4.6 } },
+  flat: { name: -9.8, where: -6.1, arrows: 38, map: { size: 14, room: 18, right: 4.6, bottom: 4.6 } },
   tall: { name: -13, where: -9.6, arrows: 21.8, map: { size: 17, room: 20, right: 4.6, bottom: 4.6 } },
 } as const;
 

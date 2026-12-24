@@ -198,3 +198,14 @@ Knockout: everything stays the same on desktop, no forced rotation, nothing is m
 | O3 | Works without explanation | Keyboard, gamepad, mouse and touch can switch, confirm and come back; holding the throttle to confirm does not start the race; the last track is remembered (`node scripts/e2e-choose.mjs`) | 20 |
 | O4 | Quick and clean | The name changes at once, a new world stands within 2 s on a desktop, a known one within 0.5 s; the picture is identical to loading the track directly; memory does not grow | 20 |
 | O5 | Costs nothing elsewhere | Cheaper to draw than the race, only one world in memory while racing, race and controls unchanged | 10 |
+
+## Q. Four gliders
+
+| No. | Criterion | Measurement | Points |
+| --- | --- | --- | --- |
+| Q1 | Four characters | Each can be told apart by its outline alone, from behind and from far away, and by its colour on the map (`tests/vehicles.test.ts`) | 20 |
+| Q2 | One workshop | The same style and level of detail: 50 to 85% of the surface is flat, crisp edges, 6000 to 8500 triangles for the player, no loose paint, numbers readable and symmetric exhausts | 20 |
+| Q3 | Fair, but different | A practised driver laps both tracks within 1% in any glider (`node scripts/bench-gliders.ts`), each one is the best at something, the bars come from the real values | 20 |
+| Q4 | Choosing one | Name, trait and four bars, readable on both tracks and in every layout; keyboard, gamepad, mouse and touch; a prepared glider stands within 1.5 s; the last one is remembered (`node scripts/e2e-glider.mjs`) | 20 |
+| Q5 | Performance | At most 3% fewer frames with 19 mixed rivals than the last version, one glider in memory on a phone, no hang when switching | 20 |
+| Knockout | Original | No glider can be mistaken for one from another game or film, no brands | – |

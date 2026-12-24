@@ -6,8 +6,9 @@
 // ?flossen=0 blendet beim einzelnen Gleiter die Heckflossen aus
 // ?licht=links-magenta zeigt eine Lichtlage der Strecke: links, rechts oder oben mit magenta, cyan, violett oder amber, dazu dunkel,
 // mit Komma verbunden (links-magenta,rechts-cyan,dunkel). Ohne den Parameter ist das Licht neutral
+// ?netz=1 legt das Gitter seiner Dreiecke darüber, ?ton=1 zeigt ihn als Tonmodell mit seinen echten Normalen: so vergleicht man Formen
 // ?bloom=0&plumes=0&info=0 für Messbilder (scripts/score-ship.mjs)
-import { BackSide, Box3, Color, Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer } from 'three';
+import { BackSide, Box3, Color, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer, WireframeGeometry } from 'three';
 import type { ShipVisualState } from '../src/render/contracts';
 import { Pipeline } from '../src/render/pipeline';
 import { FINLESS, FORM as LIMELIGHT } from '../src/vehicles/limelight/model';
@@ -117,6 +118,13 @@ addEventListener('resize', resize);
 resize();
 
 const hull = ship.object.getObjectByName('hull') as Mesh;
+if (query.has('ton') || query.has('netz')) {
+  hull.material = new ShaderMaterial({
+    vertexShader: 'varying vec3 vN; void main() { vN = normalize(normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec3 vN; void main() { vec3 n = normalize(vN); float l = 0.10 + 0.55 * max(dot(n, normalize(vec3(0.5, 0.9, 0.35))), 0.0) + 0.16 * max(dot(n, normalize(vec3(-0.8, 0.3, -0.5))), 0.0); gl_FragColor = vec4(vec3(l), 1.0); }',
+  });
+  if (query.has('netz')) hull.add(new LineSegments(new WireframeGeometry(hull.geometry), new LineBasicMaterial({ color: 0x0a3a66 })));
+}
 const size = new Box3().setFromBufferAttribute(hull.geometry.attributes['position'] as never);
 const extent = size.getSize(new Vector3());
 const info = document.getElementById('info')!;

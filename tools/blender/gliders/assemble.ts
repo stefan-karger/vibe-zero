@@ -27,6 +27,14 @@ export interface Brush {
   back(parts: string, paint: Skin, ...poly: P2[]): void;
   /** Band von oben zwischen zwei Linien mit gleich vielen Punkten. Einzelne Felder müssen konvex sein, ein Band darf sich biegen. */
   strip(parts: string, paint: Skin, a: readonly P2[], b: readonly P2[]): void;
+  /** Dasselbe Band, aber senkrecht durch den ganzen Körper: Rundet er sich weg, liefen Ober- und Unterseite sonst in Zacken auseinander. */
+  through(parts: string, paint: Skin, a: readonly P2[], b: readonly P2[]): void;
+  /** Von der Seite (z, y) quer durch den ganzen Körper. */
+  across(parts: string, paint: Skin, ...poly: P2[]): void;
+  /** Alles jenseits einer schrägen Ebene, ihre Normale und ihr Abstand vom Ursprung. */
+  beyond(parts: string, paint: Skin, normal: P3, d: number): void;
+  /** Ganze Dreiecke nach Richtung und Mitte, ohne zu schneiden. */
+  facing(parts: string, paint: Skin, test: (n: P3, p: P3) => boolean): void;
 }
 export interface Livery {
   number: string;
@@ -37,6 +45,8 @@ export interface Livery {
   heat?(p: P3): number;
   /** Runder Körper, um den sich die Zeichnung legt: Achshöhe und Radius. */
   wrap?: { part: string; y: number; r: number };
+  /** Körper ohne Zeichnung, weil sie unter der Nummer eines anderen liegen. */
+  plain?: readonly string[];
   /** Zeichnung in Metern: Linien von oben, dunkle Schlitze, helle Zeichen, Nummer. Alles rechts, links gespiegelt. */
   lines?: readonly (readonly P2[])[];
   slots?: readonly (readonly [x: number, z: number, w: number, l: number])[];
@@ -53,9 +63,9 @@ function room(raw: Raw): Room {
   x += 0.03; z0 -= 0.03; z1 += 0.03; y1 += 0.02;
   return { x, z0, y1, top: Math.min(W / (2 * x), DEEP / (z1 - z0)), side: Math.min(W / (z1 - z0), (H - DEEP - 14) / (y1 - y0 + 0.02)) };
 }
-const plan = (r: Room, part: Map<number, string>, wrap: Livery['wrap']): Plan => ({
+const plan = (r: Room, part: Map<number, string>, { wrap, plain }: Livery): Plan => ({
   of: (t) => {
-    if (!t.skin.slot || t.skin.glow) return 0;
+    if (!t.skin.slot || t.skin.glow || plain?.includes(part.get(t.chart)!)) return 0;
     if (wrap && part.get(t.chart) === wrap.part) return t.v.every((v) => v.p[1] > wrap.y - 0.1) ? 3 : 0;
     const x = t.v[0].n[0] + t.v[1].n[0] + t.v[2].n[0]; const y = t.v[0].n[1] + t.v[1].n[1] + t.v[2].n[1];
     return y > 1.2 ? 1 : Math.abs(x) > 1.1 ? 2 : 0;
@@ -64,6 +74,8 @@ const plan = (r: Room, part: Map<number, string>, wrap: Livery['wrap']): Plan =>
 });
 
 const HEAT_EDGE: P3 = [0.03, 0.23, 1.0]; const HEAT_CORE: P3 = [0.06, 0.62, 0.95];
+/** Schächte und Schlitze: so dunkel wie DARK, aber kein Pinsel färbt sie um. */
+const PIT: Skin = { ...DARK };
 const clamp = (x: number): number => Math.max(0, Math.min(1, x));
 const inside = (poly: readonly P2[], [x, y]: P2): boolean => poly.reduce((odd, [ax, ay], i) => { const [bx, by] = poly[(i + 1) % poly.length]!; return ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax) ? !odd : odd; }, false);
 /** Von der Mitte der nächsten Düse zum Rand. */
@@ -73,7 +85,7 @@ const glowOf = (jets: readonly Jet[]) => (p: P3): number => clamp(1.15 - Math.mi
 export function assemble(raw: Raw, whole: Raw, livery: Livery, apart = false): { geometry: BufferGeometry; svg: string } {
   const { level } = raw; const own = level === 0; const heat = livery.heat ?? glowOf(raw.jets);
   const hot: Skin = { ...skin([0, 0, 0], 0, 0, 0, 1), at: (p) => { const k = heat(p); return [0, 1, 2].map((i) => HEAT_EDGE[i]! + (HEAT_CORE[i]! - HEAT_EDGE[i]!) * k) as unknown as P3; } };
-  const stuff: Record<string, Skin> = { second: BASE, dark: DARK, metal: METAL, glass: GLASS, heat: hot, brake: BRAKE, lamp: LAMP, void: VOID };
+  const stuff: Record<string, Skin> = { second: BASE, dark: PIT, metal: METAL, glass: GLASS, heat: hot, brake: BRAKE, lamp: LAMP, void: VOID };
   const right = new Shell(); const part = new Map<number, string>();
   for (const t of raw.tris) {
     const name = raw.names[t.b]!; const material = raw.materials[t.m]!; part.set(t.c, name);
@@ -84,23 +96,27 @@ export function assemble(raw: Raw, whole: Raw, livery: Livery, apart = false): {
   const on = (parts: string) => { const names = new Set(parts.split(' ')); return (t: Tri): boolean => names.has(part.get(t.chart)!.replace(/^(klappe)\d/, '$1')) && (t.skin.slot > 0 || t.skin === DARK) && !t.skin.glow; };
   // Ganz fern lohnt kein Schnitt: Dort bekommt jedes Dreieck die Farbe seiner Mitte
   const field = (axis: 0 | 1 | 2, sign: number, steep = 0) => (parts: string, paint: Skin, ...poly: P2[]): void => {
-    const own = on(parts); const mine = (t: Tri): boolean => own(t) && (t.v[0].n[axis] + t.v[1].n[axis] + t.v[2].n[axis]) * sign >= steep;
+    const own = on(parts); const mine = (t: Tri): boolean => own(t) && (!sign || (t.v[0].n[axis] + t.v[1].n[axis] + t.v[2].n[axis]) * sign >= steep);
     if (level < 3) { right.stamp(axis, sign, poly, paint, mine); return; }
     const u = axis === 0 ? 2 : 0; const w = axis === 1 ? 2 : 1;
-    for (const t of right.tris) if (mine(t) && (t.v[0].n[axis] + t.v[1].n[axis] + t.v[2].n[axis]) * sign >= 0.25 && inside(poly, [(t.v[0].p[u] + t.v[1].p[u] + t.v[2].p[u]) / 3, (t.v[0].p[w] + t.v[1].p[w] + t.v[2].p[w]) / 3])) t.skin = paint;
+    for (const t of right.tris) if (mine(t) && (!sign || (t.v[0].n[axis] + t.v[1].n[axis] + t.v[2].n[axis]) * sign >= 0.25) && inside(poly, [(t.v[0].p[u] + t.v[1].p[u] + t.v[2].p[u]) / 3, (t.v[0].p[w] + t.v[1].p[w] + t.v[2].p[w]) / 3])) t.skin = paint;
   };
   const top = field(1, 1);
-  livery.fields({ own, level, top, strip: (parts, paint, a, b) => { for (let i = 0; i + 1 < a.length; i++) top(parts, paint, a[i]!, a[i + 1]!, b[i + 1]!, b[i]!); }, under: field(1, -1), side: field(0, 1), inner: field(0, -1), back: field(2, 1, 1.5) });
+  const band = (paint: typeof top): Brush['strip'] => (parts, skin, a, b) => { for (let i = 0; i + 1 < a.length; i++) paint(parts, skin, a[i]!, a[i + 1]!, b[i + 1]!, b[i]!); };
+  const middle = (t: Tri, of: 'p' | 'n'): P3 => [0, 1, 2].map((i) => (t.v[0][of][i]! + t.v[1][of][i]! + t.v[2][of][i]!) / 3) as unknown as P3;
+  const facing: Brush['facing'] = (parts, paint, test) => { const mine = on(parts); for (const t of right.tris) if (mine(t) && test(middle(t, 'n'), middle(t, 'p'))) t.skin = paint; };
+  const beyond: Brush['beyond'] = (parts, paint, [a, b, c], d) => { const plane = (p: P3): number => p[0] * a + p[1] * b + p[2] * c - d; if (level < 3) right.carve([plane], paint, on(parts)); else facing(parts, paint, (_, p) => plane(p) > 0); };
+  livery.fields({ own, level, top, strip: band(top), through: band(field(1, 0)), across: field(0, 0), beyond, facing, under: field(1, -1), side: field(0, 1), inner: field(0, -1), back: field(2, 1, 1.5) });
   const ship = new Shell().mirrored(right, (f) => (f ? f - 1 : 0));
   if (level < 2) ship.seal().outline(() => undefined);
-  const r = room(whole); const views = plan(r, part, livery.wrap);
+  const r = room(whole); const views = plan(r, part, livery);
   const geometry = ship.geometry(BAKE[level], views, raw.reach, undefined, (t) => (apart && t.flap ? 4 : 0));
   return { geometry, svg: draw(raw, livery, r, views, right, part) };
 }
 
 /** Eigene eckige Ziffern: Striche auf einem Raster von 4 x 6. */
 const GLYPHS: Record<string, string> = {
-  0: '0,0 4,0 4,6 0,6 0,0 0,2', 1: '0.9,0.9 2.3,0 2.3,6', 4: '3,6 3,0 0,3.9 0,4.3 4.2,4.3', 6: '4,0 0,2.6 0,6 4,6 4,2.9 0.4,2.9', 9: '4,3.1 0,3.1 0,0 4,0 4,3.4 0.6,6',
+  1: '0.9,0.9 2.3,0 2.3,6', 4: '3,6 3,0 0,3.9 0,4.3 4.2,4.3', 6: '4,0 0,2.6 0,6 4,6 4,2.9 0.4,2.9', 7: '0,0.3 4,0.3 1.3,6',
 };
 const SEAM = 'rgb(72,0,0)'; const DARKER = 'rgb(34,0,0)'; const MARK = 'rgb(128,220,0)'; const OWN = 'rgb(128,0,255)';
 

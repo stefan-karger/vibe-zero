@@ -2,6 +2,23 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] - 2026-12-24
+
+Three new gliders.
+
+### Added
+
+- **Parallax**, number 11: two hulls under an arch with the cockpit between them. The strongest shield, but slow to turn.
+- **Undertow**, number 64: a flying wing with raised tips. Turns and accelerates best, but lacks top speed.
+- **Longshot**, number 47: a needle with one big ring turbine. The fastest, with the thinnest shield.
+- Choose your glider after the track: it stands at the starting gate, with bars for top speed, thrust, agility and shield. Left or right and the next one rolls in. The browser remembers your choice.
+- Your rivals drive all four gliders, each one what suits their style: those who bump take the shield, those who lurk in your slipstream the top speed.
+- A shorter trailer with all four gliders: [watch it](https://stefan-karger.github.io/vibe-zero/trailer.mp4).
+
+### Changed
+
+- The number on your chosen glider and its colour also show in the race, on the map and in the results.
+
 ## [0.12.0] - 2026-12-24
 
 A start screen.

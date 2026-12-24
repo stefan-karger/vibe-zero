@@ -6,6 +6,7 @@ from mathutils import Vector
 P = lambda x, y, z: Vector((x, -z, y))
 NAMES = ['body', 'second', 'dark', 'metal', 'glass', 'heat', 'brake', 'lamp', 'void']
 LEVEL = 0
+CREASE = 13  # ab diesem Knick, in Grad, ist eine Kante hart
 parts, seams, joints = [], [], []
 MATS = {}
 
@@ -34,7 +35,7 @@ def curve(keys):
 def make(name, verts, faces, mat, bevel=0.012, angle=30):
     me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.materials.append(MATS[mat])
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-4); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
-    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); o['bevel'] = bevel if LEVEL == 0 else 0; o['angle'] = angle; o['part'] = name
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); o['bevel'] = bevel if LEVEL < 2 else 0; o['angle'] = angle; o['part'] = name
     parts.append(o)
     return o
 
@@ -153,18 +154,30 @@ def warp(before, f):
 def bake(o):
     bpy.context.view_layer.update(); return bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
 
+def crease(me, low, high=180):
+    """Harte Kanten: jeder Knick zwischen `low` und `high` Grad. Wo die Linie flacher weiterläuft, bleibt sie hart, statt mitten in der Fläche aufzuhören."""
+    bm = bmesh.new(); bm.from_mesh(me); low, high = math.radians(low), math.radians(high)
+    for f in bm.faces: f.smooth = True
+    hard = [e for e in bm.edges if len(e.link_faces) != 2 or low < e.calc_face_angle(0) < high]
+    for e in hard: e.smooth = False
+    for e in hard:
+        for v in e.verts:
+            way = v.co - e.other_vert(v).co
+            for n in v.link_edges:
+                if n.smooth and len(n.link_faces) == 2 and low * .72 < n.calc_face_angle(0) < high and (n.other_vert(v).co - v.co).angle(way, math.pi) < .45: n.smooth = False; hard.append(n)
+    bm.to_mesh(me); bm.free()
+
 def finish():
-    """Rechnet Schnitte und Fasen aus. Läuft eine Fase davon, wird sie kleiner. Gibt je Körper Name und Netz zurück."""
+    """Rechnet Schnitte und Fasen aus. Läuft eine Fase davon, wird sie kleiner. Gibt je Körper Name und Netz zurück.
+    Alle Gleiter sollen gleich gebaut aussehen: große Flächen bleiben eben, scharfe Knicke bekommen eine Fase, flache eine harte Kante."""
     span = lambda me: [(min(c), max(c)) for c in zip(*(v.co for v in me.vertices))]
     done = []
     for o in parts:
-        me = bake(o); room = span(me)
+        me = bake(o); room = span(me); crease(me, CREASE, o['angle'] if o['bevel'] > 0 else 180); o.modifiers.clear(); o.data = me
         for miter, f in (('MITER_ARC', 1), ('MITER_SHARP', 1), ('MITER_SHARP', .6), ('MITER_SHARP', .3)) if o['bevel'] > 0 else ():
             m = o.modifiers.new('fase', 'BEVEL'); m.width = o['bevel'] * f; m.segments = 1; m.limit_method = 'ANGLE'; m.angle_limit = math.radians(o['angle']); m.use_clamp_overlap = True; m.miter_outer = miter; m.harden_normals = False
-            w = o.modifiers.new('normalen', 'WEIGHTED_NORMAL'); w.keep_sharp = True; t = bake(o)
-            if all(a - .015 <= c and d <= b + .015 for (a, b), (c, d) in zip(room, span(t))): me = t; break
-            o.modifiers.remove(m); o.modifiers.remove(w)
-        for p in me.polygons: p.use_smooth = True
-        me.set_sharp_from_angle(angle=math.radians(50 if o['bevel'] > 0 else 32))
-        done.append((o['part'], me))
+            t = bake(o); o.modifiers.remove(m)
+            if all(a - .015 <= c and d <= b + .015 for (a, b), (c, d) in zip(room, span(t))): crease(t, 50); o.data = t; break
+        w = o.modifiers.new('normalen', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 75
+        done.append((o['part'], bake(o)))
     return done

@@ -1,4 +1,5 @@
-import type { BufferGeometry, IUniform, Texture } from 'three';
+import type { BufferGeometry } from 'three';
+import type { Slot } from './hull';
 import type { P2, P3 } from './math';
 
 /** 0 = Spieler, 1 bis 3 = Flotte nah, mittel, fern. */
@@ -46,7 +47,7 @@ export interface Form {
   /** Höchstens zwei. Gilt erst, wenn das Netz des Spielers steht. */
   joints(): readonly Joint[];
   /** Fugen, beim Spieler auch Schrift und Nummer. */
-  drawing(own: boolean): IUniform<Texture>;
+  drawing(own: boolean): Slot;
   /** Adressen der gebackenen Verschattung für Spieler, nah und mittel. */
   shades: readonly [string, string, string];
   /** Adresse der gebackenen Kanten und Fugen, nur für den Spieler. */

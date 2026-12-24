@@ -8,7 +8,7 @@ import { SCHEMES } from './skins';
 
 let reflection: CanvasTexture | null = null;
 /**
- * Die Stadt, wie sie sich im Lack spiegelt: 128 Pixel, Mitte = Blick längs der Strecke,
+ * Die Stadt, wie sie sich im Lack spiegelt: Mitte = Blick längs der Strecke,
  * oben = Himmel. Gespeichert als Wurzel, im Shader quadriert und verstärkt.
  */
 function reflectionTexture(): CanvasTexture {
@@ -64,15 +64,22 @@ async function picture(url: string): Promise<Texture> {
   } catch { return new TextureLoader().loadAsync(url); } // ältere Browser
 }
 
-/** Lädt im Hintergrund und tauscht dann das Bild im Uniform aus. */
-export function baked(url: string, rest: Texture): IUniform<Texture> {
-  const slot = { value: rest };
+/** Ein Bild im Uniform, das man auch wieder loswird. */
+export interface Slot extends IUniform<Texture> { dispose(): void }
+/** Verwirft ein Bild. Kam es nie auf die Grafikkarte, liegt es noch ausgepackt im Speicher. */
+function drop(t: Texture): void { t.dispose(); if (typeof ImageBitmap !== 'undefined' && t.image instanceof ImageBitmap) t.image.close(); }
+
+/** Lädt im Hintergrund und tauscht dann das Bild im Uniform aus. Wer das Uniform vorher freigibt, bekommt es nicht mehr. */
+export function baked(url: string, rest: Texture): Slot {
+  let latest = 0;
+  const slot: Slot = { value: rest, dispose() { latest = -1; again.delete(load); drop(slot.value); } };
   const load = (): void => {
+    const mine = ++latest;
     slot.value = rest;
     const coming: Promise<void> = picture(url).then((t) => {
+      if (mine !== latest) { drop(t); return; }
       t.flipY = false; t.colorSpace = NoColorSpace; t.anisotropy = 4;
       t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter;
-      t.addEventListener('dispose', () => again.delete(load));
       slot.value = t; rest.dispose();
     }, () => console.warn(`Gleitertextur fehlt: ${url}`)).finally(() => loading.delete(coming));
     loading.add(coming);
@@ -172,7 +179,7 @@ const HULL_VERTEX = /* glsl */ `
 
 const HULL_FRAGMENT = /* glsl */ `
   uniform sampler2D uSky; uniform sampler2D uDrawing; uniform float uOwn;
-  uniform mat3 uFrame; uniform mat3 uShine; uniform float uOpen; // Licht der Umgebung, siehe shading.ts
+  uniform mat3 uFrame; uniform mat3 uShine; uniform float uOpen; uniform float uVeil; // Licht der Umgebung, siehe shading.ts
   #ifdef BAKED
     uniform sampler2D uShade; varying vec3 vBake; varying vec2 vRim; varying vec3 vNext;
     #ifndef FLEET
@@ -308,7 +315,7 @@ const HULL_FRAGMENT = /* glsl */ `
       }
     #endif
     // Der Schein färbt den Lack und legt sich als Hauch auf den Klarlack, stärker wo man flach darauf schaut
-    vec3 c = base * (light + wash) * ao + neon * (glass ? 0.0 : (0.16 + 0.34 * edge * edge) * ao) + (sky * gloss + vec3(1.0, 0.97, 0.90) * lobe) * tint * mix(ao, 1.0, 0.25) + emit;
+    vec3 c = base * (light + wash) * ao + neon * (glass ? 0.0 : (0.16 + 0.34 * edge * edge) * ao * mix(uVeil, 1.0, smoothstep(0.03, 0.15, ink))) + (sky * gloss + vec3(1.0, 0.97, 0.90) * lobe) * tint * mix(ao, 1.0, 0.25) + emit;
     #ifdef FLEET
       c += (vec3(0.05, 0.07, 0.10) + vColor.rgb * 0.35) * edge * edge * ao * step(0.001, vSurf.x); // Saum: hebt dunkle Gegner von der Bahn ab
     #endif
@@ -320,7 +327,7 @@ export function hullMaterial(schemes: readonly (readonly P3[])[], own: number, d
     vertexShader: HULL_VERTEX, fragmentShader: HULL_FRAGMENT, // Three.js setzt USE_INSTANCING nur im Vertex-Shader, deshalb ein eigener Schalter für die Flotte
     defines: { ...(shade ? { BAKED: 1 } : {}), ...(own ? {} : { FLEET: 1 }) },
     uniforms: {
-      uAir: shared.uAir, uFrame: shared.uFrame, uShine: shared.uShine, uOpen: shared.uOpen,
+      uAir: shared.uAir, uFrame: shared.uFrame, uShine: shared.uShine, uOpen: shared.uOpen, uVeil: shared.uVeil,
       uSky: { value: reflectionTexture() }, uDrawing: drawing, uOwn: { value: own },
       uPaint: { value: schemes.flatMap((s) => s.map((c) => new Vector3(...c))) },
       uGlow: { value: new Vector4(1, 1.5, 0, 0.8) },

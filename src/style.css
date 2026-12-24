@@ -132,11 +132,13 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-choosing='true'] .curtain { transition: opacity 0.25s, visibility 0s 0.25s; }
 [data-choosing='true'][data-fade='true'] .curtain { transition: opacity 0.25s; }
 .title .name { font-size: 6.6rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; stroke-width: 0.7rem; }
-.title .where { font-size: 2.8rem; stroke: rgb(var(--night) / 0.78); stroke-width: 0.55rem; letter-spacing: 0.14em; text-transform: uppercase; fill: var(--cyan); }
+.title .where { font-size: 2.8rem; stroke: rgb(var(--night) / 0.86); stroke-width: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; fill: var(--cyan); }
 .turn { fill: none; stroke: var(--cyan); stroke-width: 0.5rem; stroke-linecap: round; stroke-linejoin: round; }
 .turn.under { stroke: rgb(var(--night) / 0.8); stroke-width: 1.1rem; }
 .plan .road { stroke-width: 0.4rem; }
 .plan .casing { stroke-width: 1.3rem; stroke: rgb(var(--night) / 0.76); }
+/* Hinter dem Gleiter leuchtet die Bande türkis, davor liest sich nur Weiß */
+[data-stand='hangar'] .title .where { fill: #f2fdff; }
 #hud > .pick[hidden] { display: none; }
 .rates text { font-size: 1.45rem; letter-spacing: 0.04em; text-anchor: end; text-transform: uppercase; fill: #c4e6ee; }
 .rates .bed { fill: rgb(var(--night) / 0.72); }
@@ -151,6 +153,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-choosing='true'][data-layout='flat'] .gauge { display: none !important; }
 [data-layout='flat'] .title .name { font-size: 6rem; }
 [data-layout='tall'] .title .name { font-size: 3.4rem; letter-spacing: 0; }
+[data-layout='tall'][data-stand='hangar'] .title .name { font-size: 5rem; letter-spacing: 0.03em; }
 [data-layout='tall'] .title .where { font-size: 2.3rem; }
 
 /* Felder für die Daumen: Linien und Sechsecke wie an den Toren, keine Kästen. Maße in Pixeln, ein Daumen wächst nicht mit dem Bildschirm */

@@ -9,6 +9,8 @@ const LAG = 0.09;
 /** Farbe der Sonne auf dem Lack und der Widerschein von Sand und Fahrbahn. */
 const WARM = [1.10, 0.74, 0.42] as const;
 const SAND = [0.10, 0.062, 0.030] as const;
+/** So viel vom Sonnenschein liegt auf schwarzem Lack. Mit allem wäre er so braun wie die Fahrbahn. */
+const VEIL = 0.25;
 
 /** Sonne auf dem Gleiter: von der Seite, auf der sie steht, und aus, wo ein Turm, der Looping oder eine Düne davor steht. */
 export class SunOnCraft {
@@ -35,6 +37,6 @@ export class SunOnCraft {
     const jump = !(Math.abs(track.delta(this.last, at.s)) < 120); this.last = at.s; this.now += (seen - this.now) * (jump ? 1 : 1 - Math.exp(-dt / LAG));
     const e = shared.uShine.value.elements; const sun = this.now;
     for (let c = 0; c < 3; c++) { e[c] = SAND[c]! + WARM[c]! * sun * Math.max(0, -side) * 0.75; e[3 + c] = SAND[c]! + WARM[c]! * sun * Math.max(0, side) * 0.75; e[6 + c] = SAND[c]! * 0.4 + WARM[c]! * sun * Math.max(0, top) * 0.75; }
-    shared.uOpen.value = 0.60 + 0.40 * sun;
+    shared.uOpen.value = 0.60 + 0.40 * sun; shared.uVeil.value = VEIL;
   }
 }
