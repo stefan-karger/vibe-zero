@@ -2,6 +2,14 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.1] - 2026-12-24
+
+The game itself is unchanged.
+
+### Added
+
+- A 23-second trailer with music and sound, filmed in the game on both tracks: [watch it](https://stefan-karger.github.io/vibe-zero/trailer.mp4). The README shows a short preview.
+
 ## [0.11.0] - 2026-12-24
 
 Rebuilt under the hood, so that more tracks, gliders, songs and screens can follow. On the track everything drives, looks and sounds as before.
