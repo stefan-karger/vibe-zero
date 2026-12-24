@@ -8,7 +8,7 @@ The game itself is unchanged.
 
 ### Added
 
-- A 23-second trailer with music and sound, filmed in the game on both tracks: [watch it](https://stefan-karger.github.io/vibe-zero/trailer.mp4). The README shows a short preview.
+- A 23-second trailer with music and sound, filmed in the game on both tracks: [watch it](https://stefan-karger.github.io/vibe-zero/trailer.mp4).
 
 ## [0.11.0] - 2026-12-24
 

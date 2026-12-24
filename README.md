@@ -1,8 +1,6 @@
 <h1><img src="docs/banner.jpg" alt="Vibe Zero" /></h1>
 
-<a href="https://stefan-karger.github.io/vibe-zero/trailer.mp4"><img src="docs/trailer.webp" alt="Scenes from the trailer: boosting through the field, sideways along a building, the jump, the half-pipe, the pipe and the loop" width="100%" /></a>
-
-[Watch the trailer with sound](https://stefan-karger.github.io/vibe-zero/trailer.mp4) (23 seconds)
+![8th of 20: glider number 25 sits in the slipstream of a yellow rival while a pink one squeezes past on the left](docs/vibe-zero.jpg)
 
 ### ▶ [Play in your browser](https://stefan-karger.github.io/vibe-zero/)
 
@@ -58,8 +56,6 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 ## The race
 
 **Energy is everything.** It is both shield and fuel. Boosts, walls and collisions cost energy, green strips on both sides of the road recharge it. Below a quarter, the display and the glider warn you in amber, below a tenth in red. At zero it is over.
-
-![8th of 20: glider number 25 sits in the slipstream of a yellow rival while a pink one squeezes past on the left](docs/vibe-zero.jpg)
 
 **Slipstream.** Tuck in behind someone and you go up to 6% faster. The speed display changes colour and the word Slipstream appears. Stay close, pull out, pass. Your rivals know this trick too.
 
@@ -214,7 +210,7 @@ node scripts/perf.mjs --rivals 19 --phone 390x750 --cpu 4 --vsync   # the same o
 node scripts/score-phone.mjs  # HUD on eleven phone and tablet sizes, checked against docs/GOALS.md
 node scripts/score-ship.mjs   # shape and paint of the glider
 node scripts/score-world.mjs  # city and track
-node scripts/pictures.mjs     # all still pictures on this page, also needs ImageMagick
+node scripts/pictures.mjs     # all pictures on this page, also needs ImageMagick
 ```
 
 A few URL parameters help with development. You need none of them to play: `?track=mirage` skips the track selection (the browser tests take `TRACK=mirage`), `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, `solo`), `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
