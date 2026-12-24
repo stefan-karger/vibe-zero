@@ -72,6 +72,8 @@ export interface FrameLook {
   /** Boost, 0..1: kühler Rand. */
   rush: number;
 }
+/** Ganz ohne Zutaten. */
+export const PLAIN: Readonly<FrameLook> = { blur: 0, flash: 0, rush: 0 };
 
 /**
  * Szene in ein kompaktes HDR-Ziel, Bloom in vier kleinen Stufen, dann ein einziger letzter

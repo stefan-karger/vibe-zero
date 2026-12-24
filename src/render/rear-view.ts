@@ -2,7 +2,6 @@ import {
   BufferAttribute, BufferGeometry, Camera, Mesh, NoBlending, PerspectiveCamera, ShaderMaterial, Sphere, Vector2,
   type Object3D, type Scene, type Vector3, type WebGLRenderer,
 } from 'three';
-import type { MirrorShape } from '../game/hud';
 import { GRADE, hdrTarget } from './pipeline';
 
 /** Aufnahmen je Sekunde, aber nie in zwei Bildern nacheinander. Jede kostet rund 1 ms Rechen- und 1 ms Grafikzeit. */
@@ -11,6 +10,16 @@ const RATE = 30;
 export const MIRROR_COLUMNS = 24;
 /** Breiter als so viele Pixel wird das Spiegelbild nie aufgenommen. */
 const MAX_WIDTH = 720;
+
+/** Fläche des Rückspiegels auf dem Bildschirm. */
+export interface MirrorShape {
+  /** Je Spalte oben und unten ein Punkt, von links nach rechts, in Bildschirmkoordinaten von -1 bis 1. */
+  mesh: Float32Array;
+  /** Größe und abgeschrägte untere Ecken in CSS-Pixeln. */
+  width: number;
+  height: number;
+  cut: number;
+}
 
 /**
  * Rückspiegel: eine zweite Kamera schaut nach hinten und zeichnet mit halber Fernsicht in ein kleines Ziel.

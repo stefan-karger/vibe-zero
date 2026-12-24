@@ -93,11 +93,14 @@ async function gamepad() {
   });
   await record(page);
   await page.waitForTimeout(1000);
-  for (const [button, pressed] of [[14, true], [14, false]]) { await page.evaluate(([b, p]) => { window.pad.buttons[b] = { pressed: p, value: Number(p) }; }, [button, pressed]); await page.waitForTimeout(150); }
+  // Die Klänge werden nach dem Laden erst ausgerechnet, auf einem ausgelasteten Rechner dauert das länger als eine Sekunde
+  const press = async (button, pressed) => { await page.evaluate(([b, p]) => { window.pad.buttons[b] = { pressed: p, value: Number(p) }; }, [button, pressed]); await page.waitForTimeout(150); };
+  let way = 14; const sounds = await until(page, async () => { await press(way, true); await press(way, false); way = 29 - way; return (await page.evaluate(() => window.started)) > 0; }, 6000);
   const [picked, all] = await heard(page, 'pick');
-  check('Gamepad: die Auswahl ist schon vor dem Start zu hören', picked && (await page.evaluate(() => window.started)) > 0, all);
+  check('Gamepad: die Auswahl ist schon vor dem Start zu hören', picked && sounds, all);
   await page.evaluate(() => { window.pad.buttons[0] = { pressed: true, value: 1 }; });
-  await page.waitForTimeout(3000);
+  // Erst wenn „Go“ wieder weg ist, sonst löst es die Meldung zum Ton gleich ab
+  await page.waitForFunction(() => window.vibeZero.race.phase === 'green' && window.vibeZero.race.clock > 1.2);
   await page.evaluate(() => { window.devices = []; new MutationObserver(() => window.devices.push(document.querySelector('#game').dataset.device)).observe(document.querySelector('#game'), { attributeFilter: ['data-device'] }); });
   check('Gamepad: die Datei ist da', seen.songs === 1);
   await page.keyboard.press('KeyM');
@@ -131,18 +134,20 @@ async function touch(name, viewport) {
 const middle = async (page, name) => { const b = await page.locator(name).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
 /** Die erste Berührung ist „Start“: Sie öffnet den Ton erst beim Loslassen, da brennt die erste Lampe schon. */
-async function direct() {
+async function direct(left = 3) {
   const { page } = await open({ viewport: { width: 390, height: 750 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, undefined, '?track=saltglass&rivals=3&class=medium');
   await record(page);
   await page.waitForTimeout(1500);
   const [x, y] = await middle(page, '.go');
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  await page.waitForFunction(() => window.vibeZero.race.lamps > 0);
-  const closed = await page.evaluate(() => window.started === 0 && window.vibeZero.race.lamps === 1);
+  await page.waitForFunction(() => { const lit = window.vibeZero.race.lamps > 0; if (lit) { window.shut = window.started === 0 && window.vibeZero.race.lamps === 1; const at = performance.now(); window.addEventListener('pointerup', () => { window.held = performance.now() - at; }, true); } return lit; });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   const [, order] = await heard(page, 'go');
-  check('Handy, gleich „Start“: alle drei Lampen und Go sind zu hören', closed && order === 'lamp,lamp,lamp,go' && (await page.evaluate(() => window.started)) === 4, order);
+  // Nach 0,4 s holt das Spiel die erste Lampe mit Absicht nicht mehr nach. War der Rechner so langsam, sagt der Versuch nichts
+  const { closed, held } = await page.evaluate(() => ({ closed: window.shut, held: window.held }));
+  if (held > 350 && left > 1) { await page.close(); return direct(left - 1); }
+  check('Handy, gleich „Start“: alle drei Lampen und Go sind zu hören', closed && order === "lamp,lamp,lamp,go" && (await page.evaluate(() => window.started)) === 4, `${order}, zu ${closed}, ${await page.evaluate(() => window.started)} begonnen, nach ${held?.toFixed(0)} ms`);
 }
 
 /** Schreibt mit, welcher Klang verlangt wird und wie viele wirklich beginnen. */

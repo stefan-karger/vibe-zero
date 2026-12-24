@@ -21,6 +21,10 @@ export function steerFrom(u: number): number {
 export type Stand = 'pick' | 'wait' | 'run' | 'done';
 const WORD: Record<Stand, string> = { pick: 'Race', wait: 'Start', run: 'Boost', done: 'Again' };
 
+/** Was angetippt wurde. */
+export interface Taps { boost: boolean; reset: boolean; enter: boolean; leave: boolean; choice: Choice | null }
+const NOTHING: Taps = { boost: false, reset: false, enter: false, leave: false, choice: null };
+
 /**
  * Steuerung mit den Daumen. Gas gibt der Gleiter selbst. Links lenkt ein Schieber, der dort entsteht, wo der Daumen aufsetzt.
  * Rechts liegen Boost und Bremse. Mehrere Finger zugleich, jeder gehört dem Feld, auf dem er aufgesetzt hat.
@@ -47,11 +51,7 @@ export class TouchPads {
   private away = false;
   private place = '';
   private drifting = false;
-  private boostEdge = false;
-  private resetEdge = false;
-  private enterEdge = false;
-  private leaveEdge = false;
-  private choice: Choice | null = null;
+  private readonly taps: Taps = { ...NOTHING };
   private shown: Stand | null = null;
 
   constructor(root: HTMLElement) {
@@ -103,12 +103,12 @@ export class TouchPads {
       this.drag(e.clientX);
     } else if (pad === 'go') {
       if (this.stand === 'wait') this.go = true;
-      else if (this.stand === 'pick') this.enterEdge = true;
-      else if (this.stand === 'done') this.resetEdge = true;
-      else this.boostEdge = true;
+      else if (this.stand === 'pick') this.taps.enter = true;
+      else if (this.stand === 'done') this.taps.reset = true;
+      else this.taps.boost = true;
       navigator.vibrate?.(12);
     } else if (pad === 'brake') this.held = true;
-    else if (pad === 'reset') this.resetEdge = true;
+    else if (pad === 'reset') this.taps.reset = true;
   }
 
   /** Legt die Schiene unter den Daumen. */
@@ -142,8 +142,8 @@ export class TouchPads {
     this.root.querySelector(`[data-pad='${pad}']`)!.classList.remove('held');
     if (pad === 'brake') this.held = this.drifting = false;
     // Gewählt wird beim Loslassen, erst dann gibt der Browser den Ton dazu frei
-    if (lifted && pad === 'tracks') this.leaveEdge = true;
-    if (lifted && CHOICES.includes(pad as Choice)) this.choice = pad as Choice;
+    if (lifted && pad === 'tracks') this.taps.leave = true;
+    if (lifted && CHOICES.includes(pad as Choice)) this.taps.choice = pad as Choice;
     if (pad !== 'steer') return;
     this.steer = this.lean = 0;
     this.zone.dataset.lean = '0';
@@ -164,8 +164,8 @@ export class TouchPads {
     boxes.forEach((b, i) => Object.assign(this.words[i]!.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.width}px`, height: `${b.height}px` }));
   }
 
-  /** Ergänzt die Eingabe für dieses Bild. */
-  read(out: ShipInput, grounded: boolean): void {
+  /** Ergänzt die Steuerung für dieses Bild. */
+  steerInto(out: ShipInput, grounded: boolean): void {
     if (this.steer) out.steer = this.steer;
     out.leanLeft ||= this.lean < 0;
     out.leanRight ||= this.lean > 0;
@@ -175,32 +175,17 @@ export class TouchPads {
     if (this.drifting) out.drift = true;
     else if (this.held) out.brake = 1;
     if (this.go && !this.away && !out.brake) out.throttle = 1;
-    out.boost ||= this.boostEdge;
-    this.boostEdge = false;
   }
 
-  takeReset(): boolean {
-    const r = this.resetEdge;
-    this.resetEdge = false;
-    return r;
-  }
-
-  takeEnter(): boolean {
-    const e = this.enterEdge;
-    this.enterEdge = false;
-    return e;
-  }
-
-  takeLeave(): boolean {
-    const e = this.leaveEdge;
-    this.leaveEdge = false;
-    return e;
-  }
-
-  takeChoice(): Choice | null {
-    const c = this.choice;
-    this.choice = null;
-    return c;
+  /** Legt dazu, was seit dem letzten Bild angetippt wurde. */
+  collect(into: Taps): void {
+    const { taps } = this;
+    into.boost ||= taps.boost;
+    into.reset ||= taps.reset;
+    into.enter ||= taps.enter;
+    into.leave ||= taps.leave;
+    into.choice = taps.choice;
+    Object.assign(taps, NOTHING);
   }
 
   /** Beschriftet die große Taste. Schreibt nur bei Änderung ins DOM. */

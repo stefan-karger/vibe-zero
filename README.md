@@ -147,8 +147,9 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 | `src/track/` | What every track is built on: drawing tools, B-spline, queries such as "which surface is below this point" |
 | `src/sim/` | Physics, racing line, drivers, collisions, race rules. No rendering, deterministic, 120 ticks per second |
 | `src/render/` | Road, camera, effects, image pipeline, quality control |
-| `src/app/` | What the browser remembers between visits |
-| `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, music and sounds, the field of rivals, track selection |
+| `src/screens/` | One file or folder per screen: choosing a track, the race |
+| `src/app/` | The frame around the screens: start, loop, image output, quality, fades, URL options, what the browser remembers |
+| `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, music and sounds, the field of rivals, everything that comes with a built track |
 | `scripts/` | Telemetry, performance, scoring of glider, city and phone layout, browser tests, pictures for this page |
 | `tools/blender/` | Bakes the detail textures of the glider, only needed if you change it |
 | `dev/` | Viewers for the glider and the environment |
@@ -169,7 +170,9 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Sounds.** There are no recordings. `src/game/sounds.ts` holds a small recipe of tones and noise for every impact, boost and signal; the browser renders them once, right after loading, while you are still on the grid. Engine, wind, scraping and recharging in `src/game/soundscape.ts` run all the time and only change pitch and volume. All signals use the notes E, B and F sharp, which fit the music anywhere.
 
-**Any screen.** `src/game/stage.ts` measures the stage and picks one of three layouts: desktop, landscape, portrait. All displays sit on a curved visor and have a fixed place in each layout (`data-at-tall`, `data-at-flat` in `index.html`). On narrow screens the camera widens its view so you can still read the track. `src/game/touch.ts` turns fingers into the same inputs as keyboard and gamepad.
+**Screens.** `src/main.ts` only puts the parts together. `src/app/game.ts` holds everything that outlives a screen, runs the loop and shows exactly one screen at a time. A screen (`src/app/screen.ts`) can enter, leave, calculate and draw. A new one is a file in `src/screens/` plus one field in `Game`; `game.show(...)` switches to it, `game.curtain.close(() => ...)` does so behind a fade. The screen that leaves keeps its state, so a race can go on later. `Game.start()` says which one comes first.
+
+**Any display.** `src/game/stage.ts` measures the stage and picks one of three layouts: desktop, landscape, portrait. All displays sit on a curved visor and have a fixed place in each layout (`data-at-tall`, `data-at-flat` in `index.html`). On narrow screens the camera widens its view so you can still read the track. `src/game/touch.ts` turns fingers into the same inputs as keyboard and gamepad.
 
 **Image.** The scene is rendered into an HDR target, the glow is built from it in four steps, and one final pass does anti-aliasing, speed blur and colour conversion together. Materials output linear HDR: anything above a brightness of 1 glows. Haze is computed per vertex, and the city is merged into a few large meshes.
 
@@ -179,7 +182,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Desert.** `src/worlds/mirage/desert/` computes the dunes from a few wave trains and cuts them back wherever the track needs room. The sun never moves, so the shadows of the dunes are calculated once and those of all buildings are rendered once into a depth map. During the race every pixel only looks them up.
 
-**Two worlds.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. Switching swaps the whole bundle behind a short fade. While you choose, a desktop keeps both worlds ready; a phone and every race hold just one.
+**Two worlds.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. `src/app/venues.ts` swaps the whole bundle while the picture is faded out. While you choose, a desktop keeps both worlds ready; a phone and every race hold just one.
 
 **Changing the track.** Each track draws its control points in `layout.ts` in its own folder below `src/worlds/`, with position, roll, width and curvature. There are two tools for that in `src/track/pen.ts`: one puts points on a map, the other drives and steers like a pen and can close the lap by itself. Zones (recharge strips, boost pads, gaps, open edges) refer to the index of a control point. `node scripts/plot-track.ts mirage` draws plan, elevation and curvature to `.shots/track.svg`.
 
@@ -191,7 +194,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 <summary><b>Testing and measuring</b></summary>
 
 ```sh
-npm test                      # physics, tracks, city, desert, light, drivers, classes, collisions, race rules, quality control, energy warning, music
+npm test                      # physics, tracks, city, desert, light, drivers, classes, collisions, race rules, input, quality control, energy warning, music
 npm run build                 # type check and production build
 node scripts/telemetry.ts     # driving data without a browser
 node scripts/e2e.mjs          # free run with real key presses in Chrome; like everything below it needs npm run dev to be running

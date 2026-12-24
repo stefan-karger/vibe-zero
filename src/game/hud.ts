@@ -1,3 +1,4 @@
+import type { MirrorShape } from '../render/rear-view';
 import type { Race, Racer } from '../sim/race';
 import type { Track } from '../track/track';
 import type { Vehicle } from '../vehicles/types';
@@ -82,16 +83,6 @@ export interface HudState {
 
 /** Zeilen der Ergebnisliste: die ersten fünf, dazu bei Bedarf der Spieler. */
 const ROWS = 6;
-
-/** Fläche des Rückspiegels auf dem Bildschirm. */
-export interface MirrorShape {
-  /** Je Spalte oben und unten ein Punkt, von links nach rechts, in Bildschirmkoordinaten von -1 bis 1. */
-  mesh: Float32Array;
-  /** Größe und abgeschrägte untere Ecken in CSS-Pixeln. */
-  width: number;
-  height: number;
-  cut: number;
-}
 
 export function formatTime(t: number): string {
   if (t <= 0) return '–:––.–––';
