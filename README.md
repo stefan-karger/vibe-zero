@@ -1,6 +1,6 @@
 <h1><img src="docs/banner.jpg" alt="Vibe Zero" /></h1>
 
-[![Scenes from the trailer: boosting through the field, sideways along a building, the jump, the half-pipe, the pipe and the loop](docs/trailer.webp)](https://stefan-karger.github.io/vibe-zero/trailer.mp4)
+<a href="https://stefan-karger.github.io/vibe-zero/trailer.mp4"><img src="docs/trailer.webp" alt="Scenes from the trailer: boosting through the field, sideways along a building, the jump, the half-pipe, the pipe and the loop" width="100%" /></a>
 
 [Watch the trailer with sound](https://stefan-karger.github.io/vibe-zero/trailer.mp4) (23 seconds)
 
