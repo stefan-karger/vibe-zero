@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Batch } from '../src/render/env/batch';
 import { gatherGlow, GLOW, glowPart, glowTexture } from '../src/render/env/glow';
 import type { City } from '../src/render/env/kit';
-import { saltglassBarrage } from '../src/track/layout';
+import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 import { Track } from '../src/track/track';
 
 const track = new Track(saltglassBarrage);

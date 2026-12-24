@@ -9,7 +9,7 @@
 import { BackSide, Box3, Color, Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer } from 'three';
 import type { ShipVisualState } from '../src/render/contracts';
 import { Pipeline } from '../src/render/pipeline';
-import { createShipFleet, createShipModel } from '../src/render/ship-model';
+import { createShipFleet, createShipModel } from '../src/vehicles/limelight/model';
 import { shared } from '../src/render/shading';
 
 const query = new URLSearchParams(location.search);

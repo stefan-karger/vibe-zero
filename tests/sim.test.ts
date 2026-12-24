@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Autopilot, type AutopilotOptions } from '../src/sim/autopilot';
-import { LIMELIGHT } from '../src/sim/params';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput, type SimEvent } from '../src/sim/ship-sim';
-import { saltglassBarrage } from '../src/track/layout';
+import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 import { Track } from '../src/track/track';
+import { HANDLING } from '../src/vehicles/limelight/handling';
 
 const track = new Track(saltglassBarrage);
 
@@ -14,7 +14,7 @@ function drive(sim: ShipSim, input: Partial<ShipInput>, seconds: number): SimEve
 }
 
 function runLaps(laps: number, options: AutopilotOptions = {}, maxSeconds = 200) {
-  const sim = new ShipSim(track);
+  const sim = new ShipSim(track, HANDLING);
   const pilot = new Autopilot(sim, options);
   const input = { ...NEUTRAL_INPUT };
   const log = { laps: [] as number[], walls: 0, landings: [] as number[], jumps: 0, top: 0, maxU: 0, lost: '', t: 0, minUp: 1 };
@@ -38,25 +38,25 @@ function runLaps(laps: number, options: AutopilotOptions = {}, maxSeconds = 200)
 
 describe('Antrieb', () => {
   it('steht ohne Eingabe still am Startpunkt', () => {
-    const sim = new ShipSim(track);
+    const sim = new ShipSim(track, HANDLING);
     const start = sim.pos.clone();
     drive(sim, {}, 3);
     expect(sim.pos.distanceTo(start)).toBeLessThan(0.5);
   });
 
   it('läuft vom Start weg mit bloßem Vollgas geradeaus', () => {
-    const sim = new ShipSim(track);
+    const sim = new ShipSim(track, HANDLING);
     drive(sim, { throttle: 1 }, 5);
     expect(Math.abs(sim.local.u)).toBeLessThan(2);
   });
 
   it('erreicht 90 % der Höchstgeschwindigkeit in 4 bis 8 Sekunden und bleibt darunter', () => {
-    const sim = new ShipSim(track);
+    const sim = new ShipSim(track, HANDLING);
     let t = 0;
-    while (sim.speed < LIMELIGHT.maxSpeed * 0.9 && t < 20) { sim.step({ ...NEUTRAL_INPUT, throttle: 1 }); t += FIXED_DT; }
+    while (sim.speed < HANDLING.maxSpeed * 0.9 && t < 20) { sim.step({ ...NEUTRAL_INPUT, throttle: 1 }); t += FIXED_DT; }
     expect(t).toBeGreaterThan(4);
     expect(t).toBeLessThan(8);
-    expect(sim.speed).toBeLessThanOrEqual(LIMELIGHT.maxSpeed);
+    expect(sim.speed).toBeLessThanOrEqual(HANDLING.maxSpeed);
   });
 
   it('Boost kostet Energie, hebt das Limit und klingt langsam aus', () => {
@@ -66,23 +66,23 @@ describe('Antrieb', () => {
     const before = sim.speed;
     sim.energy = 60;
     sim.step({ ...NEUTRAL_INPUT, throttle: 1, boost: true });
-    expect(sim.energy).toBeCloseTo(60 - LIMELIGHT.boostCost, 0);
+    expect(sim.energy).toBeCloseTo(60 - HANDLING.boostCost, 0);
     const pilot = new Autopilot(sim);
     const input = { ...NEUTRAL_INPUT };
-    for (let t = 0; t < LIMELIGHT.boostTime; t += FIXED_DT) sim.step(pilot.read(input));
+    for (let t = 0; t < HANDLING.boostTime; t += FIXED_DT) sim.step(pilot.read(input));
     const peak = sim.speed;
     expect(peak).toBeGreaterThan(before * 1.2);
     for (let t = 0; t < 1; t += FIXED_DT) sim.step(pilot.read(input));
-    expect(sim.speed).toBeGreaterThan(LIMELIGHT.maxSpeed);
+    expect(sim.speed).toBeGreaterThan(HANDLING.maxSpeed);
     expect(sim.speed).toBeLessThan(peak);
   });
 
   it('Boost zündet nur, wenn die Energie für die vollen Kosten reicht', () => {
-    const sim = new ShipSim(track);
-    sim.energy = LIMELIGHT.boostCost;
+    const sim = new ShipSim(track, HANDLING);
+    sim.energy = HANDLING.boostCost;
     sim.step({ ...NEUTRAL_INPUT, boost: true });
     expect(sim.boostLeft).toBe(0);
-    sim.energy = LIMELIGHT.boostCost + 1;
+    sim.energy = HANDLING.boostCost + 1;
     sim.step({ ...NEUTRAL_INPUT, boost: true });
     expect(sim.boostLeft).toBeGreaterThan(0);
     expect(sim.energy).toBeCloseTo(1, 5);
@@ -92,7 +92,7 @@ describe('Antrieb', () => {
 describe('Lenkung', () => {
   /** Kurswinkel nach einer Sekunde bei 250 m/s auf der Startgeraden. */
   function turn(input: Partial<ShipInput>) {
-    const sim = new ShipSim(track);
+    const sim = new ShipSim(track, HANDLING);
     const f = track.frameAt(300);
     track.surface(f, 0, 1, { pos: sim.pos, normal: sim.normal, lateral: f.right });
     sim.local.s = 300;
@@ -136,7 +136,7 @@ describe('Lenkung', () => {
 
 describe('Banden, Energie, Rücksetzen', () => {
   it('prallt ab, verliert Energie und Tempo, bleibt aber auf der Strecke', () => {
-    const sim = new ShipSim(track);
+    const sim = new ShipSim(track, HANDLING);
     drive(sim, { throttle: 1 }, 3);
     sim.events.length = 0;
     const events = drive(sim, { throttle: 1, steer: 1 }, 1.2);
@@ -146,7 +146,7 @@ describe('Banden, Energie, Rücksetzen', () => {
   });
 
   it('verliert bei leerer Energie und steht nach reset() wieder exakt am Start', () => {
-    const sim = new ShipSim(track);
+    const sim = new ShipSim(track, HANDLING);
     const start = sim.pos.clone();
     for (let i = 0; i < 120 * 60 && !sim.lost; i++) sim.step({ ...NEUTRAL_INPUT, throttle: 1, steer: i % 240 < 120 ? 1 : -1 });
     expect(sim.lost).toBe(true);
@@ -192,21 +192,21 @@ describe('Ganze Runden', () => {
 
 /** Neuer Gleiter mit Tempo an einer beliebigen Stelle, u in Metern. */
 function placed(s: number, u: number, speed: number): ShipSim {
-  const sim = new ShipSim(track);
+  const sim = new ShipSim(track, HANDLING);
   sim.placeAt(s, (2 * u) / track.frameAt(s).width, speed);
   return sim;
 }
 
 describe('Keine Tempo-Exploits', () => {
   it('Schrägfahren mit Seitenschub und Gegenlenken ist nicht schneller als geradeaus', () => {
-    const sim = placed(150, 0, LIMELIGHT.maxSpeed);
+    const sim = placed(150, 0, HANDLING.maxSpeed);
     let top = 0;
     for (let t = 0; t < 2.2; t += FIXED_DT) {
       const heading = sim.forward.dot(sim.local.frame.right);
       sim.step({ ...NEUTRAL_INPUT, throttle: 1, leanRight: true, steer: heading > -0.08 ? -1 : 1 });
       top = Math.max(top, sim.speed);
     }
-    expect(top).toBeLessThanOrEqual(LIMELIGHT.maxSpeed * 1.002);
+    expect(top).toBeLessThanOrEqual(HANDLING.maxSpeed * 1.002);
   });
 
   it('Boost in der Luft hält das Boost-Limit ein', () => {
@@ -219,7 +219,7 @@ describe('Keine Tempo-Exploits', () => {
       top = Math.max(top, sim.speed);
     }
     expect(sim.airTime).toBeGreaterThan(0.5);
-    expect(top).toBeLessThan(LIMELIGHT.maxSpeed * LIMELIGHT.boostTopFactor * 1.03);
+    expect(top).toBeLessThan(HANDLING.maxSpeed * HANDLING.boostTopFactor * 1.03);
   });
 
   it('eine Schubplatte löst pro Überfahrt nur einmal aus, auch an der Kante', () => {
@@ -228,14 +228,14 @@ describe('Keine Tempo-Exploits', () => {
       const sim = placed(dash.s0 - 12, (edge * track.frameAt(dash.s0).width) / 2, 278);
       for (let i = 0; i < 40; i++) sim.step({ ...NEUTRAL_INPUT, throttle: 1, leanLeft: i % 8 < 4, leanRight: i % 8 >= 4 });
       expect(sim.events.filter((e) => e.type === 'dash').length).toBeLessThanOrEqual(1);
-      expect(sim.speed).toBeLessThanOrEqual(LIMELIGHT.maxSpeed * LIMELIGHT.dashTopFactor);
+      expect(sim.speed).toBeLessThanOrEqual(HANDLING.maxSpeed * HANDLING.dashTopFactor);
     }
   });
 });
 
 describe('Banden, Kante und Rundenzählung', () => {
   it('ein Streifen schützt nicht vor dem Schaden des nächsten Einschlags', () => {
-    const half = track.frameAt(400).width / 2 - LIMELIGHT.halfWidth;
+    const half = track.frameAt(400).width / 2 - HANDLING.halfWidth;
     const sim = placed(400, half + 0.1, 200);
     const right = track.frameAt(400).right;
     sim.vel.addScaledVector(right, 5);
@@ -252,14 +252,14 @@ describe('Banden, Kante und Rundenzählung', () => {
       const sim = placed(gap.s1 - 8, 0, 200);
       sim.step(NEUTRAL_INPUT); // über der Lücke, hebt regulär ab
       expect(sim.grounded).toBe(false);
-      sim.pos.addScaledVector(sim.normal, -LIMELIGHT.hoverHeight - below);
+      sim.pos.addScaledVector(sim.normal, -HANDLING.hoverHeight - below);
       for (let i = 0; i < 60 && !sim.lost && !sim.grounded; i++) sim.step(NEUTRAL_INPUT);
       expect(sim.grounded).toBe(lands);
     }
   });
 
   it('Zurücksetzen über die Linie ergibt keine Runde', () => {
-    const sim = new ShipSim(track);
+    const sim = new ShipSim(track, HANDLING);
     drive(sim, { throttle: 1 }, 2.5);
     sim.forward.negate();
     sim.vel.negate();

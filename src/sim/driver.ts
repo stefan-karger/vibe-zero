@@ -1,10 +1,10 @@
 import { Vector3 } from 'three';
 import { createSurfacePoint, type Track, type Zone } from '../track/track';
-import { LIMELIGHT } from './params';
-import { LINE_ROOM, racingLines, type RacingLine } from './racing-line';
+import type { ShipParams } from './params';
+import { lineRoom, racingLines, type RacingLine } from './racing-line';
 import type { ShipInput, ShipSim } from './ship-sim';
 
-/** Was alle Fahrer über die Strecke wissen. Einmal beim Laden berechnet. */
+/** Was alle Fahrer über die Strecke wissen. Einmal beim Laden berechnet, die Linien für einen Gleiter mit diesen Fahrwerten. */
 export interface Course {
   track: Track;
   line: RacingLine;
@@ -31,8 +31,8 @@ export const TUNE = {
   dodge: 15, dodgeRise: 55,
 };
 
-export function createCourse(track: Track): Course {
-  const { line, charge } = racingLines(track);
+export function createCourse(track: Track, params: ShipParams): Course {
+  const { line, charge } = racingLines(track, params);
   // Von hinten nach vorn, zwei Runden lang, dann stimmt auch der Übergang am Ziel
   const n = Math.round(track.length / 10);
   const h = track.length / n;
@@ -116,7 +116,7 @@ export class Driver {
   /** Nimmt die jetzige Querlage als Ausgangsspur, damit er nicht zur Linie reißt. */
   settle(): void {
     const { sim } = this;
-    this.limit = sim.local.frame.width / 2 - LINE_ROOM;
+    this.limit = sim.local.frame.width / 2 - lineRoom(sim.params);
     const d = sim.local.u - this.path(sim.local.s) - this.home();
     this.shift = this.goal = Math.max(-12, Math.min(12, d));
     this.shiftRate = 0;
@@ -127,7 +127,7 @@ export class Driver {
   read(out: ShipInput, dt = 1 / 120): ShipInput {
     const { sim, course, options, surf } = this;
     const { track } = course;
-    const p = LIMELIGHT;
+    const p = sim.params;
     const v = Math.max(20, sim.speed);
     const s = sim.local.s;
 
@@ -146,7 +146,7 @@ export class Driver {
 
     // Gewünschte Spur: die Linie, um den Versatz daneben
     this.mix = this.charging * this.charging * (3 - 2 * this.charging);
-    this.limit = sim.local.frame.width / 2 - LINE_ROOM;
+    this.limit = sim.local.frame.width / 2 - lineRoom(sim.params);
     const slope = (this.lane(s + 14) - this.lane(s - 14)) / 28 + this.shiftRate / v;
     const off = this.off = sim.local.u - this.lane(s);
     track.surface(sim.local.frame, sim.local.u, 0, surf);
@@ -238,12 +238,13 @@ export class Driver {
   private readonly strip = { ahead: 0, gain: 0 };
   private nextRecharge(s: number): { ahead: number; gain: number } {
     const { track, recharges } = this.course;
+    const { params } = this.sim;
     this.strip.ahead = Infinity;
     for (const z of recharges) {
       const ahead = s >= z.s0 && s < z.s1 ? 0 : track.wrap(z.s0 - s);
       if (ahead >= this.strip.ahead) continue;
       this.strip.ahead = ahead;
-      this.strip.gain = ((z.s1 - z.s0) / LIMELIGHT.maxSpeed) * LIMELIGHT.rechargeRate;
+      this.strip.gain = ((z.s1 - z.s0) / params.maxSpeed) * params.rechargeRate;
     }
     return this.strip;
   }

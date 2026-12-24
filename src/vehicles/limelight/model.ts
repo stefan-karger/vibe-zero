@@ -3,8 +3,8 @@ import {
   InstancedMesh, DataTexture, DynamicDrawUsage, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, ShaderMaterial, Sphere, TextureLoader, Vector3, Vector4,
   type InstancedBufferAttribute, type IUniform, type Texture, type Matrix4, type PerspectiveCamera,
 } from 'three';
-import type { ShipFleet, ShipModel, ShipVisualState } from './contracts';
-import { FOG_FRAGMENT, FOG_VERTEX, shared } from './shading';
+import type { ShipFleet, ShipModel, ShipVisualState } from '../../render/contracts';
+import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../render/shading';
 
 /*
  * "Limelight": die Form ist streng symmetrisch, nur die Lackierung ist geteilt. Ein schlanker Rumpf mit langer facettierter Glaskanzel, hinten zwei
@@ -87,7 +87,7 @@ const BAND = skin([1, 1, 1], 0, 0, 0, 6);
 
 type Scheme = readonly [P3, P3, P3];
 /** Farbplätze des Spielers: 1 Weiß, 2 Schwarz, 3 Kobaltblau, 4 Rot. Blau und Rot berühren sich nirgends. */
-const LIMELIGHT: readonly P3[] = [[0.84, 0.85, 0.87], [0.018, 0.020, 0.025], [0.002, 0.150, 0.600], [0.62, 0.012, 0.018]];
+const PAINT: readonly P3[] = [[0.84, 0.85, 0.87], [0.018, 0.020, 0.025], [0.002, 0.150, 0.600], [0.62, 0.012, 0.018]];
 const BLUE = skin([1, 1, 1], 0.22, 1.5, 3);
 const RED = skin([1, 1, 1], 0.19, 1.7, 4);
 const FIN_BLUE = skin([1, 1, 1], 0.15, 3.0, 3);
@@ -486,7 +486,7 @@ class Shell {
 // ---------------------------------------------------------------- Zeichnung: Fugen, Schrift, Gebrauchsspuren
 
 /** Startnummer des Spielers. Die Gegner tragen keine. */
-const RACE_NUMBER = '25';
+export const RACE_NUMBER = '25';
 /** Aufteilung der Textur in Pixeln: oben die Draufsicht, darunter die rechte und die linke Seitenansicht. */
 const MAP = { w: 1024, h: 2048, top: 222, side: 138, right: 1650, left: 1850, x: 2.3, z: 3.85, y: 0.85 } as const;
 type Mapping = 0 | 1 | 2 | 3;
@@ -1218,8 +1218,8 @@ function reflectionTexture(): CanvasTexture {
 // ---------------------------------------------------------------- Gebackenes
 
 /** Backt tools/blender/bake-ship.mjs. Gelten nur für genau diese Form: Nach jeder Änderung am Netz neu backen. */
-const SHADE = [new URL('./ship/player-shade.webp', import.meta.url).href, new URL('./ship/near-shade.webp', import.meta.url).href, new URL('./ship/middle-shade.webp', import.meta.url).href] as const;
-const RELIEF = new URL('./ship/player-relief.webp', import.meta.url).href;
+const SHADE = [new URL('./player-shade.webp', import.meta.url).href, new URL('./near-shade.webp', import.meta.url).href, new URL('./middle-shade.webp', import.meta.url).href] as const;
+const RELIEF = new URL('./player-relief.webp', import.meta.url).href;
 
 /** Ein Pixel, der nichts verändert: Bis das Bild da ist, steht der Gleiter einfach ohne Feinschatten da. */
 function plain(r: number, g: number, b: number): Texture { const t = new DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; }
@@ -1610,7 +1610,7 @@ export function createShipModel(fins = true): ShipModel {
   const glow = new Vector4(1, 1.5, 0, 0.8);
   const power = { value: new Vector4() }; const time01 = { value: 0 };
   const alarm = { value: new Vector4(...WARN[0], 0) };
-  const material = hullMaterial([LIMELIGHT], 1, baked(SHADE[0], plain(255, 0, 0)), {
+  const material = hullMaterial([PAINT], 1, baked(SHADE[0], plain(255, 0, 0)), {
     uAlarm: alarm,
     uRelief: baked(RELIEF, plain(128, 128, 128)),
     uWeave: { value: 8 / TOW },

@@ -9,12 +9,14 @@ import { CRUISE, Race, type Racer } from '../sim/race';
 import { ShipSim } from '../sim/ship-sim';
 import { Lookout } from '../sim/traffic';
 import type { Track } from '../track/track';
+import type { Vehicle } from '../vehicles/types';
 import { trackOf, type World } from '../worlds';
 import { Field } from './field';
 import { Wreck } from './wreck';
 
 export interface Guests {
   renderer: WebGLRenderer;
+  vehicle: Vehicle;
   /** Die Gleiter der Gegner fahren auf jeder Strecke dieselben. */
   fleet: ShipFleet;
   rivals: number;
@@ -44,7 +46,7 @@ export class Venue {
   readonly cruiseEyes: Lookout;
   private readonly renderer: WebGLRenderer;
 
-  constructor(world: World, { renderer, fleet, rivals, dice, auto }: Guests) {
+  constructor(world: World, { renderer, vehicle, fleet, rivals, dice, auto }: Guests) {
     this.world = world;
     this.renderer = renderer;
     const track = this.track = trackOf(world);
@@ -54,11 +56,11 @@ export class Venue {
     track.solid = this.environment.solid;
     this.trackVisual = createTrackVisual(track, this.environment.road);
     this.lights = new StartLights(track);
-    this.wreck = new Wreck(track);
-    this.sim = new ShipSim(track);
-    const course = createCourse(track);
+    this.wreck = new Wreck(track, vehicle);
+    this.sim = new ShipSim(track, vehicle.handling);
+    const course = createCourse(track, vehicle.handling);
     this.pilot = auto === 'none' ? null : auto === 'calm' ? new Autopilot(this.sim) : new Driver(this.sim, course, { boost: true });
-    this.field = new Field(track, course, fleet, rivals, dice);
+    this.field = new Field(track, course, fleet, vehicle, rivals, dice);
     this.race = new Race(track, [...this.field.ships, this.sim]);
     this.me = this.race.racers.at(-1)!;
     this.field.join(this.race);

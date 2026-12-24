@@ -1,15 +1,16 @@
 // Kosten der Spiellogik für viele Gleiter: node scripts/bench-sim.ts [anzahl]
 import './ts-resolve.mjs';
 const { Track } = await import('../src/track/track.ts');
-const { saltglassBarrage } = await import('../src/track/layout.ts');
+const { saltglassBarrage } = await import('../src/worlds/saltglass/layout.ts');
+const { HANDLING } = await import('../src/vehicles/limelight/handling.ts');
 const { ShipSim, NEUTRAL_INPUT, FIXED_DT } = await import('../src/sim/ship-sim.ts');
 const { createCourse, Driver } = await import('../src/sim/driver.ts');
 
 const count = Number(process.argv[2] ?? 20);
 const track = new Track(saltglassBarrage);
-const course = createCourse(track);
+const course = createCourse(track, HANDLING);
 const ships = Array.from({ length: count }, () => {
-  const sim = new ShipSim(track);
+  const sim = new ShipSim(track, HANDLING);
   return { sim, pilot: new Driver(sim, course, { boost: true }), input: { ...NEUTRAL_INPUT } };
 });
 const tick = () => { for (const s of ships) { s.sim.step(s.pilot.read(s.input)); s.sim.events.length = 0; } };

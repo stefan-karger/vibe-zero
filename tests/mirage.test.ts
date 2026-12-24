@@ -3,17 +3,18 @@ import { Contacts } from '../src/sim/contact';
 import { createCourse, Driver } from '../src/sim/driver';
 import { Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../src/sim/ship-sim';
-import { LOOP, MIRAGE, mirageMeridian } from '../src/track/mirage';
+import { LOOP, MARKS, mirageMeridian } from '../src/worlds/mirage/layout';
 import { ChaseCamera, type CameraTarget } from '../src/render/chase-camera';
 import { aside, createFrame, isTube, Track } from '../src/track/track';
+import { HANDLING } from '../src/vehicles/limelight/handling';
 
 const track = new Track(mirageMeridian);
-const at = (name: keyof typeof MIRAGE): number => track.sAtT(MIRAGE[name]);
+const at = (name: keyof typeof MARKS): number => track.sAtT(MARKS[name]);
 const FULL: ShipInput = { ...NEUTRAL_INPUT, throttle: 1 };
 
 /** Setzt einen Gleiter an eine Stelle und fährt bis zur nächsten. Liefert, was unterwegs geschah. */
 function drive(from: number, to: number, lane: number, read: (sim: ShipSim) => ShipInput, each: (sim: ShipSim) => void = () => {}) {
-  const sim = new ShipSim(track);
+  const sim = new ShipSim(track, HANDLING);
   sim.placeAt(from, lane, 270);
   const seen: string[] = [];
   let hardest = 0;
@@ -38,8 +39,8 @@ describe('Looping', () => {
 
   it('hält jeden auf der Fahrbahn, auch langsam', () => {
     for (const speed of [60, 150, 270, 390]) {
-      const sim = new ShipSim(track);
-      const driver = new Driver(sim, createCourse(track), { speedLimit: speed });
+      const sim = new ShipSim(track, HANDLING);
+      const driver = new Driver(sim, createCourse(track, HANDLING), { speedLimit: speed });
       sim.placeAt(at('loopIn') - 60, 0, speed);
       driver.reset();
       driver.goal = 0;
@@ -78,7 +79,7 @@ describe('Außenröhre', () => {
       let round = 0;
       // Auch von Stellen aus, an denen sich die Röhre erst schließt oder schon wieder öffnet
       for (let s = pipe.s0 - 200; s < pipe.s1 + 250; s += 75) {
-        const sim = new ShipSim(track); sim.placeAt(s, 0, 270 * Math.max(0.2, way.throttle!));
+        const sim = new ShipSim(track, HANDLING); sim.placeAt(s, 0, 270 * Math.max(0.2, way.throttle!));
         const input: ShipInput = { ...NEUTRAL_INPUT, ...way, steer: (way.steer ?? 0) * dir, leanRight: Boolean(way.leanRight) && dir > 0, leanLeft: Boolean(way.leanRight) && dir < 0 };
         let turned = 0; const was = sim.pos.clone(); let u = 0;
         // Erst sammeln, dann prüfen: Eine Prüfung je Tick kostet mehr als die Fahrt selbst
@@ -104,7 +105,7 @@ describe('Außenröhre', () => {
   it('bringt jeden, der lenkt, aus jeder Lage in höchstens zwei Sekunden einmal ganz herum', () => {
     const pipe = track.zones.find((z) => z.kind === 'open' && isTube(track.frameAt(z.s0)))!;
     for (const dir of [1, -1]) for (const lane of [0, 0.4, -0.4, 0.9]) for (let s = pipe.s0 + 5; s < pipe.s1 - 620; s += 60) {
-      const sim = new ShipSim(track); sim.placeAt(s, lane, 270); let u = sim.local.u; let turned = 0; let t = 0;
+      const sim = new ShipSim(track, HANDLING); sim.placeAt(s, lane, 270); let u = sim.local.u; let turned = 0; let t = 0;
       for (; t < 2 && turned < sim.local.frame.width; t += FIXED_DT) { sim.step({ ...FULL, steer: dir }); turned += aside(sim.local.frame, u, sim.local.u) * dir; u = sim.local.u; }
       expect(turned, `s=${s.toFixed(0)} Spur ${lane} Richtung ${dir}`).toBeGreaterThanOrEqual(sim.local.frame.width);
     }
@@ -113,7 +114,7 @@ describe('Außenröhre', () => {
   it('macht aus gehaltenem Lenken eine Schraube nach vorn, und die Kamera bleibt draußen über dem Gleiter', () => {
     const pipe = track.zones.find((z) => z.kind === 'open' && isTube(track.frameAt(z.s0)))!;
     for (const speed of [80, 270, 380]) for (const steer of [1, -1]) for (const lean of [false, true]) for (let s = pipe.s0 - 60; s < pipe.s1 - 800; s += 130) {
-      const sim = new ShipSim(track); sim.placeAt(s, 0, speed);
+      const sim = new ShipSim(track, HANDLING); sim.placeAt(s, 0, speed);
       const target: CameraTarget = { pos: sim.pos, forward: sim.forward, normal: sim.normal, vel: sim.vel, speed: 1, boost: 0, airborne: false, round: false };
       const chase = new ChaseCamera(); chase.snap(target);
       const eye = { s, u: 0, h: 0, frame: createFrame() };
@@ -153,7 +154,7 @@ describe('Außenröhre', () => {
   });
 
   it('kennt an der Naht keinen Abstand: Links und rechts davon stößt man aneinander', () => {
-    const ships = [new ShipSim(track), new ShipSim(track)];
+    const ships = [new ShipSim(track, HANDLING), new ShipSim(track, HANDLING)];
     const race = new Race(track, ships);
     const s = at('tubeMid'); const half = track.frameAt(s).width / 2;
     ships[0]!.placeAt(s, 1 - 1 / half, 200);
@@ -166,7 +167,7 @@ describe('Außenröhre', () => {
 describe('Brücke ohne Banden', () => {
   it('lässt fallen, wer über den Rand fährt, und setzt ihn dort wieder ein, wo er war', () => {
     const z = track.zones.filter((o) => o.kind === 'open').at(-1)!;
-    const sim = new ShipSim(track);
+    const sim = new ShipSim(track, HANDLING);
     const race = new Race(track, [sim]);
     race.start();
     for (let t = 0; t < 4; t += FIXED_DT) race.step(FIXED_DT);
@@ -186,8 +187,8 @@ describe('Brücke ohne Banden', () => {
 
 describe('Fahrer auf Mirage Meridian', () => {
   it('fährt drei Runden schnell, ohne Berührung und mit Energiereserve', () => {
-    const sim = new ShipSim(track);
-    const driver = new Driver(sim, createCourse(track), { boost: true });
+    const sim = new ShipSim(track, HANDLING);
+    const driver = new Driver(sim, createCourse(track, HANDLING), { boost: true });
     driver.reset();
     driver.goal = 0;
     const input = { ...NEUTRAL_INPUT }; const times: number[] = []; let walls = 0; let least = 100;

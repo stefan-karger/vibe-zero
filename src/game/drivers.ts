@@ -1,6 +1,6 @@
 /** Fahrstil. Er bestimmt nur Entscheidungen, nie die Physik: Alle haben denselben Gleiter wie der Spieler. */
 export interface Style {
-  /** Seitlicher Abstand beim Vorbeifahren von Mitte zu Mitte in Metern. Berührung bei 4,2. */
+  /** So viel Luft lässt er beim Vorbeifahren zur Seite, in Metern. */
   berth: number;
   /** Abstand nach vorn in Metern, wenn kein Platz zum Vorbeifahren ist. */
   follow: number;
@@ -16,15 +16,15 @@ export interface Style {
 
 export const STYLES = {
   /** Saubere Linie, kaum Fehler. */
-  clean: { berth: 5.6, follow: 13, tow: 0, ram: 0, slips: 0.15, reserve: 14 },
+  clean: { berth: 1.4, follow: 13, tow: 0, ram: 0, slips: 0.15, reserve: 14 },
   /** Hängt sich an andere und schert aus dem Windschatten aus. */
-  tow: { berth: 5.2, follow: 12, tow: 1, ram: 0.15, slips: 0.3, reserve: 18 },
+  tow: { berth: 1, follow: 12, tow: 1, ram: 0.15, slips: 0.3, reserve: 18 },
   /** Drängelt, rempelt und fährt den Akku leer. */
-  push: { berth: 4.8, follow: 9, tow: 0.3, ram: 1, slips: 0.45, reserve: 12 },
+  push: { berth: 0.6, follow: 9, tow: 0.3, ram: 1, slips: 0.45, reserve: 12 },
   /** Hält Abstand und spart Energie. */
-  calm: { berth: 6, follow: 24, tow: 0, ram: 0, slips: 0.1, reserve: 42 },
+  calm: { berth: 1.8, follow: 24, tow: 0, ram: 0, slips: 0.1, reserve: 42 },
   /** Schnell, aber mit vielen Fehlern. */
-  wild: { berth: 5, follow: 11, tow: 0.2, ram: 0.35, slips: 1.5, reserve: 8 },
+  wild: { berth: 0.8, follow: 11, tow: 0.2, ram: 0.35, slips: 1.5, reserve: 8 },
 } as const satisfies Record<string, Style>;
 
 export interface Pilot {

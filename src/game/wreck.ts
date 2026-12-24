@@ -1,8 +1,8 @@
 import { Matrix4, Vector3 } from 'three';
 import { Explosion } from '../render/explosion';
-import { LIMELIGHT } from '../sim/params';
 import type { ShipSim } from '../sim/ship-sim';
 import { createFrame, createSurfacePoint, type Track } from '../track/track';
+import type { Vehicle } from '../vehicles/types';
 
 /** Unter einem Sturz liegt kein Boden, von dem etwas abspringt. */
 const NO_FLOOR = -1000;
@@ -14,13 +14,14 @@ const RETREAT = { back: 13, up: 2.5, rate: 2.6 } as const;
  * In der Luft fällt sie weiter, und wo der Gleiter gegen etwas geprallt ist, bleibt sie dort.
  */
 export class Wreck {
-  readonly blast = new Explosion(LIMELIGHT.hoverHeight);
+  readonly blast: Explosion;
   /** Worauf die Kamera schaut: Ort, Richtung, Hochachse und Bewegung. */
   readonly pos = new Vector3();
   readonly ahead = new Vector3();
   readonly up = new Vector3();
   readonly vel = new Vector3();
   private readonly track: Track;
+  private readonly hover: number;
   private readonly frame = createFrame();
   private readonly at = createSurfacePoint();
   private readonly basis = new Matrix4();
@@ -32,8 +33,10 @@ export class Wreck {
   private free = false;
   private stuck = false;
 
-  constructor(track: Track) {
+  constructor(track: Track, { handling, debris }: Pick<Vehicle, 'handling' | 'debris'>) {
     this.track = track;
+    this.hover = handling.hoverHeight;
+    this.blast = new Explosion(this.hover, debris);
   }
 
   start(sim: ShipSim): void {
@@ -66,7 +69,7 @@ export class Wreck {
     } else {
       this.speed *= Math.exp(-4.5 * dt);
       this.s += this.speed * dt;
-      this.track.surface(this.track.frameAt(this.s, frame), this.u, LIMELIGHT.hoverHeight, at);
+      this.track.surface(this.track.frameAt(this.s, frame), this.u, this.hover, at);
       this.vel.copy(frame.tangent).multiplyScalar(this.speed);
       this.up.copy(at.normal);
       this.ahead.copy(frame.tangent);

@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { createFrame, createSurfacePoint, isTube, type Track, type TrackLocal } from '../track/track';
-import { LIMELIGHT, type ShipParams } from './params';
+import type { ShipParams } from './params';
 
 export const FIXED_DT = 1 / 120;
 
@@ -33,8 +33,6 @@ export type SimEvent =
 
 /** So dick ist die Fahrbahn samt Gleiter davor. */
 const DECK = 3.4;
-/** So weit ragt die Nase vor die Mitte. */
-const NOSE = 3;
 /** Wer neben oder unter der Strecke so lange gleitet, kommt nicht mehr zurück. In Sekunden. */
 const LONGEST_FALL = 2.4;
 /** Ab dieser Wölbung nach außen rollt sich die Fahrbahn zur Röhre, und ihr Rand leitet um, statt anzuhalten. */
@@ -106,7 +104,7 @@ export class ShipSim {
   private readonly q = new Quaternion();
   private readonly surf = createSurfacePoint();
 
-  constructor(track: Track, params: ShipParams = LIMELIGHT) {
+  constructor(track: Track, params: ShipParams) {
     this.track = track;
     this.params = params;
     this.reset();
@@ -277,7 +275,7 @@ export class ShipSim {
     const p = this.params;
     const k = clamp(speed / p.maxSpeed, 0, 1);
     let rate = p.turnLow + (p.turnHigh - p.turnLow) * k * (2 - k);
-    const over = clamp(speed / p.maxSpeed - 1, 0, 0.42) / 0.42;
+    const over = clamp((speed / p.maxSpeed - 1) / (p.boostTopFactor - 1), 0, 1);
     rate += (p.turnBoost - p.turnHigh) * over;
     // Im Stand soll er sich drehen können, aber nicht kreiseln.
     return rate * clamp(0.35 + speed / 40, 0, 1);
@@ -572,7 +570,7 @@ export class ShipSim {
     // Zu tief für die Landekante: Er prallt gegen ihre Stirn, weiter unten gegen das, was dort steht
     const edge = overRoad && local.h <= -0.4 && local.h > -DECK;
     const low = local.h < -0.4 || Math.abs(local.u) > half + 6;
-    if (edge || (low && track.solid?.(this.tmp.copy(this.pos).addScaledVector(this.forward, NOSE)))) {
+    if (edge || (low && track.solid?.(this.tmp.copy(this.pos).addScaledVector(this.forward, this.params.nose)))) {
       this.vel.set(0, 0, 0);
       this.lose('fall');
     } else if (this.pos.y < 0.5 || local.h < -70 || (low && this.airTime > LONGEST_FALL)) this.lose('fall');

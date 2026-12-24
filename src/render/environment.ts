@@ -9,6 +9,7 @@ import { CraftLight } from './env/light';
 import { cityMaterial, groundMaterial, hologramMaterial, skyMaterial, streakMaterial } from './env/materials';
 import { DUSK } from './env/air';
 import { setAir, shared } from './shading';
+import { NIGHT } from '../worlds/saltglass/road';
 
 /** Baut Saltglass, die senkrechte Megastadt rund um die Strecke. */
 export function createEnvironment(scene: Object3D, track: Track): Environment {
@@ -42,6 +43,7 @@ export function createEnvironment(scene: Object3D, track: Track): Environment {
   enter();
   return {
     enter,
+    road: NIGHT,
     light(at, dt) { craft.update(at, dt); },
     update(camera) { city.cull(camera.position.x, camera.position.z, DUSK.end); },
     solid(at) { return city.solids.inside(at.x, at.y, at.z); },

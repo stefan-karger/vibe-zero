@@ -14,8 +14,8 @@ export const BLAST = {
 
 const SHARDS = 52;
 const EMBERS = 190;
-/** Lack und Carbon des Gleiters, linear. Weiß und Schwarz überwiegen wie auf dem Rumpf. */
-const PAINT = [[0.55, 0.56, 0.60], [0.03, 0.032, 0.04], [0.02, 0.10, 0.55], [0.045, 0.047, 0.055], [0.55, 0.56, 0.60], [0.03, 0.032, 0.04], [0.02, 0.10, 0.55], [0.09, 0.09, 0.10], [0.50, 0.012, 0.016]] as const;
+
+type Paint = readonly (readonly [number, number, number])[];
 
 /**
  * Der Gleiter platzt: Blitz, Glutball, Druckwelle auf der Fahrbahn, Trümmer in Lackfarben, Glut.
@@ -34,10 +34,11 @@ export class Explosion {
   private readonly uFloor = { value: 0 };
   private readonly hover: number;
 
-  constructor(hover: number) {
+  /** `paint` = Farben der Trümmer, linear. */
+  constructor(hover: number, paint: Paint) {
     this.hover = hover;
     const uniforms = { uAge: this.uAge, uSeed: this.uSeed, uFloor: this.uFloor };
-    this.object.add(shards(uniforms), glow(uniforms), embers(uniforms));
+    this.object.add(shards(uniforms, paint), glow(uniforms), embers(uniforms));
     for (const o of this.object.children) o.frustumCulled = false;
     this.object.visible = false;
   }
@@ -77,7 +78,7 @@ const FLIGHT = /* glsl */ `
     return p;
   }`;
 
-function shards(uniforms: Uniforms): Mesh {
+function shards(uniforms: Uniforms, paint: Paint): Mesh {
   let seed = 41;
   const rnd = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const pos: number[] = []; const nrm: number[] = []; const from: number[] = []; const push: number[] = []; const color: number[] = []; const spin: number[] = [];
@@ -92,7 +93,7 @@ function shards(uniforms: Uniforms): Mesh {
     // Start dort, wo das Teil am Gleiter saß: 4,4 m breit, 7 m lang
     const start = new Vector3((rnd() - 0.5) * 3.6, (rnd() - 0.3) * 0.7, (rnd() - 0.5) * 5.6);
     const out = new Vector3(start.x * 6 + (rnd() - 0.5) * 16, 7 + rnd() * 19, start.z * 2.6 + (rnd() - 0.62) * 22);
-    const c = PAINT[i % PAINT.length]!; const s = [(rnd() - 0.5), (rnd() - 0.5), (rnd() - 0.5), 5 + rnd() * 13];
+    const c = paint[i % paint.length]!; const s = [(rnd() - 0.5), (rnd() - 0.5), (rnd() - 0.5), 5 + rnd() * 13];
     for (const [p, q, r, edge] of faces) {
       n.crossVectors(a.subVectors(q, p), b.subVectors(r, p)).normalize();
       for (const v of [p, q, r]) { pos.push(v.x, v.y, v.z); nrm.push(n.x, n.y, n.z); from.push(start.x, start.y, start.z); push.push(out.x, out.y, out.z); color.push(...c, edge); spin.push(...s); }

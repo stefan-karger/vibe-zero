@@ -1,5 +1,6 @@
 import type { Race, Racer } from '../sim/race';
 import type { Track } from '../track/track';
+import type { Vehicle } from '../vehicles/types';
 import type { World } from '../worlds';
 import type { AlarmLevel } from './alarm';
 import { cap, Chooser } from './chooser';
@@ -105,6 +106,8 @@ export class Hud {
   private readonly cache = new Map<string, string>();
   private readonly slots = new Map<string, Element>();
   private readonly root: HTMLElement;
+  /** Startnummer des Spielers. */
+  private readonly number: string;
   private readonly stage: Stage;
   private readonly visor: Visor;
   private readonly map: Minimap;
@@ -118,8 +121,10 @@ export class Hud {
   private chaseAt = NaN;
   private warming = true;
 
-  constructor(root: HTMLElement, stage: Stage, track: Track) {
+  constructor(root: HTMLElement, stage: Stage, track: Track, vehicle: Pick<Vehicle, 'number' | 'color'>) {
     this.root = root;
+    this.number = vehicle.number;
+    root.style.setProperty('--me', vehicle.color);
     this.stage = stage;
     this.visor = new Visor(stage);
     // Texte liegen auf Bögen: der Inhalt wandert in einen textPath, dessen Linie layout() zeichnet
@@ -457,7 +462,7 @@ export class Hud {
       row.classList.toggle('me', r === me);
       row.dataset.paint = r === me ? 'me' : String(r.id % 8);
       this.text(`place${i}`, String(r.place));
-      this.text(`nr${i}`, r === me ? '25' : String(driver.number));
+      this.text(`nr${i}`, r === me ? this.number : String(driver.number));
       this.text(`name${i}`, r === me ? 'You' : driver.name);
       this.text(`gap${i}`, !r.finish ? (r.out ? 'out' : 'racing') : r.place === 1 ? formatTime(r.finish) : `+${(r.finish - lead).toFixed(3)}`);
     });

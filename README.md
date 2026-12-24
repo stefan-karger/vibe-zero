@@ -142,10 +142,12 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 | Path | Contents |
 | --- | --- |
-| `src/track/` | Track definition, B-spline, queries such as "which surface is below this point" |
-| `src/sim/` | Physics, handling values, racing line, drivers, collisions, race rules. No rendering, deterministic, 120 ticks per second |
-| `src/worlds.ts` | The list of worlds: track, place, camera for the track selection |
-| `src/render/` | Road, gliders, camera, effects, image pipeline, quality control; the city is in `env/`, the desert in `desert/` |
+| `src/worlds/` | One folder per track with its layout; `index.ts` is the list the track selection shows |
+| `src/vehicles/` | One folder per glider: handling values, model, textures |
+| `src/track/` | What every track is built on: drawing tools, B-spline, queries such as "which surface is below this point" |
+| `src/sim/` | Physics, racing line, drivers, collisions, race rules. No rendering, deterministic, 120 ticks per second |
+| `src/render/` | Road, camera, effects, image pipeline, quality control; the city is in `env/`, the desert in `desert/` |
+| `src/app/` | What the browser remembers between visits |
 | `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, music and sounds, the field of rivals, track selection |
 | `scripts/` | Telemetry, performance, scoring of glider, city and phone layout, browser tests, pictures for this page |
 | `tools/blender/` | Bakes the detail textures of the glider, only needed if you change it |
@@ -155,7 +157,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 <details>
 <summary><b>How it works</b></summary>
 
-**Physics.** On the ground, a magnetic field holds the glider to the surface. Velocity and nose lie in the tangent plane and the surface normal is carried along in every tick, so wall rides and the barrel roll cost no speed. Grip turns the velocity towards the nose, with a cap on lateral acceleration: boost, and you drift wider. In the air it follows a ballistic arc with adjustable gravity, and below the road the pillars and buildings are solid. All tuning values are in `src/sim/params.ts`.
+**Physics.** On the ground, a magnetic field holds the glider to the surface. Velocity and nose lie in the tangent plane and the surface normal is carried along in every tick, so wall rides and the barrel roll cost no speed. Grip turns the velocity towards the nose, with a cap on lateral acceleration: boost, and you drift wider. In the air it follows a ballistic arc with adjustable gravity, and below the road the pillars and buildings are solid. All tuning values are in `src/vehicles/limelight/handling.ts`, `src/sim/params.ts` says what they mean.
 
 **Rivals.** While loading, `src/sim/racing-line.ts` computes a racing line in about 40 ms: as little curvature as possible, a short path, across all boost pads, plus a second line over the recharge strips. `src/sim/driver.ts` follows it with the same inputs a human has: steering, strafe, throttle and boost. It fires the boost when the road is clear and the last one is used up, and picks up energy when a recharge strip is worth it. `src/sim/traffic.ts` is its pair of eyes: 20 times a second it chooses the clearest of 17 lanes beside the racing line, avoids, overtakes, or lifts off when there is no way through.
 
@@ -179,7 +181,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Two worlds.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. Switching swaps the whole bundle behind a short fade. While you choose, a desktop keeps both worlds ready; a phone and every race hold just one.
 
-**Changing the track.** `src/track/layout.ts` and `src/track/mirage.ts` hold control points with position, roll, width and curvature. Zones (recharge strips, boost pads, gaps, open edges) refer to the index of a control point. `node scripts/plot-track.ts` draws plan, elevation and curvature to `.shots/track.svg`.
+**Changing the track.** Each track draws its control points in `layout.ts` in its own folder below `src/worlds/`, with position, roll, width and curvature. There are two tools for that in `src/track/pen.ts`: one puts points on a map, the other drives and steers like a pen and can close the lap by itself. Zones (recharge strips, boost pads, gaps, open edges) refer to the index of a control point. `node scripts/plot-track.ts mirage` draws plan, elevation and curvature to `.shots/track.svg`.
 
 </details>
 

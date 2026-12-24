@@ -1,3 +1,4 @@
+import type { Zone } from '../track/track';
 import type { Course } from './driver';
 import type { ShipInput, ShipSim } from './ship-sim';
 
@@ -16,7 +17,7 @@ export class Nerves {
   private readonly sim: ShipSim;
   private readonly course: Course;
   private readonly dice: () => number;
-  private readonly gap: number;
+  private readonly gaps: readonly Zone[];
   private next = Infinity;
   private kind: 'steer' | 'lift' | 'boost' = 'steer';
   private left = 0;
@@ -26,7 +27,7 @@ export class Nerves {
     this.sim = sim;
     this.course = course;
     this.dice = dice;
-    this.gap = course.track.zones.find((z) => z.kind === 'gap')?.s0 ?? -1;
+    this.gaps = course.track.zones.filter((z) => z.kind === 'gap');
   }
 
   reset(): void {
@@ -44,7 +45,7 @@ export class Nerves {
       this.next -= dt;
       if (this.next > 0) return;
       const { sim, course } = this;
-      if (!sim.grounded || sim.lost || (this.gap >= 0 && course.track.wrap(this.gap - sim.local.s) < CAREFUL)) return;
+      if (!sim.grounded || sim.lost || this.gaps.some((z) => course.track.wrap(z.s0 - sim.local.s) < CAREFUL)) return;
       const d = this.dice();
       this.kind = d < 0.5 ? 'steer' : d < 0.85 || sim.energy < 40 ? 'lift' : 'boost';
       this.side = this.dice() < 0.5 ? -1 : 1;

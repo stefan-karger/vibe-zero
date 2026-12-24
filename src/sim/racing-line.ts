@@ -1,13 +1,13 @@
 import { Quaternion, Vector3 } from 'three';
 import { createFrame, createSurfacePoint, isTube, type Track } from '../track/track';
-import { LIMELIGHT } from './params';
+import type { ShipParams } from './params';
 
 /** Stützpunkte der Linie in Metern Abstand. */
 const SPACING = 10;
 /** Querlagen, an denen die Krümmung der Fahrbahn vorab gemessen wird, als Anteil der halben Breite. */
 const OFFSETS = 9;
 /** Mindestabstand der Linie zum Fahrbahnrand: halber Gleiter und etwas Luft für Fehler. */
-export const LINE_ROOM = LIMELIGHT.halfWidth + 3;
+export const lineRoom = (params: ShipParams): number => params.halfWidth + 3;
 /** In einer Röhre bleibt die Linie in der Mitte: oben an der Wand kostet jeder Fehler die Kontrolle. */
 const TUBE_CURL = Math.PI / 3;
 const TUBE_SHARE = 0.6;
@@ -67,7 +67,8 @@ interface Road {
   long: Float64Array;
 }
 
-function survey(track: Track): Road {
+/** `margin` = Mindestabstand zum Rand, siehe lineRoom(). */
+function survey(track: Track, margin: number): Road {
   const n = Math.round(track.length / SPACING);
   const h = track.length / n;
   const road: Road = {
@@ -104,7 +105,7 @@ function survey(track: Track): Road {
     track.frameAt(s, frame);
     const half = frame.width / 2;
     road.half[i] = half;
-    const room = half - LINE_ROOM;
+    const room = half - margin;
     road.limit[i] = Math.abs(frame.curl) > TUBE_CURL ? Math.min(room, half * TUBE_SHARE) : room;
     for (let j = 0; j < OFFSETS; j++) {
       // Wie in ShipSim: Die Fahrtrichtung dreht sich mit der Fläche mit. Was danach zur neuen Richtung fehlt, muss gelenkt werden
@@ -149,8 +150,8 @@ function solveBand(d: Float64Array, e: Float64Array, f: Float64Array, b: Float64
  * Gesucht ist die Querlage u(s), deren Weg sich mit bend(s, u) + u'' krümmt. Das ist je Schritt ein lineares Ausgleichsproblem
  * mit fünf Diagonalen und in wenigen Millisekunden direkt gelöst.
  */
-export function racingLines(track: Track): { line: RacingLine; charge: RacingLine } {
-  const road = survey(track);
+export function racingLines(track: Track, params: ShipParams): { line: RacingLine; charge: RacingLine } {
+  const road = survey(track, lineRoom(params));
   return { line: findLine(track, road, false), charge: findLine(track, road, true) };
 }
 

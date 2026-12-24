@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { saltglassBarrage } from '../src/track/layout';
-import { mirageMeridian } from '../src/track/mirage';
+import { saltglassBarrage } from '../src/worlds/saltglass/layout';
+import { mirageMeridian } from '../src/worlds/mirage/layout';
 import { createFrame, Track, type TrackLocal } from '../src/track/track';
 
 const TRACKS = [

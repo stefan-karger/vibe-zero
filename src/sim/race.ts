@@ -1,4 +1,4 @@
-import type { Track } from '../track/track';
+import type { Track, Zone } from '../track/track';
 import { Contacts } from './contact';
 import type { ShipSim } from './ship-sim';
 
@@ -14,10 +14,10 @@ const POLE = 20;
 const ROW = 11;
 const LANE = 0.3;
 
-/** Sturz im Rennen: so lange weg, dann mit gebremstem Tempo hinter der Lücke zurück und kurz unberührbar. */
-const FALL = { away: 1.5, behindGap: 40, speed: 0.65, cost: 20, least: 10, ghost: 1.5 } as const;
+/** Sturz im Rennen: so lange weg, dann mit gebremstem Tempo hinter der Lücke zurück und kurz unberührbar. Wer frühestens `before` Meter vor ihr abstürzt, hat den Sprung verfehlt. */
+const FALL = { away: 1.5, behindGap: 40, before: 150, speed: 0.65, cost: 20, least: 10, ghost: 1.5 } as const;
 
-/** Nach dem Ziel fahren alle gemütlich weiter, in m/s. Langsamer als 205 schafft niemand den Sprung. */
+/** Nach dem Ziel fahren alle gemütlich weiter, in m/s. Muss für jeden Sprung reichen: Auf Saltglass Barrage braucht der Limelight 205. */
 export const CRUISE = 225;
 
 /** grid = Aufstellung, lights = Ampel läuft, green = Rennen. */
@@ -52,8 +52,7 @@ export class Race {
   readonly laps: number;
   readonly contacts: Contacts;
   private readonly track: Track;
-  /** Hier geht es hinter dem Sprung weiter. Ohne Sprung dort, wo man die Strecke verlassen hat. */
-  private readonly landing: number | null;
+  private readonly gaps: readonly Zone[];
   /** Startaufstellung: wer auf welchem Platz steht. */
   private grid: readonly number[];
 
@@ -64,7 +63,7 @@ export class Race {
     this.order = [...this.racers];
     this.grid = this.racers.map((r) => r.id);
     this.contacts = new Contacts(track, this.racers);
-    this.landing = track.zones.find((z) => z.kind === 'gap')?.s1 ?? null;
+    this.gaps = track.zones.filter((z) => z.kind === 'gap');
     this.lineUp();
   }
 
@@ -131,9 +130,16 @@ export class Race {
     r.away += dt;
     if (r.away < FALL.away) return;
     const { sim } = r;
-    const s = this.landing === null ? sim.local.s : this.track.wrap(this.landing + FALL.behindGap);
-    // Wer erst dahinter von der Fahrbahn rutscht, kommt dort wieder herauf und gewinnt nichts
-    sim.recover(this.track.delta(s, sim.local.s) > 0 ? sim.local.s : s, 0, sim.params.maxSpeed * FALL.speed, FALL.cost, FALL.least, r.away);
+    // Wer einen Sprung verfehlt hat, kommt dahinter wieder auf die Fahrbahn, sonst dort, wo der Sturz endete
+    let s = sim.local.s;
+    let near = Infinity;
+    for (const z of this.gaps) {
+      const ahead = this.track.delta(sim.local.s, z.s1);
+      if (ahead < -FALL.behindGap || ahead > this.track.wrap(z.s1 - z.s0) + FALL.before || ahead > near) continue;
+      near = ahead;
+      s = this.track.wrap(z.s1 + FALL.behindGap);
+    }
+    sim.recover(s, 0, sim.params.maxSpeed * FALL.speed, FALL.cost, FALL.least, r.away);
     r.away = 0;
     r.ghost = FALL.ghost;
   }

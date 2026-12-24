@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { Autopilot } from '../src/sim/autopilot';
 import { CRUISE, Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
-import { saltglassBarrage } from '../src/track/layout';
+import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 import { Track } from '../src/track/track';
+import { HANDLING } from '../src/vehicles/limelight/handling';
 
 const track = new Track(saltglassBarrage);
 
 function field(count: number, limits: (i: number) => number, laps = 3) {
   const cars = Array.from({ length: count }, (_, i) => {
-    const sim = new ShipSim(track);
+    const sim = new ShipSim(track, HANDLING);
     return { sim, pilot: new Autopilot(sim, { speedLimit: limits(i), lane: ((i % 5) - 2) * 0.2 }), input: { ...NEUTRAL_INPUT } };
   });
   const race = new Race(track, cars.map((c) => c.sim), laps);
@@ -107,9 +108,40 @@ describe('Rennen', () => {
     expect(gone.sim.lost).toBe(true);
   });
 
+  it('setzt nach einem Sturz nur beim Sprung dahinter wieder ein, sonst an Ort und Stelle', () => {
+    const gap = track.zones.find((z) => z.kind === 'gap')!;
+    const back = (s: number): number => {
+      const sim = new ShipSim(track, HANDLING); const race = new Race(track, [sim]);
+      race.start(); while (race.phase !== 'green') race.step(FIXED_DT);
+      sim.placeAt(s, 0, 200); sim['lose']('fall');
+      for (let t = 0; t < 2 && sim.lost; t += FIXED_DT) race.step(FIXED_DT);
+      expect(sim.lost).toBe(false);
+      return track.delta(gap.s1, sim.local.s);
+    };
+    expect(back(gap.s0 + 10)).toBeCloseTo(40, 0);
+    expect(back(gap.s0 - 60)).toBeCloseTo(40, 0);
+    expect(back(gap.s1 + 20)).toBeCloseTo(40, 0);
+    expect(back(gap.s1 + 200)).toBeCloseTo(200, 0);
+    expect(back(gap.s1 - 600)).toBeCloseTo(-600, 0);
+    expect(back(gap.s1 + 3000)).toBeCloseTo(3000, 0);
+    expect(back(gap.s1 - 3000)).toBeCloseTo(-3000, 0);
+  });
+
+  it('nimmt bei zwei Sprüngen kurz hintereinander den, der verfehlt wurde', () => {
+    const gaps = [[1000, 1100], [1300, 1400]].map(([s0, s1]) => ({ kind: 'gap', s0, s1, u0: -1, u1: 1 }));
+    const twice = new Proxy(track, { get: (t, k) => (k === 'zones' ? gaps : typeof t[k as keyof Track] === 'function' ? (t[k as keyof Track] as Function).bind(t) : t[k as keyof Track]) });
+    for (const [lost, back] of [[1050, 1140], [1120, 1140], [1155, 1440], [1350, 1440]] as const) {
+      const sim = new ShipSim(track, HANDLING); const race = new Race(twice, [sim]);
+      race.start(); while (race.phase !== 'green') race.step(FIXED_DT);
+      sim.placeAt(lost, 0, 200); sim['lose']('fall');
+      for (let t = 0; t < 2 && sim.lost; t += FIXED_DT) race.step(FIXED_DT);
+      expect(sim.local.s).toBeCloseTo(back, 0);
+    }
+  });
+
   it('nach dem Ziel fahren alle weiter, ohne in die Lücke zu fallen', () => {
     for (const lane of [-0.3, 0, 0.3]) {
-      const sim = new ShipSim(track);
+      const sim = new ShipSim(track, HANDLING);
       sim.placeAt(track.length - 20, lane, sim.params.maxSpeed);
       const pilot = new Autopilot(sim, { speedLimit: CRUISE, lane });
       const input = { ...NEUTRAL_INPUT };

@@ -1,12 +1,15 @@
 import { aside, type Track } from '../track/track';
 import type { Racer } from './race';
+import type { ShipParams } from './params';
 
-/** Ein Gleiter als Kapsel in Streckenkoordinaten: 4,2 m breit, 7,3 m lang, vorn und hinten rund. */
-const RADIUS = 2.1;
-const SEGMENT = 3.1;
-const REACH = SEGMENT + 2 * RADIUS;
-/** Wer höher oder tiefer fliegt, kommt vorbei. */
-const TALL = 2;
+/**
+ * Ein Gleiter ist eine Kapsel in Streckenkoordinaten, siehe `bodyRadius` und `bodyLength`. Zwei berühren sich, sobald ihre Mitten
+ * quer näher sind als `wide`. Längs kommt das gerade Stück beider dazu, je zur Hälfte.
+ */
+const long = (a: ShipParams, b: ShipParams): number => (a.bodyLength + b.bodyLength) / 2;
+/** Berührung nebeneinander und hintereinander, von Mitte zu Mitte. `room` = Luft dazu, für alle, die vorher ausweichen wollen. */
+export const wide = (a: ShipParams, b: ShipParams, room = 0): number => a.bodyRadius + (b.bodyRadius + room);
+export const reach = (a: ShipParams, b: ShipParams, room = 0): number => long(a, b) + (wide(a, b) + room);
 
 /** Rückprall seitlich und längs, dazu ein Mindeststoß, damit niemand aneinander klebt. */
 const BOUNCE = { side: 0.35, long: 0.1, least: 5 } as const;
@@ -109,7 +112,7 @@ export class Contacts {
         const gap = track.wrap(front.racer.sim.local.s - back.racer.sim.local.s);
         if (gap > DRAFT.far) break;
         if (front.racer.out || front.racer.sim.lost) continue;
-        if (gap < REACH && Contacts.solid(back.racer) && Contacts.solid(front.racer)) this.meet(back, front, gap);
+        if (gap < reach(back.racer.sim.params, front.racer.sim.params) && Contacts.solid(back.racer) && Contacts.solid(front.racer)) this.meet(back, front, gap);
         this.suck(back, front, gap);
       }
     }
@@ -122,7 +125,7 @@ export class Contacts {
           const b = ring[(i + j) % n]!.racer;
           if (b === a || !Contacts.solid(b)) continue;
           const gap = track.delta(a.sim.local.s, b.sim.local.s);
-          if (Math.abs(gap) < REACH) Contacts.part(gap < 0 ? b : a, gap < 0 ? a : b, Math.abs(gap));
+          if (Math.abs(gap) < reach(a.sim.params, b.sim.params)) Contacts.part(gap < 0 ? b : a, gap < 0 ? a : b, Math.abs(gap));
         }
       }
     }
@@ -140,7 +143,7 @@ export class Contacts {
     for (const o of this.ring) {
       const other = o.racer;
       if (other === r || other.out || other.sim.lost) continue;
-      if (Math.abs(this.track.delta(r.sim.local.s, other.sim.local.s)) < REACH && Math.abs(aside(r.sim.local.frame, r.sim.local.u, other.sim.local.u)) < 2 * RADIUS) return true;
+      if (Math.abs(this.track.delta(r.sim.local.s, other.sim.local.s)) < reach(r.sim.params, other.sim.params) && Math.abs(aside(r.sim.local.frame, r.sim.local.u, other.sim.local.u)) < wide(r.sim.params, other.sim.params)) return true;
     }
     return false;
   }
@@ -167,14 +170,14 @@ export class Contacts {
   private static part(a: Racer, b: Racer, gap: number): boolean {
     const p = a.sim;
     const q = b.sim;
-    if (Math.abs(p.local.h - q.local.h) > TALL) return false;
+    if (Math.abs(p.local.h - q.local.h) > (p.params.bodyHeight + q.params.bodyHeight) / 2) return false;
     const du = aside(p.local.frame, p.local.u, q.local.u);
-    const ds = Math.max(0, gap - SEGMENT);
-    const far = Math.hypot(ds, du);
-    if (far >= 2 * RADIUS) return false;
+    const ds = Math.max(0, gap - long(p.params, q.params));
+    const far = Math.hypot(ds, du); const touch = wide(p.params, q.params);
+    if (far >= touch) return false;
     const ns = far > 1e-3 ? ds / far : 0;
     const nu = far > 1e-3 ? du / far : Contacts.side(a, b);
-    const deep = 2 * RADIUS - far;
+    const deep = touch - far;
     const left = deep - p.nudge((-ns * deep) / 2, (-nu * deep) / 2) - q.nudge((ns * deep) / 2, (nu * deep) / 2);
     if (left > 0.01) {
       const rest = left - p.nudge(-ns * left, -nu * left);
@@ -196,7 +199,7 @@ export class Contacts {
     const side = Contacts.side(a.racer, b.racer);
     if (!Contacts.part(a.racer, b.racer, gap)) return;
     this.met++;
-    const ds = Math.max(0, gap - SEGMENT);
+    const ds = Math.max(0, gap - long(p.params, q.params));
     const far = Math.hypot(ds, du);
     const ns = far > 1e-3 ? ds / far : 0;
     const nu = far > 1e-3 ? du / far : side;

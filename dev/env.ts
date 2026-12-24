@@ -10,7 +10,7 @@ import { createEnvironment } from '../src/render/environment';
 import { Pipeline } from '../src/render/pipeline';
 import { shared } from '../src/render/shading';
 import { createTrackVisual } from '../src/render/track-mesh';
-import { saltglassBarrage } from '../src/track/layout';
+import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 import { Track, createFrame } from '../src/track/track';
 
 let q = new URLSearchParams(location.search);
@@ -34,7 +34,7 @@ const env = createEnvironment(scene, track);
 const built = performance.now() - t0;
 const world = scene.getObjectByName('umgebung')!;
 const city = world.userData.city as City;
-const road = createTrackVisual(track);
+const road = createTrackVisual(track, env.road);
 scene.add(road.object);
 
 const fx = new Pipeline(renderer, scene, camera);

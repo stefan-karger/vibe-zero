@@ -1,5 +1,6 @@
 import { Group, Matrix4, NoToneMapping, type Object3D, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import './style.css';
+import { loadBest, loadChoice, loadTrack, markReload, saveBest, saveChoice, saveTrack } from './app/storage';
 import { EnergyAlarm } from './game/alarm';
 import { formatTime, Hud, type HudState } from './game/hud';
 import { InputReader } from './game/input';
@@ -18,53 +19,18 @@ import { BLAST } from './render/explosion';
 import { chooseHdr, Pipeline } from './render/pipeline';
 import { fits, fullRatio, lastLevel, measureRefresh, pickLevel, QualityGovernor } from './render/quality';
 import { MIRROR_COLUMNS, RearView } from './render/rear-view';
-import { createShipFleet, createShipModel, shipTexturesReady } from './render/ship-model';
 import { shared } from './render/shading';
 import { Driver } from './sim/driver';
 import { FIXED_DT, NEUTRAL_INPUT, type ShipInput, type ShipSim } from './sim/ship-sim';
 import { isTube } from './track/track';
+import { LIMELIGHT } from './vehicles/limelight';
 import { WORLDS, type World } from './worlds';
 
 const query = new URLSearchParams(location.search);
-/** Zuletzt gewählte Strecke. */
-const TRACK_KEY = 'vibe-zero.track.v1';
-function loadTrack(): string | null {
-  try {
-    return localStorage.getItem(TRACK_KEY);
-  } catch {
-    return null;
-  }
-}
 const named = WORLDS.find((w) => w.id === query.get('track'));
 /** ?track=mirage legt die Strecke fest und lässt die Auswahl weg, ebenso der Autopilot. */
 const direct = named !== undefined || query.has('auto');
 let world: World = named ?? (direct ? undefined : WORLDS.find((w) => w.id === loadTrack())) ?? WORLDS[0]!;
-/** Bis 0.3.0 hieß das Spiel anders. Wer damals gefahren ist, behält seine Bestzeit. */
-const OLD_KEY = 'keelburn.best.saltglass-barrage.v1';
-/** Gesperrter Speicher (eingebettete Seite, strenger Datenschutz) wirft Fehler. Dann gilt die Bestzeit nur für diesen Besuch. */
-function loadBest(of: World): number {
-  try {
-    return Number(localStorage.getItem(of.bestKey) ?? (of === WORLDS[0] ? localStorage.getItem(OLD_KEY) : null)) || 0;
-  } catch {
-    return 0;
-  }
-}
-/** Zuletzt gewählte Klasse oder freie Fahrt. */
-const CHOICE_KEY = 'vibe-zero.choice.v1';
-function loadChoice(): Choice {
-  try {
-    const kept = localStorage.getItem(CHOICE_KEY) as Choice;
-    return CHOICES.includes(kept) ? kept : 'medium';
-  } catch {
-    return 'medium';
-  }
-}
-
-function saveBest(seconds: number): void {
-  try {
-    localStorage.setItem(world.bestKey, String(seconds));
-  } catch { /* siehe loadBest */ }
-}
 
 const game = document.querySelector<HTMLElement>('#game')!;
 const pads = new TouchPads(game);
@@ -93,8 +59,9 @@ renderer.autoClear = false;
 // Die Prüfung wartet auf jeden Shader einzeln
 renderer.debug.checkShaderErrors = import.meta.env.DEV;
 
+const vehicle = LIMELIGHT;
 const scene = new Scene();
-const ship = createShipModel();
+const ship = vehicle.createModel();
 const shipRoot = new Group();
 shipRoot.add(ship.object);
 scene.add(shipRoot);
@@ -114,7 +81,7 @@ const input: ShipInput = { ...NEUTRAL_INPUT };
 
 // Gegner. ?rivals=7 ändert ihre Zahl, ?rivals=0 heißt freie Fahrt. Mit Autopilot nur auf Wunsch, für Bilder und Messungen
 const rivalCount = Math.min(40, Math.max(0, Number(query.get('rivals') ?? (auto === 'none' ? DRIVERS.length : 0)) || 0));
-const fleet = createShipFleet(Math.max(1, rivalCount));
+const fleet = vehicle.createFleet(Math.max(1, rivalCount));
 scene.add(fleet.object);
 // Tagesform und Fehler der Gegner sind Zufall. Mit Autopilot immer derselbe, sonst wäre keine Messung wiederholbar
 const SEED = 7;
@@ -134,8 +101,8 @@ let notInMirror = [shipRoot, streaks.object, sparks.object, blast.object];
 function open(to: World): Venue {
   let v = venues.get(to);
   if (!v) {
-    v = new Venue(to, { renderer, fleet, rivals: rivalCount, dice, auto });
-    v.sim.bestLap = loadBest(to);
+    v = new Venue(to, { renderer, vehicle, fleet, rivals: rivalCount, dice, auto });
+    v.sim.bestLap = loadBest(to.bestKey);
     v.field.onBang = bang;
     venues.set(to, v);
   }
@@ -169,8 +136,8 @@ function enter(to: World): void {
 }
 
 /** Freie Fahrt oder eine der drei Klassen, gewählt mit links und rechts in der Aufstellung und im Ziel. ?class=hard legt sie fest. */
-const wanted = query.get('class') as Choice;
-let choice: Choice = rivalCount === 0 ? 'solo' : CHOICES.includes(wanted) ? wanted : pilot ? 'medium' : loadChoice();
+const known = (name: string | null): Choice | undefined => CHOICES.find((c) => c === name);
+let choice: Choice = rivalCount === 0 ? 'solo' : known(query.get('class')) ?? (pilot ? undefined : known(loadChoice())) ?? 'medium';
 let mode: 'solo' | 'race' = choice === 'solo' ? 'solo' : 'race';
 /** Gilt ab dem nächsten Start. */
 let nextChoice: Choice = choice;
@@ -290,7 +257,7 @@ function say(text: string, seconds: number, more = '', best = false): void {
   messageLeft = seconds;
 }
 
-/** Nach einem Sturz im Rennen geht es hinter der Lücke weiter, siehe Race. */
+/** Nach einem Sturz im Rennen setzt Race den Gleiter wieder auf die Strecke. */
 function rejoin(): void {
   lostFor = 0;
   if (!me.finish) say('', 0);
@@ -343,7 +310,7 @@ function restart(fresh = true, rolling = false): void {
   hud.fade(false);
 }
 
-const hud = new Hud(game, stage, venue.track);
+const hud = new Hud(game, stage, venue.track, vehicle);
 /** Bestzeit vor der letzten Zieldurchfahrt, für den Abstand in der Meldung. */
 let bestBefore = sim.bestLap;
 
@@ -407,7 +374,7 @@ function tick(): void {
         if (over) say('', 0); // im Ziel spricht das Ergebnis
         else say(best ? 'Best lap' : last ? 'Final lap' : `Lap ${sim.lap - 1}`, 2.5, formatTime(e.time) + gap, best);
         bestBefore = sim.bestLap;
-        if (!pilot && best) saveBest(e.time);
+        if (!pilot && best) saveBest(world.bestKey, e.time);
         break;
       }
       case 'lost':
@@ -460,7 +427,7 @@ const hudState: HudState = {
 const sparkAt = new Vector3();
 /** Zeit bis zum nächsten Stoß Funken. */
 let sparkIn = 0;
-/** Die beiden großen Düsen, sie wechseln sich ab. */
+/** Die großen Düsen, sie wechseln sich ab. */
 let jet = 0;
 const jets = ship.nozzles.slice(0, 2);
 
@@ -522,7 +489,7 @@ function select(dt: number): void {
   reader.takeChoice();
   if (step) {
     shown = WORLDS[(WORLDS.indexOf(shown) + step + WORLDS.length) % WORLDS.length]!;
-    try { localStorage.setItem(TRACK_KEY, shown.id); } catch { /* ohne Speicher gilt sie bis zum Neuladen */ }
+    saveTrack(shown.id);
     hud.choose(shown);
     if (shown === world) {
       dark = null;
@@ -638,10 +605,10 @@ function draw(dt: number): void {
     sparkIn = Math.max(0, sparkIn + 1 / 90);
     if (scraping) {
       right.crossVectors(sim.forward, sim.normal);
-      sparkAt.copy(target.pos).addScaledVector(right, Math.sign(sim.local.u) * 2.3).addScaledVector(sim.normal, -0.6);
+      sparkAt.copy(target.pos).addScaledVector(right, Math.sign(sim.local.u) * (sim.params.halfWidth + 0.1)).addScaledVector(sim.normal, -0.6);
       sparks.emit(sparkAt, sim.vel, sim.normal, 0.74, 38);
     }
-    if (boosting) sparks.emit(sparkAt.copy(jets[jet ^= 1]!).applyQuaternion(shipRoot.quaternion).add(shipRoot.position), sim.vel, sim.normal, 0.92, 26);
+    if (boosting) sparks.emit(sparkAt.copy(jets[jet = (jet + 1) % jets.length]!).applyQuaternion(shipRoot.quaternion).add(shipRoot.position), sim.vel, sim.normal, 0.92, 26);
   }
 
   if (mode === 'race') clashes();
@@ -868,7 +835,7 @@ function advance(dt: number): void {
       openSound();
       sounds?.play('pick');
     }
-    try { localStorage.setItem(CHOICE_KEY, nextChoice); } catch { /* ohne Speicher gilt sie bis zum Neuladen */ }
+    saveChoice(nextChoice);
     if (waiting && nextChoice !== choice) restart(false);
   }
   // Kein Menü: Gas geben und los. Im Rennen beginnt damit die Ampel
@@ -919,7 +886,7 @@ if (!direct) {
   pads.update();
 }
 // Bei langsamer Leitung geht es nach zwei Sekunden auch ohne die Detailtexturen los
-await Promise.race([shipTexturesReady(), new Promise((done) => setTimeout(done, 2000))]);
+await Promise.race([vehicle.ready(), new Promise((done) => setTimeout(done, 2000))]);
 warmUp();
 if (!direct) openChoice();
 if (!speaker.muted) void stock.fill();
@@ -961,16 +928,10 @@ function createReport(): (ms: number) => void {
 // Handys nehmen dem Spiel die Grafik weg, wenn der Speicher knapp wird. three.js baut alles wieder auf, so lange steht das Spiel
 let lost = false;
 let patience = 0;
-const RELOAD_KEY = 'vibe-zero.reloaded';
 /** Kommt die Grafik nicht zurück, hilft nur neu laden. Einmal, sonst lüde die Seite im Kreis. */
 function reload(): void {
   if (document.hidden) return; // erst wieder, wenn jemand hinsieht
-  let before = Date.now();
-  try {
-    before = Number(sessionStorage.getItem(RELOAD_KEY));
-    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
-  } catch { /* ohne Speicher lieber gar nicht neu laden */ }
-  if (Date.now() - before < 60_000) apologize();
+  if (Date.now() - markReload() < 60_000) apologize();
   else location.reload();
 }
 function expectBack(): void {

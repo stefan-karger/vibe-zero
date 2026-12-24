@@ -56,7 +56,7 @@ linearGradient stop:nth-child(3) { stop-opacity: 0; }
 .marker { position: absolute; left: 50%; top: 50%; will-change: transform; }
 .marker::before {
   content: ''; position: absolute; width: 1.3rem; height: 1.3rem; margin: -0.65rem; rotate: 45deg;
-  background: #1f66ff; border: max(2px, 0.2rem) solid #fff; box-shadow: 0 0 0 max(1px, 0.12rem) rgb(var(--night) / 0.8);
+  background: var(--me); border: max(2px, 0.2rem) solid #fff; box-shadow: 0 0 0 max(1px, 0.12rem) rgb(var(--night) / 0.8);
 }
 
 .dots { position: absolute; }
@@ -113,7 +113,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .results .nr { fill: #a9c4d0; font-size: 1.35rem; }
 .results .gap { font-weight: 500; }
 .results .me text { fill: var(--cyan); font-weight: 700; }
-.results rect { fill: #1f66ff; }
+.results rect { fill: var(--me); }
 [data-paint='0'] rect, [data-chase-paint='0'] .who { fill: #f5c02a; } [data-paint='1'] rect, [data-chase-paint='1'] .who { fill: #ff7a2a; } [data-paint='2'] rect, [data-chase-paint='2'] .who { fill: #6fdc4c; } [data-paint='3'] rect, [data-chase-paint='3'] .who { fill: #a56bff; }
 [data-paint='4'] rect, [data-chase-paint='4'] .who { fill: #2ec4cf; } [data-paint='5'] rect, [data-chase-paint='5'] .who { fill: #e0393f; } [data-paint='6'] rect, [data-chase-paint='6'] .who { fill: #ff6fa8; } [data-paint='7'] rect, [data-chase-paint='7'] .who { fill: #cdb27a; }
 [data-choice]:not([data-choice='none']) .choice { visibility: visible; }

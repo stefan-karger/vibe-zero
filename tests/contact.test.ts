@@ -5,17 +5,19 @@ import { createCourse, Driver } from '../src/sim/driver';
 import { Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../src/sim/ship-sim';
 import { Lookout } from '../src/sim/traffic';
-import { saltglassBarrage } from '../src/track/layout';
+import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 import { Track } from '../src/track/track';
+import { LIMELIGHT } from '../src/vehicles/limelight';
+import { HANDLING } from '../src/vehicles/limelight/handling';
 
 const track = new Track(saltglassBarrage);
-const course = createCourse(track);
+const course = createCourse(track, HANDLING);
 /** Hier beginnen 480 m Gerade ohne Zonen. */
 const STRAIGHT = 3150;
 
 /** Zwei Gleiter auf freier Strecke, außerhalb des Startfelds. */
 function pair(a: { s: number; u: number; v: number }, b: { s: number; u: number; v: number }) {
-  const ships = [a, b].map(() => new ShipSim(track));
+  const ships = [a, b].map(() => new ShipSim(track, HANDLING));
   const race = new Race(track, ships);
   race.phase = 'green';
   [a, b].forEach((p, i) => ships[i]!.placeAt(p.s, p.u / (ships[i]!.local.frame.width / 2), p.v));
@@ -100,7 +102,7 @@ describe('Berührungen', () => {
 
   it('zieht im Windschatten mit, allein bleibt alles beim Alten', () => {
     const { ships: [a, b], step } = pair({ s: STRAIGHT, u: 0, v: 270 }, { s: STRAIGHT + 24, u: 0, v: 270 });
-    const alone = new ShipSim(track);
+    const alone = new ShipSim(track, HANDLING);
     alone.placeAt(STRAIGHT + 24, 0, 270);
     for (let t = 0; t < 1.2; t += FIXED_DT) alone.step(gas);
     step(1.2, [gas, gas]);
@@ -120,8 +122,8 @@ describe('Verkehr', () => {
 
   /** 19 Gegner und ein Spieler, der nach `park` Sekunden stehen bleibt. */
   function race(seconds: number, park = Infinity) {
-    const field = new Field(track, course, fleet, 19, seeded(11));
-    const me = new ShipSim(track);
+    const field = new Field(track, course, fleet, LIMELIGHT, 19, seeded(11));
+    const me = new ShipSim(track, HANDLING);
     const run = new Race(track, [...field.ships, me]);
     const mine = new Driver(me, course, { boost: true });
     const eyes = new Lookout(track, run, run.racers.at(-1)!, mine);

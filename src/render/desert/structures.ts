@@ -1,6 +1,6 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../shading';
-import { LOOP, MIRAGE } from '../../track/mirage';
+import { LOOP, MARKS } from '../../worlds/mirage/layout';
 import { isTube, type Track } from '../../track/track';
 import type { Dunes } from './dunes';
 import { Body, Skin, type Look } from './kit';
@@ -65,13 +65,13 @@ export function hoops(b: Body, track: Track): void {
 
 /** Zwei geneigte Bögen, die den Looping zwischen sich halten. Alle Streben greifen von außen an, wo niemand fährt. */
 export function cradle(b: Body, track: Track, dunes: Dunes): void {
-  const a = track.frameAt(track.sAtT(MIRAGE.loopIn)); const d = a.tangent.clone().setY(0).normalize(); const r = new Vector3().crossVectors(d, UP); const c = a.pos.clone().addScaledVector(r, LOOP.aside / 2);
+  const a = track.frameAt(track.sAtT(MARKS.loopIn)); const d = a.tangent.clone().setY(0).normalize(); const r = new Vector3().crossVectors(d, UP); const c = a.pos.clone().addScaledVector(r, LOOP.aside / 2);
   const wide = 218; const high = LOOP.radius * 2 + 34; const arch = (side: number, t: number): Vector3 => { const h = Math.sin(t * Math.PI); return c.clone().addScaledVector(d, -Math.cos(t * Math.PI) * wide * (1 - 0.10 * h)).addScaledVector(r, side * (33 + 92 * (1 - h) ** 1.05)).setY(c.y - 34 + (high + 34) * h ** 0.86); };
   for (const side of [-1, 1]) {
     const path = Array.from({ length: 41 }, (_, i) => arch(side, i / 40)); for (const end of [0, 40]) path[end]!.y = Math.min(path[end]!.y, dunes.height(path[end]!.x, path[end]!.z) - 8);
     b.pipe(path, (k) => 6.2 - 2.9 * Math.sin((k / 40) * Math.PI), PALE, 8); b.pipe(path.slice(3, 38).map((p, i, all) => { const q = i / (all.length - 1); return p.clone().addScaledVector(r, side * (4.4 - 1.9 * Math.sin(q * Math.PI))); }), () => 0.9, GOLD, 4);
   }
-  const s0 = track.sAtT(MIRAGE.loopIn); const s1 = track.sAtT(MIRAGE.loopOut);
+  const s0 = track.sAtT(MARKS.loopIn); const s1 = track.sAtT(MARKS.loopOut);
   // Der Looping steigt in Fahrtrichtung vorn auf, dort endet der Bogen: Die erste Strebe greift darum nahe seinem Ende an
   for (const [t, u] of [[0.26, 0.80], [0.35, 0.68], [0.43, 0.57], [0.57, 0.43], [0.65, 0.32], [0.74, 0.20]] as const) for (const side of [-1, 1]) {
     // Von der Außenkante der Fahrbahn nach außen zum Bogen auf derselben Seite, nie quer durch den Looping

@@ -1,5 +1,5 @@
-// Backt die Texturen des Gleiters mit Blender. Nur nötig, wenn sich die Form in src/render/ship-model.ts ändert:
-// Die Abwicklung entsteht dort und im Browser gleich, die Bilder in src/render/ship passen nur zu genau dieser Form.
+// Backt die Texturen des Gleiters mit Blender. Nur nötig, wenn sich die Form in src/vehicles/limelight/model.ts ändert:
+// Die Abwicklung entsteht dort und im Browser gleich, die Bilder in src/vehicles/limelight passen nur zu genau dieser Form.
 // Dev-Server muss laufen: [BLENDER=<Pfad>] node tools/blender/bake-ship.mjs [Stufen, z. B. 0,1,2] [Feinheit 0..1]
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,9 +12,9 @@ const blender = process.env.BLENDER ?? 'blender';
 const levels = (process.argv[2] ?? '0,1,2').split(',').map(Number);
 const quality = process.argv[3] ?? '1';
 // Zum Ausprobieren: ein anderes Modell backen, ohne die Bilder im Spiel anzufassen
-const model = process.env.SHIP_MODEL ?? '/src/render/ship-model.ts';
+const model = process.env.SHIP_MODEL ?? '/src/vehicles/limelight/model.ts';
 const NAMES = ['player', 'near', 'middle'];
-const here = import.meta.dirname; const target = resolve(process.env.SHIP_OUT ?? resolve(here, '../../src/render/ship')); mkdirSync(target, { recursive: true });
+const here = import.meta.dirname; const target = resolve(process.env.SHIP_OUT ?? resolve(here, '../../src/vehicles/limelight')); mkdirSync(target, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), 'limelight-bake-'));
 
 const browser = await chromium.launch({ channel: 'chrome' });

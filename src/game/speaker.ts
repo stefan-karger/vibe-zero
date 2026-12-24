@@ -1,10 +1,11 @@
-const MUTED_KEY = 'vibe-zero.muted';
+import { loadMuted, saveMuted } from '../app/storage';
+
 /** So lange darf sich die Ausgabe beim Öffnen und Einschalten Zeit lassen. In Millisekunden. */
 const WAKING = 500;
 
 /** Die Tonausgabe für Musik und Geräusche, mit einem gemeinsamen Schalter. */
 export class Speaker {
-  muted = false;
+  muted = loadMuted();
   private context: AudioContext | null = null;
   /** Was zuletzt verlangt wurde, an oder aus, und seit wann sie an sein soll. */
   private asked: boolean | null = null;
@@ -15,7 +16,6 @@ export class Speaker {
   /** Eine kleine `sampleRate` hält entpackte Musik klein, wo Speicher knapp ist. */
   constructor(sampleRate?: number) {
     this.sampleRate = sampleRate;
-    try { this.muted = localStorage.getItem(MUTED_KEY) === '1'; } catch { /* ohne Speicher ist er an */ }
     // Ton gibt der Browser erst bei einer Eingabe frei, am Touchscreen beim Loslassen. iPhones wollen ihn genau in diesem
     // Augenblick geöffnet haben, darum wartet das nicht auf den Start. Auch nach einem Anruf geht es mit der nächsten Eingabe weiter
     // M ruft toggle(). Öffnete es den Ton vorher, begänne ein Rennen ohne Ton damit, ihn aufzubauen
@@ -44,7 +44,7 @@ export class Speaker {
   /** Direkt aus der Eingabe aufrufen, nicht erst im nächsten Bild: siehe Konstruktor. */
   toggle(): void {
     this.muted = !this.muted;
-    try { localStorage.setItem(MUTED_KEY, this.muted ? '1' : '0'); } catch { /* gilt dann bis zum Neuladen */ }
+    saveMuted(this.muted);
     this.free();
   }
 

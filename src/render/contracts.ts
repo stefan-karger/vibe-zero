@@ -34,7 +34,7 @@ export interface ShipModel {
   update(state: ShipVisualState, dt: number, time: number): void;
 }
 
-/** Viele Gleiter auf einmal, als Instanzen mit Detailstufen. Für den Lasttest und spätere Gegner. */
+/** Viele Gleiter auf einmal, als Instanzen mit Detailstufen: die Gegner. */
 export interface ShipFleet {
   object: Object3D;
   /** Weltlage und Triebwerksleistung (0..1, im Boost bis 2) eines Gleiters. */
@@ -46,8 +46,8 @@ export interface ShipFleet {
 export interface Environment {
   /** Setzt, was sich alle Materialien teilen: Luft und Schein. Nach dem Bau und nach jedem Wechsel der Strecke. */
   enter(): void;
-  /** Aussehen der Fahrbahn, ohne Angabe nasser Asphalt bei Nacht. */
-  road?: RoadLook;
+  /** Aussehen der Fahrbahn. */
+  road: RoadLook;
   /** Nimmt einmal auf, was sich nie ändert, sobald alles steht: vor dem ersten Bild und wenn die Grafikkarte alles vergessen hat. */
   bake?(renderer: WebGLRenderer, road: Object3D): void;
   /** Führt das Licht am Gleiter nach. `at` = seine Lage auf der Strecke. */

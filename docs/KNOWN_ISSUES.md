@@ -21,7 +21,7 @@ Weak spots and ideas that are deliberately left open. "Visible" means you notice
 | The right side at the end of the alley is bare | slightly | One or two tall buildings in the middle distance, nothing close to the track | An earlier version looked cluttered there |
 | Lap time in front of very bright signs | slightly | Stronger dark outline around the digits | Only happens in one place |
 | Haze and traffic in the canyons | open | Warm haze from below, traffic on several deep levels | Costs frames per second |
-| More boost pads on the road | clearly | More `dash` zones in `layout.ts` | There are already eight. More would change lap times and handling. |
+| More boost pads on the road | clearly | More `dash` zones in `src/worlds/saltglass/layout.ts` | There are already eight. More would change lap times and handling. |
 | Arrows in the walls in the distance | slightly | Fewer but wider arrows far away (`line()` in `track-mesh.ts`) | May flicker. The fade-out is intentional. |
 | Edge contrast in the half-pipe and the arcology | slightly | Dark strip at the rail, brighter edge | The 3:1 goal is met. More cyan would drown the other colours. |
 | Buildings that seem to overlap | slightly | Move the final tower and the monorail | Just perspective, nothing intersects |

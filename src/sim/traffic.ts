@@ -1,7 +1,8 @@
 import { createFrame, type Track } from '../track/track';
 import type { Driver } from './driver';
 import type { Race, Racer } from './race';
-import { LINE_ROOM } from './racing-line';
+import { reach, wide } from './contact';
+import { lineRoom } from './racing-line';
 
 /** So oft je Sekunde schaut ein Fahrer sich um. */
 const RATE = 20;
@@ -10,14 +11,14 @@ const LANES = 8;
 const LANE = 2.2;
 /** Vorausschau in Sekunden bis zur Begegnung. */
 const HORIZON = 2;
-/** Länge eines Gleiters mit etwas Luft. */
-const NOSE_TO_TAIL = 9;
+/** So viel Luft in Metern rechnet er vorn und hinten zu einem Gleiter dazu, bevor er ihn neben sich sieht. */
+const ALONG = 1.7;
 
 /** So dicht voraus stört ihn auch jemand, zu dem der Abstand gleich bleibt. */
 const CLOSE = 40;
 
-/** Ab diesem Seitenabstand fährt er vorbei, sonst folgt er. */
-const CLEAR = 4.6;
+/** Mit so viel Luft zur Seite fährt er vorbei, sonst folgt er. */
+const ASIDE = 0.4;
 /** Übliches Tempo quer beim Spurwechsel in m/s. */
 const SIDEWAYS = 11;
 
@@ -34,7 +35,7 @@ export const TRAFFIC = {
 
 /** Eigenheiten im Verkehr. */
 export interface Manners {
-  /** Seitlicher Abstand von Mitte zu Mitte, den er beim Vorbeifahren sucht, in Metern. Berührung bei 4,2. */
+  /** So viel Luft sucht er beim Vorbeifahren zur Seite, in Metern. */
   berth: number;
   /** Abstand nach vorn in Metern, wenn kein Platz zum Vorbeifahren ist. */
   follow: number;
@@ -53,11 +54,14 @@ interface Other {
   s: number;
   u: number;
   limit: number;
+  /** Seitenabstand von Mitte zu Mitte: ab `clear` kommt man an ihm vorbei, `berth` hätte er gern. */
+  clear: number;
+  berth: number;
 }
 
 /** Augen eines Fahrers: sucht eine freie Spur, überholt, weicht aus und hält Abstand, wenn nichts frei ist. */
 export class Lookout {
-  readonly manners: Manners = { berth: 5.6, follow: 13, tow: 0, ram: 0 };
+  readonly manners: Manners = { berth: 1.4, follow: 13, tow: 0, ram: 0 };
   /** Sekunden, bis er wieder rempelt. */
   private truce = 0;
   private readonly race: Race;
@@ -75,7 +79,7 @@ export class Lookout {
     this.me = me;
     this.driver = driver;
     this.reset();
-    for (let i = 1; i < race.racers.length; i++) this.others.push({ racer: me, gap: 0, soon: 0, s: 0, u: 0, limit: 0 });
+    for (let i = 1; i < race.racers.length; i++) this.others.push({ racer: me, gap: 0, soon: 0, s: 0, u: 0, limit: 0, clear: 0, berth: 0 });
   }
 
   /** Vor jedem Rennen aufrufen. */
@@ -107,20 +111,24 @@ export class Lookout {
     for (const o of race.racers) {
       if (o === me || o.out || o.sim.lost) continue;
       const gap = track.delta(sim.local.s, o.sim.local.s);
-      if (gap < -NOSE_TO_TAIL - 5 || gap > 320) continue;
+      const nose = reach(sim.params, o.sim.params, ALONG);
+      if (gap < -nose - 5 || gap > 320) continue;
       const closing = sim.speed - o.sim.speed;
-      const beside = Math.abs(gap) < NOSE_TO_TAIL;
-      const soon = beside ? 0 : gap < 0 ? (closing < -2 ? (-gap - NOSE_TO_TAIL) / -closing : HORIZON) : closing > 1 ? (gap - NOSE_TO_TAIL) / closing : HORIZON;
+      const beside = Math.abs(gap) < nose;
+      const soon = beside ? 0 : gap < 0 ? (closing < -2 ? (-gap - nose) / -closing : HORIZON) : closing > 1 ? (gap - nose) / closing : HORIZON;
       if (soon >= HORIZON && (gap < 0 || gap > CLOSE)) continue;
       const slot = this.others[this.count++]!;
       slot.racer = o;
       slot.gap = gap;
       slot.soon = soon;
+      slot.clear = wide(sim.params, o.sim.params, ASIDE);
+      slot.berth = wide(sim.params, o.sim.params, this.manners.berth);
       slot.s = o.sim.local.s + o.sim.speed * Math.min(soon, HORIZON);
       track.frameAt(slot.s, this.frame);
-      slot.limit = this.frame.width / 2 - LINE_ROOM;
-      const reach = slot.limit + 3;
-      slot.u = Math.max(-reach, Math.min(reach, driver.path(slot.s) + o.sim.local.u - driver.path(o.sim.local.s)));
+      const half = this.frame.width / 2;
+      slot.limit = half - lineRoom(sim.params);
+      const edge = half - o.sim.params.halfWidth;
+      slot.u = Math.max(-edge, Math.min(edge, driver.path(slot.s) + o.sim.local.u - driver.path(o.sim.local.s)));
     }
   }
 
@@ -141,10 +149,10 @@ export class Lookout {
         const o = this.others[i]!;
         const u = driver.laneAt(o.s, x, o.limit);
         const apart = Math.abs(u - o.u);
-        if (apart < manners.berth) {
+        if (apart < o.berth) {
           // Wer wegen eines Vordermanns vom Gas musste, holt ihn nicht mehr ein, will aber trotzdem vorbei
           const urgent = Math.max(1 - o.soon / HORIZON, held && o.gap > 0 ? (1 - o.gap / CLOSE) * TRAFFIC.tail : 0);
-          if (urgent > 0) cost += (1 - apart / manners.berth) * (TRAFFIC.shy + TRAFFIC.urgent * urgent) + (apart < CLEAR ? TRAFFIC.touch * urgent : 0);
+          if (urgent > 0) cost += (1 - apart / o.berth) * (TRAFFIC.shy + TRAFFIC.urgent * urgent) + (apart < o.clear ? TRAFFIC.touch * urgent : 0);
         }
         // Wer neben mir fährt, lässt mich nicht auf die andere Seite
         if (o.soon < 0.15 && (o.racer.sim.local.u - here) * (o.racer.sim.local.u - u) < 0) cost += 25;
@@ -201,10 +209,10 @@ export class Lookout {
       if (o.gap <= 0) continue;
       const theirs = o.racer.sim;
       const aside = Math.abs(theirs.local.u - here);
-      if (aside > CLEAR) continue;
+      if (aside > o.clear) continue;
       driver.calm = true;
       // So lange dauert es, bis er seitlich vorbei ist
-      const need = 0.15 + (CLEAR - aside) / SIDEWAYS + (Math.abs(change) < 1 ? 0.3 : 0);
+      const need = 0.15 + (o.clear - aside) / SIDEWAYS + (Math.abs(change) < 1 ? 0.3 : 0);
       if (o.soon < need) driver.hold = Math.min(driver.hold, theirs.speed - Math.max(0, manners.follow - o.gap) * 1.5);
     }
   }

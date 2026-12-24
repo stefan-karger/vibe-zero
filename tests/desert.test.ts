@@ -7,7 +7,7 @@ import { sandTiles } from '../src/render/desert/ground';
 import { hoopSpots, type Post } from '../src/render/desert/structures';
 import { duneShade, duneShadeAt } from '../src/render/desert/sunmap';
 import { TOWERS } from '../src/render/desert/towers';
-import { MIRAGE, mirageMeridian } from '../src/track/mirage';
+import { MARKS, mirageMeridian } from '../src/worlds/mirage/layout';
 import { isTube, Track, type TrackFrame } from '../src/track/track';
 
 /** Alle Dreiecke in der Nähe der Fahrbahn, nach Kacheln sortiert. Prüft die fertige Geometrie, nicht die Absicht der Bauteile. */
@@ -39,7 +39,7 @@ class Triangles {
   }
 }
 
-const track = new Track(mirageMeridian); const at = (name: keyof typeof MIRAGE): number => track.sAtT(MIRAGE[name]);
+const track = new Track(mirageMeridian); const at = (name: keyof typeof MARKS): number => track.sAtT(MARKS[name]);
 const STEP = 5; let frames: TrackFrame[]; let dunes: Dunes; let posts: Post[]; let built: Triangles; let sand: Triangles; let tiles: BufferGeometry[]; let sandCount = 0;
 beforeAll(() => {
   dunes = new Dunes(track); const n = Math.floor(track.length / STEP); frames = Array.from({ length: n }, (_, i) => track.frameAt((i / n) * track.length));

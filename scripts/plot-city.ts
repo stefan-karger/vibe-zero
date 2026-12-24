@@ -5,7 +5,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import './ts-resolve.mjs';
 const { Track } = await import('../src/track/track.ts');
-const { saltglassBarrage } = await import('../src/track/layout.ts');
+const { saltglassBarrage } = await import('../src/worlds/saltglass/layout.ts');
 const { buildCity } = await import('../src/render/env/build.ts');
 
 const out = process.argv[2] ?? 'docs/city-map.webp';

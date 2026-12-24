@@ -1,14 +1,15 @@
 // Fährt die Strecke headless ab und druckt Fahrwerte: node scripts/telemetry.ts
 import './ts-resolve.mjs';
 const { Track } = await import('../src/track/track.ts');
-const { saltglassBarrage } = await import('../src/track/layout.ts');
+const { saltglassBarrage } = await import('../src/worlds/saltglass/layout.ts');
+const { HANDLING } = await import('../src/vehicles/limelight/handling.ts');
 const { ShipSim, NEUTRAL_INPUT, FIXED_DT } = await import('../src/sim/ship-sim.ts');
 const { Autopilot } = await import('../src/sim/autopilot.ts');
 
 const track = new Track(saltglassBarrage);
 
 function run(label: string, laps: number, options: { boost?: boolean; speedLimit?: number }, verbose = false) {
-  const sim = new ShipSim(track);
+  const sim = new ShipSim(track, HANDLING);
   const pilot = new Autopilot(sim, options);
   const input = { ...NEUTRAL_INPUT };
   const n = saltglassBarrage.points.length;
@@ -43,7 +44,7 @@ run('Vollgas', 2, {});
 run('Boost  ', 3, { boost: true }, true);
 for (const kmh of [600, 700, 725, 750, 800, 900]) run(`Limit ${kmh}`, 1, { speedLimit: kmh / 3.6 });
 
-const sim = new ShipSim(track);
+const sim = new ShipSim(track, HANDLING);
 const marks = [100, 300, 500, 700, 800, 900, 950, 990];
 let t = 0; const acc: string[] = [];
 while (marks.length && t < 15) { sim.step({ ...NEUTRAL_INPUT, throttle: 1 }); t += FIXED_DT; if (sim.speed * 3.6 >= marks[0]!) acc.push(`${marks.shift()}: ${t.toFixed(2)}s`); }

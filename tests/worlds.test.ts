@@ -9,6 +9,8 @@ import { createCourse } from '../src/sim/driver';
 import { Race } from '../src/sim/race';
 import { FIXED_DT, ShipSim } from '../src/sim/ship-sim';
 import { trackOf, WORLDS, type World } from '../src/worlds';
+import { LIMELIGHT } from '../src/vehicles/limelight';
+import { HANDLING } from '../src/vehicles/limelight/handling';
 
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -24,6 +26,10 @@ function openAir(world: World): (at: Vector3) => boolean {
 }
 
 describe('Auswahl der Strecke', () => {
+  it('behält Kurznamen und Schlüssel der Bestzeiten, sonst verlieren alle ihre Zeiten', () => {
+    expect(WORLDS.slice(0, 2).map((w) => [w.id, w.bestKey])).toEqual([['saltglass', 'vibe-zero.best.saltglass-barrage.v1'], ['mirage', 'vibe-zero.best.mirage-meridian.v1']]);
+  });
+
   it('kennt jede Welt mit eigenem Namen, Ort und eigener Bestzeit', () => {
     for (const pick of [(w: World) => w.id, (w: World) => w.layout.name, (w: World) => w.place, (w: World) => w.bestKey]) expect(new Set(WORLDS.map(pick)).size).toBe(WORLDS.length);
   });
@@ -48,7 +54,7 @@ describe('Auswahl der Strecke', () => {
 
   it.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s: Dahinter fahren die Gegner verteilt über die ganze Strecke', { timeout: 30000 }, (_, world) => {
     const track = trackOf(world); const fleet = { object: { visible: true }, set() {}, commit() {} } as unknown as ShipFleet;
-    const field = new Field(track, createCourse(track), fleet, 19, seeded(4)); const race = new Race(track, [...field.ships, new ShipSim(track)]);
+    const field = new Field(track, createCourse(track, HANDLING), fleet, LIMELIGHT, 19, seeded(4)); const race = new Race(track, [...field.ships, new ShipSim(track, HANDLING)]);
     field.join(race); field.parade(race, world.view.at);
     // Schon beim Öffnen fährt jemand durchs Bild
     const seen = new Vector3(...world.view.at); expect(Math.min(...field.ships.map((s) => s.pos.distanceTo(seen)))).toBeLessThan(200);
