@@ -2,6 +2,22 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - 2026-12-24
+
+Rebuilt under the hood, so that more tracks, gliders, songs and screens can follow. On the track everything drives, looks and sounds as before.
+
+### Added
+
+- Every track can have its own songs. Change the track and the music fades over, come back and it is the turn of the next song. For now both tracks share "Neon Velocity".
+
+### Changed
+
+- Each track has its own folder in `src/worlds`, each screen its own in `src/screens`, gliders keep their values in `src/vehicles`, and everything you hear is in `src/audio`. The README explains how to add a track or a song.
+
+### Fixed
+
+- The click when choosing a track was the last sound to be ready after loading, now it is the first.
+
 ## [0.10.1] - 2026-12-24
 
 A new logo.
