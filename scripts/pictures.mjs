@@ -11,7 +11,7 @@ const want = (name) => !wanted.length || wanted.includes(name);
 const FIELD = '?track=saltglass&auto=calm&rivals=19&class=medium';
 const FAST = '?track=saltglass&auto&rivals=19&class=hard';
 const DESERT = '?track=mirage&auto=calm&rivals=19&class=medium';
-const TITLE = 28;
+const TITLE = 17.36;
 const RACE = [2.4, 5.6, 18.4];
 const WIN = 124;
 const TRACK = [12, 18.4, 31.2, 34.4];
@@ -47,7 +47,7 @@ try {
   };
   const four = (files, to) => magick('montage', ...files, '-tile', '2x', '-geometry', '800x450+3+3', '-background', '#0a1020', '-quality', '84', to);
   await page.setViewportSize({ width: 1600, height: 900 });
-  if (want('titel')) magick(...(await stops(page, FIELD, [TITLE], 'titel')), '-quality', '88', 'docs/vibe-zero.jpg');
+  if (want('titel')) magick(...(await stops(page, `${FIELD}&glider=longshot`, [TITLE], 'titel')), '-quality', '88', 'docs/vibe-zero.jpg');
   if (want('rennen')) four([...(await stops(page, FIELD, RACE, 'rennen')), ...(await stops(page, FAST, [WIN], 'ziel'))], 'docs/race.jpg');
   if (want('strecke')) four(await stops(page, FAST, TRACK, 'strecke'), 'docs/track.jpg');
   if (want('auswahl')) {

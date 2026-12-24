@@ -126,7 +126,8 @@ async function whole() {
   const page = await open('?auto&rivals=19&freeze');
   const r = await page.evaluate(() => {
     const k = window.vibeZero; const laps = []; let lap = 1;
-    while (!k.me.finish) { k.run(1 / 120); if (k.sim.lap > lap) { lap = k.sim.lap; laps.push(k.sim.lastLap); } }
+    // Scheidet der Autopilot aus, beginnt das Rennen von vorn, dann zählt auch die Prüfung von vorn
+    while (!k.me.finish) { k.run(1 / 120); if (k.sim.lap < lap) { lap = 1; laps.length = 0; } if (k.sim.lap > lap) { lap = k.sim.lap; laps.push(k.sim.lastLap); } }
     for (let t = 0; t < 400 && k.race.order.some((x) => !x.finish && !x.out); t++) k.run(0.5);
     k.step(1);
     const rows = [...document.querySelectorAll('.results g > g')].filter((g) => g.style.display !== 'none').map((g) => [...g.querySelectorAll('text')].map((t) => t.textContent).join(' '));

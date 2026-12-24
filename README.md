@@ -1,6 +1,6 @@
 <h1><img src="docs/banner.jpg" alt="Vibe Zero" /></h1>
 
-![8th of 20: glider number 25 sits in the slipstream of a yellow rival while a pink one squeezes past on the left](docs/vibe-zero.jpg)
+![7th of 20: yellow Longshot number 47 enters the barrel roll in the slipstream of a red rival, with a green and a pink glider just ahead](docs/vibe-zero.jpg)
 
 ### ▶ [Play in your browser](https://stefan-karger.github.io/vibe-zero/)
 
@@ -17,7 +17,7 @@ Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to in
 5. **Hit the throttle**, or tap Start on a phone. The lights at the gate come on, and green means go.
 6. **Overtake:** you start last of 20 and have three laps.
 
-![Four moments from a race: the lights at the gate, the field just after the start, a pass inside the barrel roll, victory with the results](docs/race.jpg)
+![Four moments from a race: the lights at the gate, the field just after the start, the barrel roll, victory with the results](docs/race.jpg)
 
 ## Controls
 
@@ -70,9 +70,9 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 
 | Class | Best rival on Saltglass Barrage | on Mirage Meridian | Good for |
 | --- | --- | --- | --- |
-| Easy | about 2:14 | about 2:50 | first races, you can afford to touch the wall |
-| Medium | about 2:03 | about 2:34 | a clean line and a few boosts per lap |
-| Hard | about 1:53 | about 2:26 | drivers who keep their boost under control |
+| Easy | about 2:13 | about 2:48 | first races, you can afford to touch the wall |
+| Medium | about 2:02 | about 2:33 | a clean line and a few boosts per lap |
+| Hard | about 1:53 | about 2:25 | drivers who keep their boost under control |
 
 Times are for three laps.
 

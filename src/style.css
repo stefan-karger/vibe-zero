@@ -179,6 +179,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 #pads .hex { isolation: isolate; display: grid; place-content: center; justify-items: center; width: var(--size); height: calc(var(--size) * 0.92); text-transform: uppercase; letter-spacing: 0.04em; text-shadow: 0 0 3px #05080f; }
 .hex svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .hex path:first-child { fill: rgb(var(--night) / 0.42) !important; stroke-width: 2.6 !important; }
+[data-layout='flat'][data-stand='hangar'] .hex path:first-child { fill: rgb(var(--night) / 0.66) !important; }
 .hex.held path:first-child { fill: rgb(127 239 255 / 0.34) !important; }
 .brake { font-size: 11.5px !important; letter-spacing: 0.02em !important; }
 .hex small { font-size: 11px; line-height: 1.1; color: var(--cyan); text-transform: none; }
