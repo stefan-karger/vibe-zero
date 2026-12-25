@@ -2,6 +2,25 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.15.0] - 2026-12-25
+
+Race your own ghost.
+
+### Added
+
+- **Time trial**, in place of the free run: one lap, alone, from a standing start with lights and announcer. Your best run on each track drives along as a violet ghost, in the glider you used, until you beat it.
+- The gap to the ghost at the same place on the track, green when you are ahead and amber when you are behind, and a violet dot on the map.
+- A verdict at the finish: a new record or not, and by how much.
+
+### Changed
+
+- Falling off the track in the time trial costs you time like in a race. It used to send you back to the start.
+- Races against rivals are still three laps.
+
+### Fixed
+
+- The large maps of both tracks on the project page were mirrored. They now match the map in the game.
+
 ## [0.14.1] - 2026-12-25
 
 A new trailer.
