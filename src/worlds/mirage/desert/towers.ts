@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import type { Dunes } from './dunes';
-import { block, Body, circle, lens, outline, Skin, type Look, type Rgb } from './kit';
+import { block, Body, circle, lens, outline, Skin, type Look, type Rgb } from '../../shared/body';
 
 const STONE: Look = { skin: Skin.Stone, color: [0.74, 0.66, 0.55] };
 const PALE: Look = { skin: Skin.Stone, color: [0.66, 0.60, 0.52] };

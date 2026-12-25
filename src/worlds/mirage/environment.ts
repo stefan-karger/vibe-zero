@@ -2,16 +2,16 @@ import { Group, Mesh, Vector3, type Object3D } from 'three';
 import type { Track } from '../../track/track';
 import type { Environment } from '../../render/contracts';
 import { setAir } from '../../render/shading';
-import { AFTERNOON } from './desert/air';
+import { AFTERNOON, DAY } from './desert/air';
 import { Dunes } from './desert/dunes';
 import { facadeMaterial } from './desert/facade';
 import { sandMaterial, sandMesh, sandTiles } from './desert/ground';
-import { Body } from './desert/kit';
+import { Body } from '../shared/body';
 import { SunOnCraft } from './desert/light';
 import { desertRoad } from './road';
 import { skyDome } from './desert/sky';
 import { cradle, gate, gateSign, hoops, hoopSpots, pillars, type Post } from './desert/structures';
-import { SunMap } from './desert/sunmap';
+import { SunMap } from '../shared/sunmap';
 import { buildTowers, inTower, TOWERS } from './desert/towers';
 
 /** Alle Bauwerke als Netze, dazu die Stützen für die Kollision. */
@@ -25,7 +25,7 @@ export function createDesert(scene: Object3D, track: Track): Environment {
   const enter = (): void => setAir(AFTERNOON);
   enter();
   const root = new Group(); root.name = 'umgebung';
-  const dunes = new Dunes(track); const sun = new SunMap(dunes);
+  const dunes = new Dunes(track); const sun = new SunMap(dunes, DAY);
   const sand = sandMesh(sandTiles(track, dunes), sandMaterial(sun));
   const facade = facadeMaterial(sun); const built = new Group(); built.name = 'bauwerke';
   const { city, rings, under, posts } = buildBodies(track, dunes);

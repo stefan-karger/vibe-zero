@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Vector3, type BufferGeometry } from 'three';
 import { buildBodies, solidAt } from '../src/worlds/mirage/environment';
 import { CITY, Dunes } from '../src/worlds/mirage/desert/dunes';
-import { SUN } from '../src/worlds/mirage/desert/air';
+import { DAY, SUN } from '../src/worlds/mirage/desert/air';
 import { sandTiles } from '../src/worlds/mirage/desert/ground';
 import { hoopSpots, type Post } from '../src/worlds/mirage/desert/structures';
-import { duneShade, duneShadeAt } from '../src/worlds/mirage/desert/sunmap';
+import { groundShade, shadeAt } from '../src/worlds/shared/sunmap';
 import { TOWERS } from '../src/worlds/mirage/desert/towers';
 import { MARKS, mirageMeridian } from '../src/worlds/mirage/layout';
 import { isTube, Track, type TrackFrame } from '../src/track/track';
@@ -111,9 +111,9 @@ describe('Wüste', () => {
   });
 
   it('wirft Dünenschatten dorthin, wo ein Strahl zur Sonne auf Sand trifft', () => {
-    const top = duneShade(dunes); const flat = Math.hypot(SUN.x, SUN.z); let same = 0; let count = 0; let dark = 0;
+    const top = groundShade(dunes, DAY); const flat = Math.hypot(SUN.x, SUN.z); let same = 0; let count = 0; let dark = 0;
     for (let i = 0; i < 3000; i++) {
-      const x = -1700 + ((i * 0.618034) % 1) * 3100; const z = -1200 + ((i * 0.754878) % 1) * 4900; const y = dunes.height(x, z); const over = y - duneShadeAt(top, x, z); if (Math.abs(over) < 1.5) continue;
+      const x = -1700 + ((i * 0.618034) % 1) * 3100; const z = -1200 + ((i * 0.754878) % 1) * 4900; const y = dunes.height(x, z); const over = y - shadeAt(DAY, top, x, z); if (Math.abs(over) < 1.5) continue;
       let free = true; for (let t = 6; t < 900 && free; t += 4) free = y + (SUN.y / flat) * t > dunes.height(x + (SUN.x / flat) * t, z + (SUN.z / flat) * t); count++; if (free === over > 0) same++; if (!free) dark++;
     }
     expect(count).toBeGreaterThan(2000); expect(dark / count).toBeGreaterThan(0.1); expect(dark / count).toBeLessThan(0.6); expect(same / count).toBeGreaterThan(0.985);

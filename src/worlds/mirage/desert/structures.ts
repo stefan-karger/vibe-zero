@@ -3,7 +3,7 @@ import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
 import { LOOP, MARKS } from '../layout';
 import { isTube, type Track } from '../../../track/track';
 import type { Dunes } from './dunes';
-import { Body, Skin, type Look } from './kit';
+import { Body, Skin, type Look } from '../../shared/body';
 
 const PALE: Look = { skin: Skin.Stone, color: [0.66, 0.60, 0.52] };
 const GOLD: Look = { skin: Skin.Gold, color: [0.80, 0.47, 0.17] };

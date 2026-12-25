@@ -2,7 +2,7 @@ import { DoubleSide, ShaderMaterial } from 'three';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../render/shading';
 import { linear, roadTexture, type RoadLook } from '../../render/track-mesh';
 import { DAYLIGHT } from './desert/ground';
-import { SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './desert/sunmap';
+import { SUNMAP_FRAGMENT, type SunMap } from '../shared/sunmap';
 
 /** Trockene Fahrbahn in der Sonne, heller Beton, Kanten aus Bronze. */
 export function desertRoad(sun: SunMap): RoadLook {
@@ -18,7 +18,7 @@ function roadMaterial(map: SunMap, tile: number): ShaderMaterial {
     name: 'fahrbahn', side: DoubleSide,
     uniforms: { uAir: shared.uAir, uMap: { value: roadTexture() }, ...map.uniforms },
     vertexShader: /* glsl */ `
-      ${FOG_VERTEX} ${SUNMAP_VERTEX}
+      ${FOG_VERTEX} ${map.vertex}
       attribute vec4 aCol;
       varying vec2 vUv; varying vec4 vCol; varying vec3 vN; varying vec3 vView; varying vec3 vSky;
       void main() {

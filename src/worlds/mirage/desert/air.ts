@@ -1,8 +1,13 @@
 import { Vector3 } from 'three';
 import type { Air } from '../../../render/shading';
+import type { Lamp } from '../../shared/sunmap';
 
 /** Richtung zur Sonne: tief im Westen. Sie steht hinter dem Start und genau vor den Gleitern, wenn es zurück zum Ziel geht. */
 export const SUN = new Vector3(-0.94, 0.33, -0.34).normalize();
+/** Schatten über der ganzen Strecke. */
+export const DAY: Lamp = {
+  dir: SUN, view: { wide: 5700, tall: 2100, deep: 9000, middle: new Vector3(-150, 190, 1290) }, shade: { along: 2900, across: 2850, n: 580, m: 475 },
+};
 const flat = Math.hypot(SUN.x, SUN.z);
 /** Licht der Sonne und des Himmels, linear. */
 export const SUNLIGHT = [2.70, 1.72, 0.90] as const;
