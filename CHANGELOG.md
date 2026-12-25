@@ -2,6 +2,15 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.14.1] - 2026-12-25
+
+A new trailer.
+
+### Changed
+
+- The trailer opens with the name above the track. The camera flies through the O and lands behind the grid, then you see the whole start with all its lights: [watch it](https://stefan-karger.github.io/vibe-zero/trailer.mp4).
+- The explosion is easier to see, and the last shot moves in on the name at the gate.
+
 ## [0.14.0] - 2026-12-25
 
 New sounds.
@@ -19,7 +28,7 @@ New sounds.
 
 - New recordings for explosions, bumps, walls, scraping, landings, boost, boost pads and recharging. Most of them alternate between several takes, so they do not sound the same every time.
 - Engine and boost no longer drown out the music, and both step back while the announcer speaks.
-- The trailer has the new sounds and the announcer: [watch it](https://stefan-karger.github.io/vibe-zero/trailer.mp4).
+- The trailer has the new sounds and the announcer.
 - The recordings load in the background, 2 to 3 MB for a race. Until then the old sounds take over, and what is new stays silent. With the sound turned off nothing is loaded.
 
 ## [0.13.0] - 2026-12-24
