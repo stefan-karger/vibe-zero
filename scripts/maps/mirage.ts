@@ -6,7 +6,7 @@ const { Track, createSurfacePoint } = await import('../../src/track/track.ts');
 const { MARKS, mirageMeridian } = await import('../../src/worlds/mirage/layout.ts');
 const { Dunes } = await import('../../src/worlds/mirage/desert/dunes.ts');
 const { SUN, SUNLIGHT, SKYLIGHT, BOUNCE } = await import('../../src/worlds/mirage/desert/air.ts');
-const { Skin } = await import('../../src/worlds/mirage/desert/kit.ts');
+const { Skin } = await import('../../src/worlds/shared/body.ts');
 const { hoopSpots } = await import('../../src/worlds/mirage/desert/structures.ts');
 const { buildBodies } = await import('../../src/worlds/mirage/environment.ts');
 

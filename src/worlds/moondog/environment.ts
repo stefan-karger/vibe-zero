@@ -11,13 +11,13 @@ import { CLEAR, NIGHT, ON_CRAFT } from './polar/air';
 import { groundMaterial, groundMesh, groundTiles, snowTexture } from './polar/ground';
 import { hullMaterial } from './polar/hull';
 import { Mountain } from './polar/mountain';
-import { skyDome } from './polar/sky';
-import { gate, SIGN, STEEL } from './polar/structures';
+import { rays, skyDome } from './polar/sky';
+import { banks, gate, SIGN, STEEL } from './polar/structures';
 import { polarRoad } from './road';
 
 /** Alle Bauwerke als Netze, dazu die Stützen für die Kollision. */
 export function buildBodies(track: Track, mountain: Mountain): { arch: Body; under: Body; posts: Post[] } {
-  const arch = new Body(); gate(arch, track, mountain); const under = new Body(); return { arch, under, posts: pillars(under, track, mountain, STEEL) };
+  const arch = new Body(); gate(arch, track, mountain); const under = new Body(); const posts = pillars(under, track, mountain, STEEL); banks(under, posts, mountain); return { arch, under, posts };
 }
 
 /** Baut die Polarnacht an der Station Whiteline. */
@@ -25,17 +25,17 @@ export function createPolarNight(scene: Object3D, track: Track): Environment {
   const enter = (): void => setAir(CLEAR);
   enter();
   const root = new Group(); root.name = 'umgebung';
-  const mountain = new Mountain(track); const moon = new SunMap(mountain, NIGHT); const snow = snowTexture();
+  const mountain = new Mountain(track); const moon = new SunMap(mountain, NIGHT); const prints = { snow: snowTexture(), beams: rays() };
   const hull = hullMaterial(moon); const built = new Group(); built.name = 'bauwerke';
   const { arch, under, posts } = buildBodies(track, mountain);
   for (const [name, body] of Object.entries({ tor: arch, stuetzen: under })) { const mesh = new Mesh(body.geometry(), hull); mesh.name = name; built.add(mesh); }
-  root.add(groundMesh(groundTiles(track, mountain), groundMaterial(moon, snow)), built, gateSign(track, track.name, SIGN), skyDome());
+  root.add(groundMesh(groundTiles(track, mountain), groundMaterial(moon, prints.snow)), built, gateSign(track, track.name, SIGN), skyDome(prints.beams));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   scene.add(root); root.updateMatrixWorld(true);
   const craft = new LightOnCraft(track, ON_CRAFT);
   return {
     enter,
-    road: polarRoad(moon, snow),
+    road: polarRoad(moon, prints),
     bake(renderer, road) { moon.bake(renderer, [built, road]); craft.lit = moon.probe(renderer, craft.spots); },
     light(at, dt) { craft.update(at, dt); },
     update() {},

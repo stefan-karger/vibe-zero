@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Track } from '../../../track/track';
 import { Skin, type Body, type Look } from '../../shared/body';
+import type { Post } from '../../shared/pillars';
 import type { Sign } from '../../shared/sign';
 import type { Ground } from '../../shared/sunmap';
 
@@ -8,6 +9,7 @@ import type { Ground } from '../../shared/sunmap';
 export const STEEL: Look = { skin: Skin.Stone, color: [0.030, 0.042, 0.062], pane: 6, floor: 6 };
 const DARK: Look = { skin: Skin.Stone, color: [0.010, 0.013, 0.020], pane: 60, floor: 60 };
 const RED: Look = { skin: Skin.Stone, color: [0.42, 0.022, 0.038], pane: 60, floor: 60 };
+const SNOW: Look = { skin: Skin.Stone, color: [0.80, 0.86, 0.93], pane: 60, floor: 60 };
 const ICY: Look = { skin: Skin.Light, color: [0.30, 0.86, 0.92] };
 const UP = new Vector3(0, 1, 0);
 
@@ -29,8 +31,17 @@ export function gate(b: Body, track: Track, land: Ground): void {
     b.beam(at(side * (w + 4.6), 12, -5.6), at(side * (w + 4.6), 12, 5.6), UP, 1.4, 1.4, STEEL);
   }
   const high = [24.9, 31]; for (const y of high) for (const z of [-1.9, 1.9]) b.beam(at(-w - 1.2, y, z), at(w + 1.2, y, z), f.tangent, 0.9, 0.9, STEEL);
-  // Streben im Zickzack auf der Rückseite, auf der Vorderseite sitzt das Schild
+  // Streben im Zickzack auf der Rückseite, auf der Vorderseite hängt das Schild an Stielen zwischen den Gurten
   const n = 10; for (let i = 0; i < n; i++) { const x0 = -w + (2 * w * i) / n; const x1 = -w + (2 * w * (i + 1)) / n; b.beam(at(x0, high[i % 2]!, 1.9), at(x1, high[(i + 1) % 2]!, 1.9), f.tangent, 0.6, 0.6, STEEL); if (i) b.beam(at(x0, high[i % 2]!, -1.9), at(x0, high[i % 2]!, 1.9), UP, 0.6, 0.6, STEEL); }
+  for (let i = 0; i <= n; i += 2) { const x = -w + (2 * w * i) / n; b.beam(at(x, high[0]!, -1.95), at(x, high[1]!, -1.95), f.tangent, 0.8, 0.8, STEEL); }
   b.beam(at(-SIGN.wide / 2 - 0.7, SIGN.up, -2.45), at(SIGN.wide / 2 + 0.7, SIGN.up, -2.45), f.tangent, 0.7, SIGN.high + 0.9, DARK);
   b.beam(at(-w + 1, 24.35, 0), at(w - 1, 24.35, 0), f.tangent, 3.2, 0.3, ICY);
+}
+
+/** Schneewehen am Fuß der Stützen, in Windrichtung lang gezogen. */
+export function banks(b: Body, posts: readonly Post[], land: Ground): void {
+  for (const [x, z, r] of posts) {
+    const y = land.height(x, z); const ring = (k: number, up: number): Vector3[] => Array.from({ length: 10 }, (_, j) => { const a = (-j / 10) * Math.PI * 2; const c = Math.cos(a) * r * k; const px = x + c * (c > 0 ? 1.7 : 1); const pz = z + Math.sin(a) * r * k; return new Vector3(px, land.height(px, pz) + up, pz); });
+    b.skin([ring(2.3, -0.8), ring(1.7, 0.7), ring(0.95, 2.0 + 0.6 * Math.sin(y))], SNOW, { caps: false });
+  }
 }

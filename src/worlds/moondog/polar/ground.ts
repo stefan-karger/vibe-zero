@@ -17,8 +17,8 @@ const FIELD = { x: 756, z: -1425, half: 8192 } as const;
 const v3 = (c: readonly number[]): string => `vec3(${c.map((x) => x.toFixed(4)).join(', ')})`;
 export const MOONSHINE = /* glsl */ `
   const vec3 MOON = ${v3([MOON.x, MOON.y, MOON.z])}; const vec3 MOONLIGHT = ${v3(MOONLIGHT)}; const vec3 SKYLIGHT = ${v3(SKYLIGHT)}; const vec3 BOUNCE = ${v3(BOUNCE)};
-  /** Himmel und Polarlicht von oben, Widerschein des Schnees von unten. */
-  vec3 ambient(vec3 n) { return mix(BOUNCE, SKYLIGHT, 0.5 + 0.5 * n.y); }`;
+  /** Himmel von oben, Widerschein des Schnees von unten, Polarlicht vor allem aus Norden. */
+  vec3 ambient(vec3 n) { return mix(BOUNCE, SKYLIGHT, 0.5 + 0.5 * n.y) * (0.82 + 0.30 * n.x) + vec3(0.002, 0.034, 0.026) * clamp(0.15 - 0.85 * n.z, 0.0, 1.0); }`;
 
 /** Schnee und Eis in einer Textur: Neigung der Windgangeln längs und quer (rg), Risse im Eis (b), weiche Flecken (a). Nahtlos. */
 export function snowTexture(): DataTexture {
@@ -35,7 +35,7 @@ export function snowTexture(): DataTexture {
   const data = new Uint8Array(n * n * 4); const at = (x: number, y: number): number => h[((y + n) % n) * n + ((x + n) % n)]!; const byte = (x: number): number => Math.round(127.5 + 127 * Math.max(-1, Math.min(1, x)));
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const u = x / n; const v = y / n; const wob = 0.018 * (m3!(u, v) - 0.5) + 0.03 * (m2!(u, v) - 0.5); const gap = crack((u + wob + 1) % 1, (v + wob + 1) % 1);
-    data.set([byte((at(x + 1, y) - at(x - 1, y)) * 5), byte((at(x, y + 1) - at(x, y - 1)) * 3.2), Math.round(255 * Math.max(0, 1 - gap / 0.022)), Math.round(255 * (0.5 * m1!(u, v) + 0.32 * m2!(u, v) + 0.18 * m3!(u, v)))], (y * n + x) * 4);
+    data.set([byte((at(x + 1, y) - at(x - 1, y)) * 5), byte((at(x, y + 1) - at(x, y - 1)) * 3.2), Math.round(255 * Math.max(0, 1 - gap / 0.016)), Math.round(255 * (0.5 * m1!(u, v) + 0.32 * m2!(u, v) + 0.18 * m3!(u, v)))], (y * n + x) * 4);
   }
   const t = new DataTexture(data, n, n, RGBAFormat, UnsignedByteType); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
@@ -54,8 +54,9 @@ export function groundMaterial(moon: SunMap, snow: DataTexture): ShaderMaterial 
         float far = length(vView); vec3 v = vView / far; vec3 up = normalize(vN);
         vec4 fine = texture2D(uSnow, vAt.xz / 46.0); vec4 wide = texture2D(uSnow, vAt.zx / 710.0);
         // Windgangeln: nahe zu sehen, in der Ferne mittelt die Textur sie weg
-        vec2 lean = (fine.rg * 2.0 - 1.0) * exp(-far / 260.0) * 0.34 * smoothstep(0.55, 0.9, up.y);
-        vec3 n = normalize(up - vec3(lean.x, 0.0, lean.y));
+        // Im Streiflicht und an steilen Hängen flacher, sonst werden daraus Flecken
+        vec2 lean = (fine.rg * 2.0 - 1.0) * exp(-far / 260.0) * smoothstep(0.65, 0.94, up.y);
+        vec3 n = normalize(up - vec3(lean.x, 0.0, lean.y) * mix(0.08, 0.30, smoothstep(0.08, 0.50, dot(up, MOON))));
         vec2 q = abs(vDune.xy - 0.5); float out_ = smoothstep(${SHADE_EDGE.toFixed(2)}, 0.49, max(q.x, q.y)); // weit draußen, wo die Karte der Schatten endet, zählt nur die Neigung
         float lit = mix(sunny(), 1.0, out_); float moon = max(dot(n, MOON), 0.0); moon = moon / (0.55 + 0.45 * moon);
         // Steile Wände halten keinen Schnee: erst blankes Gletschereis, dann Fels
@@ -65,8 +66,8 @@ export function groundMaterial(moon: SunMap, snow: DataTexture): ShaderMaterial 
         body = mix(body, vec3(0.050, 0.058, 0.074) * (0.7 + 0.8 * fine.a), stone);
         // Meereis: dünn überweht, dazwischen dunkle Flächen und Risse
         float sea = smoothstep(${(SEA + 5).toFixed(1)}, ${(SEA + 1).toFixed(1)}, vAt.y); float bare = sea * smoothstep(0.46, 0.60, wide.a); vec4 floe = texture2D(uSnow, vAt.xz / 520.0);
-        body = mix(body, vec3(0.075, 0.150, 0.205), bare); body *= 1.0 - 0.55 * sea * floe.b;
-        vec3 col = body * (MOONLIGHT * moon * lit + ambient(n));
+        body = mix(body, vec3(0.075, 0.150, 0.205), bare); vec4 floe2 = texture2D(uSnow, vec2(vAt.x * 0.8 - vAt.z * 0.6, vAt.x * 0.6 + vAt.z * 0.8) / 1370.0); body *= 1.0 - 0.55 * sea * max(floe.b * smoothstep(0.38, 0.56, floe2.a), floe2.b);
+        vec3 col = body * (MOONLIGHT * moon * lit + ambient(normalize(up - vec3(lean.x, 0.0, lean.y) * 0.45)) * (0.86 + 0.28 * wide.a));
         // Blankes Eis spiegelt den Himmel, zum Mond hin mit einem Streifen
         float face = max(dot(n, v), 0.0); float edge = 1.0 - face; edge *= edge; float glint = max(dot(reflect(-v, n), MOON), 0.0); glint *= glint; glint *= glint; glint *= glint;
         col += (SKYLIGHT * 0.9 * edge + MOONLIGHT * glint * lit * 0.9) * max(bare, ice * 0.5 * (1.0 - stone));
