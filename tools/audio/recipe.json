@@ -34,8 +34,8 @@
     "kbps": 96,
     "shots": {
       "three": { "of": ["three_b"], "loud": -13 },
-      "two": { "of": ["two_b"], "loud": -13 },
-      "one": { "of": ["one_b"], "loud": -13 },
+      "two": { "of": ["two_b"], "loud": -13, "from": 0.1 },
+      "one": { "of": ["one_b"], "loud": -13, "from": 0.1 },
       "start": { "of": ["go_b"], "loud": -12 },
       "final": { "of": ["final_lap_b"], "loud": -13 },
       "low": { "of": ["energy_low_b"], "loud": -13 },

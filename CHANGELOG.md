@@ -19,6 +19,7 @@ New sounds.
 
 - New recordings for explosions, bumps, walls, scraping, landings, boost, boost pads and recharging. Most of them alternate between several takes, so they do not sound the same every time.
 - Engine and boost no longer drown out the music, and both step back while the announcer speaks.
+- The trailer has the new sounds and the announcer: [watch it](https://stefan-karger.github.io/vibe-zero/trailer.mp4).
 - The recordings load in the background, 2 to 3 MB for a race. Until then the old sounds take over, and what is new stays silent. With the sound turned off nothing is loaded.
 
 ## [0.13.0] - 2026-12-24
@@ -32,7 +33,7 @@ Three new gliders.
 - **Longshot**, number 47: a needle with one big ring turbine. The fastest, with the thinnest shield.
 - Choose your glider after the track: it stands at the starting gate, with bars for top speed, thrust, agility and shield. Left or right and the next one rolls in. The browser remembers your choice.
 - Your rivals drive all four gliders, each one what suits their style: those who bump take the shield, those who lurk in your slipstream the top speed.
-- A shorter trailer with all four gliders: [watch it](https://stefan-karger.github.io/vibe-zero/trailer.mp4).
+- A shorter trailer with all four gliders.
 
 ### Changed
 
@@ -61,7 +62,7 @@ The game itself is unchanged.
 
 ### Added
 
-- A 23-second trailer with music and sound, filmed in the game on both tracks: [watch it](https://stefan-karger.github.io/vibe-zero/trailer.mp4).
+- A 23-second trailer with music and sound, filmed in the game on both tracks.
 
 ## [0.11.0] - 2026-12-24
 
