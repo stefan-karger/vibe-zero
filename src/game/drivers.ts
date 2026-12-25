@@ -89,6 +89,6 @@ export const LEVELS = {
 
 export type LevelName = keyof typeof LEVELS;
 
-/** Auswahl vor dem Start, von links nach rechts. */
+/** Auswahl vor dem Start, von links nach rechts. `solo` ist das Zeitfahren: allein, eine Runde, gegen den Geist der eigenen Bestzeit. */
 export const CHOICES = ['solo', 'easy', 'medium', 'hard'] as const;
 export type Choice = (typeof CHOICES)[number];

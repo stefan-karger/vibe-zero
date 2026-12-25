@@ -48,15 +48,15 @@ export class Ears {
     this.chase = chase;
   }
 
-  /** Führt die Dauergeräusche nach und meldet, was vorbeikommt. `throttle` = Gas, `racing` = die Gegner sind mit auf der Strecke. */
-  update(venue: Venue, throttle: number, racing: boolean, time: number): void {
+  /** Führt die Dauergeräusche nach und meldet, was vorbeikommt. `throttle` = Gas, `rivals` = die Gegner sind mit auf der Strecke. */
+  update(venue: Venue, throttle: number, rivals: boolean, time: number): void {
     const { drive, craft } = this;
     const { sim, wreck, me } = venue;
     this.right.crossVectors(this.chase.fwd, this.chase.up);
-    this.rival(venue, racing, time);
+    this.rival(venue, rivals, time);
     this.crowd(venue);
     drive.alive = !wreck.blast.active;
-    drive.done = racing && me.finish > 0;
+    drive.done = me.finish > 0;
     drive.speed = craft.target.speed;
     drive.throttle = throttle;
     drive.boost = craft.glow;
@@ -66,16 +66,16 @@ export class Ears {
     drive.recharging = sim.recharging && drive.alive;
     drive.hall = sim.grounded ? Math.max(0, Math.min(1, sim.local.frame.curl / GUTTER)) : 0;
     if (drive.alive) this.arches(venue, time);
-    if (racing && drive.alive) this.rank(venue, time);
+    if (rivals && drive.alive) this.rank(venue, time);
     this.audio.drive(drive);
   }
 
   /** Sucht den Gegner, der am lautesten zu hören ist: den nächsten. Beim Vorbeiziehen fällt seine Tonhöhe. */
-  private rival({ field, race, sim, track }: Venue, racing: boolean, time: number): void {
+  private rival({ field, race, sim, track }: Venue, rivals: boolean, time: number): void {
     const { drive, toward, right, closing, craft: { target } } = this;
     let near = Infinity;
     drive.rival = 0;
-    if (!racing) return;
+    if (!rivals) return;
     if (this.sides.length !== field.ships.length) this.sides = new Int8Array(field.ships.length);
     for (let i = 0; i < field.ships.length; i++) {
       const other = field.ships[i]!;

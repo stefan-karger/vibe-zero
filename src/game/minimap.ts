@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three';
 import type { Race, Racer } from '../sim/race';
 import type { Track } from '../track/track';
 import { trace, type Point, type Visor } from './visor';
@@ -6,6 +7,8 @@ import { trace, type Point, type Visor } from './visor';
 const PLACE = { wide: { size: 15.2, left: 5, bottom: 5.4 }, tall: { size: 13, left: 5.2, bottom: 5.2 }, flat: { size: 9.8, top: 4, middle: -11.4 } } as const;
 /** Farben der Gegner auf der Karte und in der Ergebnisliste, passend zu den Lackierungen. */
 export const PAINTS = ['#f5c02a', '#ff7a2a', '#6fdc4c', '#a56bff', '#2ec4cf', '#e0393f', '#ff6fa8', '#cdb27a'] as const;
+/** Der Geist im Zeitfahren, in der Farbe seines Lichts. */
+const GHOST = '#c79bff';
 /** Die Punkte der Gegner wandern so oft je Sekunde weiter. */
 const DOT_RATE = 15;
 
@@ -115,31 +118,34 @@ export class Minimap {
   }
 
   /** Alle Gegner in einem Zug auf eine kleine Leinwand. Einzelne Elemente wären je eine eigene Ebene für den Browser. */
-  private drawDots(race: Race | null, me: Racer): void {
+  private drawDots(race: Race | null, me: Racer, ghost: Vector3 | null): void {
     if (!race && this.empty) return;
     const { pen, dots } = this;
     pen.clearRect(this.left, this.top, dots.width, dots.height);
     this.empty = race === null;
     if (!race) return;
-    const r = this.visor.rem * 0.34;
-    for (const c of race.racers) {
-      if (c === me || c.out) continue;
-      const { pos } = c.sim;
-      const [x, y] = this.outline.at(pos.x, pos.z);
-      pen.fillStyle = PAINTS[c.id % PAINTS.length]!;
-      pen.strokeStyle = 'rgb(5 10 24 / 0.85)';
-      pen.lineWidth = r * 0.7;
-      pen.beginPath();
-      pen.arc(x, y, r, 0, 7);
-      pen.stroke();
-      pen.fill();
-    }
+    for (const c of race.racers) if (c !== me && !c.out) this.dot(c.sim.pos, 0.34, PAINTS[c.id % PAINTS.length]!);
+    if (ghost) this.dot(ghost, 0.46, GHOST); // allein auf der Karte darf er größer sein
   }
 
-  update(x: number, z: number, race: Race | null, me: Racer): void {
+  private dot({ x: wx, z: wz }: Vector3, size: number, color: string): void {
+    const { pen } = this;
+    const [x, y] = this.outline.at(wx, wz);
+    const r = this.visor.rem * size;
+    pen.fillStyle = color;
+    pen.strokeStyle = 'rgb(5 10 24 / 0.85)';
+    pen.lineWidth = r * 0.7;
+    pen.beginPath();
+    pen.arc(x, y, r, 0, 7);
+    pen.stroke();
+    pen.fill();
+  }
+
+  /** `ghost` = Ort des Geists im Zeitfahren. */
+  update(x: number, z: number, race: Race | null, me: Racer, ghost: Vector3 | null): void {
     if (++this.skip >= 30 / DOT_RATE) {
       this.skip = 0;
-      this.drawDots(race, me);
+      this.drawDots(race, me, ghost);
     }
     this.x = x;
     this.z = z;

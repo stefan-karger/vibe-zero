@@ -4,7 +4,7 @@
 
 ### ▶ [Play in your browser](https://stefan-karger.github.io/vibe-zero/)
 
-Race at 1000 km/h through a neon megacity at blue hour or across the dunes of Neo Dubai. Four gliders, 19 rivals, two tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang.
+Race at 1000 km/h through a neon megacity at blue hour or across the dunes of Neo Dubai. Four gliders, 19 rivals, two tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang. Between races you can hunt the ghost of your own best run.
 
 Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account: press any key, choose a track and a glider and go.
 
@@ -13,7 +13,7 @@ Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to in
 1. **Press any key**, or tap the screen on a phone. Your glider takes off and the music starts.
 2. **Choose a track:** left or right, then Enter. On a phone, tap the arrows, then Next.
 3. **Choose a glider:** the same again. The four bars show what it is good at.
-4. **Pick a class:** left or right once more, on a phone just tap it. Medium is the default.
+4. **Pick a class:** left or right once more, on a phone just tap it. Medium is the default, far left is the time trial.
 5. **Hit the throttle**, or tap Start on a phone. The lights at the gate come on, and green means go.
 6. **Overtake:** you start last of 20 and have three laps.
 
@@ -76,7 +76,13 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 
 Times are for three laps.
 
-Prefer to practise alone? Pick Free run: no rivals, no lights, just your best lap. Your track, your glider, your class and the best lap on each track are saved in the browser.
+### Time trial
+
+![Chasing your own ghost: a violet, see-through glider with a trail of light, the gap to it at the top left, and a new record at the finish](docs/ghost.jpg)
+
+One lap, alone, from a standing start. Your best run comes back as a ghost: it drives exactly as you did, in the glider you used, and you can fly right through it. The number at the top left tells you how far ahead (green) or behind (amber) you are, the violet dot on the map shows where the ghost is. Beat it and your new run takes its place. Fall off the track and the clock keeps running, run out of energy and you start over. R is always a new attempt.
+
+Your track, your glider, your class, the best lap and the ghost of each track are saved in the browser.
 
 ### The field
 
@@ -216,11 +222,12 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 <summary><b>Testing and measuring</b></summary>
 
 ```sh
-npm test                      # physics, tracks, city, desert, light, drivers, classes, collisions, race rules, input, quality control, energy warning, music, loading sounds, what you hear while driving
+npm test                      # physics, tracks, city, desert, light, drivers, classes, collisions, race rules, ghost, input, quality control, energy warning, music, loading sounds, what you hear while driving
 npm run build                 # type check and production build
 node scripts/telemetry.ts     # driving data without a browser
-node scripts/e2e.mjs          # free run with real key presses in Chrome; like everything below it needs npm run dev to be running
+node scripts/e2e.mjs          # driving, energy and crashes with real key presses in Chrome; like everything below it needs npm run dev to be running
 node scripts/e2e-race.mjs     # a race from the lights to the finish
+node scripts/e2e-ghost.mjs    # time trial: setting a time, chasing the ghost, beating it, falling, running dry
 node scripts/e2e-sound.mjs    # music and sounds: loading, muting, the seam of the loop, every sound at the right moment
 node scripts/e2e-touch.mjs portrait   # a lap with fingers only, then every control. Also: landscape
 node scripts/e2e-title.mjs    # start screen: loading, any key, gamepad button or tap, and back
@@ -234,7 +241,7 @@ node scripts/score-world.mjs  # city and track
 node scripts/pictures.mjs     # all pictures on this page, also needs ImageMagick
 ```
 
-A few URL parameters help with development. You need none of them to play: `?track=mirage` skips the start screen and the track selection (the browser tests take `TRACK=mirage`), `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, `solo`), `?glider=undertow` the glider, `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
+A few URL parameters help with development. You need none of them to play: `?track=mirage` skips the start screen and the track selection (the browser tests take `TRACK=mirage`), `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, or `solo` for the time trial), `?glider=undertow` the glider, `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
 
 </details>
 

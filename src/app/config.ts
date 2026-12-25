@@ -12,7 +12,7 @@ export interface Config {
   direct: boolean;
   /** ?auto fährt vor, wie es geht. ?auto=calm folgt nur der Mitte und fährt in jeder Version gleich, das ist die Messfahrt. */
   auto: 'none' | 'race' | 'calm';
-  /** ?rivals=7 ändert die Zahl der Gegner, 0 heißt freie Fahrt. Mit Autopilot nur auf Wunsch. */
+  /** ?rivals=7 ändert die Zahl der Gegner, 0 heißt Zeitfahren. Mit Autopilot nur auf Wunsch. */
   rivals: number;
   /** ?class=hard legt die Klasse fest. */
   choice: Choice | undefined;

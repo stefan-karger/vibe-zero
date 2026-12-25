@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three';
 import type { MirrorShape } from '../render/rear-view';
 import type { Race, Racer } from '../sim/race';
 import type { Track } from '../track/track';
@@ -16,7 +17,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 const MIRROR = { left: 29, right: 5, top: 2.8, height: 7, cut: 1.3 } as const;
 const LINE = 2.8;
 /** Mitten der vier Wörter der Auswahl in rem, dazu die Pfeile. Auf kleinen Bühnen enger. */
-const WORDS = { wide: [-13.4, -3.3, 6.1, 15.6, -19.9, 19.9], small: [-12.9, -3.1, 5.9, 14.9, -19.2, 19.2] } as const;
+const WORDS = { wide: [-13.4, -2.6, 6.6, 16, -20.6, 20.4], small: [-12.9, -2.4, 6.4, 15.3, -19.9, 19.7] } as const;
 const SEGMENTS = 20;
 
 /** Tasten vor dem Losfahren, für Tastatur und Gamepad. Am Touchscreen stehen die Hinweise an den Feldern selbst. */
@@ -32,9 +33,9 @@ const KEYS: Record<'keys' | 'pad', readonly (readonly [string, string, string?])
 };
 /** Hinweise in Worten, je nach Eingabe. */
 const SAY = {
-  keys: { go: 'Hit the throttle', again: 'R: race again', lost: 'Press R to restart' },
-  pad: { go: 'Hit the throttle', again: 'Start: race again', lost: 'Press Start to restart' },
-  touch: { go: 'Tap Start', again: '', lost: 'Tap the arrow to restart' },
+  keys: { go: 'Hit the throttle', again: 'R: race again', retry: 'R: try again', lost: 'Press R to restart' },
+  pad: { go: 'Hit the throttle', again: 'Start: race again', retry: 'Start: try again', lost: 'Press Start to restart' },
+  touch: { go: 'Tap Start', again: '', retry: '', lost: 'Tap the arrow to restart' },
 } as const;
 
 /** 2 → 2nd, 11 → 11th. */
@@ -70,8 +71,10 @@ export interface HudState {
   /** Lage auf der Karte in Weltkoordinaten. */
   x: number;
   z: number;
-  /** Laufendes Rennen, null in der freien Fahrt. */
+  /** Laufendes Rennen, auch im Zeitfahren. Null, wenn nur der Autopilot seine Runden dreht. */
   race: Race | null;
+  /** Zeitfahren: die Zeit des Geists (0 = noch keiner), der Abstand zu ihm in Sekunden, positiv = zurück, und wo er gerade ist. */
+  trial: { target: number; gap: number; at: Vector3 | null } | null;
   me: Racer;
   /** Schnellste Runde dieses Rennens. */
   fastest: number;
@@ -84,12 +87,20 @@ export interface HudState {
 /** Zeilen der Ergebnisliste: die ersten fünf, dazu bei Bedarf der Spieler. */
 const ROWS = 6;
 
+const millis = (t: number): number => Math.round(t * 1000);
+
 export function formatTime(t: number): string {
   if (t <= 0) return '–:––.–––';
-  const ms = Math.round(t * 1000);
+  const ms = millis(t);
   const m = Math.floor(ms / 60000);
   const s = Math.floor(ms / 1000) % 60;
   return `${m}:${String(s).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
+}
+
+/** −0.53 oder +0.53, gleichauf 0.00. */
+function signed(t: number): string {
+  const size = Math.min(99, Math.abs(t)).toFixed(2);
+  return `${size === '0.00' ? '' : t > 0 ? '+' : '\u2212'}${size}`;
 }
 
 /** Anzeigen auf der Visierscheibe. Schreibt nur bei Änderung ins DOM. */
@@ -110,6 +121,7 @@ export class Hud {
   /** Stand der Ergebnisliste, damit sie nur bei neuen Zieleinläufen neu geschrieben wird. */
   private resultAt = -1;
   private chaseAt = NaN;
+  private gapAt = -1;
   private warming = true;
 
   constructor(root: HTMLElement, stage: Stage, track: Track, vehicle: Vehicle) {
@@ -377,7 +389,7 @@ export class Hud {
   wordBoxes(): { x: number; y: number; width: number; height: number }[] {
     const { width, rem } = this.visor;
     const top = parseFloat(this.root.querySelector<SVGElement>('.choice')!.style.top);
-    const edges = [-19.6, -7.1, 0.7, 11, 19.6];
+    const edges = [-19.6, -6, 1.4, 11.4, 19.6];
     const height = Math.max(48, 5.4 * rem);
     return CHOICES.map((_, i) => ({ x: width / 2 + edges[i]! * rem, y: top + 2.2 * rem - height / 2, width: (edges[i + 1]! - edges[i]!) * rem, height }));
   }
@@ -418,14 +430,16 @@ export class Hud {
 
   /** Platz, Runde, Ampel, Ergebnis und Auswahl. */
   private raceInfo(s: HudState): void {
-    const { race, me } = s;
-    this.flag('race', race !== null);
-    this.text('lap', race ? `${Math.min(s.lap, race.laps)}/${race.laps}` : String(s.lap));
-    if (race) {
+    const { race, me, trial } = s;
+    this.flag('race', race !== null && !trial);
+    this.text('mode', trial ? 'Time trial' : 'Lap');
+    this.text('lap', trial ? '' : race ? `${Math.min(s.lap, race.laps)}/${race.laps}` : String(s.lap));
+    if (race && !trial) {
       this.text('place', String(me.place));
       this.text('starters', `/${race.racers.length}`);
     }
     this.chase(race, me);
+    this.versus(race, me, trial);
     // Die Ampel bleibt nach Grün kurz stehen, dann ist sie weg
     const lamps = !race ? 0 : race.phase !== 'green' ? race.lamps : race.clock < 0.9 ? 4 : 0;
     this.flag('lamps', lamps);
@@ -433,10 +447,39 @@ export class Hud {
     const done = race !== null && me.finish > 0;
     const say = SAY[this.stage.device];
     const rivals = (race?.racers.length ?? 20) - 1;
-    this.text('choiceHint', done ? say.again : `${say.go} to ${s.choice === 'solo' ? 'drive' : `race ${rivals} rival${rivals === 1 ? '' : 's'}`}`);
+    this.text('choiceHint', done ? ((s.choice ?? s.level) === 'solo' ? say.retry : say.again) : `${say.go} to ${!trial ? `race ${rivals} rival${rivals === 1 ? '' : 's'}` : trial.target ? 'race your ghost' : 'set a time'}`);
     this.flag('done', done);
-    if (done) this.results(race, me, s);
-    else this.resultAt = -1;
+    if (!done) this.resultAt = -1;
+    else if (trial) this.verdict(me.finish, trial);
+    else this.results(race, me, s);
+  }
+
+  /** Abstand zum Geist. Vorn mit Minus und grün, zurück mit Plus und bernsteinfarben. */
+  private versus(race: Race | null, me: Racer, trial: HudState['trial']): void {
+    if (!race || !trial?.target || race.phase !== 'green' || me.out) {
+      this.flag('versus', 'none');
+      this.gapAt = -1;
+      return;
+    }
+    // Viermal je Sekunde, sonst flackern die Hundertstel. Im Ziel steht er still
+    const beat = me.finish || Math.floor(race.clock * 4);
+    if (beat === this.gapAt) return;
+    this.gapAt = beat;
+    this.flag('versus', trial.gap > 0 ? 'behind' : 'ahead'); // im selben Takt, sonst widerspräche die Farbe der Zahl
+    this.text('gap', signed(trial.gap));
+  }
+
+  /** Ergebnis im Zeitfahren: neue Bestzeit oder nicht, und wie viel gefehlt hat. */
+  private verdict(time: number, { target }: NonNullable<HudState['trial']>): void {
+    if (time === this.resultAt) return;
+    this.resultAt = time;
+    const record = !target || time < target;
+    this.flag('won', record);
+    this.text('result', record ? 'New record' : 'Finished');
+    const { layout, device } = this.stage;
+    const again = layout !== 'wide' && device !== 'touch' ? `\u2003${SAY[device].retry}` : '';
+    this.text('resultDetail', `Time ${formatTime(time)}\u2003${target ? `${(Math.abs(millis(time) - millis(target)) / 1000).toFixed(3)} s ${record ? 'faster' : 'slower'} than your ghost` : 'Now beat your ghost'}${again}`);
+    for (const row of this.rows) row.style.display = 'none';
   }
 
   /** Wer vor dem Spieler fährt und wie weit in Sekunden. Führt er, der Verfolger. */
@@ -529,7 +572,7 @@ export class Hud {
     this.flag('wrong', lost);
     this.flag('help', s.showHelp);
     this.flag('alert', !s.showHelp && (s.wrongWay || s.message !== ''));
-    this.map.update(s.x, s.z, s.race, s.me);
+    this.map.update(s.x, s.z, s.race, s.me, s.trial?.at ?? null);
   }
 
   fade(on: boolean): void {

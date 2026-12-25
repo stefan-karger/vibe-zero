@@ -232,6 +232,11 @@ export class ShipSim {
     return this.boostLeft > 0 || this.dashLeft > 0;
   }
 
+  /** Schräglage, in die ihn Lenken und Seitenschub legen, im Bogenmaß. Nur für die Darstellung. */
+  get bank(): number {
+    return -(this.steer * 0.3 * Math.min(1, (this.speed / this.params.maxSpeed) * 1.4) + this.lean * 0.34);
+  }
+
   /** Anteil quer zur Nase, positiv = rutscht nach rechts. */
   get slip(): number {
     this.right.crossVectors(this.forward, this.normal);

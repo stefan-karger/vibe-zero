@@ -1,3 +1,5 @@
+import type { Run } from '../sim/ghost';
+
 /**
  * Was sich der Browser merkt. Gesperrter Speicher (eingebettete Seite, strenger Datenschutz) wirft Fehler, dann gilt alles nur
  * für diesen Besuch. Wer einen Schlüssel umbenennt, verliert die Bestzeiten der Spieler.
@@ -31,13 +33,32 @@ export const saveTrack = (id: string): void => write(TRACK, id);
 export const loadGlider = (): string | null => read(GLIDER);
 export const saveGlider = (id: string): void => write(GLIDER, id);
 
-/** Zuletzt gewählte Klasse oder freie Fahrt. */
+/** Zuletzt gewählte Klasse oder das Zeitfahren. */
 export const loadChoice = (): string | null => read(CHOICE);
 export const saveChoice = (choice: string): void => write(CHOICE, choice);
 
 /** Bestzeit in Sekunden, 0 = noch keine. Der Schlüssel steht bei der Strecke. */
 export const loadBest = (key: string): number => Number(read(key) ?? (FORMER[key] ? read(FORMER[key]) : null)) || 0;
 export const saveBest = (key: string, seconds: number): void => write(key, String(seconds));
+
+/** Beste Runde im Zeitfahren mit der ganzen Fahrt, je Strecke. Gut 1 KB je Sekunde, bei schnellen Runden 50 bis 65. */
+const RUN = (world: string): string => `vibe-zero.trial.${world}.v1`;
+export function saveRun(world: string, { data, ...run }: Run): void {
+  const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  write(RUN(world), JSON.stringify({ ...run, data: btoa(text) }));
+}
+/** Null, wenn es keine gibt oder sie nicht zu lesen ist. */
+export function loadRun(world: string): Run | null {
+  try {
+    const { time, glider, length, data } = JSON.parse(read(RUN(world)) ?? '') as { time: unknown; glider: unknown; length: unknown; data: string };
+    if (typeof time !== 'number' || typeof glider !== 'string' || typeof length !== 'number') return null;
+    return { time, glider, length, data: new Float32Array(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer) };
+  } catch {
+    return null;
+  }
+}
 
 export const loadMuted = (): boolean => read(MUTED) === '1';
 export const saveMuted = (muted: boolean): void => write(MUTED, muted ? '1' : '0');

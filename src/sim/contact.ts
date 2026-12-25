@@ -83,7 +83,7 @@ export class Contacts {
   }
 
   private static solid(r: Racer): boolean {
-    return !r.out && !r.sim.lost && r.ghost <= 0;
+    return !r.out && !r.sim.lost && r.safe <= 0;
   }
 
   step(dt: number): void {

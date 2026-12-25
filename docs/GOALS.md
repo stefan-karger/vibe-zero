@@ -99,7 +99,7 @@ Frame rate is a knockout for all race topics: at most 3% less than the last vers
 | G2 | The rules are right | Positions, laps, finish and times to the thousandth, retired gliders last; proven by tests without a browser | 20 |
 | G3 | No tricks | Rivals drive with the same physics; a fall costs time, speed and energy, and the pause counts towards the lap time | 15 |
 | G4 | HUD | Position and lap readable at once, results easy to understand, rivals on the map, nothing cluttered | 20 |
-| G5 | No menu needed | Load, throttle, race, result, R; free run stays one key press away | 15 |
+| G5 | No menu needed | Load, throttle, race, result, R; the time trial stays one key press away | 15 |
 | G6 | Clean restart | Nothing is left over from the last race, no errors (`node scripts/e2e-race.mjs`) | 10 |
 | Knockout | No rubber band | No rival adapts its speed to the player or is moved, except after its own fall | – |
 
@@ -209,3 +209,14 @@ Knockout: everything stays the same on desktop, no forced rotation, nothing is m
 | Q4 | Choosing one | Name, trait and four bars, readable on both tracks and in every layout; keyboard, gamepad, mouse and touch; a prepared glider stands within 1.5 s; the last one is remembered (`node scripts/e2e-glider.mjs`) | 20 |
 | Q5 | Performance | At most 3% fewer frames with 19 mixed rivals than the last version, one glider in memory on a phone, no hang when switching | 20 |
 | Knockout | Original | No glider can be mistaken for one from another game or film, no brands | – |
+
+## R. Time trial
+
+| No. | Criterion | Measurement | Points |
+| --- | --- | --- | --- |
+| R1 | A ghost that really is your run | Same path, same bank, same boosts, same glider, same time to the hundredth, on both tracks and after a reload (`tests/ghost.test.ts`) | 25 |
+| R2 | Easy to see, never in the way | Recognisable as your own glider as a ghost up to 60 m ahead, a trail beyond that; it fades when you fly through it and hides neither the road nor the next corner | 20 |
+| R3 | You always know where you stand | Gap in time at the same place on the track, right to 0.05 s, readable in passing, the ghost on the map, a clear verdict at the finish | 20 |
+| R4 | A real start and a real finish | Same lights and announcer as in a race, one lap from a standing start, only standing starts are compared with each other, R is a new attempt at once (`node scripts/e2e-ghost.mjs`) | 20 |
+| R5 | Costs nothing | Race with 19 rivals at most 3% fewer frames than the last version, no missed frame in the time trial, less than 100 KB in the browser for each track | 15 |
+| Knockout | Fair | Only a faster run replaces the ghost, only your own runs count, nothing about the ghost changes how you drive | – |

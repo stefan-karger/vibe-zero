@@ -60,6 +60,7 @@ linearGradient stop:nth-child(3) { stop-opacity: 0; }
 }
 
 .dots { position: absolute; }
+[data-versus]:not([data-versus='none']) .dots { z-index: 1; } /* dicht am Spieler läge der Geist sonst unter dessen Marke */
 
 /* Zustände: eine Farbe je Bedeutung. Balken, Wort und Visierbogen wechseln gemeinsam */
 [data-boosting='true'] .bar .full { stroke: #fff; }
@@ -98,6 +99,15 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .of { font-size: 2.2rem; fill: #b9d3dd; }
 .place { visibility: hidden; }
 [data-race='true'] .place { visibility: visible; }
+/* Zeitfahren: Abstand zum Geist, wo im Rennen der Platz steht */
+.versus { visibility: hidden; }
+.versus .label { fill: #cda6ff; }
+.versus .rank { font-size: 3.9rem; }
+:is([data-versus='ahead'], [data-versus='behind']) .versus { visibility: visible; }
+/* Im Hochformat reicht das Ergebnis bis dorthin und nennt ihn selbst */
+[data-layout='tall'][data-done='true'] .versus { visibility: hidden; }
+[data-versus='ahead'] .versus .rank { fill: var(--green); }
+[data-versus='behind'] .versus .rank { fill: var(--amber); }
 /* Wer vor dir fährt, in der Farbe seines Punkts auf der Karte */
 .chase { visibility: hidden; }
 [data-chase='true'] .chase { visibility: visible; }

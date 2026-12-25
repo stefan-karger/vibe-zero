@@ -19,7 +19,9 @@ const STATES = {
   Aufstellung: { flags: { choice: 'medium', help: 'true', stand: 'wait', race: 'true', hasBest: 'true', hasLast: 'false', chase: 'false', lamps: '0', alert: 'false', done: 'false' }, text: { lap: '1/3', place: '20', starters: '/20', choiceHint: 'Hit the throttle to race 19 rivals', kmh: '0' } },
   Ampel: { flags: { choice: 'none', help: 'false', stand: 'run', lamps: '3', hasBest: 'true' }, text: {} },
   Fahrt: { flags: { choice: 'none', help: 'false', stand: 'run', lamps: '0', chase: 'true', hasBest: 'true', hasLast: 'true', alert: 'true', alarm: '2' }, text: { lap: '3/3', place: '20', time: '12:48.888', best: '0:48.888', last: '0:58.888', chaseLabel: 'Behind', chaseName: 'Marlow', chaseGap: '\u200288.8 s', kmh: '1888', boost: 'Boost empty', energy: 'Critical', message: 'Out of energy', detail: '0:48.888\u2003−12.888' } },
-  Ziel: { flags: { choice: 'none', help: 'false', stand: 'done', lamps: '0', chase: 'false', alert: 'false', alarm: '0', done: 'true' }, text: { result: '20th place', resultDetail: 'Medium\u2003Time 2:08.888\u2003Best lap 0:40.888', boost: 'Boost ready', energy: 'Energy' } },
+  Zeitfahren: { flags: { race: 'false', chase: 'false', hasLast: 'false', versus: 'behind' }, text: { mode: 'Time trial', lap: '', gap: '+88.88' } },
+  'Zeit im Ziel': { flags: { stand: 'done', lamps: '0', alert: 'false', alarm: '0', done: 'true' }, text: { result: 'New record', resultDetail: 'Time 2:08.888\u200388.888 s slower than your ghost', boost: 'Boost ready', energy: 'Energy' }, rows: false },
+  Ziel: { flags: { choice: 'none', help: 'false', stand: 'done', lamps: '0', race: 'true', versus: 'none', chase: 'false', alert: 'false', alarm: '0', done: 'true' }, text: { mode: 'Lap', lap: '3/3', result: '20th place', resultDetail: 'Medium\u2003Time 2:08.888\u2003Best lap 0:40.888', boost: 'Boost ready', energy: 'Energy' } },
 };
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -37,15 +39,15 @@ for (const [name, [width, height, top = 0, right = 0, bottom = 0, left = 0]] of 
   await page.waitForFunction((w) => innerWidth === w && window.vibeZero.stage.width === w && !window.vibeZero.stage.stale, width);
   await page.waitForTimeout(100);
   let least = 99; let count = 0;
-  for (const [state, { flags, text }] of Object.entries(STATES)) {
-    const found = await page.evaluate(({ flags, text, safe: [T, R, B, L] }) => {
+  for (const [state, { flags, text, rows = true }] of Object.entries(STATES)) {
+    const found = await page.evaluate(({ flags, text, table, safe: [T, R, B, L] }) => {
       const game = document.querySelector('#game');
       Object.assign(game.dataset, flags);
       for (const [k, v] of Object.entries(text)) game.querySelector(`[data-hud='${k}']`).textContent = v;
       const word = game.querySelector('.go b');
       word.textContent = { wait: 'Start', run: 'Boost', done: 'Again' }[flags.stand];
       const rows = [...game.querySelectorAll('.results g > g')];
-      rows.forEach((row, i) => { row.style.display = ''; ['20', '88', 'Marlowe', '+88.888'].forEach((v, j) => { row.querySelectorAll('text')[j].textContent = i ? v : v.replace('+88.888', '2:08.888'); }); });
+      rows.forEach((row, i) => { row.style.display = table ? '' : 'none'; ['20', '88', 'Marlowe', '+88.888'].forEach((v, j) => { row.querySelectorAll('text')[j].textContent = i ? v : v.replace('+88.888', '2:08.888'); }); });
       const seen = (e) => { for (let n = e; n && n !== document; n = n.parentNode) { const s = getComputedStyle(n); if (s.visibility === 'hidden' && n === e) return false; if (s.display === 'none') return false; } return true; };
       const boxes = [];
       const add = (e, what, size) => { const r = e.getBoundingClientRect(); if (r.width > 0.5 && seen(e)) boxes.push({ what, size, hit: size === 0, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }); };
@@ -71,7 +73,7 @@ for (const [name, [width, height, top = 0, right = 0, bottom = 0, left = 0]] of 
         const [w, room] = [t.getBoundingClientRect().width, hex.getBoundingClientRect().width * 0.84];
         if (w > room) out.push(`${t.textContent} ist ${w.toFixed(0)} px breit, Platz ist für ${room.toFixed(0)}`);
       }
-      const inner = (a, b) => (a.what === '.knob' && b.what === '.grip svg') || (a.what.startsWith('Tippfläche') !== b.what.startsWith('Tippfläche') && ['Free run', 'Easy', 'Medium', 'Hard', 'Hit the throttle to race 19 rivals'].some((w) => a.what === w || b.what === w));
+      const inner = (a, b) => (a.what === '.knob' && b.what === '.grip svg') || (a.what.startsWith('Tippfläche') !== b.what.startsWith('Tippfläche') && ['Time trial', 'Easy', 'Medium', 'Hard', 'Hit the throttle to race 19 rivals'].some((w) => a.what === w || b.what === w));
       // Schrift hat oben und unten Luft: ein Fünftel Höhe darf sich überschneiden
       for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
         const [a, b] = [boxes[i], boxes[j]];

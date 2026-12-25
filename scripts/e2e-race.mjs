@@ -25,9 +25,9 @@ const read = (page) => page.evaluate(() => {
   const hud = document.querySelector('#game');
   const text = (n) => hud.querySelector(`[data-hud='${n}']`)?.textContent;
   return {
-    phase: race.phase, clock: race.clock, lamps: race.lamps, place: me.place, finish: me.finish, out: me.out, ghost: me.ghost, energy: sim.energy, v: sim.speed * 3.6, s: sim.local.s,
+    phase: race.phase, racers: race.order.length, mode: text('mode'), clock: race.clock, lamps: race.lamps, place: me.place, finish: me.finish, out: me.out, safe: me.safe, energy: sim.energy, v: sim.speed * 3.6, s: sim.local.s,
     ahead: race.order.filter((r) => r !== me && r.sim.distance > sim.distance).length, moved: field.ships.filter((x) => x.speed > 1).length, fleet: scene.children.some((o) => o.visible && o === field.fleet?.object),
-    hud: { ...hud.dataset }, rank: text('place'), of: text('starters'), lap: text('lap'), time: text('time'), message: text('message'), result: text('result'), start: sim.track.startS, length: sim.track.length,
+    hud: { ...hud.dataset }, rank: text('place'), of: text('starters'), lap: text('lap'), time: text('time'), message: text('message'), result: text('result'), length: sim.track.length,
   };
 });
 const until = async (page, test, ms) => { const from = Date.now(); let now = await read(page); while (!test(now) && Date.now() - from < ms) { await page.waitForTimeout(12); now = await read(page); } return { ...now, after: Date.now() - from, ok: test(now) }; };
@@ -50,7 +50,7 @@ async function player() {
   const kept = await read(page);
   check('die Wahl bleibt nach dem Neuladen', kept.hud.choice === 'easy' && kept.phase === 'grid', kept.hud.choice);
   const b = await choose(page, 'ArrowLeft', 'solo');
-  check('links wählt die freie Fahrt', b.hud.race === 'false' && b.hud.choice === 'solo' && !b.fleet && Math.abs(b.s - b.start) < 1);
+  check('links wählt das Zeitfahren: allein in der Aufstellung', b.hud.race === 'false' && b.hud.choice === 'solo' && !b.fleet && b.phase === 'grid' && b.racers === 1 && b.mode === 'Time trial' && Math.abs(b.s - b.length + 20) < 1);
   await shot(page, 'frei');
   await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
   const c = await read(page);
@@ -72,7 +72,7 @@ async function player() {
   const shown = () => page.evaluate(() => { const { blast, ship, field } = window.vibeZero; return { bang: blast.active, ship: ship.visible, wrecks: field.wrecks.filter((w) => w.blast.active).length }; });
   const boom = await shown();
   check('ein Sturz endet mit einem Knall', boom.bang && !boom.ship);
-  const back = await until(page, (x) => x.ghost > 0, 3000);
+  const back = await until(page, (x) => x.safe > 0, 3000);
   check('nach einem Sturz geht es hinter der Lücke weiter', back.ok && back.v > 500 && back.energy > 70 && back.energy < 90 && back.phase === 'green', `${back.v.toFixed(0)} km/h, Energie ${back.energy.toFixed(0)}`);
   await until(page, (x) => x.hud.fade === 'false', 1000);
   const whole = await shown();

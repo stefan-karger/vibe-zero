@@ -6,7 +6,7 @@ export function expose(game: Game): void {
   Object.assign(window, { vibeZero: {
     renderer, chase, fx, scene, rear, stage, stock,
     quality: tuning.quality, levels: tuning.quality.last + 1, bench: (level: number, rounds?: number) => tuning.bench(level, rounds),
-    alarm: race.alarm, ship: race.craft.object, restart: (fresh?: boolean) => race.restart(fresh),
+    alarm: race.alarm, ship: race.craft.object, ghost: race.ghost, restart: (fresh?: boolean) => race.restart(fresh),
     /** Spielt bei &freeze eine feste Zeit weiter. */
     step(seconds: number) { for (let t = 0; t < seconds - 1e-6; t += 1 / 120) { game.advance(1 / 120); game.draw(1 / 120); } },
     /** Wie step, aber ohne zu zeichnen: ein ganzes Rennen in Sekundenbruchteilen. */

@@ -1,5 +1,5 @@
 // Spielt mit echten Tastendrücken gegen den laufenden Dev-Server und misst die Bildrate.
-// Freie Fahrt, das Rennen prüft e2e-race.mjs.
+// Allein im Zeitfahren, das Rennen prüft e2e-race.mjs, den Geist e2e-ghost.mjs.
 // node scripts/e2e.mjs   (BASE_URL überschreibt die Adresse)
 import { chromium } from 'playwright-core';
 
@@ -20,12 +20,14 @@ try {
   console.log(`     erstes Bild nach ${Date.now() - t0} ms`);
   const read = () => page.evaluate(() => {
     const { sim } = window.vibeZero;
-    return { v: sim.speed * 3.6, e: sim.energy, u: sim.local.u, s: sim.local.s, boost: sim.boostLeft, lap: sim.lapTime, start: sim.track.startS };
+    return { v: sim.speed * 3.6, e: sim.energy, u: sim.local.u, s: sim.local.s, boost: sim.boostLeft, lap: sim.lapTime, phase: window.vibeZero.race.phase, start: sim.track.length - 20 };
   });
+  /** Hält Gas und wartet, bis die Ampel grün ist. */
+  const launch = async () => { await page.keyboard.down('KeyW'); await page.waitForFunction(() => window.vibeZero.race.phase === 'green', null, { timeout: 8000 }); };
 
   const a = await read();
-  check('steht am Start', a.v < 1 && Math.abs(a.s - a.start) < 1, `s=${a.s.toFixed(0)}`);
-  await page.keyboard.down('KeyW');
+  check('steht am Start', a.v < 1 && a.phase === 'grid' && Math.abs(a.s - a.start) < 1, `s=${a.s.toFixed(0)}`);
+  await launch();
   await page.waitForTimeout(2500);
   const b = await read();
   check('W beschleunigt', b.v > 400, `${b.v.toFixed(0)} km/h`);
@@ -59,7 +61,7 @@ try {
   await page.waitForTimeout(150);
   const e = await read();
   check('R setzt an den Startpunkt', e.v < 1 && Math.abs(e.s - a.s) < 0.5 && e.e === 100);
-  await page.keyboard.down('KeyW');
+  await launch();
   await page.waitForTimeout(1200);
   await page.keyboard.press('Space');
   await page.waitForTimeout(200);
@@ -79,8 +81,9 @@ try {
   const until = async (test, ms) => { const from = Date.now(); let now = await state(); let oldest = now.age; while (!test(now) && Date.now() - from < ms) { await page.waitForTimeout(15); now = await state(); oldest = Math.max(oldest, now.age); } return { ...now, oldest, after: Date.now() - from, ok: test(now) }; };
   const clean = await state();
   check('volle Energie: keine Warnung, keine Explosion', clean.level === 0 && !clean.warn && clean.age < 0 && !clean.blastSeen && clean.ship);
+  await launch();
   await page.evaluate(() => { window.vibeZero.sim.energy = 30; });
-  await page.keyboard.down('KeyW'); await page.keyboard.down('KeyD');
+  await page.keyboard.down('KeyD');
   const low = await until((x) => x.level > 0 && x.warn, 15000);
   check('Bande kostet Energie bis zur Warnung', low.ok && low.age < 0, `bei ${low.e.toFixed(0)} nach ${low.after} ms`);
   const bang = await until((x) => x.age >= 0, 25000);
@@ -97,15 +100,15 @@ try {
   await page.keyboard.press('KeyR'); await page.waitForTimeout(100);
   const quick = await state();
   check('R bricht die Explosion ab', quick.age < 0 && quick.ship && !quick.blastSeen && quick.e > 99);
-  // Zu langsam in die Lücke: Aufprall am Pfeiler. Ohne Lücke über die offene Kante der Brücke in den Sand. Danach sauber zurück an den Start
+  // Zu langsam in die Lücke: Aufprall am Pfeiler. Ohne Lücke über die offene Kante der Brücke in den Sand. Danach geht es auf der Strecke weiter
+  await launch();
   const brim = await page.evaluate(() => { const { sim } = window.vibeZero; const { track } = sim; const gap = track.zones.find((z) => z.kind === 'gap'); if (gap) { sim.placeAt(track.wrap(gap.s0 - 14), 0, 620 / 3.6); return false; } const edge = track.zones.findLast((z) => z.kind === 'open'); const s = (edge.s0 + edge.s1) / 2; sim.placeAt(s, track.frameAt(s).width / 2 - 2, 620 / 3.6); return true; });
   if (brim) await page.keyboard.down('KeyD');
-  await page.keyboard.down('KeyW'); await page.waitForTimeout(100); await page.keyboard.up('KeyW');
   const crash = await until((x) => x.age > 0.08, 4000);
   check('Sturz endet mit einem Knall am Pfeiler oder im Sand', crash.ok && !crash.ship && crash.blastSeen && crash.v < 1 && crash.e > 0, `nach ${crash.after} ms${crash.ok ? '' : ', ohne Knall'}, ${crash.v.toFixed(0)} km/h, Energie ${crash.e.toFixed(0)}`);
   if (brim) await page.keyboard.up('KeyD');
   const back = await until((x) => x.age < 0, 3000);
-  check('danach steht er wieder am Start', back.ok && back.after < 1900 && back.ship && !back.blastSeen && back.v < 1 && Math.abs(back.s - a.s) < 0.5, `${back.after} ms`);
+  check('danach geht es auf der Strecke weiter', back.ok && back.after < 1900 && back.ship && !back.blastSeen && back.v > 300 && Math.abs(back.s - a.s) > 100, `${back.after} ms, ${back.v.toFixed(0)} km/h`);
 
   check('keine Fehler in der Konsole', errors.length === 0, errors.join(' | '));
 } finally {

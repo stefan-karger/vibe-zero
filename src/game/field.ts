@@ -1,7 +1,7 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import type { ShipFleet } from '../render/contracts';
 import { courseOf, Driver, type DriverOptions } from '../sim/driver';
-import { CRUISE, type Race } from '../sim/race';
+import { CRUISE, LAPS, type Race } from '../sim/race';
 import { Nerves } from '../sim/nerves';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../sim/ship-sim';
 import { Lookout } from '../sim/traffic';
@@ -111,7 +111,7 @@ export class Field {
   /** Für den Blick von außen: Alle sind schon unterwegs und über die ganze Strecke verteilt, einer fährt gerade bei `seen` vorbei. Der Spieler fehlt. */
   parade(race: Race, seen: readonly [number, number, number]): void {
     const { track, ships } = this;
-    race.lineUp();
+    race.lineUp(this.grid, LAPS);
     race.phase = 'green';
     for (const r of race.racers.slice(ships.length)) r.out = true;
     const frame = createFrame();
@@ -168,8 +168,7 @@ export class Field {
       const want = sim.boosting ? 2 : race.phase === 'green' ? r.input.throttle : revs;
       r.power += (want - r.power) * Math.min(1, dt * 8);
       // Dieselbe weiche Schräglage wie beim Spieler
-      const bank = -(sim.steer * 0.3 * Math.min(1, (sim.speed / sim.params.maxSpeed) * 1.4) + sim.lean * 0.34);
-      r.roll += (bank - r.roll) * (1 - Math.exp(-9 * dt));
+      r.roll += (sim.bank - r.roll) * (1 - Math.exp(-9 * dt));
       const c = Math.cos(r.roll);
       const s = Math.sin(r.roll);
       this.right.crossVectors(sim.forward, sim.normal);

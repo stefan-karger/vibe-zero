@@ -15,7 +15,7 @@ const ROW = 11;
 const LANE = 0.3;
 
 /** Sturz im Rennen: so lange weg, dann mit gebremstem Tempo hinter der Lücke zurück und kurz unberührbar. Wer frühestens `before` Meter vor ihr abstürzt, hat den Sprung verfehlt. */
-const FALL = { away: 1.5, behindGap: 40, before: 150, speed: 0.65, cost: 20, least: 10, ghost: 1.5 } as const;
+const FALL = { away: 1.5, behindGap: 40, before: 150, speed: 0.65, cost: 20, least: 10, safe: 1.5 } as const;
 
 /** Nach dem Ziel fahren alle gemütlich weiter, in m/s. Muss für jeden Sprung reichen: Auf Saltglass Barrage braucht der Limelight 205. */
 export const CRUISE = 225;
@@ -35,7 +35,7 @@ export interface Racer {
   /** Sekunden seit dem Sturz, 0 = auf der Strecke. */
   away: number;
   /** Restzeit nach dem Zurücksetzen, in der niemand ihn berührt. */
-  ghost: number;
+  safe: number;
 }
 
 /**
@@ -47,9 +47,9 @@ export class Race {
   /** Sekunden seit Grün, während der Ampel negativ. */
   clock = 0;
   readonly racers: readonly Racer[];
-  /** Nach Platz sortiert. */
+  /** Nach Platz sortiert, nur wer mitfährt. */
   readonly order: Racer[];
-  readonly laps: number;
+  laps: number;
   readonly contacts: Contacts;
   private readonly track: Track;
   private readonly gaps: readonly Zone[];
@@ -59,7 +59,7 @@ export class Race {
   constructor(track: Track, ships: readonly ShipSim[], laps = LAPS) {
     this.track = track;
     this.laps = laps;
-    this.racers = ships.map((sim, id) => ({ id, sim, place: id + 1, finish: 0, out: false, away: 0, ghost: 0 }));
+    this.racers = ships.map((sim, id) => ({ id, sim, place: id + 1, finish: 0, out: false, away: 0, safe: 0 }));
     this.order = [...this.racers];
     this.grid = this.racers.map((r) => r.id);
     this.contacts = new Contacts(track, this.racers);
@@ -67,18 +67,21 @@ export class Race {
     this.lineUp();
   }
 
-  /** Alle zurück in die Aufstellung. `grid` nennt die Nummern der Teilnehmer vom ersten Startplatz an, sonst bleibt die letzte. */
-  lineUp(grid: readonly number[] = this.grid): void {
+  /** Zurück in die Aufstellung. `grid` nennt die Nummern der Teilnehmer vom ersten Startplatz an, sonst bleibt die letzte. Wer fehlt, fährt nicht mit. */
+  lineUp(grid: readonly number[] = this.grid, laps = this.laps): void {
     this.grid = grid;
+    this.laps = laps;
     this.phase = 'grid';
     this.clock = 0;
     this.contacts.reset();
+    this.order.length = grid.length;
+    for (const r of this.racers) r.out = true;
     grid.forEach((id, i) => {
       const r = this.racers[id]!;
       r.sim.reset();
-      r.sim.placeAt(this.track.wrap(-POLE - i * (ROW / 2)), i % 2 ? LANE : -LANE, 0);
+      r.sim.placeAt(this.track.wrap(-POLE - i * (ROW / 2)), grid.length === 1 ? 0 : i % 2 ? LANE : -LANE, 0);
       r.place = i + 1;
-      r.finish = r.away = r.ghost = 0;
+      r.finish = r.away = r.safe = 0;
       r.out = false;
       this.order[i] = r;
     });
@@ -111,7 +114,7 @@ export class Race {
     for (const r of this.racers) {
       const { sim } = r;
       // Die Schonzeit endet erst, wenn er in niemandem mehr steckt
-      if (r.ghost > 0 && (r.ghost > dt || !this.contacts.inside(r))) r.ghost = Math.max(0, r.ghost - dt);
+      if (r.safe > 0 && (r.safe > dt || !this.contacts.inside(r))) r.safe = Math.max(0, r.safe - dt);
       // Nach dem Ziel scheidet niemand mehr aus
       if (r.finish && !sim.lost) sim.energy = Math.max(sim.energy, COOL_DOWN);
       if (sim.lost && !r.out) this.fallen(r, dt);
@@ -141,7 +144,7 @@ export class Race {
     }
     sim.recover(s, 0, sim.params.maxSpeed * FALL.speed, FALL.cost, FALL.least, r.away);
     r.away = 0;
-    r.ghost = FALL.ghost;
+    r.safe = FALL.safe;
   }
 
   /** Wer im Ziel ist, liegt nach Zeit vorn, dann zählt der Weg, Ausgeschiedene kommen zuletzt. */

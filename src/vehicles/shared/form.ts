@@ -8,6 +8,9 @@ export type Level = 0 | 1 | 2 | 3;
 /** Kantenlänge der gebackenen Texturen je Stufe; die fernste kommt ohne aus. */
 export const BAKE = [2048, 1024, 512, 0] as const;
 
+/** So weit wird er bei dieser Schräglage angehoben, damit die Außenkante nicht in die Fahrbahn taucht. */
+export const clearance = (roll: number): number => Math.abs(Math.sin(roll)) * 1.5;
+
 /** Ein Triebwerk: Mitte, Radius, Mündung und wie weit hinten im Schlund die Glut sitzt (z). */
 export interface Jet {
   x: number;

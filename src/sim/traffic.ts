@@ -184,11 +184,11 @@ export class Lookout {
     const { me, driver, manners } = this;
     const { sim } = me;
     // An der offenen Kante stürzt sonst einer von beiden ab
-    if (sim.energy < 40 || !sim.grounded || me.ghost > 0 || this.track.zoneAt('open', sim.local.s)) return;
+    if (sim.energy < 40 || !sim.grounded || me.safe > 0 || this.track.zoneAt('open', sim.local.s)) return;
     for (let i = 0; i < this.count; i++) {
       const o = this.others[i]!;
       const du = o.racer.sim.local.u - sim.local.u;
-      if (Math.abs(o.gap) > 4 || Math.abs(du) > 8.5 || Math.abs(du) < 0.5 || o.racer.ghost > 0) continue;
+      if (Math.abs(o.gap) > 4 || Math.abs(du) > 8.5 || Math.abs(du) < 0.5 || o.racer.safe > 0) continue;
       const side = Math.sign(du);
       if (sim.local.u * side > sim.local.frame.width / 2 - 7) continue; // sonst träfe er selbst die Bande
       driver.goal = Math.max(-17, Math.min(17, driver.shift + side * 5));

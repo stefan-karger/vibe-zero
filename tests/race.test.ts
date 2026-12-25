@@ -85,7 +85,7 @@ describe('Rennen', () => {
     expect(left).toBeGreaterThan(0);
     expect(race.clock - lostAt).toBeGreaterThan(1);
     expect(slow.sim.lapTime - lapAt).toBeCloseTo(race.clock - lostAt, 1); // die Pause zählt zur Rundenzeit
-    expect(slow.ghost).toBeGreaterThan(1);
+    expect(slow.safe).toBeGreaterThan(1);
     expect(slow.sim.distance).toBeGreaterThan(gap.s1);
     expect(slow.sim.distance).toBeLessThan(gap.s1 + 500);
     // 20 Punkte Abzug, dazu höchstens ein paar für Berührungen im Pulk

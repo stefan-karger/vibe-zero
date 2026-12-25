@@ -1,5 +1,5 @@
-// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, die Auswahl der Strecke und des Gleiters, je vier Stellen beider Strecken, Handys, alle Gleiter im Studio, die Pläne beider Strecken.
-// node scripts/pictures.mjs [titel] [rennen] [auswahl] [umsteigen] [strecke] [wueste] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
+// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, das Zeitfahren gegen den Geist, die Auswahl der Strecke und des Gleiters, je vier Stellen beider Strecken, Handys, alle Gleiter im Studio, die Pläne beider Strecken.
+// node scripts/pictures.mjs [titel] [rennen] [zeitfahren] [auswahl] [umsteigen] [strecke] [wueste] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -18,6 +18,8 @@ const TRACK = [12, 18.4, 31.2, 34.4];
 /** In der Wüste: Start, letzte Kurve, Looping. Dazu die Röhre: Stelle auf der Strecke in Metern und wie lange der Gleiter dort mit gehaltenem Lenken herumwandert. */
 const DUNES = [3.2, 33, 41.6];
 const PIPE = { s: 3700, after: 1.3 };
+/** Zeitfahren: Sekunden seit Grün. Der zweite Versuch gibt etwas später Gas und zieht vor dem Bild zur Seite, so ist der Geist zu sehen. */
+const TRIAL = { at: 12.6, late: 0.045, aside: 0.45 };
 const PHONES = { hoch: { at: 28, width: 390, height: 844, show: 352 }, quer: { at: 18.4, width: 844, height: 390, show: 1120 } };
 const GLIDERS = ['limelight', 'parallax', 'undertow', 'longshot'];
 /** Winkel um den Gleiter (0 = von vorn), Neigung, Abstand. */
@@ -49,6 +51,43 @@ try {
   await page.setViewportSize({ width: 1600, height: 900 });
   if (want('titel')) magick(...(await stops(page, `${FIELD}&glider=longshot`, [TITLE], 'titel')), '-quality', '88', 'docs/vibe-zero.jpg');
   if (want('rennen')) four([...(await stops(page, FIELD, RACE, 'rennen')), ...(await stops(page, FAST, [WIN], 'ziel'))], 'docs/race.jpg');
+  if (want('zeitfahren')) {
+    const own = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    const on = await own.newPage();
+    await on.addInitScript(() => localStorage.setItem('vibe-zero.choice.v1', 'solo'));
+    const files = [];
+    for (const chase of [false, true]) {
+      await on.goto(new URL('?track=saltglass&glider=limelight&freeze&level=0', base).href, { waitUntil: 'load', timeout: 60000 });
+      await on.waitForFunction(() => window.vibeZero?.step, null, { timeout: 60000 });
+      await on.evaluate(async ({ chase, at, late, aside }) => {
+        const { InputReader } = await import('/src/game/input.ts');
+        const { Driver, courseOf } = await import('/src/sim/driver.ts');
+        const { sim, race, run } = window.vibeZero;
+        const course = courseOf(sim.track, sim.params);
+        const drivers = { fast: new Driver(sim, course, { boost: true }), calm: new Driver(sim, course, { boost: false }) };
+        InputReader.prototype.drive = function (out) {
+          // Bis zum Bild fahren beide gleich, danach nutzt nur der zweite Versuch den Boost und gewinnt
+          drivers[chase && race.clock > at ? 'fast' : 'calm'].read(out);
+          if (race.phase !== 'green') out.throttle = 1;
+          else if (chase && race.clock < late) out.throttle = 0;
+          if (chase && race.clock > at - aside && race.clock < at) out.leanRight = true;
+        };
+        while (race.phase !== 'green') run(1 / 120);
+      }, { chase, ...TRIAL });
+      const shot = async (name) => { await on.waitForTimeout(200); files.push(`${dir}/zeitfahren-${name}.png`); await on.screenshot({ path: files.at(-1) }); };
+      if (chase) {
+        await on.evaluate((at) => { window.vibeZero.run(at - 1.5); window.vibeZero.step(1.5); }, TRIAL.at);
+        await shot('jagd');
+      }
+      for (let i = 0; i < 40 && !(await on.evaluate(() => { window.vibeZero.run(2); return window.vibeZero.me.finish; })); i++);
+      if (chase) {
+        await on.evaluate(() => window.vibeZero.step(0.5));
+        await shot('ziel');
+      }
+    }
+    await own.close();
+    four(files, 'docs/ghost.jpg');
+  }
   if (want('strecke')) four(await stops(page, FAST, TRACK, 'strecke'), 'docs/track.jpg');
   if (want('auswahl')) {
     const files = [];

@@ -142,7 +142,7 @@ describe('Verkehr', () => {
         field.step(run);
       }
       run.step(FIXED_DT);
-      const on = run.racers.filter((r) => !r.out && !r.sim.lost && r.ghost <= 0);
+      const on = run.racers.filter((r) => !r.out && !r.sim.lost && r.safe <= 0);
       for (const [i, a] of on.entries()) for (const b of on.slice(i + 1)) worst = Math.max(worst, deep(a.sim, b.sim));
     }
     return { run, me, worst };

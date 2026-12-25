@@ -8,6 +8,7 @@ import type { Sparks } from '../../render/effects';
 import { BLAST } from '../../render/explosion';
 import type { ShipInput, ShipSim } from '../../sim/ship-sim';
 import { isTube } from '../../track/track';
+import { clearance } from '../../vehicles/shared/form';
 import { createPlayer } from '../../vehicles/shared/player';
 import type { Vehicle } from '../../vehicles/types';
 
@@ -141,13 +142,11 @@ export class Craft {
     target.round = sim.grounded && isTube(sim.local.frame);
 
     const ease = 1 - Math.exp(-9 * dt);
-    const bank = -(sim.steer * 0.3 * Math.min(1, speed * 1.4) + sim.lean * 0.34);
-    this.roll += (bank - this.roll) * ease;
+    this.roll += (sim.bank - this.roll) * ease;
     const nose = !sim.grounded ? Math.atan2(sim.vel.dot(sim.normal), sim.speed + 20) * 0.8 + input.brake * 0.12 : input.brake * -0.05 + this.glow * 0.03;
     this.pitch += (nose - this.pitch) * ease;
-    // Beim Rollen anheben, damit die Außenkante nicht in die Fahrbahn taucht
     // Bis der Blitz ihn überdeckt, bleibt er am Unfallort, auch wenn die Kamera schon zurückweicht
-    object.position.copy(blast.active ? blast.object.position : target.pos).addScaledVector(target.normal, Math.abs(Math.sin(this.roll)) * 1.5);
+    object.position.copy(blast.active ? blast.object.position : target.pos).addScaledVector(target.normal, clearance(this.roll));
     object.quaternion.copy(drawQuat);
     object.rotateY(-sim.steer * sim.drift * 0.22);
     object.rotateX(this.pitch);

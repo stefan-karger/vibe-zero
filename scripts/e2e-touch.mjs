@@ -1,4 +1,4 @@
-// Fährt nur mit Fingern auf einem nachgestellten Handy: eine freie Runde, dann alle Funktionen, ein Rennen und das Drehen.
+// Fährt nur mit Fingern auf einem nachgestellten Handy: eine Runde Zeitfahren, dann alle Funktionen, ein Rennen und das Drehen.
 // node scripts/e2e-touch.mjs portrait|landscape [runde|griffe]   (BASE_URL überschreibt die Adresse, SCHOTT=ordner legt Bilder ab)
 import { chromium } from 'playwright-core';
 
@@ -52,9 +52,11 @@ try {
   check('Abstand Boost und Bremse', gap >= 12, `${gap.toFixed(0)} px`);
 
   await tap('solo');
-  check('Klasse antippen: Freie Fahrt', (await read()).flags.choice === 'solo');
+  check('Klasse antippen: Zeitfahren', (await read()).flags.choice === 'solo');
   await shot('start');
-  await tap('go');
+  const green = () => page.waitForFunction(() => window.vibeZero.race.phase === 'green', null, { timeout: 8000 });
+  const launch = async () => { await tap('go'); await green(); };
+  await launch();
   await page.waitForTimeout(700);
   const b = await read();
   check('Start gibt Gas', b.v > 60 && b.flags.stand === 'run', `${b.v.toFixed(0)} km/h`);
@@ -128,8 +130,9 @@ try {
   const home = await read();
   check('Pfeil bringt zum Start', home.v < 1 && home.flags.stand === 'wait', home.flags.stand);
   await up(1);
-  await tap('go'); await page.waitForTimeout(2600);
+  await launch(); await page.waitForTimeout(2600);
   const brake = await at('brake');
+  await page.evaluate(() => { const { sim } = window.vibeZero; sim.placeAt(sim.local.s, 0, sim.speed); }); // aus der Mitte, sonst bremst die Bande
   await down(1, x0, y0); await move(1, x0 + 0.7 * REACH); await page.waitForTimeout(50);
   const v0 = (await read()).v;
   await down(3, brake.x, brake.y); await page.waitForTimeout(300);
@@ -171,7 +174,7 @@ try {
   await tap('go');
   const lamp = await read();
   check('Rennen: Start löst die Ampel aus', lamp.phase === 'lights' && lamp.flags.race === 'true', lamp.phase);
-  await page.waitForFunction(() => window.vibeZero.race.phase === 'green', null, { timeout: 8000 });
+  await green();
   await page.waitForTimeout(600);
   const before = await read();
   const turned = await (async () => {
@@ -211,17 +214,17 @@ try {
   await page.keyboard.press('KeyR');
   for (let i = 0; i < 3; i++) { await page.waitForTimeout(80); await page.keyboard.press('KeyA'); }
   await page.waitForTimeout(80);
-  await page.keyboard.down('KeyW'); await page.waitForTimeout(900); await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyW'); await green(); await page.waitForTimeout(900); await page.keyboard.up('KeyW');
   await down(5, 100, 100); await up(5); await page.waitForTimeout(80);
   const mid = await read(); await page.waitForTimeout(500);
   const on = await read();
   check('Von der Tastatur zum Finger: Gas bleibt', mid.flags.device === 'touch' && on.v > mid.v * 1.1, `${mid.v.toFixed(0)} -> ${on.v.toFixed(0)} km/h`);
-  // Explosion in freier Fahrt: danach wartet Start. Nach einem Sturz geht es gleich weiter
+  // Explosion im Zeitfahren: danach wartet Start. Nach einem Sturz geht es gleich weiter
   await page.evaluate(() => { const { sim } = window.vibeZero; sim.energy = 0; sim.lose('energy'); });
   await page.waitForFunction(() => window.vibeZero.sim.speed < 1 && !window.vibeZero.blast.active, null, { timeout: 4000 }); await page.waitForTimeout(500);
   const wreck = await read();
   check('Nach der Explosion wartet Start', wreck.v < 1 && wreck.flags.stand === 'wait', wreck.flags.stand);
-  await tap('go'); await page.waitForTimeout(800);
+  await launch(); await page.waitForTimeout(800);
   await page.evaluate(() => window.vibeZero.sim.lose('fall')); await page.waitForTimeout(2300);
   const fell = await read();
   check('Nach einem Sturz geht es gleich weiter', fell.flags.stand === 'run' && fell.v > 60, `${fell.v.toFixed(0)} km/h`);
