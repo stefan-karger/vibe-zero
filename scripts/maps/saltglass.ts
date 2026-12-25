@@ -12,7 +12,7 @@ export const saltglass: Plan = {
   file: 'docs/city-map.webp',
   about: 'circuit through the megacity of Saltglass',
   span: 4050,
-  at: [845, -470],
+  at: [845, -550],
   lean: 0,
   sections: [
     [2.2, 1, 'Boulevard', 'Long straight with a recharge strip'],
@@ -39,10 +39,10 @@ export const saltglass: Plan = {
     const towers = city.solids.list.filter((s) => s.kind === 'turm').map((s) => {
       if (!near.has(s.owner)) near.set(s.owner, city.nearest(s.x, s.z).d);
       return { s, d: near.get(s.owner)! };
-    }).sort((a, b) => b.s.z - a.s.z || a.s.y1 - b.s.y1);
+    }).sort((a, b) => a.s.z - b.s.z || a.s.y1 - b.s.y1);
     const owners = new Map<number, number>();
-    for (const { s } of towers) owners.set(s.owner, Math.min(owners.get(s.owner) ?? Infinity, s.z - s.hz));
-    towers.sort((a, b) => owners.get(b.s.owner)! - owners.get(a.s.owner)! || a.s.owner - b.s.owner || a.s.y0 - b.s.y0);
+    for (const { s } of towers) owners.set(s.owner, Math.max(owners.get(s.owner) ?? -Infinity, s.z + s.hz));
+    towers.sort((a, b) => owners.get(a.s.owner)! - owners.get(b.s.owner)! || a.s.owner - b.s.owner || a.s.y0 - b.s.y0);
     let count = 0;
     for (const { s, d } of towers) {
       if (X(s.x) < -60 || X(s.x) > MAP + 60 || Y(s.z, 0) < -80 || Y(s.z, 0) > H + 160) continue;
@@ -59,7 +59,7 @@ export const saltglass: Plan = {
       const at = ([x, z]: Spot, y: number): Spot => [X(x), Y(z, y)];
       for (let i = 0; i < n; i++) {
         const a = ring[i]!; const b = ring[(i + 1) % n]!;
-        const nx = b[1] - a[1]; const nz = -(b[0] - a[0]); if (nz >= 0) continue; // nur Wände, die nach vorn zeigen
+        const nx = b[1] - a[1]; const nz = -(b[0] - a[0]); if (nz <= 0) continue; // nur Wände, die nach vorn zeigen
         const side = 0.5 + 0.5 * (nx / Math.hypot(nx, nz));
         parts.push(`<path d="${poly([at(a, y0), at(b, y0), at(b, s.y1), at(a, s.y1)])}" fill="${mix([13, 20, 38], [58, 74, 118], fade * (0.25 + 0.6 * side))}"/>`);
       }

@@ -120,16 +120,16 @@ export const mirage: Plan = {
     faces.forEach(({ p }, i) => view.fill(paper(p[0]), paper(p[1]), paper(p[2]), i));
     const out = Buffer.alloc(w * h * 3); const zero = [X(0, 0), Y(0, 0)] as const; const [leanX, leanY] = [X(0, 1) - zero[0], Y(0, 1) - zero[1]];
     for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
-      const o = r * w + c; const [px, py] = [c / FINE - zero[0], zero[1] - r / FINE];
+      const o = r * w + c; const [px, py] = [c / FINE - zero[0], r / FINE - zero[1]];
       // Der Sand liegt dort, wo die Höhe zur Verschiebung passt
-      let y = 30; for (let i = 0; i < 5; i++) y = read(high, (px - y * leanX) / k, (py + y * leanY) / k);
+      let y = 30; for (let i = 0; i < 5; i++) y = read(high, (px - y * leanX) / k, (py - y * leanY) / k);
       const id = view.what[o]!; 
       if (id && view.depth[o]! > y) {
-        y = view.depth[o]!; const { n: m, color, skin } = faces[id - 1]!; const [x, z] = [(px - y * leanX) / k, (py + y * leanY) / k];
+        y = view.depth[o]!; const { n: m, color, skin } = faces[id - 1]!; const [x, z] = [(px - y * leanX) / k, (py - y * leanY) / k];
         const face = Math.max(0, m[0] * SUN.x + m[1] * SUN.y + m[2] * SUN.z) * lit(x, y, z, 12); const sky = 0.55 + 0.45 * m[1];
         for (let i = 0; i < 3; i++) out[o * 3 + i] = Math.round(235 * (1 - Math.exp(-1.7 * color[i]! * (skin === Skin.Light ? 1.4 : SUNLIGHT[i]! * face + SKYLIGHT[i]! * sky * 1.4 + BOUNCE[i]! * (1 - sky)))) ** (1 / 2.2));
       } else {
-        const [x, z] = [(px - y * leanX) / k, (py + y * leanY) / k]; const e = 5; const dx = (read(high, x + e, z) - read(high, x - e, z)) / (2 * e); const dz = (read(high, x, z + e) - read(high, x, z - e)) / (2 * e); const l = Math.hypot(dx, 1, dz);
+        const [x, z] = [(px - y * leanX) / k, (py - y * leanY) / k]; const e = 5; const dx = (read(high, x + e, z) - read(high, x - e, z)) / (2 * e); const dz = (read(high, x, z + e) - read(high, x, z - e)) / (2 * e); const l = Math.hypot(dx, 1, dz);
         const face = Math.max(0, (SUN.y - dx * SUN.x - dz * SUN.z) / l) * read(sunny, x, z) * (0.3 + 0.7 * lit(x, y, z, 12)); const t = Math.min(1, face / 0.6) ** 0.8;
         for (let i = 0; i < 3; i++) out[o * 3 + i] = Math.round(COOL[i]! * (0.75 + 0.25 / l) + (GOLD[i]! - COOL[i]!) * t);
       }

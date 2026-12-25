@@ -15,11 +15,11 @@ const out = process.argv[3] ?? plan.file;
 const [W, H, MAP] = [1600, 1120, 1120];
 const S = (t: number): number => track.sAtT(t);
 
-// Kavaliersprojektion: Grundriss wie auf der Karte im Spiel, Höhen laufen nach oben
+// Kavaliersprojektion: Grundriss wie auf der Karte im Spiel (von oben gesehen, z läuft nach unten), Höhen laufen nach oben
 const k = MAP / plan.span;
 const LIFT = 0.42;
 const X = (x: number, y: number): number => (x - plan.at[0]) * k + MAP / 2 + y * k * plan.lean;
-const Y = (z: number, y: number): number => MAP / 2 - (z - plan.at[1]) * k - y * k * LIFT;
+const Y = (z: number, y: number): number => MAP / 2 + (z - plan.at[1]) * k - y * k * LIFT;
 const poly = (p: readonly Spot[], close = true): string => `M${p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}${close ? 'Z' : ''}`;
 const mix = (a: readonly number[], b: readonly number[], t: number): string => `rgb(${a.map((v, i) => Math.round(v + (b[i]! - v) * t)).join()})`;
 const line = (points: readonly { x: number; y: number; z: number }[]): string => poly(points.map((p) => [X(p.x, p.y), Y(p.z, p.y)]), false);
@@ -60,7 +60,7 @@ for (let i = 0; i < 16; i++) {
 // Abschnitte: Nummer neben der Strecke, Erklärung in der Spalte rechts
 SECTIONS.forEach(([t, side], i) => {
   const f = track.frameAt(S(t)); const q = track.frameAt(S(t) + 10).pos; const p: Spot = [X(f.pos.x, f.pos.y), Y(f.pos.z, f.pos.y)]; const dx = X(q.x, q.y) - p[0]; const dy = Y(q.z, q.y) - p[1]; const l = Math.hypot(dx, dy) || 1;
-  const c: Spot = [p[0] - (dy / l) * 34 * side, p[1] + (dx / l) * 34 * side];
+  const c: Spot = [p[0] + (dy / l) * 34 * side, p[1] - (dx / l) * 34 * side];
   parts.push(`<path d="${poly([p, c], false)}" stroke="#fff" stroke-width="1.6"/><circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="15" fill="#0a1020" stroke="#fff" stroke-width="2"/><text x="${c[0].toFixed(1)}" y="${(c[1] + 6).toFixed(1)}" class="n">${i + 1}</text>`);
 });
 // Start und Ziel

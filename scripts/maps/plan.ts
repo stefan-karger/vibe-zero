@@ -3,12 +3,12 @@ import type { Track } from '../../src/track/track.ts';
 /** Punkt auf dem Blatt oder in der Ebene. */
 export type Spot = readonly [number, number];
 
-/** Was ein Hintergrund zum Zeichnen braucht. Ost, Nord und Höhe in Metern, Ergebnis in Pixeln auf dem Blatt. */
+/** Was ein Hintergrund zum Zeichnen braucht. Ost, Süd und Höhe in Metern, Ergebnis in Pixeln auf dem Blatt. */
 export interface Sheet {
   /** Pixel je Meter. */
   k: number;
   X(east: number, high: number): number;
-  Y(north: number, high: number): number;
+  Y(south: number, high: number): number;
   poly(points: readonly Spot[], close?: boolean): string;
   line(points: readonly { x: number; y: number; z: number }[]): string;
   mix(a: readonly number[], b: readonly number[], t: number): string;
