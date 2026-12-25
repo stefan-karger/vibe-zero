@@ -1,12 +1,13 @@
 import { Track } from '../track/track';
 import { MIRAGE } from './mirage';
+import { MOONDOG } from './moondog';
 import { SALTGLASS } from './saltglass';
 import type { World } from './types';
 
 export type { World } from './types';
 
 /** Alle Strecken in der Reihenfolge der Auswahl. Die erste kommt, solange noch keine gewählt wurde. */
-export const WORLDS: readonly World[] = [SALTGLASS, MIRAGE];
+export const WORLDS: readonly World[] = [SALTGLASS, MOONDOG, MIRAGE];
 
 const tracks = new Map<World, Track>();
 /** Die Strecke einer Welt, nur einmal gerechnet: Karte, Rennen und Umgebung teilen sie sich. */

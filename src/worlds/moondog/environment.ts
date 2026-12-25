@@ -1,0 +1,52 @@
+import { Group, Mesh, type Object3D } from 'three';
+import type { Environment } from '../../render/contracts';
+import { setAir } from '../../render/shading';
+import type { Track } from '../../track/track';
+import { Body } from '../shared/body';
+import { LightOnCraft } from '../shared/craft-light';
+import { pillars, type Post } from '../shared/pillars';
+import { gateSign } from '../shared/sign';
+import { SunMap } from '../shared/sunmap';
+import { CLEAR, NIGHT, ON_CRAFT } from './polar/air';
+import { groundMaterial, groundMesh, groundTiles, snowTexture } from './polar/ground';
+import { hullMaterial } from './polar/hull';
+import { Mountain } from './polar/mountain';
+import { skyDome } from './polar/sky';
+import { gate, SIGN, STEEL } from './polar/structures';
+import { polarRoad } from './road';
+
+/** Alle Bauwerke als Netze, dazu die Stützen für die Kollision. */
+export function buildBodies(track: Track, mountain: Mountain): { arch: Body; under: Body; posts: Post[] } {
+  const arch = new Body(); gate(arch, track, mountain); const under = new Body(); return { arch, under, posts: pillars(under, track, mountain, STEEL) };
+}
+
+/** Baut die Polarnacht an der Station Whiteline. */
+export function createPolarNight(scene: Object3D, track: Track): Environment {
+  const enter = (): void => setAir(CLEAR);
+  enter();
+  const root = new Group(); root.name = 'umgebung';
+  const mountain = new Mountain(track); const moon = new SunMap(mountain, NIGHT); const snow = snowTexture();
+  const hull = hullMaterial(moon); const built = new Group(); built.name = 'bauwerke';
+  const { arch, under, posts } = buildBodies(track, mountain);
+  for (const [name, body] of Object.entries({ tor: arch, stuetzen: under })) { const mesh = new Mesh(body.geometry(), hull); mesh.name = name; built.add(mesh); }
+  root.add(groundMesh(groundTiles(track, mountain), groundMaterial(moon, snow)), built, gateSign(track, track.name, SIGN), skyDome());
+  root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
+  scene.add(root); root.updateMatrixWorld(true);
+  const craft = new LightOnCraft(track, ON_CRAFT);
+  return {
+    enter,
+    road: polarRoad(moon, snow),
+    bake(renderer, road) { moon.bake(renderer, [built, road]); craft.lit = moon.probe(renderer, craft.spots); },
+    light(at, dt) { craft.update(at, dt); },
+    update() {},
+    solid(at) { return solidAt(at, mountain, posts); },
+    arches: [0],
+    stands: [],
+    dispose() { moon.dispose(); },
+  };
+}
+
+/** Steckt der Punkt im Berg oder in einer Stütze? */
+export function solidAt(at: { x: number; y: number; z: number }, mountain: Mountain, posts: readonly Post[]): boolean {
+  return at.y < mountain.height(at.x, at.z) || posts.some(([x, z, r, top]) => at.y < top && Math.hypot(at.x - x, at.z - z) < r);
+}

@@ -4,6 +4,8 @@ import { Field } from '../src/game/field';
 import type { ShipFleet } from '../src/render/contracts';
 import { buildBodies, solidAt } from '../src/worlds/mirage/environment';
 import { Dunes } from '../src/worlds/mirage/desert/dunes';
+import { buildBodies as buildStation, solidAt as solidAtStation } from '../src/worlds/moondog/environment';
+import { Mountain } from '../src/worlds/moondog/polar/mountain';
 import { buildCity } from '../src/worlds/saltglass/city/build';
 import { createCourse, Driver } from '../src/sim/driver';
 import { CRUISE, Race } from '../src/sim/race';
@@ -19,6 +21,7 @@ const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 21
 const SOLID: Record<string, (track: Track) => (at: Vector3) => boolean> = {
   saltglass: (track) => { const { solids } = buildCity(track); return (at) => solids.inside(at.x, at.y, at.z); },
   mirage: (track) => { const dunes = new Dunes(track); const { posts } = buildBodies(track, dunes); return (at) => solidAt(at, dunes, posts); },
+  moondog: (track) => { const mountain = new Mountain(track); const { posts } = buildStation(track, mountain); return (at) => solidAtStation(at, mountain, posts); },
 };
 function openAir(world: World): (at: Vector3) => boolean {
   const make = SOLID[world.id]; if (!make) throw new Error(`In SOLID fehlt ein Eintrag für ${world.id}`);
@@ -28,7 +31,7 @@ function openAir(world: World): (at: Vector3) => boolean {
 
 describe('Auswahl der Strecke', () => {
   it('behält Kurznamen und Schlüssel der Bestzeiten, sonst verlieren alle ihre Zeiten', () => {
-    expect(WORLDS.slice(0, 2).map((w) => [w.id, w.bestKey])).toEqual([['saltglass', 'vibe-zero.best.saltglass-barrage.v1'], ['mirage', 'vibe-zero.best.mirage-meridian.v1']]);
+    expect(Object.fromEntries(WORLDS.map((w) => [w.id, w.bestKey]))).toMatchObject({ saltglass: 'vibe-zero.best.saltglass-barrage.v1', mirage: 'vibe-zero.best.mirage-meridian.v1' });
   });
 
   it('kennt jede Welt mit eigenem Namen, Ort und eigener Bestzeit', () => {
