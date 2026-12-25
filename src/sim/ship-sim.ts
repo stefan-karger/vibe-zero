@@ -43,6 +43,11 @@ const LIP_TURN = 10;
 const MAX_WIND = 0.9;
 const UNWIND = 5;
 
+/** Blankeis: mehr Tempo, viel weniger Haftung. Mit Seitenschub greift die Kante, dann hält er wieder fast wie sonst (`edge`). Mit Boost und Schubplatte vervielfacht es sich nicht, die höhere Spitze zählt. */
+export const ICE = { top: 1.14, hold: 0.5, edge: 0.8 } as const;
+/** Hitze: Energie je Sekunde, ein Rest bleibt immer. Wer kaum noch welche hat, verliert dort Tempo, sonst wäre leer eine Freifahrt. */
+export const HEAT = { drain: 1.6, least: 1, low: 15, top: 0.9 } as const;
+
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const approach = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
@@ -83,6 +88,11 @@ export class ShipSim {
   /** Sekunden seit der letzten Bandenberührung. */
   sinceWall = 99;
   recharging = false;
+  /** Gleitet gerade auf Blankeis, fährt gerade durch Hitze. */
+  icy = false;
+  hot = false;
+  /** Welche Hitzefelder für ihn gelten. Setzt das Rennen, siehe Race.stage. */
+  stage = 0;
   lost = false;
 
   lap = 1;
@@ -129,8 +139,9 @@ export class ShipSim {
     this.steer = this.lean = this.drift = this.yawRate = this.hoverVel = 0;
     this.boostLeft = this.dashLeft = this.airTime = this.draft = 0;
     this.sinceWall = 99;
-    this.recharging = false;
+    this.recharging = this.icy = this.hot = false;
     this.lost = false;
+    this.stage = 0;
     this.lap = 1;
     this.lapTime = 0;
     this.lastLap = 0;
@@ -167,7 +178,7 @@ export class ShipSim {
     this.hover = this.local.h = this.params.hoverHeight;
     this.steer = this.lean = this.drift = this.yawRate = this.hoverVel = 0;
     this.boostLeft = this.dashLeft = this.airTime = 0;
-    this.lost = false;
+    this.icy = this.hot = this.lost = false;
   }
 
   /** Tempo quer zur Strecke, positiv nach rechts. */
@@ -235,6 +246,11 @@ export class ShipSim {
   /** Schräglage, in die ihn Lenken und Seitenschub legen, im Bogenmaß. Nur für die Darstellung. */
   get bank(): number {
     return -(this.steer * 0.3 * Math.min(1, (this.speed / this.params.maxSpeed) * 1.4) + this.lean * 0.34);
+  }
+
+  /** So gut hält die Fahrbahn hier, 1 = wie immer. */
+  get hold(): number {
+    return this.icy ? ICE.hold + (ICE.edge - ICE.hold) * Math.abs(this.lean) : 1;
   }
 
   /** Anteil quer zur Nase, positiv = rutscht nach rechts. */
@@ -319,10 +335,9 @@ export class ShipSim {
   /** Aktuelles Tempolimit. Boost und Schubplatte heben es an, am Boden wie in der Luft. */
   private topSpeed(): number {
     const p = this.params;
-    const top = p.maxSpeed * (1 + p.draftTop * this.draft);
-    if (this.boostLeft > 0) return top * p.boostTopFactor;
-    if (this.dashLeft > 0) return top * p.dashTopFactor;
-    return top;
+    const top = p.maxSpeed * (1 + p.draftTop * this.draft) * (this.hot && this.energy <= HEAT.low ? HEAT.top : 1);
+    const lift = this.boostLeft > 0 ? p.boostTopFactor : this.dashLeft > 0 ? p.dashTopFactor : 1;
+    return top * (this.icy ? Math.max(lift, ICE.top) : lift);
   }
 
   private engine(vf: number, input: ShipInput, dt: number): number {
@@ -358,8 +373,8 @@ export class ShipSim {
 
     // Haftung dreht das Tempo in Richtung Nase. Ein Teil geht dabei als Reibung verloren.
     const speedBefore = Math.hypot(vf, vl);
-    const grip = p.grip + (p.driftGrip - p.grip) * this.drift;
-    const cap = p.maxLateral + (p.driftMaxLateral - p.maxLateral) * this.drift;
+    const grip = (p.grip + (p.driftGrip - p.grip) * this.drift) * this.hold;
+    const cap = (p.maxLateral + (p.driftMaxLateral - p.maxLateral) * this.drift) * this.hold;
     const keep = p.gripKeep + (p.driftKeep - p.gripKeep) * this.drift;
     vl += clamp(-vl * approach(grip, dt), -cap * dt, cap * dt);
     const kept = Math.sqrt(Math.max(0, speedBefore * speedBefore - vl * vl)) * (vf < 0 ? -1 : 1);
@@ -502,6 +517,9 @@ export class ShipSim {
     const p = this.params;
     this.recharging = this.track.zoneAt('recharge', this.local.s, uFrac) !== undefined;
     if (this.recharging) this.energy = Math.min(p.maxEnergy, this.energy + p.rechargeRate * dt);
+    this.icy = this.track.zoneAt('ice', this.local.s, uFrac) !== undefined;
+    this.hot = this.track.zoneAt('heat', this.local.s, uFrac, this.stage) !== undefined;
+    if (this.hot) this.energy = Math.max(Math.min(this.energy, HEAT.least), this.energy - HEAT.drain * dt);
 
     if (this.track.zoneAt('dash', this.local.s, uFrac)) {
       if (this.dashCooldown <= 0) {
@@ -519,7 +537,7 @@ export class ShipSim {
     this.grounded = false;
     this.airTime = 0;
     this.overRoad = false;
-    this.recharging = false;
+    this.recharging = this.icy = this.hot = false;
     this.events.push({ type: 'takeoff' });
   }
 

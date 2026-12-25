@@ -1,6 +1,6 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import type { ShipFleet } from '../render/contracts';
-import { courseOf, Driver, type DriverOptions } from '../sim/driver';
+import { courseOf, Driver, HEAT_COST, HEAT_NEED, type DriverOptions } from '../sim/driver';
 import { CRUISE, LAPS, type Race } from '../sim/race';
 import { Nerves } from '../sim/nerves';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../sim/ship-sim';
@@ -10,6 +10,9 @@ import { LIMELIGHT } from '../vehicles/limelight';
 import type { Vehicle } from '../vehicles/types';
 import { DRIVERS, LEVELS, STYLES, type LevelName } from './drivers';
 import { Wreck } from './wreck';
+
+/** Fahren in den nächsten `reach` Metern schon so viele auf einem Weg, ist er voll. */
+const QUEUE = { reach: 130, full: 2 };
 
 /** So schnell beginnen sie beim Blick von außen, in m/s. */
 const PARADE_SPEED = 250;
@@ -86,8 +89,10 @@ export class Field {
     const l = LEVELS[level];
     this.all.forEach((r, i) => {
       const { pace, style } = DRIVERS[i % DRIVERS.length]!;
-      const { berth, follow, tow, ram, slips, reserve } = STYLES[style];
+      const { berth, follow, tow, ram, slips, reserve, thrift } = STYLES[style];
       const slack = 1 - Math.max(0, Math.min(1.1, pace + r.form));
+      // Aufs Eis traut sich, wer fahren kann, die Schnellsten fast immer
+      r.options.takes = ({ zone }) => zone.kind === 'ice' ? this.dice() < 0.95 - 0.85 * slack : this.detour(r, thrift);
       r.options.offset = (((i * 5) % 7) / 6) * 5 - 2;
       r.options.speedLimit = r.sim.params.maxSpeed * (l.top - l.spread * slack);
       r.options.boost = true;
@@ -108,11 +113,28 @@ export class Field {
     for (const w of this.wrecks) w.blast.stop();
   }
 
+  /** Fährt er außen um die Hitze herum? Ja, wenn ihm danach zu wenig Energie bliebe. Ist der Weg dicht voraus voll und der andere freier, nimmt er den, solange er innen nicht leer wird. */
+  private detour(me: Rival, thrift: number): boolean {
+    let inside = 0;
+    let outside = 0;
+    for (const o of this.all) {
+      const gap = this.track.delta(me.sim.local.s, o.sim.local.s);
+      if (o === me || o.sim.lost || gap <= 0 || gap > QUEUE.reach) continue;
+      if (o.pilot.aside) outside++;
+      else inside++;
+    }
+    const { energy } = me.sim;
+    if (energy >= Math.max(HEAT_NEED, (thrift + HEAT_COST) * (0.85 + 0.3 * this.dice()))) return inside >= QUEUE.full && outside < inside;
+    return outside < QUEUE.full || inside >= outside || energy < HEAT_NEED;
+  }
+
   /** Für den Blick von außen: Alle sind schon unterwegs und über die ganze Strecke verteilt, einer fährt gerade bei `seen` vorbei. Der Spieler fehlt. */
   parade(race: Race, seen: readonly [number, number, number]): void {
     const { track, ships } = this;
     race.lineUp(this.grid, LAPS);
     race.phase = 'green';
+    race.stage = LAPS - 1; // von Anfang an wie in der letzten Runde, sonst änderte sich die Strecke beim Zusehen
+    for (const { sim } of race.racers) sim.stage = race.stage;
     for (const r of race.racers.slice(ships.length)) r.out = true;
     const frame = createFrame();
     const spot = new Vector3(...seen);

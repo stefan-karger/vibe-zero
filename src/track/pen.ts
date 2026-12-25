@@ -61,6 +61,18 @@ export class Pen {
     this.marks[name] = this.points.length - 1;
   }
 
+  /** Kontrollpunkt-Parameter `metres` hinter einer gemerkten Stelle. Gemessen von Punkt zu Punkt, in Bögen kommt die Strecke etwas früher an. */
+  past(name: string, metres: number): number {
+    const { points } = this;
+    let i = this.marks[name]!;
+    for (let rest = metres; ; i++) {
+      const [a, b] = [points[(i + points.length) % points.length]!.p, points[(i + 1) % points.length]!.p];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      if (rest <= d) return (i + rest / d + points.length) % points.length;
+      rest -= d;
+    }
+  }
+
   private ahead(): Vector3 {
     return new Vector3(Math.cos(this.heading * DEG), 0, Math.sin(this.heading * DEG));
   }

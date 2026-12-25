@@ -128,7 +128,7 @@ export class Lookout {
       const half = this.frame.width / 2;
       slot.limit = half - lineRoom(sim.params);
       const edge = half - o.sim.params.halfWidth;
-      slot.u = Math.max(-edge, Math.min(edge, driver.path(slot.s) + o.sim.local.u - driver.path(o.sim.local.s)));
+      slot.u = Math.max(-edge, Math.min(edge, driver.follow(o.sim.local.s, o.sim.local.u, slot.s)));
     }
   }
 
