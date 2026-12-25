@@ -1,4 +1,4 @@
-import { Group, Mesh, type Object3D } from 'three';
+import { Group, Mesh, Vector3, type Object3D } from 'three';
 import type { Track } from '../../track/track';
 import type { Environment } from '../../render/contracts';
 import { setAir } from '../../render/shading';
@@ -10,9 +10,9 @@ import { Body } from './desert/kit';
 import { SunOnCraft } from './desert/light';
 import { desertRoad } from './road';
 import { skyDome } from './desert/sky';
-import { cradle, gate, gateSign, hoops, pillars, type Post } from './desert/structures';
+import { cradle, gate, gateSign, hoops, hoopSpots, pillars, type Post } from './desert/structures';
 import { SunMap } from './desert/sunmap';
-import { buildTowers, inTower } from './desert/towers';
+import { buildTowers, inTower, TOWERS } from './desert/towers';
 
 /** Alle Bauwerke als Netze, dazu die Stützen für die Kollision. */
 export function buildBodies(track: Track, dunes: Dunes): { city: Body; rings: Body; under: Body; posts: Post[] } {
@@ -41,6 +41,8 @@ export function createDesert(scene: Object3D, track: Track): Environment {
     light(at, dt) { craft.update(at, dt); },
     update() {},
     solid(at) { return solidAt(at, dunes, posts); },
+    arches: [0, ...hoopSpots(track)],
+    stands: TOWERS.filter(({ r }) => r > 0).map(({ x, z }) => new Vector3(x, dunes.height(x, z), z)),
     dispose() { sun.dispose(); },
   };
 }

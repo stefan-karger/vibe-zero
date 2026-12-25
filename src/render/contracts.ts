@@ -61,6 +61,10 @@ export interface Environment {
   update(camera: PerspectiveCamera, dt: number, time: number): void;
   /** Steckt dieser Punkt in einem Haus, einem Pfeiler oder einer Hochstraße? */
   solid(at: Vector3): boolean;
+  /** Bögen und Ringe dicht um die Fahrbahn, als Bogenlängen. Wer hindurchfliegt, hört sie vorbeizischen. */
+  readonly arches: readonly number[];
+  /** Hier stehen Zuschauer. */
+  readonly stands: readonly Vector3[];
   /** Gibt frei, was an keinem Netz hängt. Um Netze, Materialien und ihre Bilder kümmert sich der Aufrufer. */
   dispose(): void;
 }

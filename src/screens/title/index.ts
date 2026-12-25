@@ -1,7 +1,7 @@
 import { Quaternion, Vector3, type PerspectiveCamera } from 'three';
 import type { Game } from '../../app/game';
 import type { Screen } from '../../app/screen';
-import type { Drive } from '../../audio/soundscape';
+import { PARKED, type Drive } from '../../audio/soundscape';
 import { EnergyAlarm } from '../../game/alarm';
 import type { Presses } from '../../game/input';
 import { FIXED_DT, NEUTRAL_INPUT, type ShipInput } from '../../sim/ship-sim';
@@ -39,7 +39,7 @@ export class TitleScreen implements Screen {
   private readonly input: ShipInput = { ...NEUTRAL_INPUT };
   /** Schlägt nie an, aber der Gleiter fragt danach. */
   private readonly alarm = new EnergyAlarm();
-  private readonly drive: Drive = { alive: true, speed: 0, throttle: 0, boost: 0, airborne: false, draft: 0, scraping: false, recharging: false, rival: 0, side: 0, doppler: 1 };
+  private readonly drive: Drive = { ...PARKED, alive: true };
   private readonly look = { blur: 0, flash: 0, rush: 0 };
   /** Wer im System weniger Bewegung wünscht: Kamera und Gleiter stehen still, das Schild flackert nicht. */
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');

@@ -122,6 +122,9 @@ export class Game {
       race.quit(title);
       if (any) title.press(); // schon beim Laden gedrückt
     }
+    audio.visit(this.venue.world);
+    audio.board(this.vehicle);
+    audio.expect(config.rivals > 0 ? VEHICLES : []);
     audio.prepare();
     this.rush(config.skip, 1.5);
     if (config.blast !== null) this.detonate(config.blast);
@@ -136,6 +139,7 @@ export class Game {
     this.race.craft.wear(vehicle, this.stage.phone);
     this.venues.board(vehicle);
     this.hud.board(vehicle);
+    this.audio.board(vehicle);
   }
 
   /** Holt die Gleiter der Gegner dazu, sobald sie geladen sind. Das ruckelt kurz, also nur hinter der Blende aufrufen. */

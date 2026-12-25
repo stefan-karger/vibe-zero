@@ -110,9 +110,12 @@ export function portal(city: City, s: number, d: District, c: RGB, o: { sign?: n
       }
     }
   }), s);
-  if (!ok) console.warn(`Tor bei s=${s.toFixed(0)} passt nicht`);
+  if (ok) city.arches.push(city.track.wrap(s)); else console.warn(`Tor bei s=${s.toFixed(0)} passt nicht`);
   return ok;
 }
+
+/** Größere Ringe zischen nicht mehr, wenn man hindurchfliegt. Radius in Metern. */
+const CLOSE = 60;
 
 /** Ring aus Kastensegmenten um einen Punkt der Strecke. Der Radius wächst, bis der Korridor frei ist. */
 export function ring(city: City, s: number, d: District, c: RGB, o: { r: number; h: number; wide: number; thick: number; segs?: number; from?: number; to?: number; near?: boolean; lit?: number; focal?: boolean; owner?: number }): boolean {
@@ -137,7 +140,7 @@ export function ring(city: City, s: number, d: District, c: RGB, o: { r: number;
       const p: number[] = []; for (const q of [i, i + 1]) for (const e of [R, R + T]) for (const z of [-W, W]) { const a = a0 + ((a1 - a0) * q) / segs; const v = v3(Math.cos(a) * e, o.h + Math.sin(a) * e, z).applyMatrix4(m); p.push(v.x, v.y, v.z); }
       return boxOf('bogen', owner, flat.x, flat.z, p);
     });
-    if (city.fit(b, boxes, build)) { if (o.near) city.count(true, s); return true; }
+    if (city.fit(b, boxes, build)) { if (o.near) city.count(true, s); if (R < CLOSE) city.arches.push(city.track.wrap(s)); return true; }
   }
   return false;
 }

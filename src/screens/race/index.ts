@@ -17,6 +17,14 @@ import { feel } from './feel';
 const AFTER = { fall: { fade: 1.05, restart: 1.5 }, energy: { fade: 1.35, restart: 1.85 } } as const;
 /** So spät darf die erste Lampe noch zu hören sein, wenn der Ton erst nach ihr aufgeht, in Sekunden. */
 const LATE = 0.4;
+/** Der Ansager zählt mit den Lampen mit. */
+const COUNT = ['three', 'two', 'one'] as const;
+/** So viele Plätze sagt er im Ziel an. */
+const CALLED = 8;
+/** Warnt er vor wenig Energie, sagt er es in den nächsten Sekunden nicht noch einmal. */
+const NAGGING = 20;
+/** Und nach einem Unglück erst einmal gar nichts. */
+const SHOCK = 8;
 /** Funken zwischen zwei Gegnern sieht man nur bis hier, in Metern. */
 const SIGHT = 400;
 
@@ -46,6 +54,8 @@ export class RaceScreen implements Screen {
   /** So viele Startlampen brennen schon, und seit wann die letzte. */
   private lamps = 0;
   private litAt = -1;
+  /** Ab dann darf der Ansager wieder vor wenig Energie warnen. */
+  private warnAt = 0;
   /** Seit dem Unglück, 0 = keines, und was es war. */
   private lostFor = 0;
   private doom: keyof typeof AFTER = 'fall';
@@ -73,7 +83,7 @@ export class RaceScreen implements Screen {
       alarm: 0, pulse: 0, race: null, me: game.venue.me, fastest: 0, choice: null, level: this.choice,
     };
     // Am Touchscreen startet der Finger beim Aufsetzen, der Ton öffnet erst beim Loslassen. Die erste Lampe kommt dann nach
-    audio.opened = () => { if (this.lamps === 1 && game.time - this.litAt < LATE) audio.play('lamp'); };
+    audio.opened = () => { if (this.lamps === 1 && game.time - this.litAt < LATE) this.callLamp(); };
     this.settle();
   }
 
@@ -157,7 +167,7 @@ export class RaceScreen implements Screen {
       field.hide();
     }
     Object.assign(this.input, NEUTRAL_INPUT);
-    this.rest = this.fastest = this.lamps = this.wrongWayFor = this.look.flash = 0;
+    this.rest = this.fastest = this.lamps = this.wrongWayFor = this.warnAt = this.look.flash = 0;
     this.craft.settle();
     this.say('', 0);
     this.alarm.reset();
@@ -209,7 +219,7 @@ export class RaceScreen implements Screen {
     }
     if (config.energy && this.lostFor === 0) sim.energy = (config.energy / 100) * sim.params.maxEnergy;
     alarm.update(sim.energy / sim.params.maxEnergy, sim.recharging, dt);
-    if (alarm.raised) audio.play(alarm.level === 2 ? 'danger' : 'warn');
+    if (alarm.raised) this.warn();
     if (config.pulse !== null && alarm.level) alarm.pulse = config.pulse;
     if (this.messageLeft > 0 && (this.messageLeft -= dt) <= 0) Object.assign(this.panel, { message: '', record: false });
     this.idleFor = sim.speed < 1 && this.lostFor === 0 && (!this.racing || this.waiting) ? this.idleFor + dt : 0;
@@ -277,9 +287,27 @@ export class RaceScreen implements Screen {
     const { audio, time, venue: { race } } = this.game;
     this.lamps = race.lamps;
     this.litAt = time;
-    const go = race.phase === 'green';
-    audio.play(go ? 'go' : 'lamp');
-    if (go) this.say('Go', 0.9);
+    if (race.phase !== 'green') {
+      this.callLamp();
+      return;
+    }
+    audio.play('go');
+    audio.perform('voice', 'start');
+    this.say('Go', 0.9);
+  }
+
+  private callLamp(): void {
+    const { audio } = this.game;
+    audio.play('lamp');
+    audio.perform('voice', COUNT[this.lamps - 1]!);
+  }
+
+  private warn(): void {
+    const { audio, time } = this.game;
+    audio.play(this.alarm.level === 2 ? 'danger' : 'warn');
+    if (time < this.warnAt || this.finished) return;
+    this.warnAt = time + NAGGING;
+    audio.perform('voice', 'low', 0.35);
   }
 
   /** `cruising`: Er war schon im Ziel und rollt aus. */
@@ -292,14 +320,26 @@ export class RaceScreen implements Screen {
     const last = this.racing && sim.lap === race.laps;
     const over = this.racing && sim.lap > race.laps;
     if (!cruising) audio.play(over ? 'finish' : best || last ? 'best' : 'lap');
+    if (last && !cruising) audio.perform('voice', 'final', 0.45);
+    if (over && !cruising) this.cheer();
     if (over) this.say('', 0); // im Ziel spricht das Ergebnis
     else this.say(best ? 'Best lap' : last ? 'Final lap' : `Lap ${sim.lap - 1}`, 2.5, formatTime(time) + gap, best);
     this.bestBefore = sim.bestLap;
     if (!pilot && best) saveBest(world.bestKey, time);
   }
 
+  /** Im Ziel: Die Menge jubelt, je weiter vorn, desto lauter, und der Ansager nennt den Platz. */
+  private cheer(): void {
+    const { audio, venue: { world, me: { place } } } = this.game;
+    audio.quiet('voice'); // was er noch sagen wollte, zählt nicht mehr
+    audio.play(`crowd-${world.id}`, place === 1 ? 1 : place <= 3 ? 0.8 : place <= CALLED ? 0.55 : 0.3);
+    if (place <= CALLED) audio.perform('voice', `place-${place}`, 1.3);
+  }
+
   private lost(reason: keyof typeof AFTER): void {
-    const { venue: { wreck, sim } } = this.game;
+    const { audio, time, venue: { wreck, sim } } = this.game;
+    audio.quiet('voice');
+    this.warnAt = Math.max(this.warnAt, time + SHOCK);
     const fall = reason === 'fall';
     if (!this.finished) this.say(fall ? 'Off the track' : this.racing ? 'Eliminated' : 'Out of energy', fall ? 1.6 : 2, this.racing && !fall ? 'Out of energy' : '');
     this.lostFor = 1e-6;
@@ -375,7 +415,7 @@ export class RaceScreen implements Screen {
     const { config, audio, stage, pads, hud, venue } = this.game;
     const { panel, craft, alarm, waiting, racing, input } = this;
     const { sim, race, pilot, wreck } = venue;
-    if (audio.ready) this.ears.update(venue, input.throttle, racing);
+    if (audio.ready) this.ears.update(venue, input.throttle, racing, this.game.time);
     panel.kmh = craft.target.vel.length() * 3.6;
     panel.energy = sim.energy;
     panel.boosting = craft.boosting;

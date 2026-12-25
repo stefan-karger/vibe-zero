@@ -1,0 +1,91 @@
+{
+  "impacts": {
+    "kbps": 96,
+    "shots": {
+      "bang": { "of": ["explosion_gegner_02", "explosion_gegner_03"], "loud": -12, "seconds": 2.9, "fade": 0.6 },
+      "hit": { "of": ["rempler_01", "rempler_04", "rempler_03"], "loud": -14 },
+      "wall": { "of": ["bande_aufprall_02", "bande_aufprall_03", "bande_aufprall_01", "bande_aufprall_04"], "loud": -14 },
+      "boost": { "of": ["boost_zuendung_02", "boost_zuendung_01"], "loud": -12, "fade": 0.5 },
+      "dash": { "of": ["boostplatte_01", "boostplatte_03"], "loud": -14, "fade": 0.2 },
+      "land": { "of": ["landung_02", "landung_03", "landung_01"], "loud": -14 },
+      "pass": { "of": ["vorbeiflug_01", "vorbeiflug_03", "vorbeiflug_04"], "loud": -14, "from": 0.06, "fade": 0.3 },
+      "ring": { "of": ["saltglass_leuchtbogen_02", "saltglass_leuchtbogen_01", "saltglass_leuchtbogen_03"], "loud": -17, "fade": 0.2 },
+      "up": { "of": ["platz_gewonnen"], "loud": -17 },
+      "down": { "of": ["platz_verloren"], "loud": -19 }
+    },
+    "loops": {
+      "flame": { "of": "boost_flamme_loop_b", "loud": -14, "tone": { "4000": 0, "8000": -4 } },
+      "scrape": { "of": "bande_schleifen_loop", "loud": -14 },
+      "charge": { "of": "aufladen_loop", "loud": -14, "pitch": 1.084 }
+    }
+  },
+  "air": {
+    "kbps": 128, "stereo": true,
+    "shots": {
+      "blast": { "of": ["explosion_spieler_01", "explosion_spieler_03"], "loud": -7, "fade": 0.8 }
+    },
+    "loops": {
+      "wind": { "of": "windschatten_loop", "loud": -14 },
+      "draft": { "of": "fahrtwind_loop", "loud": -14 },
+      "hall": { "of": "roehre_hall_loop", "loud": -14 }
+    }
+  },
+  "voice": {
+    "kbps": 96,
+    "shots": {
+      "three": { "of": ["three_b"], "loud": -13 },
+      "two": { "of": ["two_b"], "loud": -13 },
+      "one": { "of": ["one_b"], "loud": -13 },
+      "start": { "of": ["go_b"], "loud": -12 },
+      "final": { "of": ["final_lap_b"], "loud": -13 },
+      "low": { "of": ["energy_low_b"], "loud": -13 },
+      "place-1": { "of": ["platz_1_b"], "loud": -12 },
+      "place-2": { "of": ["platz_2"], "loud": -13 },
+      "place-3": { "of": ["platz_3"], "loud": -13 },
+      "place-4": { "of": ["platz_4_b"], "loud": -13 },
+      "place-5": { "of": ["platz_5_b"], "loud": -13 },
+      "place-6": { "of": ["platz_6"], "loud": -13 },
+      "place-7": { "of": ["platz_7"], "loud": -13 },
+      "place-8": { "of": ["platz_8"], "loud": -13 }
+    }
+  },
+  "engine-limelight": {
+    "kbps": 96,
+    "shots": { "roll-limelight": { "of": ["hereinrollen_6_pulsjet"], "loud": -19.5, "tone": { "2000": 0, "6000": -8 }, "skip": 1.5, "fade": 0.6 } },
+    "loops": { "engine-limelight": { "of": "triebwerk_6_pulsjet_loop", "loud": -14 } }
+  },
+  "engine-parallax": {
+    "kbps": 96,
+    "shots": { "roll-parallax": { "of": ["hereinrollen_2_bass"], "loud": -17.5, "tone": { "150": -7, "400": 4, "900": 13, "2500": 12 }, "skip": 1.7, "fade": 0.6 } },
+    "loops": { "engine-parallax": { "of": "triebwerk_2_bass_loop_b", "loud": -14, "tone": { "100": -9, "200": 1, "400": 9, "900": 13, "2500": 13 } } }
+  },
+  "engine-undertow": {
+    "kbps": 96,
+    "shots": { "roll-undertow": { "of": ["hereinrollen_3_plasma"], "loud": -20.5, "tone": { "2000": 0, "5500": -10, "12000": -14 }, "skip": 1.5, "fade": 0.6, "pitch": 0.84 } },
+    "loops": { "engine-undertow": { "of": "triebwerk_4_rennmotor_loop", "loud": -14, "pitch": 0.92 } }
+  },
+  "engine-longshot": {
+    "kbps": 96,
+    "shots": { "roll-longshot": { "of": ["hereinrollen_3_plasma"], "loud": -18, "tone": { "3000": 0, "5500": -8, "12000": -12 }, "skip": 1.5, "fade": 0.6, "pitch": 1.08 } },
+    "loops": { "engine-longshot": { "of": "triebwerk_4_rennmotor_loop_b", "loud": -14, "pitch": 1.18 } }
+  },
+  "saltglass": {
+    "kbps": 96, "stereo": true,
+    "shots": {
+      "stray-saltglass": { "of": ["saltglass_flugauto_03", "saltglass_flugauto_02", "saltglass_flugauto_01"], "loud": -17, "fade": 0.4 },
+      "crowd-saltglass": { "of": ["jubel_ziel_01"], "loud": -10, "tone": { "600": 0, "1200": 2, "3000": 4, "6000": 0 }, "fade": 1.5 }
+    },
+    "loops": { "air-saltglass": { "of": "saltglass_stadt_loop_b", "loud": -14 } }
+  },
+  "mirage": {
+    "kbps": 96, "stereo": true,
+    "shots": {
+      "stray-mirage": { "of": ["mirage_sandboe_03", "mirage_sandboe_01"], "loud": -16, "fade": 0.6 },
+      "crowd-mirage": { "of": ["jubel_ziel_02"], "loud": -10, "tone": { "600": 0, "1200": 2, "3000": 4, "6000": 0 }, "fade": 1.5 }
+    },
+    "loops": {
+      "air-mirage": { "of": "mirage_wind_loop_b", "loud": -14 },
+      "stands-mirage": { "of": "tribuene_loop", "loud": -14 }
+    }
+  }
+}

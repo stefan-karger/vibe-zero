@@ -1,5 +1,5 @@
 // Prüft den Ton in Chrome: Musik erst nach dem Start, M und das Symbol am Handy, Merken, verdeckter Tab, die Naht der Schleife
-// und ob jeder Klang im richtigen Augenblick kommt. Braucht laufendes npm run dev. node scripts/e2e-sound.mjs [keys|gamepad|effects|recipes|silent|seam|change|early|touch]
+// und ob jeder Klang im richtigen Augenblick kommt. Braucht laufendes npm run dev. node scripts/e2e-sound.mjs [keys|gamepad|effects|passing|travel|recipes|packs|missing|silent|seam|change|early|touch|title]
 import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL ?? 'http://localhost:5188';
@@ -30,8 +30,8 @@ async function open(options, before = () => {}, search = '?track=saltglass') {
     };
   });
   const page = await context.newPage();
-  const seen = { songs: 0, errors: [] };
-  page.on('request', (r) => { if (r.url().includes('.mp3') && r.resourceType() === 'fetch') seen.songs++; });
+  const seen = { songs: 0, packs: 0, errors: [] };
+  page.on('request', (r) => { if (r.resourceType() === 'fetch' && r.url().includes('.mp3')) seen[r.url().includes('/songs/') ? 'songs' : 'packs']++; });
   page.on('pageerror', (e) => seen.errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') seen.errors.push(m.text()); });
   if (search === BARE) await page.route('**/bare', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
@@ -41,6 +41,8 @@ async function open(options, before = () => {}, search = '?track=saltglass') {
 }
 /** Bis alle Klänge ausgerechnet sind. Sonst dauert das keine halbe Sekunde, neben den anderen Prüfungen auch zwei. */
 const cooked = (page) => page.waitForFunction(async () => window.cooked >= (await import('/src/audio/sounds.ts')).SOUNDS.length);
+/** Bis auch die Aufnahmen da sind, die der Spieler selbst braucht: sein Gleiter und der Ansager. */
+const packed = (page) => page.waitForFunction(() => window.vibeZero.stock.ready.has('place-8') && window.vibeZero.stock.loops.has(`engine-${window.vibeZero.glider}`), null, { timeout: 20000 });
 /** Lautstärke am Ausgang. Angehalten: null. */
 const level = (page, what = 'ear') => page.evaluate((what) => {
   const ear = window[what];
@@ -85,10 +87,10 @@ async function keys() {
   await page.keyboard.up('KeyW');
   await page.reload();
   await page.waitForFunction(() => window.vibeZero);
-  const before = seen.songs;
+  const before = seen.songs + seen.packs;
   await page.keyboard.down('KeyW');
   await page.waitForTimeout(1500);
-  check('Tastatur: „aus“ gilt nach dem Neuladen und spart den Abruf', seen.songs === before);
+  check('Tastatur: „aus“ gilt nach dem Neuladen und spart den Abruf', seen.songs + seen.packs === before);
   await page.keyboard.press('KeyM');
   check('Tastatur: M holt sie dann nach', await plays(page));
   check('Tastatur: keine Fehler', seen.errors.length === 0, seen.errors.join(' | '));
@@ -165,7 +167,7 @@ const middle = async (page, name) => { const b = await page.locator(name).boundi
 async function direct(left = 3) {
   const { page } = await open({ viewport: { width: 390, height: 750 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, undefined, '?track=saltglass&rivals=3&class=medium');
   await record(page);
-  await cooked(page);
+  await packed(page);
   const [x, y] = await middle(page, '.go');
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
@@ -175,22 +177,34 @@ async function direct(left = 3) {
   // Nach 0,4 s holt das Spiel die erste Lampe mit Absicht nicht mehr nach. War der Rechner so langsam, sagt der Versuch nichts
   const { closed, held } = await page.evaluate(() => ({ closed: window.shut, held: window.held }));
   if (held > 350 && left > 1) { await page.context().close(); return direct(left - 1); }
-  check('Handy, gleich „Start“: alle drei Lampen und Go sind zu hören', closed && order === "lamp,lamp,lamp,go" && (await page.evaluate(() => window.started)) === 4, `${order}, zu ${closed}, ${await page.evaluate(() => window.started)} begonnen, nach ${held?.toFixed(0)} ms`);
+  check('Handy, gleich „Start“: alle drei Lampen und Go sind zu hören, und der Ansager zählt mit', closed && order === "lamp,lamp,lamp,go" && (await page.evaluate(() => window.said.join())) === 'three,two,one,start' && (await page.evaluate(() => window.started)) === 8, `${order}, zu ${closed}, ${await page.evaluate(() => window.started)} begonnen, nach ${held?.toFixed(0)} ms`);
   await page.context().close();
 }
 
 /** Schreibt mit, welcher Klang verlangt wird und wie viele wirklich beginnen. */
 const record = (page) => page.evaluate(async () => {
   const { Soundscape } = await import('/src/audio/soundscape.ts');
-  const { play } = Soundscape.prototype; const { start } = AudioBufferSourceNode.prototype;
-  window.played = []; window.started = 0;
-  Soundscape.prototype.play = function (name, ...rest) { window.played.push(name); return play.call(this, name, ...rest); };
+  const { play } = Soundscape.prototype; const { start, stop } = AudioBufferSourceNode.prototype;
+  const { perform } = Soundscape.prototype;
+  window.played = []; window.said = []; window.started = 0; window.stopped = 0;
+  const { drive } = Soundscape.prototype;
+  window.match = [0, 0];
+  // Klingt der nächste Gegner nach seinem eigenen Gleiter? Gezählt wird, solange er gut zu hören ist
+  Soundscape.prototype.drive = function (d) { drive.call(this, d); if (d.rival > 0.12) { window.match[1]++; if (this.rival.buffer === this.stock.loops.get(`engine-${d.kind}`)) window.match[0]++; } };
+  Soundscape.prototype.perform = function (solo, name, ...rest) { window.said.push(name); return perform.call(this, solo, name, ...rest); };
+  Soundscape.prototype.play = function (name, ...rest) { if (!name.startsWith('stray')) window.played.push(name); return play.call(this, name, ...rest); };
   AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop) window.started++; return start.apply(this, a); };
+  AudioBufferSourceNode.prototype.stop = function (...a) { if (!this.loop) window.stopped++; return stop.apply(this, a); };
 });
 /** Wartet auf diese Klänge. Ergebnis: ob alle kamen, und was in der Zeit alles kam. */
 const heard = async (page, ...names) => [
   await until(page, () => page.evaluate((n) => n.every((x) => window.played.includes(x)), names), 6000),
   await page.evaluate(() => window.played.splice(0).join()),
+];
+/** Dasselbe für den Ansager und den Auftritt in der Auswahl. */
+const said = async (page, ...names) => [
+  await until(page, () => page.evaluate((n) => n.every((x) => window.said.includes(x)), names), 6000),
+  await page.evaluate(() => window.said.splice(0).join()),
 ];
 
 /** Vor dem Start oder gleich danach ausgeschaltet: Es bleibt still, nichts staut sich, und M holt den Ton zurück. */
@@ -232,18 +246,21 @@ async function effects() {
   await page.keyboard.down('KeyW');
   const [lit, order] = await heard(page, 'lamp', 'go');
   check('Klänge: drei Lampen, dann Go', lit && order.endsWith('lamp,lamp,lamp,go'), order);
+  check('Ansager: zählt mit den Lampen herunter', ...(await said(page, 'three', 'two', 'one', 'start')));
   await page.waitForTimeout(600);
   check('Klänge: das Triebwerk läuft', (await level(page, 'noises')) > 0.005);
   await page.keyboard.press('Space');
   check('Klänge: Boost', ...(await heard(page, 'boost')));
   await page.evaluate(() => { const { sim, field } = window.vibeZero; const gap = sim.track.zones.find((z) => z.kind === 'gap'); sim.placeAt(gap.s0 - 40, 0, 900 / 3.6); field.ships[0].placeAt(gap.s0 - 14, 0.5, 600 / 3.6); });
-  check('Klänge: Landung, und ein Gegner explodiert', ...(await heard(page, 'land', 'blast')));
+  check('Klänge: Landung, und ein Gegner explodiert', ...(await heard(page, 'land', 'bang')));
   await page.evaluate(() => { const { sim } = window.vibeZero; sim.placeAt(150, 0.6, 700 / 3.6); sim.push(0, 60); });
   check('Klänge: Bande', ...(await heard(page, 'wall')));
   await page.evaluate(() => { const { sim } = window.vibeZero; sim.placeAt(700, 0, 100); sim.hit(1, 30, 1); sim.energy = 20; });
   check('Klänge: Rempler und Warnung', ...(await heard(page, 'hit', 'warn')));
+  check('Ansager: wenig Energie', ...(await said(page, 'low')));
   await page.evaluate(() => { const { sim } = window.vibeZero; sim.placeAt(700, 0, 100); sim.energy = 5; });
   check('Klänge: letzte Warnung', ...(await heard(page, 'danger')));
+  check('Ansager: er sagt es nicht gleich noch einmal', (await page.evaluate(() => window.said.join())) === '');
   await page.evaluate(() => { const { sim } = window.vibeZero; sim.energy = 90; sim.lose('fall'); });
   check('Klänge: Explosion', ...(await heard(page, 'blast')));
   await until(page, () => page.evaluate(() => !window.vibeZero.sim.lost), 6000);
@@ -256,13 +273,145 @@ async function effects() {
   check('Klänge: Runde', ...(await heard(page, 'lap')));
   await line();
   check('Klänge: letzte Runde', ...(await heard(page, 'best')));
+  check('Ansager: letzte Runde', ...(await said(page, 'final')));
   await line();
-  check('Klänge: Ziel', ...(await heard(page, 'finish')));
+  check('Klänge: Ziel, und die Menge jubelt', ...(await heard(page, 'finish', 'crowd-saltglass')));
+  const place = await page.evaluate(() => window.vibeZero.me.place);
+  check('Ansager: nennt den Platz', ...(await said(page, `place-${place}`)));
   // Was bei ausgeschaltetem Ton geschieht, darf beim Einschalten nicht auf einmal losbrechen
   await page.keyboard.press('KeyM'); await quiet(page);
   const late = await page.evaluate(async () => { const n = window.started; const { sim } = window.vibeZero; for (let i = 0; i < 6; i++) { sim.hit(1, 30, 1); await new Promise((r) => setTimeout(r, 60)); } return [window.played.splice(0).length, window.started - n]; });
   check('Klänge: ausgeschaltet sammelt sich nichts an', late[0] >= 5 && late[1] === 0, `${late[0]} verlangt, ${late[1]} begonnen`);
   check('Klänge: keine Fehler', seen.errors.length === 0, seen.errors.join(' | '));
+  await page.context().close();
+}
+
+/** Was vorbeikommt: ein Gegner, ein Bogen, ein Platz mehr oder weniger. */
+async function passing(world) {
+  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, `?track=${world}&rivals=3&class=medium`);
+  await record(page);
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(() => window.vibeZero.race.phase === 'green' && window.vibeZero.race.clock > 5.5, null, { timeout: 20000 });
+  await page.evaluate(() => { const { sim, field } = window.vibeZero; window.played.length = 0; sim.energy = 100; const s = sim.local.s; sim.placeAt(s, 0, 220); field.ships[0].placeAt(s + 30, 0.4, 120); });
+  check(`${world}: ein Gegner zischt vorbei`, ...(await heard(page, 'pass')));
+  // In einer dichten Reihe zischt nur der erste, darum einer, vor dem lange keiner steht
+  const near = await page.evaluate(() => { const { sim, arches } = window.vibeZero; window.played.length = 0; const s = arches.find((a, i) => i && a - arches[i - 1] > 600); sim.energy = 100; sim.placeAt(s - 400, 0, 220); return arches.length; });
+  check(`${world}: ein Bogen zischt vorbei`, near > 2 && (await heard(page, 'ring'))[0], `${near} Bögen`);
+  // Hinter alle anderen, vor sie und wieder dahinter
+  const jump = (way) => page.evaluate((way) => { const { sim, field } = window.vibeZero; window.played.length = 0; const all = field.ships.map((s) => s.odometer); const o = way > 0 ? Math.max(...all) + way : Math.min(...all) + way; sim.energy = 100; sim.placeAt(sim.track.wrap(o), 0, 200); sim.odometer = o; }, way);
+  await jump(-150);
+  await page.waitForTimeout(2500);
+  await jump(400);
+  check(`${world}: ein Platz gewonnen`, ...(await heard(page, 'up')));
+  await jump(-150);
+  check(`${world}: ein Platz verloren`, ...(await heard(page, 'down')));
+  check(`${world}: keine Fehler`, seen.errors.length === 0, seen.errors.join(' | '));
+  await page.context().close();
+}
+
+/** Ein Rennen in der Wüste, während in der Auswahl gerade noch die Stadt und ein anderer Gleiter zu hören waren. */
+async function travel(name, options) {
+  const { page, seen } = await open(options, undefined, '?rivals=19&class=medium');
+  await page.waitForFunction(() => window.vibeZero.titled);
+  await record(page);
+  await cooked(page);
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.vibeZero.choosing && !window.vibeZero.dark);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => window.vibeZero.world === 'mirage' && !window.vibeZero.dark, null, { timeout: 20000 });
+  check(`${name}: die neue Strecke bringt ihre Klänge mit`, await until(page, () => page.evaluate(() => { const { loops } = window.vibeZero.stock; return loops.has('air-mirage') && loops.has('stands-mirage'); }), 10000));
+  if (options.isMobile) check(`${name}: die der alten sind aus dem Speicher`, await page.evaluate(() => !window.vibeZero.stock.loops.has('air-saltglass')));
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.vibeZero.hangar && !window.vibeZero.dark);
+  await until(page, () => page.evaluate(() => ['limelight', 'parallax', 'undertow', 'longshot'].every((id) => window.vibeZero.stock.loops.has(`engine-${id}`))), 10000);
+  await page.evaluate(() => { window.said.length = 0; window.started = 0; });
+  await page.keyboard.press('ArrowRight');
+  const [rolled, all] = await said(page, 'roll-parallax');
+  check(`${name}: der neue Gleiter rollt hörbar herein`, rolled && (await page.evaluate(() => window.started)) >= 2, all);
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !window.vibeZero.hangar && window.vibeZero.glider === 'parallax' && !window.vibeZero.dark, null, { timeout: 15000 });
+  await page.waitForTimeout(400);
+  await page.keyboard.down('KeyW');
+  // Mitten im Herunterzählen von vorn: Die Ansagen des alten Starts sind weg, die des neuen kommen alle
+  await said(page, 'three', 'two');
+  await page.keyboard.up('KeyW');
+  await page.evaluate(() => { window.stopped = 0; });
+  await page.keyboard.press('KeyR');
+  await page.waitForTimeout(300);
+  check(`${name}: Neustart mitten in der Ansage bricht sie ab`, (await page.evaluate(() => window.stopped)) >= 1);
+  await page.evaluate(() => { window.said.length = 0; window.match = [0, 0]; });
+  await page.keyboard.down('KeyW');
+  const [counted, order] = await said(page, 'start');
+  check(`${name}: Neustart mitten in der Ansage zählt von vorn`, counted && order === 'three,two,one,start', order);
+  await page.waitForFunction(() => window.vibeZero.race.clock > 7, null, { timeout: 20000 });
+  const [same, total] = await page.evaluate(() => window.match);
+  check(`${name}: die Gegner klingen nach ihren eigenen Gleitern`, total > 60 && same / total > 0.7, `${same} von ${total}`);
+  check(`${name}: keine Fehler`, seen.errors.length === 0, seen.errors.join(' | '));
+  await page.context().close();
+}
+
+/** Ohne die Aufnahmen, etwa bei schlechtem Netz, klingen die ausgerechneten Klänge. */
+async function missing() {
+  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, BARE);
+  await page.route('**/packs/*.mp3*', (route) => (route.request().resourceType() === 'fetch' ? route.abort() : route.continue()));
+  await page.goto(`${base}/?track=saltglass&rivals=3&class=medium`); await page.waitForFunction(() => window.vibeZero);
+  await record(page); await cooked(page);
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(() => window.vibeZero.race.phase === 'green' && window.vibeZero.race.clock > 1);
+  const before = await page.evaluate(() => window.started);
+  await page.keyboard.press('Space');
+  const [boost, all] = await heard(page, 'boost');
+  check('Ohne Aufnahmen: Lampen und Boost sind trotzdem zu hören', boost && before >= 3 && (await page.evaluate(() => window.started)) > before && (await level(page, 'noises')) > 0.005, `${before}, ${all}`);
+  // Jeder Tastendruck könnte es neu versuchen, das tut er aber nur alle 5 s
+  const tries = seen.packs;
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('KeyA'); await page.waitForTimeout(100); }
+  check('Ohne Aufnahmen: nicht jeder Tastendruck holt sie neu', seen.packs - tries <= 9, `${seen.packs - tries} Abrufe`);
+  const errors = seen.errors.filter((e) => !/Failed to load resource/.test(e));
+  check('Ohne Aufnahmen: keine Fehler', errors.length === 0, errors.join(' | '));
+  await page.context().close();
+}
+
+/** Schneidet alle Pakete auf: Nichts fehlt, nichts verzerrt, nichts endet oder springt mit einem Knacken. */
+async function packs() {
+  const { page } = await open({}, undefined, BARE);
+  const { bad, names, seconds } = await page.evaluate(async () => {
+    const { Stock } = await import('/src/audio/stock.ts');
+    const { WORLDS } = await import('/src/worlds/index.ts'); const { VEHICLES } = await import('/src/vehicles/index.ts');
+    const { IMPACTS } = await import('/src/audio/packs/impacts.ts'); const { AIR } = await import('/src/audio/packs/air.ts'); const { VOICE } = await import('/src/audio/packs/voice.ts');
+    const all = [IMPACTS, AIR, VOICE, ...VEHICLES.map((v) => v.sound), ...WORLDS.map((w) => w.sound)];
+    const names = all.flatMap(({ shots, loops }) => [...Object.keys(shots), ...Object.keys(loops ?? {})]);
+    const bad = []; let seconds = 0;
+    if (new Set(names).size !== names.length) bad.push('ein Name kommt zweimal vor');
+    const needed = [
+      ...['bang', 'blast', 'hit', 'wall', 'boost', 'dash', 'land', 'pass', 'ring', 'up', 'down', 'three', 'two', 'one', 'start', 'final', 'low'], ...Array.from({ length: 8 }, (_, i) => `place-${i + 1}`),
+      ...['flame', 'wind', 'draft', 'hall', 'scrape', 'charge'], ...VEHICLES.flatMap(({ id }) => [`engine-${id}`, `roll-${id}`]), ...WORLDS.flatMap(({ id }) => [`air-${id}`, `stray-${id}`, `crowd-${id}`]),
+    ];
+    for (const name of needed) if (!names.includes(name)) bad.push(`${name} fehlt`);
+    for (const [rate, lean] of [[48000, false], [32000, true]]) {
+      const stock = new Stock(rate, lean); for (const pack of all) stock.want(pack);
+      await stock.fill();
+      for (const { shots } of all) for (const name of Object.keys(shots)) for (const buffer of stock.ready.get(name) ?? []) {
+        const data = buffer.getChannelData(0); let peak = 0; for (const v of data) peak = Math.max(peak, Math.abs(v));
+        const end = Math.max(...data.slice(-Math.round(rate / 200)).map(Math.abs));
+        if (!(peak > 0.05 && peak <= 1 && end < 0.012)) bad.push(`${name} bei ${rate}: Spitze ${peak.toFixed(2)}, Ende ${end.toFixed(4)}`);
+        if (lean && buffer.numberOfChannels > 1) bad.push(`${name} ist am Handy nicht einkanalig`);
+        if (!lean) seconds += buffer.duration;
+      }
+      for (const { loops } of all) for (const name of Object.keys(loops ?? {})) {
+        const buffer = stock.loops.get(name); if (!buffer) { bad.push(`${name} fehlt`); continue; }
+        const data = buffer.getChannelData(0); const n = data.length; let usual = 0; let peak = 0;
+        for (let i = 1; i < n; i++) { usual = Math.max(usual, Math.abs(data[i] - data[i - 1])); peak = Math.max(peak, Math.abs(data[i])); }
+        if (Math.abs(data[0] - data[n - 1]) > usual || peak > 1 || peak < 0.05) bad.push(`${name} bei ${rate}: Sprung ${Math.abs(data[0] - data[n - 1]).toFixed(3)}, sonst ${usual.toFixed(3)}, Spitze ${peak.toFixed(2)}`);
+        if (!lean) seconds += buffer.duration;
+      }
+      const [world] = WORLDS; stock.drop(world.sound);
+      if (stock.loops.has(`air-${world.id}`) || stock.ready.has(`crowd-${world.id}`) || !stock.ready.has('boost')) bad.push('drop() räumt nicht auf');
+    }
+    return { bad, names: names.length, seconds };
+  });
+  check('Aufnahmen: alle da und sauber geschnitten', bad.length === 0, bad.length ? bad.slice(0, 8).join(' | ') : `${names} Namen, ${seconds.toFixed(0)} s`);
   await page.context().close();
 }
 
@@ -283,7 +432,7 @@ async function recipes() {
   check('Klänge: alle sauber ausgerechnet', bad.length === 0, bad.join(' | '));
   // Neustart eine halbe Sekunde nach einer Explosion: Sie verklingt, und was danach kommt, ist wieder zu hören
   const [blast, rest, lamp] = await page.evaluate(async () => {
-    const { Stock } = await import('/src/audio/sounds.ts'); const { Soundscape } = await import('/src/audio/soundscape.ts');
+    const { Stock } = await import('/src/audio/stock.ts'); const { Soundscape } = await import('/src/audio/soundscape.ts');
     const rate = 48000; const stock = new Stock(rate); await stock.fill();
     const context = new OfflineAudioContext(1, 2 * rate, rate); const sounds = new Soundscape(context, context.destination, stock);
     sounds.play('blast');
@@ -377,6 +526,8 @@ const parts = {
     () => early('Früh aus, vor dem Start', async (page) => { await page.keyboard.press('KeyM'); await page.keyboard.down('KeyW'); }),
     () => early('Früh aus, gleich danach', async (page) => { await page.keyboard.down('KeyW'); await page.waitForTimeout(120); await page.keyboard.press('KeyM'); }),
   ],
+  passing: [() => passing('saltglass'), () => passing('mirage')], packs: [packs], missing: [missing],
+  travel: [() => travel('Unterwegs', { viewport: { width: 640, height: 360 } }), () => travel('Unterwegs am Handy', { viewport: { width: 390, height: 750 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })],
   change: [change], silent: [silent], seam: [seam], recipes: [recipes],
 };
 const only = process.argv[2];

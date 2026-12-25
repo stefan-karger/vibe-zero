@@ -163,10 +163,11 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 | `src/render/` | Road, camera, effects, image pipeline, quality control |
 | `src/screens/` | One file or folder per screen: start screen, choosing a track, choosing a glider, the race |
 | `src/app/` | The frame around the screens: start, loop, image output, quality, fades, URL options, what the browser remembers |
-| `src/audio/` | Music with its songs, sounds, volume switch |
+| `src/audio/` | Music with its songs, sounds with their packs, volume switch |
 | `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, the field of rivals, everything that comes with a built track |
 | `scripts/` | Telemetry, performance, scoring of glider, city and phone layout, browser tests, pictures for this page |
 | `tools/blender/` | Builds Parallax, Undertow and Longshot and bakes the detail textures of all gliders, only needed if you change one |
+| `tools/audio/` | Packs single sounds into the files the game loads, only needed if you change one |
 | `dev/` | Viewers for the gliders and the environment |
 | `docs/` | [Measurable goals](docs/GOALS.md) and [known issues](docs/KNOWN_ISSUES.md) |
 
@@ -183,7 +184,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Music.** `src/audio/music.ts` loads the song in the background after your first key press or tap; the game never waits for it. After its intro, “Neon Velocity” loops over 50 bars; the seam is baked into the MP3 file and sits exactly on the beat. Every track lists its own songs in its `index.ts`: on a new track the music fades over to one of them, and on every visit it is the turn of the next one. Phones never hold two songs in memory, so there one ends before the other begins.
 
-**Sounds.** There are no recordings. `src/audio/sounds.ts` holds a small recipe of tones and noise for every impact, boost and signal; the browser renders them once, right after loading, while you are still on the start screen. Engine, wind, scraping and recharging in `src/audio/soundscape.ts` run all the time and only change pitch and volume. All signals use the notes E, B and F sharp, which fit the music anywhere.
+**Sounds.** Impacts, engines, the announcer and the ambience of each track are recordings, packed into a few MP3 files below `src/audio/packs/`. `src/audio/stock.ts` loads them one after another in the background, 2 to 3 MB for a race, and the game never waits for them. For all signals such as the lights and the energy warning, and as a stand-in for engine, boost and impacts until the recordings are there, `src/audio/sounds.ts` holds small recipes of tones and noise that the browser renders right after loading. Engine, wind, scraping, recharging and ambience in `src/audio/soundscape.ts` run all the time and only change pitch and volume. `src/screens/race/ears.ts` decides what you hear on the track: the nearest rival with the engine of its own glider, who shoots past, arches, spectators. The driving steps back while the announcer speaks and once you have finished. All signals use the notes E, B and F sharp, which fit the music anywhere.
 
 **Screens.** `src/main.ts` only puts the parts together. `src/app/game.ts` holds everything that outlives a screen, runs the loop and shows exactly one screen at a time. A screen (`src/app/screen.ts`) can enter, leave, calculate and draw. A new one is a file in `src/screens/` plus one field in `Game`; `game.show(...)` switches to it, `game.curtain.close(() => ...)` does so behind a fade. The screen that leaves keeps its state, so a race can go on later. `Game.start()` says which one comes first: the start screen in `src/screens/title/`. It is no video but the real gate of the track you drove last, with the name of the game hanging on it, and the glider flies off with the same physics as in a race.
 
@@ -207,13 +208,15 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Adding a song.** Put the MP3 file into `src/audio/songs/` and describe it in `index.ts` there: title, the loop in seconds and the volume. Then add it to the `songs` of a track. The end of the loop has to sound like its beginning, there has to be some intro before the loop, and the file has to go on for at least 0.3 seconds after it; `node scripts/e2e-sound.mjs seam` checks that. Every minute takes 23 MB of memory while it plays, 15 on a phone. Because the signals of the game use E, B and F sharp, songs in E minor or a related key fit best.
 
+**Adding a sound.** `tools/audio/recipe.json` lists every sound of every pack: which sources it is made of, how loud it ends up, where it is cut and faded. Several sources for one name take turns in the game, so the third bump does not sound like a tape. `blender -b --python tools/audio/pack.py -- <folder with WAV files> impacts` writes the pack and its table of contents; the single sources are not part of this repository. Then play it with `audio.play('name')`. `node scripts/e2e-sound.mjs packs` checks that nothing is missing, clips or clicks. A new glider needs `engine-<id>` and `roll-<id>`, a new track `air-<id>`, `stray-<id>` and `crowd-<id>`.
+
 </details>
 
 <details>
 <summary><b>Testing and measuring</b></summary>
 
 ```sh
-npm test                      # physics, tracks, city, desert, light, drivers, classes, collisions, race rules, input, quality control, energy warning, music
+npm test                      # physics, tracks, city, desert, light, drivers, classes, collisions, race rules, input, quality control, energy warning, music, loading sounds, what you hear while driving
 npm run build                 # type check and production build
 node scripts/telemetry.ts     # driving data without a browser
 node scripts/e2e.mjs          # free run with real key presses in Chrome; like everything below it needs npm run dev to be running
@@ -244,6 +247,6 @@ A few URL parameters help with development. You need none of them to play: `?tra
 
 ## Rights
 
-Vibe Zero is an independent game. Name, gliders, tracks, worlds and graphics are original work, tracks and worlds are generated in code at runtime, and there are no third-party images or models. The music track "Neon Velocity" was made with Suno Pro. Vibe Zero is not affiliated with any other game or manufacturer.
+Vibe Zero is an independent game. Name, gliders, tracks, worlds and graphics are original work, tracks and worlds are generated in code at runtime, and there are no third-party images or models. The music track "Neon Velocity" was made with Suno Pro, the recorded sounds and the announcer were made for this game. Vibe Zero is not affiliated with any other game or manufacturer.
 
 The source code is public for you to read, but it is not licensed for reuse: all rights reserved. Three.js is available under the MIT License, see [licenses.txt](public/licenses.txt).

@@ -39,27 +39,39 @@ function browser(): { fetches: string[]; contexts: FakeContext[]; doc: EventTarg
   return { fetches, contexts, doc, store, online };
 }
 
-interface FakeGain { value: number; to: number | null; setValueAtTime(value: number): void; linearRampToValueAtTime(to: number): void }
-interface FakeNode { gain: FakeGain; next: FakeNode | null; connect(node: FakeNode): FakeNode; disconnect(): void }
-interface FakeSource extends FakeNode { loop: boolean; loopStart: number; loopEnd: number; stopAt: number; readonly volume: FakeGain; readonly exit: FakeGain; onended: (() => void) | null; start(): void; stop(at: number): void }
+interface FakeGain {
+  value: number; to: number | null;
+  /** Wohin er wann gleiten soll. */
+  readonly targets: { to: number; at: number }[];
+  setValueAtTime(value: number): void; linearRampToValueAtTime(to: number): void; setTargetAtTime(to: number, at: number): void; cancelScheduledValues(at: number): void;
+}
+interface FakeNode { context: FakeContext; gain: FakeGain; next: FakeNode | null; connect(node: FakeNode): FakeNode; disconnect(): void }
+interface FakeSource extends FakeNode { loop: boolean; loopStart: number; loopEnd: number; stopAt: number; readonly volume: FakeGain; readonly under: FakeGain; readonly exit: FakeGain; onended: (() => void) | null; start(): void; stop(at: number): void }
 class FakeContext {
   state = 'running';
   destination = this.createGain();
   currentTime = 0;
-  /** Alles, was je zu spielen begann, mit den beiden Reglern dahinter. */
+  /** Alles, was je zu spielen begann, mit den drei Reglern dahinter. */
   readonly sources: FakeSource[] = [];
   createBufferSource(): unknown {
     const node = this.createGain();
     const source: FakeSource = Object.assign(node, {
-      loop: false, loopStart: 0, loopEnd: 0, stopAt: Infinity, onended: null, volume: node.gain, exit: node.gain,
-      start: () => { Object.assign(source, { volume: source.next!.gain, exit: source.next!.next!.gain }); this.sources.push(source); },
+      loop: false, loopStart: 0, loopEnd: 0, stopAt: Infinity, onended: null, volume: node.gain, under: node.gain, exit: node.gain,
+      start: () => {
+        const volume = source.next!; const under = volume.next!; const exit = under.next!;
+        Object.assign(source, { volume: volume.gain, under: under.gain, exit: exit.gain });
+        this.sources.push(source);
+      },
       stop: (at: number) => { source.stopAt = at; },
     });
     return source;
   }
   createGain(): FakeNode {
-    const gain: FakeGain = { value: 1, to: null, setValueAtTime(value) { gain.value = value; }, linearRampToValueAtTime(to) { gain.to = to; } };
-    const node: FakeNode = { gain, next: null, connect: (to) => (node.next = to), disconnect: () => { node.next = null; } };
+    const gain: FakeGain = {
+      value: 1, to: null, targets: [], setValueAtTime(value) { gain.value = value; }, linearRampToValueAtTime(to) { gain.to = to; },
+      setTargetAtTime(to, at) { gain.targets.push({ to, at }); }, cancelScheduledValues() { gain.targets.length = 0; },
+    };
+    const node: FakeNode = { context: this, gain, next: null, connect: (to) => (node.next = to), disconnect: () => { node.next = null; } };
     return node;
   }
   async decodeAudioData(): Promise<unknown> { return {}; }
@@ -246,6 +258,18 @@ describe('Musik und Lautsprecher', () => {
     await settled();
     expect(sources.map((s) => s.loopStart)).toEqual([10, 50, 10]);
     expect(sources[1]).toMatchObject({ stopAt: 2.5, volume: { value: 0, to: 0.6 }, exit: { value: 1, to: 0 } });
+  });
+
+  it('macht dem Ansager Platz, ohne dass sich an Kommen und Gehen etwas ändert', async () => {
+    const quiet = make(new Speaker());
+    expect(() => quiet.dip(0, 1)).not.toThrow(); // noch läuft nichts
+    const { music, sources } = await playing();
+    music.dip(1, 2);
+    const { volume, under, exit } = sources[0]!;
+    expect(under.targets).toEqual([{ to: 0.62, at: 1 }, { to: 1, at: 3 }]);
+    music.dip(2, 0); // er bricht ab
+    expect(under.targets).toEqual([{ to: 1, at: 2 }]);
+    expect([volume, exit]).toMatchObject([{ value: 0.6, to: null, targets: [] }, { value: 1, to: null, targets: [] }]);
   });
 
   it('lässt dasselbe Stück einfach weiterlaufen und wechselt sich bei mehreren ab', async () => {

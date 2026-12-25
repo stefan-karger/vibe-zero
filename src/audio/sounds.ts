@@ -1,6 +1,6 @@
 /**
- * Die kurzen Klänge des Spiels. Es gibt keine Aufnahmen: Jeder Klang ist ein kleines Rezept aus Tönen und Rauschen, das der
- * Browser gleich nach dem Laden einmal ausrechnet, solange der Gleiter noch steht. Danach kostet das Abspielen fast nichts.
+ * Klänge ohne Aufnahme: alle Signale, und Ersatz für Boost und Aufprall, bis deren Paket geladen ist. Jeder ist ein kleines Rezept aus
+ * Tönen und Rauschen, das der Browser gleich nach dem Laden einmal ausrechnet, solange der Gleiter noch steht.
  *
  * Tonhöhen gibt es nur drei: E, H und Fis. Sie passen an jeder Stelle zur Musik.
  */
@@ -94,7 +94,11 @@ type Recipe = readonly [seconds: number, build: (k: Kit) => void];
 
 const RECIPES = {
   /** Auswahl in der Aufstellung. */
-  pick: [0.12, (k) => { k.tone({ type: 'triangle', from: E * 8, peak: 0.4, decay: 0.07 }); }],
+  pick: [0.16, (k) => {
+    k.tone({ type: 'triangle', from: E * 8, peak: 0.4, decay: 0.08 });
+    k.tone({ from: H * 16, peak: 0.4, attack: 0.001, decay: 0.05 }); // der helle Anschlag kommt durch die Musik
+    k.hiss({ filter: 'bandpass', from: 5000, q: 1, peak: 0.9, attack: 0.001, decay: 0.02 });
+  }],
   /** Eine Startlampe geht an. */
   lamp: [0.4, (k) => {
     k.tone({ type: 'triangle', from: E * 4, peak: 0.6, decay: 0.26 });
@@ -194,25 +198,4 @@ export async function cook(name: SoundName, hiss: AudioBuffer): Promise<AudioBuf
   const fade = Math.min(data.length, Math.round(sampleRate * 0.02));
   for (let i = 0; i < fade; i++) data[data.length - 1 - i]! *= i / fade;
   return buffer;
-}
-
-/** Der Vorrat an fertigen Klängen. Er füllt sich ohne Tonausgabe, darum schon vor der ersten Eingabe. Was der Browser nicht kann, bleibt still. */
-export class Stock {
-  readonly hiss: AudioBuffer | null = null;
-  readonly ready = new Map<SoundName, AudioBuffer>();
-  private filling = false;
-
-  constructor(sampleRate: number) {
-    try { this.hiss = noise(new OfflineAudioContext(1, 1, sampleRate)); } catch { /* ohne Web Audio fährt es sich auch */ }
-  }
-
-  /** Einen nach dem anderen mit kurzen Pausen, damit kein Bild darauf wartet. */
-  async fill(): Promise<void> {
-    if (this.filling || !this.hiss) return;
-    this.filling = true;
-    for (const name of SOUNDS) {
-      try { this.ready.set(name, await cook(name, this.hiss)); } catch { /* dieser eine fehlt dann */ }
-      await new Promise((done) => setTimeout(done, 25));
-    }
-  }
 }

@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { Game } from '../app/game';
 import type { Screen } from '../app/screen';
 import { saveGlider } from '../app/storage';
-import type { Drive } from '../audio/soundscape';
+import { PARKED, type Drive } from '../audio/soundscape';
 import { EnergyAlarm } from '../game/alarm';
 import type { Presses } from '../game/input';
 import { PLAIN } from '../render/pipeline';
@@ -35,7 +35,7 @@ export class HangarScreen implements Screen {
   private readonly input: ShipInput = { ...NEUTRAL_INPUT };
   /** Schlägt nie an, aber der Gleiter fragt danach. */
   private readonly alarm = new EnergyAlarm();
-  private readonly drive: Drive = { alive: true, speed: 0, throttle: 0, boost: 0, airborne: false, draft: 0, scraping: false, recharging: false, rival: 0, side: 0, doppler: 1 };
+  private readonly drive: Drive = { ...PARKED, alive: true };
   /** Wer im System weniger Bewegung wünscht: Kamera und Gleiter stehen still, gewechselt wird auf der Stelle. */
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   /** Der gerade genannte. Bis der alte aus dem Bild ist, steht dort noch der. */
@@ -82,6 +82,7 @@ export class HangarScreen implements Screen {
     const { audio, hud, race: { craft } } = this.game;
     craft.object.visible = false;
     audio.hush();
+    audio.quiet('roll');
     hud.pick(null);
   }
 
@@ -114,6 +115,7 @@ export class HangarScreen implements Screen {
   /** Nennt den nächsten oder vorigen Gleiter. */
   private turn(by: number): void {
     this.named = VEHICLES[(VEHICLES.indexOf(this.named) + by + VEHICLES.length) % VEHICLES.length]!;
+    this.game.audio.quiet('roll');
     this.wanted = false; // hat es sich anders überlegt, während der vorige noch lud
     this.game.hud.pick(this.named);
     if (this.game.stage.phone) this.free();
@@ -166,6 +168,7 @@ export class HangarScreen implements Screen {
     this.speed = 0;
     this.along = this.calm.matches ? 0 : NEAR.from;
     this.park();
+    game.audio.perform('roll', `roll-${named.id}`);
   }
 
   /** Stellt ihn an seinen Platz. */

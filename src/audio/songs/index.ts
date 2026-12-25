@@ -20,4 +20,4 @@ export interface Song {
  * manche Browser am Anfang einer MP3 ein paar Hundertstel Stille stehen lassen. Gerechnet in Abtastwerten, gerundete Sekunden
  * träfen daneben.
  */
-export const NEON_VELOCITY: Song = { title: 'Neon Velocity', url: neonVelocity, from: 3_502_160 / 48_000 + 0.5, to: 6_880_292 / 48_000 + 0.5, volume: 0.6 };
+export const NEON_VELOCITY: Song = { title: 'Neon Velocity', url: neonVelocity, from: 3_502_160 / 48_000 + 0.5, to: 6_880_292 / 48_000 + 0.5, volume: 0.72 };

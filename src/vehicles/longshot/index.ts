@@ -1,3 +1,4 @@
+import { ENGINE_LONGSHOT as SOUND } from '../../audio/packs/engine-longshot';
 import { packed } from '../shared/packed';
 import type { Vehicle } from '../types';
 import { HANDLING } from './handling';
@@ -14,6 +15,7 @@ export const LONGSHOT: Vehicle = {
   room: 1.3,
   debris: [[0.62, 0.33, 0.010], [0.03, 0.032, 0.04], [0.045, 0.047, 0.055], [0.62, 0.33, 0.010], [0.03, 0.032, 0.04], [0.30, 0.30, 0.31], [0.02, 0.022, 0.026], [0.09, 0.09, 0.10]],
   handling: HANDLING,
+  sound: SOUND,
   form: packed('Longshot', shape, PAINT, {
     player: new URL('./player.bin', import.meta.url).href,
     fleet: new URL('./fleet.bin', import.meta.url).href,

@@ -1,3 +1,4 @@
+import { dip } from './dip';
 import type { Song } from './songs';
 import type { Speaker } from './speaker';
 
@@ -5,10 +6,14 @@ import type { Speaker } from './speaker';
 const FADE = 2.5;
 /** Klappt das Laden nicht, ist so lange Ruhe, bevor eine Eingabe es wieder versucht. In Millisekunden. */
 const PAUSE = 5000;
+/** So laut bleibt sie, während jemand spricht. */
+const UNDER = 0.62;
 
 interface Playing {
   song: Song;
   source: AudioBufferSourceNode;
+  /** Macht Platz für den Ansager. */
+  under: GainNode;
   /** Der letzte Regler vor dem Ausgang, nur für das Ende. So springt nichts, auch wenn es noch beim Kommen schon wieder geht. */
   exit: GainNode;
 }
@@ -85,12 +90,19 @@ export class Music {
     source.loopStart = song.from;
     source.loopEnd = song.to;
     const volume = context.createGain();
+    const under = context.createGain();
     const exit = context.createGain();
     if (alone) volume.gain.value = song.volume;
     else fade(volume.gain, 0, song.volume, context.currentTime);
-    source.connect(volume).connect(exit).connect(context.destination);
+    source.connect(volume).connect(under).connect(exit).connect(context.destination);
     source.start();
-    this.playing = { song, source, exit };
+    this.playing = { song, source, under, exit };
+  }
+
+  /** Wird in `after` Sekunden für `seconds` leiser. */
+  dip(after: number, seconds: number): void {
+    const gain = this.playing?.under;
+    if (gain) dip(gain.gain, UNDER, gain.context.currentTime + after, seconds);
   }
 
   /** Lässt das laufende Stück verklingen, danach ist sein Speicher wieder frei. */

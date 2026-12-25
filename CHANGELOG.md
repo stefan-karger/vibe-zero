@@ -2,6 +2,25 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.14.0] - 2026-12-25
+
+New sounds.
+
+### Added
+
+- Every glider has its own engine sound. You hear it on yours and on the rivals around you, and when it rolls in while you choose.
+- An announcer counts down with the lights, calls the final lap, warns you when energy runs low and tells you your place at the finish, where the crowd cheers.
+- Rivals whoosh past, on the side where they are. Arches do too.
+- Each track has its own air: city hum and flying cars in Saltglass Barrage, wind and gusts in Mirage Meridian, where you also hear the spectators on their towers.
+- A short sound when you gain or lose a place.
+- The half-pipe sounds hollow, and slipstream has a sound of its own.
+
+### Changed
+
+- New recordings for explosions, bumps, walls, scraping, landings, boost, boost pads and recharging. Most of them alternate between several takes, so they do not sound the same every time.
+- Engine and boost no longer drown out the music, and both step back while the announcer speaks.
+- The recordings load in the background, 2 to 3 MB for a race. Until then the old sounds take over, and what is new stays silent. With the sound turned off nothing is loaded.
+
 ## [0.13.0] - 2026-12-24
 
 Three new gliders.

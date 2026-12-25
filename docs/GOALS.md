@@ -174,8 +174,8 @@ Knockout: everything stays the same on desktop, no forced rotation, nothing is m
 | M3 | The engine tells you what you are doing | Pitch follows speed, louder with throttle and boost, different in the air, silent after an explosion | 15 |
 | M4 | Nothing hurts or annoys | No clipping together with the music, no clicks, the engine stays at or below the level of the music | 15 |
 | M5 | One switch | M or the speaker turns everything off and on, the browser remembers it, silence while the tab is hidden | 10 |
-| M6 | Performance | No download, no measurable drop against the last version, no missed frame when a sound starts | 15 |
-| Knockout | Original | No recordings, nothing that resembles the sounds of a particular game | – |
+| M6 | Performance | Everything loads in the background, at most 3 MB per race; no measurable drop against the last version, no missed frame when a sound starts | 15 |
+| Knockout | Original | Only recordings made for this game, nothing that resembles the sounds of a particular game | – |
 
 ## N. Second track: Mirage Meridian, Neo Dubai
 

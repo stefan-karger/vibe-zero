@@ -171,6 +171,8 @@ export class City {
   readonly anchors: { what: string; a: Vector3; b: Vector3 }[] = [];
   /** Masten und Spanten: Eckpunkte v0 bis v1 von Schaft oder Kopf in ihrer Batch, für die Lotprüfung. */
   readonly masts: { what: string; s: number; b: Batch; v0: number; v1: number }[] = [];
+  /** Bogenlängen aller Bögen und Ringe, die dicht um die Fahrbahn stehen. */
+  readonly arches: number[] = [];
   /** Lücken in der ersten Häuserreihe: [s von, s bis, Seite]. Dort sieht man Himmel, Skyline und in die Tiefe. */
   readonly windows: (readonly [number, number, number])[] = [];
   /** Alle Straßen: Ring, Autobahn, Rampen und die tiefen Straßen am Grund der Stadt. */

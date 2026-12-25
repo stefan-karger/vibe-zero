@@ -1,5 +1,6 @@
 import type { Object3D } from 'three';
 import type { Song } from '../audio/songs';
+import type { Pack } from '../audio/stock';
 import type { Environment } from '../render/contracts';
 import type { TrackLayout } from '../track/layout';
 import type { Track } from '../track/track';
@@ -21,5 +22,7 @@ export interface World {
   gate: { high: number; out: number; wide: number; tall: number };
   /** Bei jedem Besuch ist das nächste an der Reihe. */
   songs: readonly [Song, ...Song[]];
+  /** Wie es hier klingt: `air-<id>` immer, `stray-<id>` ab und zu, `crowd-<id>` im Ziel, `stands-<id>` bei den Zuschauern. */
+  sound: Pack;
   build(scene: Object3D, track: Track): Environment;
 }

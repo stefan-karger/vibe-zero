@@ -47,6 +47,8 @@ export function createEnvironment(scene: Object3D, track: Track): Environment {
     light(at, dt) { craft.update(at, dt); },
     update(camera) { city.cull(camera.position.x, camera.position.z, DUSK.end); },
     solid(at) { return city.solids.inside(at.x, at.y, at.z); },
+    arches: city.arches.sort((a, b) => a - b),
+    stands: [],
     dispose() { near.dispose(); far.dispose(); },
   };
 }

@@ -1,3 +1,4 @@
+import { ENGINE_PARALLAX as SOUND } from '../../audio/packs/engine-parallax';
 import { packed } from '../shared/packed';
 import type { Vehicle } from '../types';
 import { HANDLING } from './handling';
@@ -14,6 +15,7 @@ export const PARALLAX: Vehicle = {
   room: 0.7,
   debris: [[0.42, 0.010, 0.014], [0.50, 0.48, 0.43], [0.03, 0.032, 0.04], [0.42, 0.010, 0.014], [0.045, 0.047, 0.055], [0.50, 0.48, 0.43], [0.03, 0.032, 0.04], [0.09, 0.09, 0.10]],
   handling: HANDLING,
+  sound: SOUND,
   form: packed('Parallax', shape, PAINT, {
     player: new URL('./player.bin', import.meta.url).href,
     fleet: new URL('./fleet.bin', import.meta.url).href,

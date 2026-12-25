@@ -1,3 +1,4 @@
+import { SALTGLASS as SOUND } from '../../audio/packs/saltglass';
 import { NEON_VELOCITY } from '../../audio/songs';
 import type { World } from '../types';
 import { createEnvironment } from './environment';
@@ -12,5 +13,6 @@ export const SALTGLASS: World = {
   view: { from: [2150, 120, 240], at: [2236, 85, -300], fov: 60 },
   gate: { high: 28, out: 1.5, wide: 34.3, tall: 7.1 },
   songs: [NEON_VELOCITY],
+  sound: SOUND,
   build: createEnvironment,
 };

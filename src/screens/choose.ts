@@ -73,7 +73,7 @@ export class ChooseScreen implements Screen {
 
   /** Blättert zur nächsten oder vorigen Strecke. */
   private turn(by: number): void {
-    const { curtain, hud, stage, tuning, venues } = this.game;
+    const { audio, curtain, hud, stage, tuning, venues } = this.game;
     const to = this.named = WORLDS[(WORLDS.indexOf(this.named) + by + WORLDS.length) % WORLDS.length]!;
     saveTrack(to.id);
     hud.choose(to);
@@ -84,6 +84,7 @@ export class ChooseScreen implements Screen {
     curtain.close(() => {
       // Zwei Welten zugleich sind für den Speicher eines Handys zu viel
       venues.enter(to, stage.phone);
+      audio.visit(to);
       hud.chart(venues.current.track);
       this.parade();
       tuning.compile();

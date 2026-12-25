@@ -32,6 +32,8 @@ interface Rival {
 /** Die Gegner: volle Fahrphysik, eigene Steuerung, dieselben Regeln wie für den Spieler. */
 export class Field {
   readonly ships: readonly ShipSim[];
+  /** Kurzname des Gleiters, den jeder fährt. */
+  readonly kinds: readonly string[];
   /** Explosionen der letzten beiden Gegner, denen die Energie ausging oder die abgestürzt sind. Im Pulk verfehlen gern zwei zugleich den Sprung. */
   readonly wrecks: readonly [Wreck, Wreck];
   /** Startaufstellung nach Können und Tagesform, der Spieler steht dahinter. */
@@ -49,7 +51,7 @@ export class Field {
   private readonly back = new Vector3();
 
   /** `garage` nennt je Gegner seinen Gleiter, in derselben Reihenfolge wie die Flotte. */
-  constructor(track: Track, garage: readonly Pick<Vehicle, 'handling'>[], fleet: ShipFleet, dice: () => number = Math.random) {
+  constructor(track: Track, garage: readonly Pick<Vehicle, 'id' | 'handling'>[], fleet: ShipFleet, dice: () => number = Math.random) {
     this.dice = dice;
     this.track = track;
     this.fleet = fleet;
@@ -61,6 +63,7 @@ export class Field {
       this.all.push({ sim, options, eyes: null, nerves: new Nerves(sim, course, dice), form: 0, pilot: new Driver(sim, course, options), input: { ...NEUTRAL_INPUT }, prev: new Vector3(), roll: 0, gone: false, power: 0 });
     }
     this.ships = this.all.map((r) => r.sim);
+    this.kinds = garage.map(({ id }) => id);
     this.draw();
   }
 

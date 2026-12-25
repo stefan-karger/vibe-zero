@@ -1,3 +1,4 @@
+import type { Pack } from '../audio/stock';
 import type { ShipParams } from '../sim/params';
 import type { Form } from './shared/form';
 
@@ -18,4 +19,6 @@ export interface Vehicle {
   debris: readonly (readonly [number, number, number])[];
   handling: ShipParams;
   form: Form;
+  /** Sein Triebwerk `engine-<id>` und wie er in der Auswahl hereinrollt, `roll-<id>`. */
+  sound: Pack;
 }
