@@ -1,10 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { BufferGeometry } from 'three';
+import { Vector3, type BufferGeometry } from 'three';
 import { buildBodies, solidAt } from '../src/worlds/moondog/environment';
 import { MOON, NIGHT } from '../src/worlds/moondog/polar/air';
 import { groundTiles } from '../src/worlds/moondog/polar/ground';
 import { Mountain, SEA } from '../src/worlds/moondog/polar/mountain';
+import { banks } from '../src/worlds/moondog/polar/structures';
 import { MARKS, moondogRidge } from '../src/worlds/moondog/layout';
+import { Body } from '../src/worlds/shared/body';
 import type { Post } from '../src/worlds/shared/pillars';
 import { groundShade, onShade, shadeAt } from '../src/worlds/shared/sunmap';
 import { Track, type TrackFrame } from '../src/track/track';
@@ -38,6 +40,15 @@ describe('Polarnacht', () => {
   it('stützt sie überall, und jede Stütze steht im Schnee', () => {
     expect(posts.length).toBeGreaterThan(60); for (const [x, z, , top] of posts) expect(top).toBeGreaterThan(mountain.height(x, z));
     let gap = 0; let worst = 0; frames.forEach((f) => { gap = posts.some(([x, z]) => Math.hypot(f.pos.x - x, f.pos.z - z) < 14) ? 0 : gap + STEP; worst = Math.max(worst, gap); }); expect(worst).toBeLessThan(260);
+  });
+
+  it('häuft den Schnee an jeder Stütze dicht an, ohne Loch in der Mitte', () => {
+    const drift = new Body(); banks(drift, posts, mountain); const snowy = new Triangles([drift.geometry()], () => true); const holes: string[] = []; const a = new Vector3(); const b = new Vector3();
+    for (const [x, z, r] of posts) for (let i = 0; i < 24; i++) for (const k of [0.35, 0.5, 0.7, 0.9, 1.5]) {
+      const at = (i / 24) * Math.PI * 2; const y = mountain.height(x, z); a.set(x + Math.cos(at) * r * k, y + 40, z + Math.sin(at) * r * k); b.copy(a).setY(y - 12);
+      if (!snowy.hits(a, b)) holes.push(`${x.toFixed(0)},${z.toFixed(0)} k=${k}`);
+    }
+    expect(holes).toEqual([]);
   });
 
   it('steigt aus dem Tal am Meer bis auf den Grat, mit Bergen dahinter', () => {

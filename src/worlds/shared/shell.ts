@@ -1,13 +1,13 @@
-/** Rand der Fahrbahn: Farbe der Schlitze und ihrer Lichter, linear, dazu die Namen von Lichtfarbe und Richtung im Shader. */
-export interface Shell { light: string; dir: string; slot: number; lamp: readonly [number, number, number]; tile: number }
+/** Rand der Fahrbahn: Farbe der Schlitze und ihrer Lichter, linear, dazu die Namen von Lichtfarbe und Richtung im Shader und zusätzliches Licht je Normale. */
+export interface Shell { light: string; dir: string; slot: number; lamp: readonly [number, number, number]; tile: number; more?: string }
 
 /** Alles an der Fahrbahn, was nicht Belag ist: Rand mit Lichtleisten, Kante und Unterseite. Steht im Fragment-Shader und ändert `col`. */
-export const shell = ({ light, dir, slot, lamp, tile }: Shell): string => /* glsl */ `
+export const shell = ({ light, dir, slot, lamp, tile, more = '' }: Shell): string => /* glsl */ `
           // Die Fläche selbst gibt die Normale, zum Betrachter hin
           vec3 n = normalize(cross(dFdx(vView), dFdy(vView))); n *= sign(dot(n, v) + 1e-5);
           // Das Netz kennt nur die Normale der Fahrbahn. Für ihre Unterseite muss der Punkt nach unten aus dem Beton heraus, nicht nach oben hinein
           float lit = duneLit(duneAbove()); if (lit > 0.0) lit *= builtLit(vSun + mat3(uSunView) * ((n - vN) * 1.1));
-          vec3 light = ${light} * max(dot(n, ${dir}), 0.0) * lit + ambient(n) * 1.25;
+          vec3 light = ${light} * max(dot(n, ${dir}), 0.0) * lit + ambient(n) * 1.25${more};
           if (vCol.a > 1.5) {
             float along = fract(vUv.y * 4.0); float seam = smoothstep(0.012, 0.0, abs(fract(vUv.y * 2.0 + 0.41) - 0.5));
             float bar = smoothstep(0.08, 0.1, along) * smoothstep(0.62, 0.6, along); float slot = smoothstep(0.30, 0.36, vUv.x) * smoothstep(0.76, 0.70, vUv.x);

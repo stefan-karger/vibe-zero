@@ -18,7 +18,9 @@ const v3 = (c: readonly number[]): string => `vec3(${c.map((x) => x.toFixed(4)).
 export const MOONSHINE = /* glsl */ `
   const vec3 MOON = ${v3([MOON.x, MOON.y, MOON.z])}; const vec3 MOONLIGHT = ${v3(MOONLIGHT)}; const vec3 SKYLIGHT = ${v3(SKYLIGHT)}; const vec3 BOUNCE = ${v3(BOUNCE)};
   /** Himmel von oben, Widerschein des Schnees von unten, Polarlicht vor allem aus Norden. */
-  vec3 ambient(vec3 n) { return mix(BOUNCE, SKYLIGHT, 0.5 + 0.5 * n.y) * (0.82 + 0.30 * n.x) + vec3(0.002, 0.034, 0.026) * clamp(0.15 - 0.85 * n.z, 0.0, 1.0); }`;
+  vec3 ambient(vec3 n) { return mix(BOUNCE, SKYLIGHT, 0.5 + 0.5 * n.y) * (0.82 + 0.30 * n.x) + vec3(0.002, 0.034, 0.026) * clamp(0.15 - 0.85 * n.z, 0.0, 1.0); }
+  /** Was der Schnee im Mondlicht ringsum auf Wände und Unterseiten zurückwirft. */
+  vec3 snowlight(vec3 n) { return MOONLIGHT * 0.20 * (0.5 - 0.5 * n.y); }`;
 
 /** Schnee und Eis in einer Textur: Neigung der Windgangeln längs und quer (rg), Risse im Eis (b), weiche Flecken (a). Nahtlos. */
 export function snowTexture(): DataTexture {
@@ -63,10 +65,10 @@ export function groundMaterial(moon: SunMap, snow: DataTexture): ShaderMaterial 
         float steep = 1.0 - up.y + (wide.a - 0.5) * 0.16 + (fine.a - 0.5) * 0.07;
         float ice = smoothstep(0.17, 0.24, steep); float stone = smoothstep(0.29, 0.36, steep);
         vec3 body = mix(vec3(0.80, 0.86, 0.93) * (0.90 + 0.16 * wide.a), vec3(0.20, 0.42, 0.56), ice * 0.8);
-        body = mix(body, vec3(0.050, 0.058, 0.074) * (0.7 + 0.8 * fine.a), stone);
+        body = mix(body, vec3(0.092, 0.104, 0.128) * (0.6 + 0.9 * fine.a), stone);
         // Meereis: dünn überweht, dazwischen dunkle Flächen und Risse
-        float sea = smoothstep(${(SEA + 5).toFixed(1)}, ${(SEA + 1).toFixed(1)}, vAt.y); float bare = sea * smoothstep(0.46, 0.60, wide.a); vec4 floe = texture2D(uSnow, vAt.xz / 520.0);
-        body = mix(body, vec3(0.075, 0.150, 0.205), bare); vec4 floe2 = texture2D(uSnow, vec2(vAt.x * 0.8 - vAt.z * 0.6, vAt.x * 0.6 + vAt.z * 0.8) / 1370.0); body *= 1.0 - 0.55 * sea * max(floe.b * smoothstep(0.38, 0.56, floe2.a), floe2.b);
+        float sea = smoothstep(${(SEA + 5).toFixed(1)}, ${(SEA + 1).toFixed(1)}, vAt.y); vec4 floe2 = texture2D(uSnow, vec2(vAt.x * 0.8 - vAt.z * 0.6, vAt.x * 0.6 + vAt.z * 0.8) / 1370.0); float bare = sea * smoothstep(0.47, 0.58, 0.55 * wide.a + 0.45 * floe2.a); vec4 floe = texture2D(uSnow, vAt.xz / 520.0);
+        body = mix(body, vec3(0.075, 0.150, 0.205), bare); body *= 1.0 - 0.55 * sea * max(floe.b * smoothstep(0.38, 0.56, floe2.a), floe2.b);
         vec3 col = body * (MOONLIGHT * moon * lit + ambient(normalize(up - vec3(lean.x, 0.0, lean.y) * 0.45)) * (0.86 + 0.28 * wide.a));
         // Blankes Eis spiegelt den Himmel, zum Mond hin mit einem Streifen
         float face = max(dot(n, v), 0.0); float edge = 1.0 - face; edge *= edge; float glint = max(dot(reflect(-v, n), MOON), 0.0); glint *= glint; glint *= glint; glint *= glint;

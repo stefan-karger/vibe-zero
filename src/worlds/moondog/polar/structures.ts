@@ -7,6 +7,8 @@ import type { Ground } from '../../shared/sunmap';
 
 /** Blech in Anthrazit, Signalrot und kaltes Licht. */
 export const STEEL: Look = { skin: Skin.Stone, color: [0.030, 0.042, 0.062], pane: 6, floor: 6 };
+/** Stützen: roher, bereifter Beton, heller als das Blech. */
+export const STONE: Look = { skin: Skin.Stone, color: [0.105, 0.130, 0.165], pane: 6, floor: 6 };
 const DARK: Look = { skin: Skin.Stone, color: [0.010, 0.013, 0.020], pane: 60, floor: 60 };
 const RED: Look = { skin: Skin.Stone, color: [0.42, 0.022, 0.038], pane: 60, floor: 60 };
 const SNOW: Look = { skin: Skin.Stone, color: [0.80, 0.86, 0.93], pane: 60, floor: 60 };
@@ -38,10 +40,12 @@ export function gate(b: Body, track: Track, land: Ground): void {
   b.beam(at(-w + 1, 24.35, 0), at(w - 1, 24.35, 0), f.tangent, 3.2, 0.3, ICY);
 }
 
-/** Schneewehen am Fuß der Stützen, in Windrichtung lang gezogen. */
+/** Innerster Ring einer Schneewehe, in Halbmessern der Stütze: Er liegt in ihr, damit kein Loch bleibt. */
+const CORE = 0.3;
+/** Schneewehen am Fuß der Stützen, in Windrichtung lang gezogen. Sie laufen flach aus. */
 export function banks(b: Body, posts: readonly Post[], land: Ground): void {
   for (const [x, z, r] of posts) {
-    const y = land.height(x, z); const ring = (k: number, up: number): Vector3[] => Array.from({ length: 10 }, (_, j) => { const a = (-j / 10) * Math.PI * 2; const c = Math.cos(a) * r * k; const px = x + c * (c > 0 ? 1.7 : 1); const pz = z + Math.sin(a) * r * k; return new Vector3(px, land.height(px, pz) + up, pz); });
-    b.skin([ring(2.3, -0.8), ring(1.7, 0.7), ring(0.95, 2.0 + 0.6 * Math.sin(y))], SNOW, { caps: false });
+    const y = land.height(x, z); const ring = (k: number, up: number): Vector3[] => Array.from({ length: 14 }, (_, j) => { const a = (-j / 14) * Math.PI * 2; const c = Math.cos(a) * r * k; const px = x + c * (c > 0 && k > 0.5 ? 1.5 : 1); const pz = z + Math.sin(a) * r * k; return new Vector3(px, land.height(px, pz) + up, pz); });
+    const high = 2.0 + 0.6 * Math.sin(y); b.skin([ring(3.0, -0.25), ring(2.4, 0.05 * high), ring(1.75, 0.24 * high), ring(1.05, 0.70 * high), ring(CORE, high)], SNOW, { caps: false });
   }
 }
