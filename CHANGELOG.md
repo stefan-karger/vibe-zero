@@ -12,6 +12,7 @@ Moondog Ridge gets its station, and looks like it belongs next to Saltglass Barr
 - **A data archive in the ice**, straight ahead for most of the climb.
 - **Signs that help you drive.** A magenta sign announces each hairpin, with one, two or three diamonds for the first, second and third. Arrow boards and poles stand on the outside of the bend, and a pair of poles with a cold light marks where each field of ice begins.
 - A light arch where the ridge begins, like the ones in Saltglass City. You hear it when you fly through.
+- **Light on the road.** The barriers of Moondog Ridge light up the asphalt and the snow next to them, and the lane lights glow inside the clear ice.
 
 ### Changed
 
@@ -22,6 +23,7 @@ Moondog Ridge gets its station, and looks like it belongs next to Saltglass Barr
 ### Fixed
 
 - Pillars and some towers looked up their shadow inside the solid.
+- Distant signs and lights no longer flicker.
 
 ## [0.18.0] - 2026-12-26
 
