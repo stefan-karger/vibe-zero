@@ -99,9 +99,9 @@ const SLAG: Look = { skin: Skin.Stone, color: [0.118, 0.110, 0.140], pane: 0, fl
 /** Kantiger Rücken aus Schlacke, gekippt von Wagen, die oben entlangfuhren: gerade Flanken im Schüttwinkel, der Kamm steigt und fällt. */
 function heaps(b: Body, land: Ground): void {
   for (const [x, z, high, long, spin] of HEAPS) {
-    const rnd = seeded(Math.round(x + z * 7)); const n = 12; const wob = Array.from({ length: n }, () => 0.86 + 0.28 * rnd()); const rise = Array.from({ length: n }, () => rnd());
-    const ring = (t: number): Vector3[] => { const c = Math.cos(spin); const s = Math.sin(spin); return Array.from({ length: n }, (_, j) => { const a = (j / n) * Math.PI * 2; const w = (high * 1.38 * (1 - t)) * (t < 1 ? wob[j]! : 1) + 1.5; const u = Math.cos(a) * w + Math.sign(Math.cos(a)) * Math.min(1, Math.abs(Math.cos(a)) * 1.3) * (long / 2); const v = Math.sin(a) * w; const [p, q] = [x + u * c - v * s, z + u * s + v * c]; return new Vector3(p, t ? land.height(x, z) - 3 + high * (t - 0.16 * t * rise[(j * (n - 1)) % n]!) : land.height(p, q) - 3, q); }); };
-    b.skin([ring(0), ring(0.52), ring(1)], SLAG, { smooth: false });
+    const rnd = seeded(Math.round(x + z * 7)); const n = 9; const wob = Array.from({ length: n }, (_, i) => (i % 2 ? 0.74 : 1.06) + 0.22 * rnd()); const rise = Array.from({ length: n }, () => rnd());
+    const ring = (t: number): Vector3[] => { const c = Math.cos(spin); const s = Math.sin(spin); return Array.from({ length: n }, (_, j) => { const a = (j / n) * Math.PI * 2; const w = (high * 1.38 * (1 - t)) * (t < 1 ? wob[j]! : 1) + 1.5; const u = Math.cos(a) * w + Math.sign(Math.cos(a)) * Math.min(1, Math.abs(Math.cos(a)) * 1.3) * (long / 2); const v = Math.sin(a) * w; const [p, q] = [x + u * c - v * s, z + u * s + v * c]; return new Vector3(p, t ? land.height(x, z) - 3 + high * (t - 0.24 * t * rise[Math.min(j, n - j)]!) : land.height(p, q) - 3, q); }); };
+    b.skin([ring(0), ring(0.58), ring(1)], SLAG, { smooth: false });
   }
 }
 

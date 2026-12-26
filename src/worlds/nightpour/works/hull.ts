@@ -10,7 +10,7 @@ export function hullMaterial(heat: IUniform<Heat>, yard: Yard): ShaderMaterial {
     name: 'bauwerk', side: DoubleSide, uniforms: { uAir: shared.uAir, uTime: shared.uTime, uHeat: heat },
     vertexShader: `attribute vec4 aCol; varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin; ${FOG_VERTEX}
       void main() { vN = normal; vView = cameraPosition - position; vUv = uv; vCol = aCol.rgb / 255.0; vCol *= vCol; vSkin = aCol.a; vFog = fogAt(position); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin; ${FOG_FRAGMENT} ${NIGHTSHIFT} ${HEAT} uniform float uTime; ${glut(yard.height(FURNACE.x, FURNACE.z))}
+    fragmentShader: `varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin; ${FOG_FRAGMENT} ${NIGHTSHIFT} ${HEAT} uniform float uTime; const vec3 COOL = vec3(-0.80, 0.35, 0.49); ${glut(yard.height(FURNACE.x, FURNACE.z))}
       float seam(float x, float w) { float p = fwidth(x) + 1e-5; float f = abs(fract(x) - 0.5) * 2.0; return mix(smoothstep(1.0 - w - p, 1.0 - w + p, f), w, smoothstep(0.35, 1.1, p)); }
       void main() {
         vec3 v = normalize(vView); vec3 n = normalize(vN); n *= sign(dot(n, v) + 1e-5); vec3 col;
@@ -19,7 +19,7 @@ export function hullMaterial(heat: IUniform<Heat>, yard: Yard): ShaderMaterial {
         else if (vSkin > 2.5) col = vCol * 2.6;
         else {
           float edge = 1.0 - max(dot(n, v), 0.0); edge *= edge; edge *= edge; float gap = max(seam(vUv.x, 0.03), seam(vUv.y, 0.03));
-          float warm = max(dot(n, GLOW), 0.0); col = vCol * (1.0 - 0.5 * gap) * (ambient(n) * 2.6 + EMBER * 0.24 * warm + vec3(0.060, 0.080, 0.150) * max(-dot(n, GLOW), 0.0)) + EMBER * 0.035 * edge * (0.15 + warm);
+          float warm = max(dot(n, GLOW), 0.0); col = vCol * (1.0 - 0.5 * gap) * (ambient(n) * 2.2 + EMBER * 0.36 * warm + vec3(0.110, 0.145, 0.260) * max(dot(n, COOL), 0.0)) + EMBER * 0.035 * edge * (0.15 + warm);
           // Leitung und Schacht glühen, solange der Turm heizt, an den Fugen dunkler
           if (vSkin > 1.5) { col += vec3(0.36, 0.019, 0.012) * glut(cameraPosition - vView) * (1.0 - 0.7 * gap) * (0.55 + 0.45 * max(dot(n, v), 0.0)) * (0.92 + 0.08 * sin(uTime * 1.7)); }
         }
