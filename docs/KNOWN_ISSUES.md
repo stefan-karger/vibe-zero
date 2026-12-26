@@ -30,7 +30,7 @@ Weak spots and ideas that are deliberately left open. "Visible" means you notice
 
 | Item | Visible | What it would take | Why not now |
 | --- | --- | --- | --- |
-| Rivals look tiny on Saltglass Barrage, and for about a second at a time there is none in sight | slightly | A camera spot closer to the road | From there you no longer see the city |
+| Rivals look tiny on Saltglass Barrage and Nightpour Foundry, and for about a second at a time there is none in sight | slightly | A camera spot closer to the road | From there you no longer see the city or the furnace |
 
 ## Performance
 

@@ -1,6 +1,6 @@
 import { CHOICES, DRIVERS, type Choice } from '../game/drivers';
 import { VEHICLES, type Vehicle } from '../vehicles';
-import { WORLDS, type World } from '../worlds';
+import { ALL_WORLDS, type World } from '../worlds';
 
 /** Was in der Adresse steht, etwa ?track=mirage&class=hard. Zum Teilen, für Bilder, Messungen und Prüfungen. */
 export interface Config {
@@ -45,7 +45,7 @@ export function readConfig(search: string, dev: boolean): Config {
   const query = new URLSearchParams(search);
   const text = (name: string): string | null => (dev ? query.get(name) : null);
   const number = (value: string | null): number => Number(value) || 0;
-  const world = WORLDS.find((w) => w.id === query.get('track'));
+  const world = ALL_WORLDS.find((w) => w.id === query.get('track'));
   const auto = !query.has('auto') ? 'none' : query.get('auto') === 'calm' ? 'calm' : 'race';
   return {
     world, auto,

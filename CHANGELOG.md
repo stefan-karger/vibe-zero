@@ -2,6 +2,22 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.16.0] - 2026-12-26
+
+A third track: Nightpour Foundry.
+
+### Added
+
+- **Nightpour Foundry**, a 12.4 km circuit through a steelworks deep in the night. The road keeps changing its width, from a wide bend around the furnace to narrows less than half as wide, with a slalom past glowing cooling arches at the far end.
+- **The works wake up while you race.** On the first lap the furnace is cold. When the leader starts the second, fire climbs up the shaft and the inside lane of the bend begins to glow. On the last lap the whole inner half does. Hot steel costs energy for as long as you are above it.
+- Your rivals know the price. Some cut through the heat, others take the long way round when their energy is low or the inside is crowded.
+- Its own sounds: a forging hammer far away, the furnace catching fire, steel that hisses below you and a horn that calls the shift change at the finish.
+- Its map in the game and a [large one](docs/foundry-map.webp) on the project page.
+
+### Changed
+
+- The [trailer](https://stefan-karger.github.io/vibe-zero/trailer.mp4) now shows the furnace bend on the last lap.
+
 ## [0.15.0] - 2026-12-25
 
 Race your own ghost.
@@ -27,7 +43,7 @@ A new trailer.
 
 ### Changed
 
-- The trailer opens with the name above the track. The camera flies through the O and lands behind the grid, then you see the whole start with all its lights: [watch it](https://stefan-karger.github.io/vibe-zero/trailer.mp4).
+- The trailer opens with the name above the track. The camera flies through the O and lands behind the grid, then you see the whole start with all its lights.
 - The explosion is easier to see, and the last shot moves in on the name at the gate.
 
 ## [0.14.0] - 2026-12-25

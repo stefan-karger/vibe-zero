@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DRIVERS, garage } from '../src/game/drivers';
 import { ratings, VEHICLES } from '../src/vehicles';
-import { WORLDS } from '../src/worlds';
+import { ALL_WORLDS } from '../src/worlds';
 
 const LIMIT = 15; // Grad, Farbton
 
@@ -11,7 +11,7 @@ describe('Gleiter', () => {
   });
 
   it('heißen nicht wie ein Fahrer oder eine Strecke', () => {
-    const taken = [...DRIVERS.map((d) => d.name), ...WORLDS.map((w) => w.layout.name)];
+    const taken = [...DRIVERS.map((d) => d.name), ...ALL_WORLDS.map((w) => w.layout.name)];
     for (const { name } of VEHICLES) expect(taken).not.toContain(name);
   });
 

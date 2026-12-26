@@ -1,9 +1,9 @@
 // Zeichnet Grundriss, Höhe, Rollwinkel und Krümmung als SVG: node scripts/plot-track.ts [saltglass|mirage|…] [ausgabe.svg]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import './ts-resolve.mjs';
-const { trackOf, WORLDS } = await import('../src/worlds/index.ts');
+const { trackOf, ALL_WORLDS } = await import('../src/worlds/index.ts');
 
-const world = WORLDS.find((w) => w.id === process.argv[2]) ?? WORLDS[0]!;
+const world = ALL_WORLDS.find((w) => w.id === process.argv[2]) ?? ALL_WORLDS[0]!;
 const track = trackOf(world);
 const { points } = world.layout;
 const L = track.length;
