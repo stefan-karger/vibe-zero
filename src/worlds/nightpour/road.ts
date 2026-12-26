@@ -12,7 +12,7 @@ const WORKS: Paint = { ...CYAN, glass: [0.030, 0.360, 0.410], arrow: [0.24, 1.20
 export function steelRoad(heat: IUniform<Heat>, sheet: DataTexture): RoadLook {
   return {
     paint: WORKS, concrete: linear(0x4a4b57), top: linear(0x8f959b), back: linear(0x3a3c48), under: linear(0x5a5a66), edge: linear(0x4a4b57),
-    extra: (half, { lateral }) => [lateral.x * half, lateral.y * half, lateral.z * half], material: (track, tile) => roadMaterial(heat, sheet, track, tile),
+    extra: (half, { lateral }) => /* nach rechts, so lang wie die halbe Breite */ [lateral.x * half, lateral.y * half, lateral.z * half], material: (track, tile) => roadMaterial(heat, sheet, track, tile),
   };
 }
 
@@ -20,12 +20,12 @@ function roadMaterial(heat: IUniform<Heat>, sheet: DataTexture, track: Track, ti
   const hot = track.zones.find((z) => z.kind === 'heat')!; const half = track.frameAt(hot.s0 + 300).width / 2; const at = (x: number): string => x.toFixed(3);
   return new ShaderMaterial({
     name: 'fahrbahn', side: DoubleSide, uniforms: { uAir: shared.uAir, uTime: shared.uTime, uMap: { value: roadTexture(WORKS) }, uHeat: heat, uClouds: { value: sheet } },
-    vertexShader: `${FOG_VERTEX} attribute vec4 aCol; attribute vec3 aRoad; varying vec3 vSide; varying vec2 vUv; varying vec4 vCol; varying vec3 vN; varying vec3 vView; varying vec3 vSky; varying vec3 vRoad;
-      void main() { vUv = uv; vCol = aCol; vSide = aRoad; vN = normal; vView = cameraPosition - position; vRoad = vec3(uv.y * ${at(tile)} - ${at(hot.s0)}, ${at(hot.s1)} - uv.y * ${at(tile)}, uv.x * 2.0 - 1.0);
+    vertexShader: `${FOG_VERTEX} attribute vec4 aCol; attribute vec3 aRoad; varying vec2 vMirror; varying vec2 vUv; varying vec4 vCol; varying vec3 vN; varying vec3 vView; varying vec3 vSky; varying vec3 vRoad;
+      void main() { vUv = uv; vCol = aCol; vN = normal; vView = cameraPosition - position; vMirror = vec2(dot(vView, normal), dot(vView, aRoad) / max(dot(aRoad, aRoad), 1.0)); vRoad = vec3(uv.y * ${at(tile)} - ${at(hot.s0)}, ${at(hot.s1)} - uv.y * ${at(tile)}, uv.x * 2.0 - 1.0);
         vFog = fogAt(position); vSky = fogColor(position + (position - cameraPosition) * 4.0 + vec3(0.0, 260.0, 0.0)); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       ${FOG_FRAGMENT} ${NIGHTSHIFT}
-      ${HEAT} uniform float uTime; uniform sampler2D uMap; uniform sampler2D uClouds; varying vec2 vUv; varying vec4 vCol; varying vec3 vN; varying vec3 vView; varying vec3 vSky; varying vec3 vRoad; varying vec3 vSide; // nach rechts, so lang wie die halbe Breite
+      ${HEAT} uniform float uTime; uniform sampler2D uMap; uniform sampler2D uClouds; varying vec2 vUv; varying vec4 vCol; varying vec3 vN; varying vec3 vView; varying vec3 vSky; varying vec3 vRoad; varying vec2 vMirror; // Höhe der Kamera über der Fläche in Metern, ihr Abstand nach rechts in halben Breiten
       // Hier scheint keine Sonne, der Rand der Fahrbahn fragt trotzdem danach
       const mat4 uSunView = mat4(1.0); const vec3 vSun = vec3(0.0); float duneAbove() { return -1.0; } float duneLit(float a) { return 0.0; } float builtLit(vec3 a) { return 1.0; }
       void main() {
@@ -41,8 +41,8 @@ function roadMaterial(heat: IUniform<Heat>, sheet: DataTexture, track: Track, ti
           vec3 spill = vec3(0.03, 0.42, 0.48) * (far.x + far.y) * 0.34 * calm; vec3 light = vec3(0.165, 0.172, 0.205) * (0.60 + 0.70 * side * side) + ambient(n) * 1.3 + spill * 2.2;
           col = base * light; float graze = 1.0 - abs(dot(v, n)); graze *= graze; graze *= graze; col += (vSky * 0.75 + spill * 0.5) * graze * (0.45 + 0.55 * wet);
           // Der Boden ist feucht vom Kühlwasser. Trifft der gespiegelte Strahl die Glasbande, steht dort ihr Türkis. Die Glut spiegelt er nicht, Rot auf der Bahn heißt immer heiß
-          if (calm > 0.0) { vec3 h = reflect(-v, n); float wide = length(vSide); float over = dot(h, vSide) / wide; float way = wide * (1.0 - sign(over) * vRoad.z) / max(abs(over), 0.02); float y = way * max(dot(h, n), 0.0);
-            col += vec3(0.05, 0.75, 0.85) * 0.20 * wet * (0.35 + 0.65 * wet) * smoothstep(0.5, 1.6, y) * smoothstep(3.6, 1.9, y) * exp(-way / 140.0) * calm; }
+          if (calm > 0.0) { float way = (1.0 + sign(vMirror.y) * vRoad.z) / max(abs(vMirror.y), 0.002); float y = way * vMirror.x; // so hoch trifft er sie, gespiegelt ist nur die Senkrechte
+            col += vec3(0.05, 0.75, 0.85) * 0.20 * wet * (0.35 + 0.65 * wet) * smoothstep(0.5, 1.6, y) * smoothstep(3.6, 1.9, y) * calm / (1.0 + way * length(vView) * 0.008); }
           if (field > 0.0) {
             // Verzunderter, fast schwarzer Stahl. Wo der Zunder in breiten Schrägen abgeplatzt ist, glüht er: im Kern hell, zu den krustigen Rändern dunkel, zur Leitung hin immer heißer
             const vec2 A = 1.0 / vec2(80.0, 270.0); const vec2 B = 1.0 / vec2(26.0, 64.0); float rough = textureGrad(uClouds, m * A, dm.xy * A, dm.zw * A).r; float crust = textureGrad(uClouds, m * B, dm.xy * B, dm.zw * B).g; float px = abs(dm.x + dm.y) + abs(dm.z + dm.w) + 0.02;
