@@ -61,7 +61,7 @@ async function player() {
   let still = true;
   const green = await until(page, (x) => { seen.add(x.lamps); if (x.phase === 'lights' && (x.v > 1 || x.moved)) still = false; return x.phase === 'green'; }, 5000);
   check('Gas schaltet die Ampel ein, bis Grün steht alles still', lit.ok && still && [1, 2, 3].every((n) => seen.has(n)), `${green.after} ms bis Grün`);
-  const go = await until(page, (x) => x.v > 200, 3000);
+  const go = await until(page, (x) => x.v > 200 && x.moved === 19, 3000);
   check('bei Grün fahren alle los', go.ok && go.moved === 19 && go.message === 'Go', `${go.v.toFixed(0)} km/h, ${go.moved} Gegner`);
   await page.waitForTimeout(700);
   const front = await page.evaluate(() => ({ on: document.querySelector('#game').dataset.chase, name: document.querySelector("[data-hud='chaseName']").textContent, gap: document.querySelector("[data-hud='chaseGap']").textContent }));

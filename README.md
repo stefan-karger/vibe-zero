@@ -4,7 +4,7 @@
 
 ### ▶ [Play in your browser](https://stefan-karger.github.io/vibe-zero/)
 
-Race at 1000 km/h through a neon megacity at blue hour, across the dunes of Neo Dubai or through a steelworks that wakes up as you race. Four gliders, 19 rivals, three tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang. Between races you can hunt the ghost of your own best run.
+Race at 1000 km/h through a neon megacity at blue hour, over a glacier under the northern lights, across the dunes of Neo Dubai or through a steelworks that wakes up as you race. Four gliders, 19 rivals, four tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang. Between races you can hunt the ghost of your own best run.
 
 Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account: press any key, choose a track and a glider and go.
 
@@ -68,11 +68,11 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 
 **Fair play.** Rivals use the same physics and the same rules as you. They never wait for you and never get a hidden boost to catch up.
 
-| Class | Best rival on Saltglass Barrage | on Mirage Meridian | on Nightpour Foundry | Good for |
-| --- | --- | --- | --- | --- |
-| Easy | about 2:13 | about 2:48 | about 2:22 | first races, you can afford to touch the wall |
-| Medium | about 2:02 | about 2:33 | about 2:09 | a clean line and a few boosts per lap |
-| Hard | about 1:53 | about 2:25 | about 2:04 | drivers who keep their boost under control |
+| Class | Best rival on Saltglass Barrage | on Moondog Ridge | on Mirage Meridian | on Nightpour Foundry | Good for |
+| --- | --- | --- | --- | --- | --- |
+| Easy | about 2:13 | about 2:24 | about 2:48 | about 2:22 | first races, you can afford to touch the wall |
+| Medium | about 2:02 | about 2:10 | about 2:33 | about 2:09 | a clean line and a few boosts per lap |
+| Hard | about 1:53 | about 2:03 | about 2:25 | about 2:04 | drivers who keep their boost under control |
 
 Times are for three laps.
 
@@ -115,7 +115,7 @@ At the start the game picks the sharpest resolution your graphics chip can handl
 
 ## The tracks
 
-![Choosing a track: Saltglass Barrage in Saltglass City, Mirage Meridian in Neo Dubai and Nightpour Foundry in Cinder Basin, each with its map](docs/tracks.jpg)
+![Choosing a track: Saltglass Barrage in Saltglass City, Moondog Ridge at Whiteline Station, Mirage Meridian in Neo Dubai and Nightpour Foundry in Cinder Basin, each with its map](docs/tracks.jpg)
 
 ### Saltglass Barrage, Saltglass City
 
@@ -124,6 +124,14 @@ At the start the game picks the sharpest resolution your graphics chip can handl
 [![Map of the city and the track with all buildings, roads and the eight sections](docs/city-map.webp)](docs/city-map.webp)
 
 A 12 km circuit through the megacity of Saltglass, one lap takes a little over 40 seconds. The map is drawn from the same data as the city in the game: every building, road and zone is exactly where you race past it.
+
+### Moondog Ridge, Whiteline Station
+
+![Four places on the track: the grid below the station gate, the climb under the northern lights, clear ice from wall to wall in the second hairpin, the sky in the last lap](docs/moondog.jpg)
+
+[![Map of the glacier and the track with the mountain, the sea ice, the moon shadows and the eight sections](docs/polar-map.webp)](docs/polar-map.webp)
+
+A 12.4 km circuit over a glacier in the polar night, one lap takes about 45 seconds. From the valley by the frozen sea the road climbs 350 metres up to a ridge, then three hairpins lead back down. Clear ice covers the road from wall to wall in three places: a short strip before the first hairpin, the whole second one, and once more right before the last one tightens. You are a little faster on ice, but the glider barely holds its line. Set up the bend early and strafe into it, or it carries you into the wall. The track is named after the two moon dogs, pale lights to the left and right of the moon. When the leader starts the last lap, the northern lights unfold across the whole sky. This map, too, is drawn from the game data, down to the shadows in the moonlight.
 
 ### Mirage Meridian, Neo Dubai
 
@@ -212,13 +220,15 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Desert.** `src/worlds/mirage/desert/` computes the dunes from a few wave trains and cuts them back wherever the track needs room. The sun never moves, so the shadows of the dunes are calculated once and those of all buildings are rendered once into a depth map. During the race every pixel only looks them up.
 
+**Polar night.** `src/worlds/moondog/polar/` stretches the glacier below the road like a cloth, farther out it turns into jagged ridges and a frozen sea. The moon stands still, so its shadows are calculated once, like those in the desert. The northern lights are a few long curtains that the graphics chip waves in a single draw call, and the ice on the road mirrors the same curtains in a simpler form. The race tells the world when the last lap begins, and that makes them grow.
+
 **Steelworks.** `src/worlds/nightpour/works/` builds the plant from a few merged meshes. The steam is a texture on a handful of large sheets, and everything that heats up during the race reads the same small set of numbers from `heat.ts`: how far the fire has climbed, how far the light has travelled, how much of the road is hot. That keeps furnace, pipe, steam, sign and road in step, and the rules use the same hot lane you see.
 
 **One world at a time.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. `src/app/venues.ts` swaps the whole bundle while the picture is faded out. While you choose, a desktop keeps every world you have looked at ready; a phone and every race hold just one.
 
 **Changing the track.** Each track draws its control points in `layout.ts` in its own folder below `src/worlds/`, with position, roll, width and curvature. There are two tools for that in `src/track/pen.ts`: one puts points on a map, the other drives and steers like a pen and can close the lap by itself. Zones (recharge strips, boost pads, gaps, open edges, clear ice, hot steel) refer to the index of a control point. `node scripts/plot-track.ts mirage` draws plan, elevation and curvature to `.shots/track.svg`, `node scripts/plot-map.ts mirage` the map in this README. What is special about each map is in `scripts/maps/`.
 
-**Adding a track.** A new track is a folder in `src/worlds/` with the same four files as the others, `layout.ts`, `road.ts`, `environment.ts` and `index.ts`, plus one entry in `WORLDS` in `src/worlds/index.ts`. The selection, the maps, the rivals, the best time and the general track tests pick it up from that list. `gate` in `index.ts` says where the sign of the start screen hangs. `tests/worlds.test.ts` also needs one line in `SOLID` that says what counts as a building there. A track that is only in `ALL_WORLDS` is still being built: the tests cover it and `?track=` leads to it, but it is not in the selection. Right now that is `moondog`, a glacier in the polar night.
+**Adding a track.** A new track is a folder in `src/worlds/` with the same four files as the others, `layout.ts`, `road.ts`, `environment.ts` and `index.ts`, plus one entry in `src/worlds/index.ts`. The selection, the maps, the rivals, the best time and the general track tests pick it up from that list. `gate` in `index.ts` says where the sign of the start screen hangs. `tests/worlds.test.ts` also needs one line in `SOLID` that says what counts as a building there.
 
 **Adding a glider.** A glider is a folder in `src/vehicles/` with `handling.ts`, `paint.ts` and `index.ts`, plus one entry in `src/vehicles/index.ts`. The selection, its bars, the rivals and the general tests pick it up from that list. The three newer ones are drawn as code in `tools/blender/gliders/forms.py` and painted in `liveries.ts` next to it. `node tools/blender/gliders/build.mjs undertow --bake` turns that into four levels of detail and their textures; it needs [Blender](https://www.blender.org), its path goes into `BLENDER`. All four share the same style: broad flat surfaces, crisp edges, about 6000 to 8500 triangles for the player.
 
@@ -257,7 +267,7 @@ A few URL parameters help with development. You need none of them to play: `?tra
 
 ## Limits of the prototype
 
-- Three tracks, four gliders.
+- Four tracks, four gliders.
 - No racing against other people.
 - On iPhones, full screen only works from the home screen. Safari does not allow anything else.
 - The frame rate was measured on integrated Intel graphics (UHD 630): around 120 frames per second on desktop with all 19 rivals, a steady 60 on an emulated phone. It has not been measured on real phones yet.

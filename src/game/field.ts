@@ -91,8 +91,7 @@ export class Field {
       const { pace, style } = DRIVERS[i % DRIVERS.length]!;
       const { berth, follow, tow, ram, slips, reserve, thrift } = STYLES[style];
       const slack = 1 - Math.max(0, Math.min(1.1, pace + r.form));
-      // Aufs Eis traut sich, wer fahren kann, die Schnellsten fast immer
-      r.options.takes = ({ zone }) => zone.kind === 'ice' ? this.dice() < 0.95 - 0.85 * slack : this.detour(r, thrift);
+      r.options.takes = () => this.detour(r, thrift);
       r.options.offset = (((i * 5) % 7) / 6) * 5 - 2;
       r.options.speedLimit = r.sim.params.maxSpeed * (l.top - l.spread * slack);
       r.options.boost = true;

@@ -1,9 +1,9 @@
-import type { TrackLayout } from '../../track/layout';
+import type { TrackLayout, ZoneDef } from '../../track/layout';
 import { closeLoop, dash, Pen, recharge } from '../../track/pen';
 
 /**
- * Streckendefinition „Moondog Ridge“: aus dem Tal 350 m hinauf auf einen Gletschergrat, dann in drei Kehren wieder hinunter. In
- * der mittleren liegt außen Blankeis. Die letzte geht am Ende zu.
+ * Streckendefinition „Moondog Ridge“: aus dem Tal 350 m hinauf auf einen Gletschergrat, dann in drei Kehren wieder hinunter.
+ * Dort liegt dreimal Blankeis über die ganze Breite. Die letzte Kehre geht am Ende zu.
  */
 
 /** Fahrbahnbreite in Metern, überall gleich. */
@@ -51,6 +51,8 @@ export const MARKS = pen.marks as Record<'valley' | 'climb' | 'ridge' | 'first' 
 /** Länge einer Schubplatte. */
 const PLATE = 0.2;
 
+const ice = (t0: number, t1: number): ZoneDef => ({ kind: 'ice', t0, t1, u0: -1, u1: 1 });
+
 export const moondogRidge: TrackLayout = {
   name: 'Moondog Ridge',
   points: pen.points,
@@ -60,7 +62,10 @@ export const moondogRidge: TrackLayout = {
     ...recharge(pen.past('valley', 180), pen.past('valley', 520)),
     ...recharge(pen.past('ridge', 200), pen.past('ridge', 520)),
     dash(pen.past('climb', 1650), -0.2, 0.2, PLATE),
-    // Blankeis: beginnt schon auf der Geraden, damit man es kommen sieht, und liegt in der Kehre auf der ganzen äußeren Hälfte
-    { kind: 'ice', t0: pen.past('second', 1165), t1: pen.past('third', 135), u0: -1, u1: 0 },
+    // Blankeis von Bande zu Bande, jedes Mal etwas ernster: kurz vor der ersten Kehre, dann durch die ganze zweite, schon ab der
+    // Geraden davor, und zuletzt noch einmal kurz, bevor die dritte zugeht. Nie im Ausgang einer Kehre: Dort trägt es am Handy jeden hinaus
+    ice(pen.past('first', 260), pen.past('first', 560)),
+    ice(pen.past('second', 1165), pen.past('third', 135)),
+    ice(pen.past('third', 1570), pen.past('third', 1830)),
   ],
 };

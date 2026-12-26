@@ -29,6 +29,8 @@ export const TUNE = {
   /** Ladestreifen anfahren, wenn mindestens dieser Anteil davon in den Speicher passt. */
   worth: 0.4,
   leanOn: 0.45, leanOff: 0.3, leanMust: 1.1, leanHold: 0.35,
+  /** Auf dem Eis schiebt er schon bei diesem Anteil davon: Wer erst mitten in der Kurve nachgreift, schießt nach innen. */
+  leanIce: 0.5,
   /** Zünden, sobald das Tempo unter diesen Anteil der Spitze fällt und so viele Meter frei sind. */
   boostBelow: 1.16, boostClear: 300,
   /** Krümmung, die im vollen Boost noch sicher geht, in 1/m. */
@@ -105,7 +107,7 @@ export class Driver {
   /** 0 = Ideallinie, 1 = Linie über die Ladestreifen. */
   private charging = 0;
   private mix = 0;
-  /** Eis oder Hitze, auf die er gerade zufährt, und ob er dort den anderen Weg nimmt. */
+  /** Hitze, auf die er gerade zufährt, und ob er dort den anderen Weg nimmt. */
   private fork: Way | null = null;
   private other: RacingLine | null = null;
   private limit = 0;
@@ -192,11 +194,12 @@ export class Driver {
     // Seitenschub nur für die Kurve, nicht für kleine Korrekturen, und mit Abstand zwischen An und Aus. Sonst flattert er
     const curve = (v * road) / can;
     this.leanFor += dt;
+    const early = sim.icy ? TUNE.leanIce : 1;
     const against = curve * this.leaning < 0;
     const lean = !sim.grounded ? 0
-      : Math.abs(curve) > TUNE.leanOn ? Math.sign(curve)
+      : Math.abs(curve) > TUNE.leanOn * early ? Math.sign(curve)
         : Math.abs(need) > TUNE.leanMust && need * curve > 0 ? Math.sign(need)
-          : Math.abs(curve) < TUNE.leanOff || against ? 0 : this.leaning;
+          : Math.abs(curve) < TUNE.leanOff * early || against ? 0 : this.leaning;
     // Gegen die Kurve schiebt er keinen Augenblick länger, sonst mindestens eine kurze Weile
     if (lean !== this.leaning && (this.leanFor > TUNE.leanHold || against || !sim.grounded)) {
       this.leaning = lean;
@@ -232,7 +235,7 @@ export class Driver {
     return this.other ? on + this.other[what](s) - onLine : on;
   }
 
-  /** Eis oder Hitze voraus: Er entscheidet sich einmal, solange beide Wege noch dieselbe Linie sind, und bleibt dabei. */
+  /** Hitze voraus: Er entscheidet sich einmal, solange beide Wege noch dieselbe Linie sind, und bleibt dabei. */
   private choose(s: number): void {
     const { course: { track, line, ways }, sim, options } = this;
     if (this.fork) {

@@ -98,8 +98,8 @@ describe('Was der Spieler hört', () => {
     const track = new Track(moondogRidge);
     const { sim, drives, go } = scene(track);
     const { s0 } = track.zones.find(({ kind }) => kind === 'ice')!;
-    const heard = [-0.5, 0.5].map((u) => {
-      sim.placeAt(s0 + 100, u, 200);
+    const heard = [100, -100].map((d) => {
+      sim.placeAt(s0 + d, 0, 200);
       sim.step(NEUTRAL_INPUT, FIXED_DT); // erst die Physik stellt fest, worauf er fährt
       go(STEP / 2, []);
       return drives.at(-1)!.hazard;
