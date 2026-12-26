@@ -20,6 +20,7 @@ const UP = new Vector3(0, 1, 0);
 /** Mitte der Station: Bogenlänge und Abstand links der Fahrbahn. Höhe des Bodens über dem höchsten Schnee darunter. */
 const SITE = { s: 315, off: 98, clear: 6.5 } as const;
 /** Schrift auf dem Dach der Halle. */
+export const STATION = 'Whiteline Station';
 export const NAME = { wide: 27, high: 3.0, up: 0, out: 0, ground: [0.010, 0.014, 0.022], ink: [1.30, 2.10, 2.25] } as const satisfies Sign;
 
 /** Teile der Kette: Lage längs, Länge, halbe Breite und Höhe. Das große ist die Halle, in der das Publikum steht. */
@@ -43,7 +44,7 @@ function site(track: Track, land: Ground): { at: Spot; ahead: Vector3; right: Ve
 /** Ein Teil auf Kufen: Rumpf mit abgeschrägten Enden, darunter das Fahrgestell und vier oder sechs Beine. */
 function pod(b: Body, { at, ahead, right, ground }: ReturnType<typeof site>, { u, long, half, high }: (typeof PODS)[number]): void {
   const ring = (x: number, k: number): Vector3[] => SHAPE.map(([v, y]) => at(u + x, (0.5 + (y - 0.5) * k) * high, v * half * k)); const e = long / 2;
-  b.skin([ring(-e + 3.2, 1), ring(e - 3.2, 1)], SLATE, { smooth: false, caps: false }); for (const k of [-1, 1]) b.skin(k < 0 ? [ring(-e, 0.70), ring(-e + 3.2, 1)] : [ring(e - 3.2, 1), ring(e, 0.70)], RED, { smooth: false });
+  b.skin([ring(-e + 3.2, 1), ring(e - 3.2, 1)], SLATE, { smooth: false, caps: false }); for (const k of [-1, 1]) { b.skin(k < 0 ? [ring(-e, 0.70), ring(-e + 3.2, 1)] : [ring(e - 3.2, 1), ring(e, 0.70)], RED, { smooth: false, caps: false }); b.skin(k < 0 ? [ring(-e - 0.3, 0.62), ring(-e, 0.70)] : [ring(e, 0.70), ring(e + 0.3, 0.62)], SLATE, { smooth: false }); }
   // Ein rotes Band unter den Fenstern, oben eine türkise Kante
   for (const x of [-e + 4.4, e - 4.4]) b.skin([ring(x - 0.8, 1.035), ring(x + 0.8, 1.035)], STEEL, { smooth: false });
   b.beam(at(u - e + 5.4, high * 0.215, half * 0.95), at(u + e - 5.4, high * 0.215, half * 0.95), UP, high * 0.075, half * 0.13, RED); b.beam(at(u - e + 5.4, high + 0.1, half * 0.56), at(u + e - 5.4, high + 0.1, half * 0.56), UP, 0.35, 0.35, CYAN);

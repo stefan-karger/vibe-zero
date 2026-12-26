@@ -6,6 +6,7 @@ import { buildBodies, solidAt } from '../src/worlds/mirage/environment';
 import { Dunes } from '../src/worlds/mirage/desert/dunes';
 import { buildBodies as buildStation, solidAt as solidAtStation } from '../src/worlds/moondog/environment';
 import { Mountain } from '../src/worlds/moondog/polar/mountain';
+import { STATION } from '../src/worlds/moondog/polar/station';
 import { buildBodies as buildWorks, solidAt as solidAtWorks } from '../src/worlds/nightpour/environment';
 import { Yard } from '../src/worlds/nightpour/works/yard';
 import { buildCity } from '../src/worlds/saltglass/city/build';
@@ -29,6 +30,7 @@ const SOLID: Record<string, (track: Track) => (at: Vector3) => boolean> = {
 };
 it('jeder Streckenname lässt sich mit den eigenen Blockbuchstaben schreiben', () => {
   for (const world of WORLDS) expect(canWrite(trackOf(world).name.toUpperCase()), trackOf(world).name).toBe(true);
+  expect(canWrite(STATION.toUpperCase())).toBe(true);
 });
 
 function openAir(world: World): (at: Vector3) => boolean {

@@ -13,9 +13,9 @@ import { archive } from './polar/archive';
 import { groundMaterial, groundMesh, groundTiles, snowTexture } from './polar/ground';
 import { hullMaterial } from './polar/hull';
 import { Mountain } from './polar/mountain';
-import { signals } from './polar/signals';
+import { archAt, signals } from './polar/signals';
 import { rays, skyDome, swell } from './polar/sky';
-import { NAME, signAt, station } from './polar/station';
+import { NAME, signAt, STATION, station } from './polar/station';
 import { banks, DARK, gate, SIGN, STONE } from './polar/structures';
 import { polarRoad } from './road';
 
@@ -35,7 +35,7 @@ export function createPolarNight(scene: Object3D, track: Track): Environment {
   for (const [name, body] of Object.entries({ tor: arch, station: base, stuetzen: under })) { const mesh = new Mesh(body.geometry(), hull); mesh.name = name; built.add(mesh); }
   // Die Wehen haben den Stoff des Bodens, so bleibt keine Naht. `Body` dreht seine Dreiecke anders herum als der Boden
   const snow = new Mesh(drifts.geometry(), groundMaterial(moon, prints)); snow.name = 'wehen'; snow.material.side = DoubleSide; for (const o of [built.getObjectByName('stuetzen')!, snow]) o.renderOrder = 1; // nach der Fahrbahn, unter der sie meist verschwinden
-  const { pos, out } = signAt(track, mountain); const name = litSign('Whiteline Station', NAME); name.position.copy(pos); name.lookAt(pos.clone().add(out));
+  const { pos, out } = signAt(track, mountain); const name = litSign(STATION, NAME); name.position.copy(pos); name.lookAt(pos.clone().add(out));
   root.add(groundMesh(groundTiles(track, mountain), groundMaterial(moon, prints)), built, snow, gateSign(track, track.name, SIGN), name, bladeMesh(signs), skyDome(prints.beams, prints.glow));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   scene.add(root); root.updateMatrixWorld(true);
@@ -47,7 +47,7 @@ export function createPolarNight(scene: Object3D, track: Track): Environment {
     light(at, dt) { craft.update(at, dt, 1 + 0.9 * prints.glow.value); },
     update(_camera, _dt, _time, race) { prints.glow.value = swell(race); },
     solid(at) { return solidAt(at, mountain, posts); },
-    arches: [0],
+    arches: [0, archAt(track)],
     stands: [],
     dispose() { moon.dispose(); },
   };

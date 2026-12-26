@@ -5,7 +5,8 @@ import { MOON, NIGHT } from '../src/worlds/moondog/polar/air';
 import { groundTiles } from '../src/worlds/moondog/polar/ground';
 import { Mountain, SEA } from '../src/worlds/moondog/polar/mountain';
 import { swell } from '../src/worlds/moondog/polar/sky';
-import { banks } from '../src/worlds/moondog/polar/structures';
+import { archAt, signals } from '../src/worlds/moondog/polar/signals';
+import { AMBER, banks } from '../src/worlds/moondog/polar/structures';
 import { MARKS, moondogRidge } from '../src/worlds/moondog/layout';
 import { Body } from '../src/worlds/shared/body';
 import type { Post } from '../src/worlds/shared/pillars';
@@ -50,6 +51,17 @@ describe('Polarnacht', () => {
       if (!snowy.hits(a, b)) holes.push(`${x.toFixed(0)},${z.toFixed(0)} k=${k}`);
     }
     expect(holes).toEqual([]);
+  });
+
+  it('zeigt jeden Wegweiser frei über der äußeren Kante der Kurve', () => {
+    const b = new Body(); signals(b, track, mountain); const g = b.geometry(); const pos = g.getAttribute('position'); const col = g.getAttribute('aCol'); const [cr, cg] = AMBER.color.map((x) => Math.round(Math.sqrt(x) * 255)); const arch = track.frameAt(archAt(track)).pos; const hidden: string[] = []; let seen = 0;
+    const amber = (i: number): boolean => i < pos.count && col.getW(i) === AMBER.skin && col.getX(i) === cr && col.getY(i) === cg; const p = new Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      if (!amber(i) || arch.distanceTo(p.fromBufferAttribute(pos, i)) < 90) continue; seen++;
+      const f = frames.reduce((a, q) => (q.pos.distanceToSquared(p) < a.pos.distanceToSquared(p) ? q : a)); const side = Math.sign(p.clone().sub(f.pos).dot(f.right)); const edge = f.pos.y + (side * f.right.y * f.width) / 2;
+      if (p.y < edge + 4) hidden.push(`${p.toArray().map(Math.round).join(',')}: ${(p.y - edge).toFixed(1)} m`);
+    }
+    expect(seen).toBeGreaterThan(1000); expect(hidden).toEqual([]);
   });
 
   it('steigt aus dem Tal am Meer bis auf den Grat, mit Bergen dahinter', () => {

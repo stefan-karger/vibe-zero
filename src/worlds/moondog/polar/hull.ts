@@ -1,5 +1,6 @@
 import { DoubleSide, ShaderMaterial } from 'three';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
+import { LIFT_LIGHT } from '../../shared/body';
 import { SUNMAP_FRAGMENT, type SunMap } from '../../shared/sunmap';
 import { MOONSHINE, SNOW, v3 } from './ground';
 import type { Glow } from './sky';
@@ -13,7 +14,7 @@ export function hullMaterial(moon: SunMap, glow: Glow): ShaderMaterial {
       ${FOG_VERTEX} ${moon.vertex}
       void main() {
         vN = normal; vView = cameraPosition - position; vUv = uv; vCol = aCol.rgb / 255.0; vCol *= vCol; vSkin = aCol.a; vFog = fogAt(position); vSun = sunAt(position, normal);
-        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); ${LIFT_LIGHT}
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin;

@@ -2,6 +2,11 @@ import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 
 /** Oberflächen der Bauwerke. Was eine davon zeigt, bestimmt der Shader der Strecke, `Cast` ist glühender Guss und kommt nur im Stahlwerk vor. */
 export const Skin = { Stone: 0, Glass: 1, Gold: 2, Light: 3, Cast: 4 } as const;
+/**
+ * Rückt Leuchtflächen in der Tiefe nach vorn, auf 300 m um 10 cm, auf 1400 m um 2 m. So ungenau ist die Tiefe dort, ohne diesen Schritt
+ * verschwänden Fenster und Röhren aus der Ferne immer wieder in ihrer Wand. Steht im Vertexshader hinter `gl_Position`.
+ */
+export const LIFT_LIGHT = 'if (aCol.a > 2.5) gl_Position.z -= 7e-7 * gl_Position.w;';
 export type Rgb = readonly [number, number, number];
 
 /** Aussehen einer Fläche. `floor` und `pane` sind Stockwerk und Scheibenbreite in Metern, 0 heißt ohne Fugen. */
