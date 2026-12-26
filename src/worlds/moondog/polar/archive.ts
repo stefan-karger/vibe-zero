@@ -27,8 +27,9 @@ export function archive(b: Body, land: Ground): void {
   }
   // Eine türkise Kante oben am höchsten Teil
   for (const k of [-1, 1]) b.beam(at(-8, 87, k * 15.4), at(14, 87, k * 15.4), UP, 2.0, 0.9, CYAN);
-  // Der Schlitz: tief in der Fuge zwischen der hohen und der linken Scheibe, davor Sprossen
-  const slit = -11.3; for (const k of [-1, 1]) { b.beam(at(slit, 8, k * 9.5), at(slit, 64, k * 9.5), right, 2.5, 0.4, CYAN); for (let y = 16; y < 60; y += 13) b.beam(at(slit - 1.4, y, k * 10.4), at(slit + 1.4, y, k * 10.4), UP, 2.2, 0.6, DARK); }
+  // Der Schlitz zwischen der hohen und der linken Scheibe, vorn tief in der Fuge und mit Sprossen. Hinten steht er bündig, dort sieht man ihn nur schräg
+  const slit = -11.3; b.beam(at(slit, 8, 9.5), at(slit, 64, 9.5), right, 2.5, 0.4, CYAN); b.beam(at(slit, 8, -15.2), at(slit, 64, -15.2), right, 2.6, 0.4, CYAN);
+  for (let y = 16; y < 60; y += 13) b.beam(at(slit - 1.4, y, 10.4), at(slit + 1.4, y, 10.4), UP, 2.2, 0.6, DARK);
   // Lange, schmale Statuslichter, je Feld zwischen den Gurten höchstens eines und jedes anders lang: ein Speicher, kein Bürohaus
   const status = (from: Vector3, to: Vector3): void => { b.beam(from, to, UP, 2.0, 1.0, STATUS); };
   for (const [x0, x1, y, z] of [[-8, 3, 26.5, 15], [4, 14, 39.5, 15], [-8, -1, 65.5, 15], [2, 14, 78.5, 15], [-26, -16, 39.5, 11], [20, 27, 26.5, 8]] as const) status(at(x0, y, z + 0.4), at(x1, y, z + 0.4));
@@ -36,5 +37,5 @@ export function archive(b: Body, land: Ground): void {
   for (const [x0, x1, y] of [[-6, 6, 39.5], [4, 14, 65.5], [-27, -19, 26.5]] as const) status(at(x0, y, -15.4), at(x1, y, -15.4)); for (const [z0, z1, y] of [[-11, 0, 52.5], [-2, 8, 26.5]] as const) status(at(-29, y, z0), at(-29, y, z1));
   // Tor im Sockel und Antennen
   b.beam(at(-5, 1, 19.1), at(-5, 5, 19.1), right, 7, 0.5, DARK); b.beam(at(-8.4, 5.4, 19.5), at(-1.6, 5.4, 19.5), UP, 0.4, 0.8, WHITE);
-  for (const [x, h] of [[-2, 16], [8, 9]] as const) b.beam(at(x, 91, -4), at(x, 92 + h, -4), right, 1.5, 1.5, STEEL, 0.9, 0.9); b.beam(at(-2, 108, -4), at(-2, 110, -4), right, 2.2, 2.2, BEACON);
+  for (const [x, h] of [[-2, 16], [8, 9]] as const) b.beam(at(x, 91, -4), at(x, 92 + h, -4), right, 1.5, 1.5, STEEL, 0.9, 0.9); b.beam(at(-2, 108, -4), at(-2, 111, -4), right, 3, 3, BEACON);
 }
