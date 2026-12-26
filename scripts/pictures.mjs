@@ -1,4 +1,4 @@
-// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, das Zeitfahren gegen den Geist, die Auswahl der Strecke und des Gleiters, je vier Stellen beider Strecken, Handys, alle Gleiter im Studio, die Pläne beider Strecken.
+// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, das Zeitfahren gegen den Geist, die Auswahl der Strecke und des Gleiters, je vier Stellen beider Strecken, Handys, alle Gleiter im Studio, die Pläne aller Strecken.
 // node scripts/pictures.mjs [titel] [rennen] [zeitfahren] [auswahl] [umsteigen] [strecke] [wueste] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -47,7 +47,7 @@ try {
     }
     return files;
   };
-  const four = (files, to) => magick('montage', ...files, '-tile', '2x', '-geometry', '800x450+3+3', '-background', '#0a1020', '-quality', '84', to);
+  const four = (files, to) => magick('montage', ...files, '-tile', files.length === 3 ? '3x' : '2x', '-geometry', '800x450+3+3', '-background', '#0a1020', '-quality', '84', to);
   await page.setViewportSize({ width: 1600, height: 900 });
   if (want('titel')) magick(...(await stops(page, `${FIELD}&glider=longshot`, [TITLE], 'titel')), '-quality', '88', 'docs/vibe-zero.jpg');
   if (want('rennen')) four([...(await stops(page, FIELD, RACE, 'rennen')), ...(await stops(page, FAST, [WIN], 'ziel'))], 'docs/race.jpg');
@@ -94,7 +94,7 @@ try {
     await page.goto(new URL('?level=0', base).href, { waitUntil: 'load', timeout: 60000 });
     await page.waitForFunction(() => window.vibeZero?.titled, null, { timeout: 60000 });
     await page.keyboard.press('Space');
-    for (const world of ['saltglass', 'mirage']) {
+    for (const world of ['saltglass', 'moondog', 'mirage']) {
       await page.waitForFunction((w) => window.vibeZero.choosing && window.vibeZero.world === w && !window.vibeZero.dark, world, { timeout: 60000 });
       await page.waitForTimeout(1500);
       files.push(`${dir}/auswahl-${world}.png`);
@@ -163,4 +163,4 @@ try {
 } finally {
   await browser.close();
 }
-if (want('plan')) for (const track of ['saltglass', 'mirage']) execFileSync(process.execPath, ['scripts/plot-map.ts', track], { stdio: 'inherit' });
+if (want('plan')) for (const track of ['saltglass', 'moondog', 'mirage']) execFileSync(process.execPath, ['scripts/plot-map.ts', track], { stdio: 'inherit' });

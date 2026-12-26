@@ -4,6 +4,7 @@ import { Skin, type Body, type Look } from '../../shared/body';
 import type { Post } from '../../shared/pillars';
 import type { Sign } from '../../shared/sign';
 import type { Ground } from '../../shared/sunmap';
+import { SNOW } from './ground';
 
 /** Blech in Anthrazit, Signalrot und kaltes Licht. */
 export const STEEL: Look = { skin: Skin.Stone, color: [0.045, 0.060, 0.085], pane: 6, floor: 6 };
@@ -11,7 +12,7 @@ export const STEEL: Look = { skin: Skin.Stone, color: [0.045, 0.060, 0.085], pan
 export const STONE: Look = { skin: Skin.Stone, color: [0.30, 0.335, 0.38], pane: 6, floor: 6 };
 const DARK: Look = { skin: Skin.Stone, color: [0.010, 0.013, 0.020], pane: 60, floor: 60 };
 const RED: Look = { skin: Skin.Stone, color: [0.42, 0.022, 0.038], pane: 60, floor: 60 };
-const SNOW: Look = { skin: Skin.Stone, color: [0.80, 0.86, 0.93], pane: 60, floor: 60 };
+const HEAP: Look = { skin: Skin.Stone, color: SNOW, pane: 60, floor: 60 };
 const ICY: Look = { skin: Skin.Light, color: [0.30, 0.86, 0.92] };
 const UP = new Vector3(0, 1, 0);
 
@@ -46,6 +47,6 @@ const CORE = 0.3;
 export function banks(b: Body, posts: readonly Post[], land: Ground): void {
   for (const [x, z, r] of posts) {
     const y = land.height(x, z); const ring = (k: number, up: number): Vector3[] => Array.from({ length: 14 }, (_, j) => { const a = (-j / 14) * Math.PI * 2; const c = Math.cos(a) * r * k; const px = x + c * (c > 0 && k > 0.5 ? 1.5 : 1); const pz = z + Math.sin(a) * r * k; return new Vector3(px, land.height(px, pz) + up, pz); });
-    const high = 2.0 + 0.6 * Math.sin(y); b.skin([ring(3.0, -0.25), ring(2.4, 0.05 * high), ring(1.75, 0.24 * high), ring(1.05, 0.70 * high), ring(CORE, high)], SNOW, { caps: false });
+    const high = 2.0 + 0.6 * Math.sin(y); b.skin([ring(3.0, -0.25), ring(2.4, 0.05 * high), ring(1.75, 0.24 * high), ring(1.05, 0.70 * high), ring(CORE, high)], HEAP, { caps: false });
   }
 }

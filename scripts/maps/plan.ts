@@ -17,7 +17,7 @@ export interface Sheet {
   H: number;
 }
 
-/** Ein Streckenplan: alles, was ihn vom anderen unterscheidet. Den Rest zeichnet plot-map.ts. */
+/** Ein Streckenplan: alles, was ihn von den anderen unterscheidet. Den Rest zeichnet plot-map.ts. */
 export interface Plan {
   track: Track;
   file: string;

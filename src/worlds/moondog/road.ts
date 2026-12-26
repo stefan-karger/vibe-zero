@@ -4,7 +4,7 @@ import { CYAN, linear, roadTexture, type Paint, type RoadLook } from '../../rend
 import type { Track } from '../../track/track';
 import { shell } from '../shared/shell';
 import { SUNMAP_FRAGMENT, type SunMap } from '../shared/sunmap';
-import { MOONSHINE, type Prints } from './polar/ground';
+import { MOONSHINE, SNOW, v3, type Prints } from './polar/ground';
 import { AURORA } from './polar/sky';
 
 /** Bande in Anthrazit mit eisblauer Kante. Die Linien bleiben, wie man sie kennt. */
@@ -51,7 +51,7 @@ function roadMaterial(map: SunMap, { snow, beams, glow }: Prints, track: Track, 
           float tongue = sin(y * 0.83) + sin(y * 2.17 + 1.3) + 0.8 * sin(y * 5.3 + vUv.x * 9.0) + 0.5 * sin(y * 13.7 - vUv.x * 21.0) + 0.3 * sin(y * 31.0 + vUv.x * 33.0);
           float gust = smoothstep(0.86, 1.0, sin(y * 0.75 + 1.7 * sin(y * 0.21))); // selten ragt eine Wehe weiter herein
           float drift = smoothstep(0.0, 0.13, side - 0.965 + 0.15 * gust + 0.052 * max(tongue, -0.6) + (t.g - 0.04) * 0.7) * 0.85;
-          vec3 base = mix(t.rgb * 1.5 + vec3(0.010, 0.013, 0.017), vec3(0.80, 0.86, 0.93), drift);
+          vec3 base = mix(t.rgb * 1.5 + vec3(0.010, 0.013, 0.017), ${v3(SNOW)}, drift);
           float bare = 0.0; float clear = 0.0; vec2 tilt = vec2(0.0);
           float along = min(vRoad.x, vRoad.y); float across = (${at(ice.u1)} - vRoad.z) * ${at(half)}; // Meter bis zum Rand des Eises, außen reicht es bis an die Bande
           if (min(along + ${at(TONGUE + 30)}, across + 5.0) > 0.0) {
