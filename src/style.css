@@ -258,7 +258,8 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-layout='flat'] :is(.fore, .aft) { font-size: 1.4rem; }
 /* Auf kleinen Bildern gehört der Platz im Ziel dem Ergebnis */
 #game:is([data-layout='flat'], [data-layout='tall'])[data-panel='result'] :is(.map, .marker, .dots, .gauge) { display: none; }
-#game:is([data-layout='flat'], [data-layout='tall'])[data-panel='result'] #hud { background: rgb(var(--night) / 0.42); transition: background 0.5s; }
+#game[data-panel='result'] #hud { background: rgb(var(--night) / 0.3); transition: background 0.5s; }
+#game:is([data-layout='flat'], [data-layout='tall'])[data-panel='result'] #hud { background: rgb(var(--night) / 0.42); }
 [data-layout='flat'][data-panel='result'] .results { transform: translateY(-3rem); }
 :is([data-layout='flat'], [data-layout='tall']) .event text { stroke: rgb(var(--night) / 0.86); stroke-width: 0.5rem; }
 [data-layout='flat'] .map .visor { visibility: hidden; }
@@ -386,7 +387,8 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-layout='tall'] .on .words b { font-size: 5.9em; }
 /* Der längste Name: Er bleibt neben den beiden Gleitern */
 [data-layout='tall'] .on[data-mode='time'] .words b { font-size: 4.4em; }
-[data-layout='tall'] .on[data-mode='time'] .scene { top: -6%; }
+[data-layout='tall'] [data-mode='time'] .card { container-type: size; }
+[data-layout='tall'] .on[data-mode='time'] .scene { top: -6%; width: min(80cqw, 100cqh); }
 [data-layout='tall'] .on .line { font-size: 2.1em; }
 [data-layout='tall'] .options { position: static; transform: none; justify-content: center; padding-top: 1.6em; gap: 1em; }
 [data-layout='tall'] .options button { height: max(46px, 5.8em); }

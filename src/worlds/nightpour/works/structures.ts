@@ -22,7 +22,7 @@ const CHERRY = [0.050, 0.0036, 0.0022] as const;
 /** Glüht nur, solange der Turm heizt: Diese Oberfläche liest `uHeat`, siehe hull.ts. */
 const HOT: Look = { skin: Skin.Gold, color: [0.120, 0.110, 0.125], pane: 11, floor: 5 };
 export const UP = new Vector3(0, 1, 0);
-export const SIGN = { wide: 34, high: 2.9, up: 31.4, out: 6.2, ground: [0.010, 0.009, 0.010], ink: [1.30, 2.10, 2.25] } as const satisfies Sign;
+export const SIGN = { wide: 34, high: 2.9, up: 27.4, out: 6.2 /* vor dem Balken, und hinter der Tafel des Startbildschirms */, ground: [0.010, 0.009, 0.010], ink: [1.30, 2.10, 2.25] } as const satisfies Sign;
 
 /** Ein Bau um (x, z), um `spin` gedreht: Punkt aus Metern längs, hoch und quer. */
 export const place = (land: Ground, x: number, z: number, spin: number, sink = 4): ((u: number, y: number, v: number) => Vector3) => { const y0 = land.height(x, z) - sink; const c = Math.cos(spin); const s = Math.sin(spin); return (u, y, v) => new Vector3(x + u * c - v * s, y0 + y, z + u * s + v * c); };

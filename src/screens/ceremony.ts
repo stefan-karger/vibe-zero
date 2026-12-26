@@ -30,7 +30,7 @@ interface View { away: number; up: number; back: number; high: number; fov: numb
 const VIEW: Record<'wide' | 'flat' | 'tall', View> = {
   wide: { away: 11.8, up: 2.5, back: 40, high: 14, fov: 62, tag: 3.4 },
   flat: { away: 11.8, up: 2.4, back: 40, high: 14, fov: 62, tag: 3.4 },
-  tall: { away: 18, up: 3.6, back: 40, high: 27, fov: 58, tag: 4.4 },
+  tall: { away: 18, up: 3.6, back: 40, high: 27, fov: 58, tag: 4.9 },
 };
 /** Die Tabelle liegt über dem stehenden Bild. So oft wird es trotzdem erneuert, in Sekunden. */
 const REFRESH = 1;

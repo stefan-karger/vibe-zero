@@ -32,7 +32,7 @@ Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to in
 | Boost | Space | X |
 | Pause | Esc | Start (Menu) or Back (View) |
 | Restart | R | pause, then Restart |
-| Back, in every menu | Esc | B or Back (View) |
+| Back, in every menu | Esc | B or Back (View), at the finish only Back |
 | Sound on and off | M | |
 
 ### Phone and tablet
@@ -73,7 +73,7 @@ Two second places are worth exactly as much as a win and a third, so one weak ra
 
 ## The race
 
-**The start.** Hold the throttle, watch the lights and boost the moment they turn green: from a fifth of a second before to a third after, you get a rocket start that costs no energy. Press while the last lamp is on and the engine floods for three quarters of a second. Your rivals try it too, and the wild ones often press too early.
+**The start.** Hold the throttle, watch the lights and boost the moment they turn green: from 0.2 seconds before to 0.3 after, you get a rocket start that costs no energy. Press any earlier while the last lamp is on and the engine floods for three quarters of a second. Your rivals try it too, and the wild ones often press too early.
 
 **Energy is everything.** It is both shield and fuel. Boosts, walls, collisions and hot steel cost energy, green strips on both sides of the road recharge it. Below a quarter, the display and the glider warn you in amber, below a tenth in red. At zero it is over.
 
