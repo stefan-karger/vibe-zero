@@ -1,7 +1,10 @@
-import { BackSide, BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGFormat, ShaderMaterial, SphereGeometry, UnsignedByteType } from 'three';
+import { BackSide, BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGFormat, ShaderMaterial, SphereGeometry, UnsignedByteType, type IUniform } from 'three';
 import { FOG_VERTEX, shared } from '../../../render/shading';
 import { lattice, seeded } from '../../shared/noise';
 import { NIGHT } from './air';
+import { haze, HEAT, type Heat } from './heat';
+import { FURNACE } from './structures';
+import type { Yard } from './yard';
 
 /** Schwarzer Himmel, nur der Verlauf der Luft. */
 export function skyDome(): Mesh {
@@ -25,7 +28,7 @@ export function clouds(): DataTexture {
 
 /** Dampf über dem Werk: stehende Wände, von unten rostrot angestrahlt. Mitte x, z, Breite, Höhe, Helligkeit. */
 const PLUMES = [[4750, -900, 6400, 3000, 1.0], [2900, -4200, 4600, 1300, 0.86], [1100, 3700, 5000, 1900, 0.85], [-2900, 2000, 5200, 2800, 0.90]] as const;
-export function steam(sheet: DataTexture): Mesh {
+export function steam(sheet: DataTexture, heat: IUniform<Heat>, yard: Yard): Mesh {
   const pos: number[] = []; const uv: number[] = []; const at: number[] = []; const idx: number[] = []; const n = 24; let lane = 0;
   for (const [x, z, wide, high, gain] of PLUMES) {
     const a = Math.atan2(z + 300, x - 1200); const base = pos.length / 3; // Jede Wand steht quer zur Mitte der Strecke, leicht um sie gebogen
@@ -34,17 +37,17 @@ export function steam(sheet: DataTexture): Mesh {
   }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('aUv', new BufferAttribute(new Float32Array(uv), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(at), 2)); g.setIndex(idx);
   const mesh = new Mesh(g, new ShaderMaterial({
-    name: 'dampf', uniforms: { uTime: shared.uTime, uClouds: { value: sheet } }, transparent: true, depthWrite: false, side: 2,
+    name: 'dampf', uniforms: { uTime: shared.uTime, uClouds: { value: sheet }, uHeat: heat }, transparent: true, depthWrite: false, side: 2,
     // Wie der Himmel ganz hinten: Wo der Rückspiegel aufhört, schnitte er die Wände sonst senkrecht ab
-    vertexShader: 'attribute vec3 aUv; varying vec3 vUv; varying vec2 vAt; void main() { vUv = aUv; vAt = uv; gl_Position = (projectionMatrix * viewMatrix * vec4(position, 1.0)).xyww; }',
-    fragmentShader: `uniform float uTime; uniform sampler2D uClouds; varying vec3 vUv; varying vec2 vAt;
+    vertexShader: 'attribute vec3 aUv; varying vec3 vUv; varying vec2 vAt; varying vec3 vRay; void main() { vUv = aUv; vAt = uv; vRay = position - cameraPosition; gl_Position = (projectionMatrix * viewMatrix * vec4(position, 1.0)).xyww; }',
+    fragmentShader: `uniform float uTime; uniform sampler2D uClouds; varying vec3 vUv; varying vec2 vAt; varying vec3 vRay; ${HEAT} ${haze(yard.height(FURNACE.x, FURNACE.z))}
       void main() {
         vec2 u = vUv.xy; vec2 p = vAt / ${SPAN.toFixed(1)} - vec2(0.0, uTime * 0.0006);
         // Das eine Feld verbiegt das andere, so reißt der Dampf in Fetzen, statt zu fleckeln
         float c = texture2D(uClouds, p + 0.07 * texture2D(uClouds, p * 0.7 + vec2(uTime * 0.0002, 0.37)).rg).r;
         float side = smoothstep(0.0, 0.28, u.x) * smoothstep(1.0, 0.72, u.x); float body = smoothstep(0.22, 0.86, c * 1.1 + 0.45 * side - 0.70 * u.y) * side * smoothstep(1.0, 0.5, u.y);
         float lit = exp(-u.y * 1.5) * (0.58 + 0.78 * c); vec3 col = mix(vec3(0.030, 0.0095, 0.0085), vec3(0.340, 0.140, 0.100), clamp(lit * vUv.z * 1.1, 0.0, 1.0));
-        gl_FragColor = vec4(col, body * 0.94);
+        gl_FragColor = vec4(col * haze(normalize(vRay)), body * 0.94);
       }`,
   }));
   mesh.name = 'dampf'; mesh.renderOrder = -1; /* vor allem, was durchsichtig ist, auch der Bande */ mesh.frustumCulled = false; return mesh;

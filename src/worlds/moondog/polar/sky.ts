@@ -11,7 +11,7 @@ const ALONG = 150;
 export interface Glow { value: number }
 /** So viele Sekunden braucht es dafür, sobald der Führende in die letzte Runde geht. */
 const RISE = 8;
-export function swell({ stage, since }: Progress): number { const t = stage < LAPS - 1 ? 0 : Math.min(1, since / RISE); return t * t * (3 - 2 * t); }
+export function swell({ stage, since }: Pick<Progress, 'stage' | 'since'>): number { const t = stage < LAPS - 1 ? 0 : Math.min(1, since / RISE); return t * t * (3 - 2 * t); }
 /** Was sich beim Entfalten ändert. Himmel und Spiegelung rechnen damit gleich. */
 const UNFOLD = /* glsl */ `
   float tall() { return 1.0 + 0.45 * uGlow; } // der Vorhang wächst in die Höhe

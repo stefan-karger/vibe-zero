@@ -3,7 +3,7 @@ import { DRIVERS, garage } from '../src/game/drivers';
 import { Field } from '../src/game/field';
 import type { ShipFleet } from '../src/render/contracts';
 import { courseOf, Driver } from '../src/sim/driver';
-import { LAPS, Race } from '../src/sim/race';
+import { LAPS, Race, WAKE } from '../src/sim/race';
 import { FIXED_DT, HEAT, ICE, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
 import { Track } from '../src/track/track';
 import { HANDLING } from '../src/vehicles/limelight/handling';
@@ -238,6 +238,9 @@ describe('Stufen des Rennens', () => {
     return { race, ships };
   };
 
+  /** Lässt die Zeit laufen, bis die Änderung auch für die Gleiter gilt. */
+  const wake = (race: InstanceType<typeof Race>): void => { while (race.since < WAKE + FIXED_DT) race.step(FIXED_DT); };
+
   it('steigen, wenn der Führende eine neue Runde beginnt, und fallen nie zurück', () => {
     const { race, ships } = field();
     expect(race.stage).toBe(0);
@@ -245,14 +248,17 @@ describe('Stufen des Rennens', () => {
     ships[2]!.nudge(700, 0);
     race.step(FIXED_DT);
     expect([race.stage, race.since]).toEqual([1, 0]);
+    expect(ships.map((s) => s.stage)).toEqual([0, 0, 0, 0]);
+    wake(race);
     expect(ships.map((s) => s.stage)).toEqual([1, 1, 1, 1]);
+    const { since } = race;
     // Fällt der Führende aus, bleibt die Strecke, wie sie ist
     ships[2]!.lost = true;
     ships[2]!.energy = 0;
     race.step(FIXED_DT);
     race.step(FIXED_DT);
     expect(race.stage).toBe(1);
-    expect(race.since).toBeCloseTo(2 * FIXED_DT, 6);
+    expect(race.since).toBeCloseTo(since + 2 * FIXED_DT, 6);
   });
 
   it('ändern nichts für den, der gerade in der Kurve ist oder auf sie zufährt', () => {
@@ -262,10 +268,22 @@ describe('Stufen des Rennens', () => {
     ships[2]!.lap = 2;
     ships[2]!.nudge(5000, 0);
     race.step(FIXED_DT);
+    wake(race);
     expect(ships.map((s) => s.stage)).toEqual([0, 0, 1, 1]);
     ships[0]!.placeAt(s1 + 50, 0, 270);
     race.step(FIXED_DT);
     expect(ships[0]!.stage).toBe(1);
+  });
+
+  it.each(VEHICLES.map((v) => [v.name, v] as const))('erreichen den Führenden im %s rechtzeitig, auch wenn er mit Boost über die Linie kommt', (_, { handling }) => {
+    const sim = new ShipSim(foundry, handling); const race = new Race(foundry, [sim]); const pilot = new Driver(sim, courseOf(foundry, handling)); const input = { ...NEUTRAL_INPUT };
+    race.start();
+    while (race.phase !== 'green') race.step(FIXED_DT);
+    sim.placeAt(0, 0, handling.maxSpeed * 1.15);
+    sim.lap = 2;
+    while (sim.stage < 1 && race.since < 20 || race.stage < 1) { pilot.read(input); input.boost = true; sim.step(input); race.step(FIXED_DT); }
+    expect(race.since).toBeLessThan(WAKE + 2 * FIXED_DT);
+    expect(s0 - sim.local.s).toBeGreaterThan(1200);
   });
 
   it('gelten im Zeitfahren von Anfang an wie in der letzten Runde, damit jede Zeit unter gleichen Bedingungen entsteht', () => {

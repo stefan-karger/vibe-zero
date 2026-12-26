@@ -21,6 +21,9 @@ const FALL = { away: 1.5, behindGap: 40, before: 150, speed: 0.65, cost: 20, lea
 /** Wer so nah vor einer Hitze ist, in Metern, für den ändert sich erst in der nächsten Runde etwas: Niemand wird überrascht, und vorher entscheidet sich auch kein Gegner für einen Weg. */
 const NOTICE = PART + 300;
 
+/** So viele Sekunden braucht die Strecke, um sich zu ändern. Erst danach gilt es für die Gleiter: Nichts brennt, bevor es zu sehen ist. Der Führende ist dann noch weit vor jeder Hitze. */
+export const WAKE = 5;
+
 /** Nach dem Ziel fahren alle gemütlich weiter, in m/s. Muss für jeden Sprung reichen: Auf Saltglass Barrage braucht der Limelight 205. */
 export const CRUISE = 225;
 
@@ -140,11 +143,12 @@ export class Race {
     this.advance();
   }
 
-  /** Beginnt der Führende eine neue Runde, ändert sich die Strecke für alle. */
+  /** Beginnt der Führende eine neue Runde, ändert sich die Strecke für alle, `WAKE` Sekunden später auch für die Gleiter. */
   private advance(): void {
     const lap = Math.min(this.laps, this.order[0]!.sim.lap);
     const stage = LAPS - 1 - this.laps + lap;
     if (stage > this.stage) [this.stage, this.since] = [stage, 0];
+    if (this.since < WAKE) return;
     for (const { sim } of this.racers) if (sim.stage !== this.stage && !this.heats.some((z) => this.track.wrap(sim.local.s - z.s0 + NOTICE) < z.s1 - z.s0 + NOTICE)) sim.stage = this.stage;
   }
 

@@ -10,10 +10,6 @@ export const NIGHTSHIFT = /* glsl */ `
   vec3 ambient(vec3 n) { return mix(${v3(BOUNCE)}, ${v3(SKYLIGHT)}, 0.5 + 0.5 * n.y); }
   float grain(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f *= f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)), dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }`;
 
-/** Wie weit die Hitze reicht: ihre Grenze als Anteil der halben Breite (rechts ist innen), dazu, ob der Turm heizt, und wie stark, beides 0 bis 1. */
-export interface Heat { edge: number; power: number; level: number }
-export const HEAT = 'struct Heat { float edge; float power; float level; }; uniform Heat uHeat;';
-
 /** Das Werksgelände: eine Ebene aus Schlacke, im Norden die Halde, über die die Bahn klettert, im Süden eine Mulde unter ihrer tiefsten Kurve. */
 export class Yard implements Ground {
   height(x: number, z: number): number { const a = x - 2650; const b = z + 1500; const c = x - 2690; const d = z - 1180; return 30 + 52 * Math.exp(-(a * a + b * b) / 845000) - 8 * Math.exp(-(c * c + d * d) / 58000); }

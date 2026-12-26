@@ -153,6 +153,7 @@ export class Game {
     this.poll(); // was eben noch gedrückt wurde, galt dem alten
     this.screen.leave();
     this.screen = next;
+    this.venue.environment.enter();
     next.enter();
   }
 

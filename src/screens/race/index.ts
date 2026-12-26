@@ -8,7 +8,7 @@ import { formatTime, type HudState } from '../../game/hud';
 import type { Presses } from '../../game/input';
 import type { FrameLook } from '../../render/pipeline';
 import { Driver } from '../../sim/driver';
-import { LAPS } from '../../sim/race';
+import { LAPS, type Race } from '../../sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, type ShipInput } from '../../sim/ship-sim';
 import type { Craft } from './craft';
 import { Ears } from './ears';
@@ -27,6 +27,8 @@ const CALLED = 8;
 const NAGGING = 20;
 /** Und nach einem Unglück erst einmal gar nichts. */
 const SHOCK = 8;
+/** Ändert sich die Strecke, meldet es das Display frühestens und spätestens so lange danach und lässt es so lange stehen, in Sekunden. */
+const NEWS = { after: 2.2, until: 10, stays: 2.4 } as const;
 /** Funken zwischen zwei Gegnern sieht man nur bis hier, in Metern. */
 const SIGHT = 400;
 
@@ -67,6 +69,8 @@ export class RaceScreen implements Screen {
   /** Bestzeit vor der letzten Zieldurchfahrt, für den Abstand in der Meldung. */
   private bestBefore = 0;
   private messageLeft = 0;
+  /** Bis zu diesem Stand der Strecke ist alles gemeldet. */
+  private told = 0;
   /** Noch nicht gerechnete Zeit, weniger als ein Physik-Tick. */
   private rest = 0;
   /** Im Spiegel nicht zu sehen: der eigene Gleiter und was nur um die Kamera herum schwebt. */
@@ -177,7 +181,7 @@ export class RaceScreen implements Screen {
     if (!this.racing) sim.reset(); // Messfahrten beginnen am festen Startpunkt
     this.ghost.lineUp(sim, this.trial);
     Object.assign(this.input, NEUTRAL_INPUT);
-    this.rest = this.fastest = this.lamps = this.wrongWayFor = this.warnAt = this.look.flash = 0;
+    this.rest = this.fastest = this.lamps = this.wrongWayFor = this.warnAt = this.told = this.look.flash = 0;
     this.craft.settle();
     this.say('', 0);
     this.alarm.reset();
@@ -207,13 +211,23 @@ export class RaceScreen implements Screen {
     this.messageLeft = seconds;
   }
 
+  /** Hat sich die Strecke geändert, steht es einmal im Display, sobald dort Platz ist. Wer gleich über die Linie fährt, bekommt erst seine Runde gemeldet. Wenn es längst zu sehen war, kommt nichts mehr. */
+  private tell({ stage, since }: Race): void {
+    const { world, track, sim } = this.game.venue;
+    const news = world.news?.[stage - 1];
+    if (!news || this.told >= stage || this.messageLeft > 0 || this.finished || this.lostFor > 0 || since < NEWS.after || since > NEWS.until) return;
+    if (track.length - sim.local.s < 1.25 * sim.speed * NEWS.stays) return; // auch wenn er noch boostet
+    this.say(news[0], NEWS.stays, news[1]);
+    this.told = stage;
+  }
+
   notice(text: string): void {
     // Im Stand steht es in der Tastenhilfe, am Touchscreen zeigt es das Symbol
     if (!this.panel.showHelp && this.game.stage.device !== 'touch') this.say(text, 1.2);
   }
 
   update(dt: number, pressed: Presses): void {
-    const { config, reader, curtain, audio, pads, venue: { sim, pilot } } = this.game;
+    const { config, reader, curtain, audio, pads, venue: { sim, race, pilot } } = this.game;
     const { input, alarm } = this;
     if (!pilot) {
       const held = input.boost; // bleibt, bis ein Tick ihn verbraucht
@@ -239,6 +253,7 @@ export class RaceScreen implements Screen {
     if (alarm.raised) this.warn();
     if (config.pulse !== null && alarm.level) alarm.pulse = config.pulse;
     if (this.messageLeft > 0 && (this.messageLeft -= dt) <= 0) Object.assign(this.panel, { message: '', record: false });
+    if (this.racing) this.tell(race);
     this.idleFor = sim.speed < 1 && this.lostFor === 0 && (!this.racing || this.waiting) ? this.idleFor + dt : 0;
     const against = sim.speed > 20 && sim.vel.dot(sim.local.frame.tangent) < 0;
     this.wrongWayFor = against ? this.wrongWayFor + dt : 0;
@@ -362,10 +377,11 @@ export class RaceScreen implements Screen {
   }
 
   private lost(reason: keyof typeof AFTER): void {
-    const { audio, time, venue: { wreck, sim } } = this.game;
+    const { audio, time, venue: { wreck, sim, world } } = this.game;
     audio.quiet('voice');
     this.warnAt = Math.max(this.warnAt, time + SHOCK);
     const fall = reason === 'fall';
+    if (this.messageLeft > 0 && world.news?.some(([text]) => text === this.panel.message)) this.told--; // das hat er nicht zu Ende gelesen
     if (!this.finished) this.say(fall ? 'Off the track' : this.alone ? 'Out of energy' : 'Eliminated', fall ? 1.6 : 2, this.alone || fall ? '' : 'Out of energy');
     this.lostFor = 1e-6;
     this.doom = reason;

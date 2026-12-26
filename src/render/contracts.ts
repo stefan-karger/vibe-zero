@@ -1,6 +1,7 @@
 import type { Matrix4, Object3D, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import type { TrackLocal } from '../track/track';
 import type { RoadLook } from './track-mesh';
+import type { RacePhase } from '../sim/race';
 
 /** Alles, was das Gleitermodell pro Bild über den Zustand der Simulation wissen muss. */
 export interface ShipVisualState {
@@ -50,10 +51,10 @@ export interface ShipFleet {
 }
 
 /** Wie weit das Rennen ist, siehe `Race`: seine Stufe und seit wie vielen Sekunden sie gilt. */
-export interface Progress { readonly stage: number; readonly since: number }
+export interface Progress { readonly stage: number; readonly since: number; readonly phase: RacePhase }
 
 export interface Environment {
-  /** Setzt, was sich alle Materialien teilen: Luft und Schein. Nach dem Bau und nach jedem Wechsel der Strecke. */
+  /** Setzt, was sich alle Materialien teilen: Luft und Schein. Nach dem Bau und nach jedem Wechsel der Strecke oder des Bildschirms: Danach steht alles sofort so, wie es soll. */
   enter(): void;
   /** Aussehen der Fahrbahn. */
   road: RoadLook;

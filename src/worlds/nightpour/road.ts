@@ -3,7 +3,8 @@ import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../render/shading';
 import { linear, roadTexture, type Paint, type RoadLook } from '../../render/track-mesh';
 import type { Track } from '../../track/track';
 import { shell } from '../shared/shell';
-import { HEAT, NIGHTSHIFT, type Heat } from './works/yard';
+import { HEAT, type Heat } from './works/heat';
+import { NIGHTSHIFT } from './works/yard';
 
 /** Bande aus Milchglas mit weißer Kante, alle Linien weiß: Gelb und Rot gehören hier der Glut und den Signalen. */
 const MILK: Paint = { glass: [0.15, 0.180, 0.210], arrow: [0.62, 0.70, 0.78], rail: [1.25, 1.42, 1.60], foot: [0.50, 0.56, 0.62], post: [0.030, 0.028, 0.030], opacity: 0.5, lane: '#dce6ee', middle: '#ffffff', outer: '#dce6ee' };
@@ -41,7 +42,7 @@ function roadMaterial(heat: IUniform<Heat>, sheet: DataTexture, track: Track, ti
           if (field > 0.0) {
             // Verzunderter, fast schwarzer Stahl. Wo der Zunder in breiten Schrägen abgeplatzt ist, glüht er: im Kern hell, zu den krustigen Rändern dunkel, zur Leitung hin immer heißer
             const vec2 A = 1.0 / vec2(80.0, 270.0); const vec2 B = 1.0 / vec2(26.0, 64.0); float rough = textureGrad(uClouds, m * A, dm.xy * A, dm.zw * A).r; float crust = textureGrad(uClouds, m * B, dm.xy * B, dm.zw * B).g; float px = abs(dm.x + dm.y) + abs(dm.z + dm.w) + 0.02;
-            float rim = edge + (crust - 0.5) * 1.2; float on = smoothstep(-0.3, 0.3, rim) * field; float deep = clamp(edge / (${at(half)} * (1.0 - uHeat.edge)), 0.0, 1.0);
+            float rim = edge + (crust - 0.5) * 1.2; float on = smoothstep(-0.3, 0.3, rim) * field; float deep = clamp(edge / (${at(half)} * max(1.0 - uHeat.edge, 0.05)), 0.0, 1.0);
             float w = abs(fract((m.x + m.y) / 11.0) - 0.5) * 11.0 + (crust - 0.5) * 1.5; float bar = smoothstep(2.65 + px, 2.20 - px, w);
             // Die Fugen zwischen den Stahlplatten bleiben kälter
             float gap = min(abs(fract(m.y / 14.0) - 0.5) * 14.0, abs(fract(m.x / 9.0) - 0.5) * 9.0); float joint = smoothstep(0.26 + px, 0.10, gap) * smoothstep(1.1, 0.3, px);
