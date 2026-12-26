@@ -55,6 +55,11 @@ export class Panel {
     this.show('none');
   }
 
+  /** Zählt ein Druck schon? Gilt auch für Esc, das hier niemand auswertet. */
+  get ready(): boolean {
+    return this.lock <= 0;
+  }
+
   /** Einmal je Bild. Kurzname von dem, was gewählt wurde, sonst null. */
   update(dt: number, { step, rise, sure }: Presses): string | null {
     const { tapped, options } = this;

@@ -73,11 +73,11 @@ Two second places are worth exactly as much as a win and a third, so one weak ra
 
 ## The race
 
-**The start.** Hold the throttle, watch the lights and boost the moment they turn green: from a fifth of a second before to a quarter after, you get a rocket start that costs no energy. Press earlier and the engine floods for three quarters of a second. Your rivals try it too, and the wild ones often press too early.
+**The start.** Hold the throttle, watch the lights and boost the moment they turn green: from a fifth of a second before to a third after, you get a rocket start that costs no energy. Press while the last lamp is on and the engine floods for three quarters of a second. Your rivals try it too, and the wild ones often press too early.
 
 **Energy is everything.** It is both shield and fuel. Boosts, walls, collisions and hot steel cost energy, green strips on both sides of the road recharge it. Below a quarter, the display and the glider warn you in amber, below a tenth in red. At zero it is over.
 
-**Slipstream.** Tuck in behind someone and you go up to 6% faster. The speed display changes colour and the word Slipstream appears. Stay close, pull out, pass. Your rivals know this trick too. When one of them boosts, two ribbons of light in the colour of the glider trail behind it.
+**Slipstream.** Tuck in behind someone and you go up to 6% faster. The speed display changes colour and the word Slipstream appears. Stay close, pull out, pass. Your rivals know this trick too. When one of them boosts, a ribbon of light in the colour of the glider trails behind it.
 
 **Bumping.** Gliders collide. It costs both of them some energy and a little speed. Strafe towards the other glider and you deal more and take less.
 
@@ -245,7 +245,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Cup.** `src/game/cup.ts` holds the points, the four tracks and the rule for a tie, `src/app/session.ts` knows what is being played and saves the cup after every race as the plain order of arrival. Pause, results, standings and ceremony are HTML in one element, `src/game/panel.ts`, with one row of choices that works with keys, gamepad, mouse and thumbs. The race stands still behind it. The ceremony is no video either: it is Nightpour Foundry with the light arch over its start straight, and the three gliders roll in on the real road.
 
-**Light ribbons.** `src/render/ribbons.ts` gives the eight nearest rivals two ribbons each. Their shape is a short list of points per glider that the graphics chip reads, so no geometry is uploaded during the race and all ribbons are one draw call.
+**Light ribbons.** `src/render/ribbons.ts` gives each of the eight nearest rivals a ribbon. Its shape is a short list of points per glider that the graphics chip reads, so no geometry is uploaded during the race and all ribbons are one draw call.
 
 **One world at a time.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. `src/app/venues.ts` swaps the whole bundle while the picture is faded out. While you choose, a desktop keeps every world you have looked at ready; a phone and every race hold just one.
 

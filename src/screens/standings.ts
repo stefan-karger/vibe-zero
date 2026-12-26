@@ -40,7 +40,8 @@ export class StandingsScreen implements Screen {
   update(dt: number, pressed: Presses): void {
     const { audio, curtain, panel, race } = this.game;
     if (curtain.closing) return;
-    const choice = pressed.leave || pressed.back ? 'leave' : panel.update(dt, pressed);
+    const picked = panel.update(dt, pressed);
+    const choice = (pressed.leave || pressed.back) && panel.ready ? 'leave' : picked;
     if (!choice) return;
     audio.play('pick');
     curtain.close(() => (choice === 'next' ? this.next() : race.quit()));

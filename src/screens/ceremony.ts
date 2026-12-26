@@ -4,7 +4,6 @@ import type { Screen } from '../app/screen';
 import { PARKED, type Drive } from '../audio/soundscape';
 import { EnergyAlarm } from '../game/alarm';
 import { CUP, YOU } from '../game/cup';
-import { METALS } from '../game/emblem';
 import type { Presses } from '../game/input';
 import type { Option } from '../game/panel';
 import { honorPage, standingsPage } from '../game/table';
@@ -14,7 +13,7 @@ import { NEUTRAL_INPUT, type ShipInput } from '../sim/ship-sim';
 /** Ein Platz unter dem Bogen: Meter vor oder hinter der Marke, auf die die Kamera zielt, Spur (-1 bis 1, von der Kamera aus ist +1 links) und wann er losfährt, in Sekunden. */
 interface Spot { ahead: number; lane: number; from: number }
 /** Die Plätze stehen fest, egal wer der Spieler ist: der Erste vorn in der Mitte, der Zweite links, der Dritte rechts. Vorn steht, wer zuletzt kommt. */
-const PODIUM: readonly Spot[] = [{ ahead: -1.5, lane: 0, from: 1.1 }, { ahead: -5.5, lane: 0.32, from: 0.65 }, { ahead: -8.5, lane: -0.34, from: 0.2 }];
+const PODIUM: readonly Spot[] = [{ ahead: -2, lane: 0, from: 1.1 }, { ahead: -5.5, lane: 0.32, from: 0.65 }, { ahead: -8.5, lane: -0.34, from: 0.2 }];
 /** Wer nicht unter die ersten drei kam, fährt allein vor. */
 const ALONE: Spot = { ahead: -2, lane: 0.2, from: 0.2 };
 /** So weit hinter dem Bogen hält der Sieger, von so weit her kommen sie, und so lange rollen sie aus. Meter und Sekunden. */
@@ -22,11 +21,15 @@ const STAND = 42;
 const COMES = { from: 150, over: 1.9 } as const;
 /** Der Bogen füllt sich von den Füßen bis zum Scheitel, dann steht das Ergebnis da. In Sekunden, `alone` für die Fahrt ohne die anderen. */
 const LIGHT = { from: 1.2, over: 1.5, alone: 0.5 } as const;
+/** Gold, Silber, Bronze. Bronze ist dunkler angegeben als auf dem Zeichen: Was so hell leuchtet, bleicht sonst zu Gelb aus. */
+const GLOWS = ['#ffcf4a', '#b9cedd', '#9c4a30'] as const;
+/** Ab dem vierten Platz leuchtet er wie alle Lichtbögen. Das Rot der Strecke sähe aus wie Bronze. */
+const CYAN = '#1ab3c7';
 /** Kamera vor den Gleitern: Meter voraus und hoch, dann wohin sie schaut, der Öffnungswinkel in Grad und wie hoch die Namen über den Gleitern stehen. */
 interface View { away: number; up: number; back: number; high: number; fov: number; tag: number }
 const VIEW: Record<'wide' | 'flat' | 'tall', View> = {
-  wide: { away: 11.8, up: 2.5, back: 40, high: 14, fov: 62, tag: 2.9 },
-  flat: { away: 11.8, up: 2.4, back: 40, high: 14, fov: 62, tag: 2.9 },
+  wide: { away: 11.8, up: 2.5, back: 40, high: 14, fov: 62, tag: 3.4 },
+  flat: { away: 11.8, up: 2.4, back: 40, high: 14, fov: 62, tag: 3.4 },
   tall: { away: 18, up: 3.6, back: 40, high: 27, fov: 58, tag: 4.4 },
 };
 /** Die Tabelle liegt über dem stehenden Bild. So oft wird es trotzdem erneuert, in Sekunden. */
@@ -99,11 +102,11 @@ export class CeremonyScreen implements Screen {
     this.age += dt;
     if (curtain.closing) return;
     if (!this.said) {
-      if (pressed.any && this.age > 0.5) this.age = Math.max(this.age, this.saysAt + COMES.over);
+      if ((pressed.any || pressed.leave || pressed.back) && this.age > 0.5) this.age = Math.max(this.age, this.saysAt + COMES.over);
       if (this.age >= this.saysAt) this.say();
       return;
     }
-    const back = pressed.leave || pressed.back;
+    const back = (pressed.leave || pressed.back) && panel.ready;
     const choice = back ? (this.listing ? 'back' : 'done') : panel.update(dt, pressed);
     if (!choice) return;
     audio.play('pick');
@@ -138,15 +141,14 @@ export class CeremonyScreen implements Screen {
   private close(again: boolean): void {
     const { game } = this;
     const { session } = game;
+    if (again) {
+      this.leave(); // räumt auf, solange es diese Strecke noch gibt
+      game.travel(CUP.tracks[0]!); // zeichnet zum Aufwärmen, dafür braucht es das Ergebnis noch
+    }
     session.choose('cup', session.cup?.level ?? session.level);
     session.close();
-    if (!again) {
-      game.title.back();
-      return;
-    }
-    game.show(game.hangar); // räumt hier auf, solange es diese Strecke noch gibt
-    game.travel(CUP.tracks[0]!);
-    game.hangar.enter();
+    if (again) game.show(game.hangar);
+    else game.title.back();
   }
 
   draw(dt: number): void {
@@ -157,7 +159,7 @@ export class CeremonyScreen implements Screen {
     }
     const { game, input, drive } = this;
     const { audio, display: { chase, fx, sparks, streaks }, pads, race: { craft }, session: { mine: { place } }, time, venue } = game;
-    const { environment: { finale }, field, sim, track, world } = venue;
+    const { environment: { finale }, field, sim, track } = venue;
     if (!finale) return;
     const base = finale.at + STAND;
     field.clear();
@@ -178,7 +180,7 @@ export class CeremonyScreen implements Screen {
       craft.hover(this.calm.matches ? 0 : 1, time);
     }
     const from = this.cast.length > 1 ? LIGHT.from : LIGHT.alone;
-    finale.light(METALS[place - 1] ?? world.tint, (this.age - from) / LIGHT.over);
+    finale.light(GLOWS[place - 1] ?? CYAN, (this.age - from) / LIGHT.over);
 
     const { away, up, back, high, fov } = VIEW[game.stage.layout];
     const sway = this.calm.matches ? 0 : time;

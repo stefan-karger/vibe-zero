@@ -44,7 +44,7 @@ export class Flight {
 
   /** Was ihn überspringt, zählt sonst für nichts. */
   update(dt: number, pressed: Presses): void {
-    if ((this.left -= dt) <= 0 || pressed.any) this.stop();
+    if ((this.left -= dt) <= 0 || pressed.any || pressed.leave || pressed.back) this.stop();
     pressed.leave = pressed.back = false;
   }
 

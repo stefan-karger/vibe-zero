@@ -229,6 +229,6 @@ Knockout: everything stays the same on desktop, no forced rotation, nothing is m
 | S2 | Points that keep the cup open | Two second places are worth a first and a third, two third places a second and a fourth; a tie is explained on screen (`tests/session.test.ts`) | 15 |
 | S3 | Nothing is ever lost | A cup survives a reload after every race, a race can be repeated without limit, a new cup asks before it ends an old one (`node scripts/e2e-cup.mjs`) | 20 |
 | S4 | A ceremony worth driving for | First in front, second to the left, third to the right, whoever they are; the arch glows in the metal of the player; any key skips the way there | 15 |
-| S5 | Rocket start | Window from 0.18 s before to 0.25 s after green, too early costs 0.75 s; rivals follow the same rule; no more than a fifth more contacts in the first six seconds | 15 |
+| S5 | Rocket start | Lamps and green in one steady beat; window from 0.2 s before to 0.3 s after green, too early costs 0.75 s; rivals follow the same rule; no more than a fifth more contacts in the first six seconds | 15 |
 | S6 | Pause | The race stands still to the thousandth, also after a call or a tab change, and counts down before it goes on (`node scripts/e2e-race.mjs`) | 15 |
 | Knockout | Performance | At most 3% fewer frames than the last version, light ribbons included | – |

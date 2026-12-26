@@ -53,8 +53,9 @@ async function player() {
   let still = true;
   const green = await until(page, (x) => { seen.add(x.lamps); if (x.phase === 'lights' && (x.v > 1 || x.moved)) still = false; return x.phase === 'green'; }, 5000);
   check('Gas schaltet die Ampel ein, bis Grün steht alles still', lit.ok && still && [1, 2, 3].every((n) => seen.has(n)), `${green.after} ms bis Grün`);
+  const word = await until(page, (x) => x.message === 'Go', 800); // wer zu früh gedrückt hat, kommt erst danach los
   const go = await until(page, (x) => x.v > 200 && x.moved === 19, 3000);
-  check('bei Grün fahren alle los', go.ok && go.moved === 19 && go.message === 'Go', `${go.v.toFixed(0)} km/h, ${go.moved} Gegner`);
+  check('bei Grün fahren alle los', go.ok && go.moved === 19 && word.ok, `${go.v.toFixed(0)} km/h, ${go.moved} Gegner`);
   await page.waitForTimeout(700);
   const front = await page.evaluate(() => ({ on: document.querySelector('#game').dataset.fore, name: document.querySelector("[data-hud='foreName']").textContent, gap: document.querySelector("[data-hud='foreGap']").textContent }));
   check('die Anzeige nennt den Vordermann', front.on === 'true' && front.name.length > 2 && /\d\.\d s/.test(front.gap), `${front.name}${front.gap}`);
@@ -110,7 +111,9 @@ async function player() {
   check('„Race again“ stellt neu auf', again.phase === 'grid' && again.offers === '' && again.hud.done === 'false');
 
   // Raketenstart: ganz kurz vor Grün drücken. Und vorher einmal zu früh
-  await page.keyboard.down('KeyW'); await until(page, (x) => x.lamps === 2, 3000); await page.keyboard.press('Space'); await page.waitForTimeout(80);
+  await page.keyboard.down('KeyW'); await until(page, (x) => x.lamps === 1, 3000); await page.keyboard.press('Space'); await page.waitForTimeout(80);
+  check('an der ersten Lampe zählt noch kein Boost', (await read(page)).launch === '');
+  await until(page, (x) => x.lamps === 3, 3000); await page.keyboard.press('Space'); await page.waitForTimeout(80);
   const early = await read(page); await until(page, (x) => x.clock > 0.5, 4000); const flooded = await read(page);
   check('Boost an der Ampel ist zu früh, der Motor säuft ab', early.launch === 'early' && early.message === 'Too early' && flooded.v < 1 && flooded.moved > 10 && flooded.energy === 100, `${early.message}, ${flooded.v.toFixed(0)} km/h`);
   await page.keyboard.press('KeyR'); await until(page, (x) => x.phase === 'lights', 2000);
@@ -125,6 +128,13 @@ async function player() {
   check('vor dem Weiterfahren zählt es herunter', counting.hud.panel === 'count' && counting.clock === held.clock && resumed.ok && resumed.after > 500 && rolling.clock > held.clock, `${resumed.after} ms`);
   await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await page.waitForTimeout(150); const away = await read(page);
   check('ein anderes Fenster hält auch an', away.still && away.hud.panel === 'pause'); await page.keyboard.press('Escape'); await until(page, (x) => !x.still, 3000); await page.keyboard.up('KeyW'); await page.keyboard.down('KeyW');
+
+  await page.evaluate(() => window.vibeZero.sim['lose']('fall')); await page.waitForTimeout(200); await page.keyboard.press('Escape'); await page.waitForTimeout(150); const falling = await read(page); const caught = await until(page, (x) => x.still, 4000);
+  check('beim Sturz wartet die Pause, bis er wieder fährt', !falling.still && caught.ok && caught.hud.panel === 'pause' && caught.hud.fade !== 'true' && caught.energy > 0);
+  const frames = () => page.evaluate(() => window.vibeZero.game.display.renderer.info.render.frame); const size = page.viewportSize();
+  await page.waitForTimeout(100); const drawn = await frames(); await page.setViewportSize({ width: size.width - 80, height: size.height }); await page.waitForTimeout(250); const redrawn = await frames(); await page.setViewportSize(size);
+  check('eine neue Größe zeichnet auch das stehende Bild neu', redrawn > drawn, `${drawn}, danach ${redrawn}`);
+  await page.keyboard.press('Escape'); await until(page, (x) => !x.still, 3000); await page.keyboard.up('KeyW'); await page.keyboard.down('KeyW');
 
   const twice = await finish(page, 40); await page.keyboard.up('KeyW'); await page.waitForTimeout(150);
   const list = await page.evaluate(() => [...document.querySelectorAll('.results g > g .gap')].map((t) => t.textContent));

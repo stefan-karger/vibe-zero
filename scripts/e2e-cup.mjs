@@ -33,7 +33,11 @@ async function drive(page, touch, place = 1) {
   }, place);
   await page.waitForFunction(() => window.vibeZero.me.finish > 0, null, { timeout: 15000 });
   if (!touch) await page.keyboard.up('KeyW');
-  await panel(page, 'result'); await page.waitForTimeout(1100);
+  await panel(page, 'result');
+  if (!touch) { await page.keyboard.press('Escape'); await page.waitForTimeout(80); } // eben erst im Ziel, das zählt noch nicht
+  const early = await page.evaluate(() => document.querySelector('#game').dataset.panel === 'result');
+  await page.waitForTimeout(1100);
+  return early;
 }
 
 async function run(name, options) {
@@ -51,11 +55,13 @@ async function run(name, options) {
   check('gleich zum Gleiter, die Strecken stehen fest', (await read(page)).world === 'saltglass');
   await next(page); await page.waitForFunction(() => window.vibeZero.racing && !window.vibeZero.dark, null, { timeout: 20000 });
   const flying = await page.evaluate(() => document.querySelector('#game').dataset.fly);
-  await skipFlight(page); await page.waitForTimeout(300);
+  if (touch) await skipFlight(page); else await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
   const b = await read(page);
   check('ein kurzer Flug, dann steht die Aufstellung', flying === 'true' && b.flags.fly === 'false' && b.event === 'Arclight Cup, race 1 of 4' && b.phase === 'grid', b.event);
 
-  await drive(page, touch); const c = await read(page);
+  const calm = await drive(page, touch); const c = await read(page);
+  check('ein Druck auf Esc gleich nach der Linie überspringt nichts', calm);
   check('im Ziel steht das Ergebnis, noch zählt es nicht', c.place === 1 && c.races === 0 && c.kept === null && (touch ? c.go === 'Next' && c.offers === 'Race again' : c.offers === 'Standings,Race again'), c.offers);
   await pick('Race again', 1); await page.waitForTimeout(300); const d = await read(page);
   check('noch einmal fahren geht, so oft man will', d.phase === 'grid' && d.races === 0 && d.event === 'Arclight Cup, race 1 of 4');
@@ -91,6 +97,9 @@ async function run(name, options) {
   await pick('New cup', 1); await inHangar(page); await page.waitForTimeout(300);
   check('New cup beginnt wieder beim Gleiter auf der ersten Strecke', (await read(page)).world === 'saltglass');
   if (!touch) {
+    await page.keyboard.press('Escape'); await inCards(page); await page.waitForTimeout(300); const o = await read(page);
+    check('Esc führt von dort zu den Karten, kein Cup wartet', o.cards.startsWith('Easy,Medium') && o.kept === null, o.cards);
+    await next(page); await inHangar(page); await page.waitForTimeout(300);
     await next(page); await inGrid(page); await page.keyboard.press('KeyW', { delay: 150 }); await page.waitForFunction(() => window.vibeZero.race.phase === 'green', null, { timeout: 15000 });
     await page.keyboard.press('Escape'); await panel(page, 'pause'); const m = await read(page); await pick('Leave cup', 2); await inCards(page); await page.waitForTimeout(300); const n = await read(page);
     check('vor dem ersten Ergebnis gibt es nichts zu sichern', m.offers.endsWith('Leave cup') && /^Easy,Medium\d?,Hard/.test(n.cards) && n.kept === null, `${m.offers}, danach ${n.cards}`);

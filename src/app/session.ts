@@ -11,6 +11,10 @@ export class Session {
   level: LevelName;
   /** Der Cup, der gerade läuft oder auf seine Fortsetzung wartet. */
   cup: CupRun | null;
+  /** Der Cup, der auf seine Fortsetzung wartet. Steht auch im Speicher des Browsers, falls der offen ist. */
+  private kept: CupRun | null;
+  /** Bester Platz im Cup je Klasse. */
+  readonly trophies: Record<string, number> = loadTrophies();
 
   constructor({ choice, rivals, auto, direct }: Pick<Config, 'choice' | 'rivals' | 'auto' | 'direct'>) {
     // Messfahrten hängen nie davon ab, was jemand zuletzt gespielt hat
@@ -22,7 +26,7 @@ export class Session {
     // Wer über die Adresse gleich an den Start geht, hat keinen Cup gewählt
     if (direct && this.mode === 'cup') this.mode = 'race';
     const cup = readCup(loadCup());
-    this.cup = cup && VEHICLES.some((v) => v.id === cup.glider) ? cup : null;
+    this.cup = this.kept = cup && VEHICLES.some((v) => v.id === cup.glider) ? cup : null;
   }
 
   /** Wer auf der Strecke ist: niemand sonst oder die Gegner dieser Klasse. */
@@ -61,8 +65,12 @@ export class Session {
   count(order: readonly number[]): void {
     if (!this.cup || this.complete) return;
     this.cup = { ...this.cup, races: [...this.cup.races, order] };
-    saveCup(this.complete ? null : this.cup);
-    if (this.complete) saveTrophy(this.cup.level, this.mine.place);
+    this.kept = this.complete ? null : this.cup;
+    saveCup(this.kept);
+    if (!this.complete) return;
+    const { level } = this.cup;
+    this.trophies[level] = Math.min(this.trophies[level] ?? Infinity, this.mine.place);
+    saveTrophy(level, this.mine.place);
   }
 
   get table(): Standing[] {
@@ -76,17 +84,12 @@ export class Session {
 
   /** Der Cup ist vorbei. */
   close(): void {
-    this.cup = null;
+    this.cup = this.kept = null;
     saveCup(null);
   }
 
-  /** Ohne ein einziges Ergebnis gibt es nichts fortzusetzen, dann gilt wieder, was gespeichert ist. */
+  /** Ohne ein einziges Ergebnis gibt es nichts fortzusetzen, dann gilt wieder der Cup von vorher. */
   drop(): void {
-    if (this.raced === 0) this.cup = readCup(loadCup());
-  }
-
-  /** Bester Platz im Cup je Klasse. */
-  get trophies(): Record<string, number> {
-    return loadTrophies();
+    if (this.raced === 0) this.cup = this.kept;
   }
 }

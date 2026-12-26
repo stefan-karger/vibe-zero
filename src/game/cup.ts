@@ -26,6 +26,8 @@ export interface Standing {
   /** Ab 1. */
   place: number;
   points: number;
+  /** Bester einzelner Platz, ab 1. Er entscheidet bei gleichen Punkten, danach das letzte Rennen. */
+  best: number;
   /** Punkte aus dem letzten Rennen. */
   gained: number;
   /** So viele Plätze ging es durch das letzte Rennen nach vorn. Nach dem ersten Rennen gibt es noch nichts zu vergleichen. */
@@ -37,14 +39,17 @@ export function standings(races: CupRun['races']): Standing[] {
   const table = rank(races);
   const before = races.length > 1 ? rank(races.slice(0, -1)) : table;
   const gained = new Map(races.at(-1)?.map((who, i) => [who, POINTS[i] ?? 0]));
-  return table.map(({ who, points }, i) => ({ who, points, place: i + 1, gained: gained.get(who) ?? 0, climbed: before.findIndex((b) => b.who === who) - i }));
+  return table.map(({ who, points, best }, i) => ({ who, points, best, place: i + 1, gained: gained.get(who) ?? 0, climbed: before.findIndex((b) => b.who === who) - i }));
 }
 
-function rank(races: CupRun['races']): { who: number; points: number }[] {
+function rank(races: CupRun['races']): { who: number; points: number; best: number }[] {
   const places = (who: number): number[] => races.map((r) => r.indexOf(who));
   return (races[0] ?? [])
-    .map((who) => ({ who, at: places(who), points: places(who).reduce((sum, i) => sum + (POINTS[i] ?? 0), 0) }))
-    .sort((a, b) => b.points - a.points || Math.min(...a.at) - Math.min(...b.at) || a.at.at(-1)! - b.at.at(-1)!);
+    .map((who) => {
+      const at = places(who);
+      return { who, best: Math.min(...at) + 1, last: at.at(-1)!, points: at.reduce((sum, i) => sum + (POINTS[i] ?? 0), 0) };
+    })
+    .sort((a, b) => b.points - a.points || a.best - b.best || a.last - b.last);
 }
 
 /** Liest einen gespeicherten Cup. Null, wenn keiner angefangen ist oder er nicht mehr passt. */

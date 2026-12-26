@@ -75,6 +75,8 @@ export class RaceScreen implements Screen {
   /** Seit dem Unglück, 0 = keines, und was es war. */
   private lostFor = 0;
   private doom: keyof typeof AFTER = 'fall';
+  /** Er wollte währenddessen anhalten. */
+  private halting = false;
   /** Schnellste Runde seit dem letzten Start. */
   private fastest = 0;
   /** Bestzeit vor der letzten Zieldurchfahrt, für den Abstand in der Meldung. */
@@ -108,7 +110,7 @@ export class RaceScreen implements Screen {
     // Am Touchscreen startet der Finger beim Aufsetzen, der Ton öffnet erst beim Loslassen. Die erste Lampe kommt dann nach
     this.pause = new Pause(game);
     // Anruf, anderes Fenster, anderer Tab: Niemand soll zurückkommen und gestürzt sein
-    const away = (): void => { if (game.screen === this && this.held) this.pause.open(this.event, this.leaving, game.venue.race.phase === 'green'); };
+    const away = (): void => { if (game.screen === this && this.held) this.hold(); };
     window.addEventListener('blur', away);
     document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
     audio.opened = () => { if (this.lamps === 1 && game.time - this.litAt < LATE) this.callLamp(); };
@@ -168,6 +170,7 @@ export class RaceScreen implements Screen {
     this.settle();
     this.restart();
     if (!this.alone) this.flight.begin();
+    this.game.refreshHud();
   }
 
   /** Bricht das Rennen ab und geht dorthin zurück, wo es gewählt wurde: im Cup zu den Karten, sonst zur Strecke. */
@@ -183,6 +186,7 @@ export class RaceScreen implements Screen {
 
   /** Räumt Rennen und Anzeigen auf, bevor sie verschwinden. */
   tidy(): void {
+    this.pause.close();
     this.restart();
     this.game.refreshHud();
     this.draw(0);
@@ -211,6 +215,7 @@ export class RaceScreen implements Screen {
     pads.go = false; // am Touchscreen gibt es kein Gas zum Festhalten, dort wartet „Start“
     this.choice = this.game.session.choice;
     this.waiting = true;
+    this.halting = false;
     if (fresh) {
       venues.dice.rewind();
       field.draw();
@@ -290,10 +295,8 @@ export class RaceScreen implements Screen {
       this.after(dt, pressed);
       if (this.game.screen !== this) return;
     }
-    if ((pressed.leave || pressed.pause) && this.held) {
-      this.pause.open(this.event, this.leaving, race.phase === 'green');
-      return;
-    }
+    if (this.held && (pressed.leave || pressed.pause || (this.halting && this.lostFor === 0))) this.hold();
+    if (this.pause.on) return;
     if (this.waiting && (pressed.leave || pressed.back) && !pilot && !curtain.closing) curtain.close(() => this.quit());
     if (pressed.reset && !curtain.closing) {
       audio.hush();
@@ -320,14 +323,30 @@ export class RaceScreen implements Screen {
 
   /** Es ist Pause. */
   private halted(dt: number, pressed: Presses): void {
-    const { audio, curtain, pads } = this.game;
+    const { curtain, pads } = this.game;
     if (curtain.closing) return;
     const choice = this.pause.update(dt, pressed);
     if (!this.pause.on) pads.stand = 'run';
-    if (choice === 'restart') {
-      audio.hush();
-      this.restart();
-    } else if (choice === 'leave') curtain.close(() => this.quit());
+    if (choice === 'restart') this.again();
+    else if (choice === 'leave') curtain.close(() => this.quit());
+  }
+
+  /** Noch einmal, aus einer Auswahl heraus. Am Gamepad gibt A auch Gas, darum muss die Taste erst los. */
+  private again(): void {
+    this.game.audio.hush();
+    this.restart();
+    this.released = false;
+  }
+
+  /**
+   * Hält das Rennen an. Kurz vor Grün wird danach heruntergezählt wie in der Fahrt, sonst wäre sofort Grün.
+   * Nach einem Unglück ist die Blende zu, dann erst, wenn er wieder fährt.
+   */
+  private hold(): void {
+    const { race } = this.game.venue;
+    this.halting = this.lostFor > 0;
+    if (this.halting) return;
+    this.pause.open(this.event, this.leaving, race.clock > -1);
   }
 
   /** Was im Ziel zur Wahl steht. Im Cup zählt das Ergebnis erst, wenn es weitergeht. */
@@ -342,14 +361,13 @@ export class RaceScreen implements Screen {
     const { audio, curtain, panel, hangar } = this.game;
     if (curtain.closing) return;
     const { mode } = this.game.session;
-    const choice = pressed.leave || pressed.back ? (mode === 'cup' ? 'on' : 'tracks') : panel.update(dt, pressed);
+    const picked = panel.update(dt, pressed);
+    // B heißt hier nicht zurück: Damit wurde eben noch gebremst
+    const choice = pressed.leave && panel.ready ? (mode === 'cup' ? 'on' : 'tracks') : picked;
     if (!choice) return;
     audio.play('pick');
     if (choice === 'on') this.count();
-    else if (choice === 'again') {
-      audio.hush();
-      this.restart();
-    } else curtain.close(() => this.quit(choice === 'glider' ? hangar : undefined));
+    else if (choice === 'again') this.again(); else curtain.close(() => this.quit(choice === 'glider' ? hangar : undefined));
   }
 
   /** Ab jetzt zählt das Rennen für den Cup. Wer noch unterwegs ist, wird gewertet, wo er gerade liegt. */
@@ -557,7 +575,8 @@ export class RaceScreen implements Screen {
     look.rush = craft.glow;
     look.flash *= Math.exp(-5 * dt);
     fx.render(look);
-    if (!this.flight.on) rear.draw(renderer);
+    // Hinter Pause und Tabelle bliebe vom Spiegel nur ein heller Fleck
+    if (!this.flight.on && !this.still && game.screen === this) rear.draw(renderer);
   }
 
   /** Funken, wo sich seit dem letzten Bild zwei Gleiter berührt haben. */

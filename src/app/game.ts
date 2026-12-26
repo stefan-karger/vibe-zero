@@ -69,6 +69,8 @@ export class Game {
   readonly panel: Panel;
   /** Was gerade zu sehen ist. */
   screen: Screen;
+  /** Eine neue Größe leert die Leinwand. Dann zeichnet auch, wer gerade stillsteht. */
+  private blank = false;
   /** Seit dem Laden, in Sekunden. Steht still, wenn das Spiel stillsteht. */
   time = 0;
   /** Bis zur nächsten Aktualisierung der Anzeige. */
@@ -209,7 +211,8 @@ export class Game {
   }
 
   draw(dt: number): void {
-    this.screen.draw(dt);
+    this.screen.draw(this.blank ? 0 : dt);
+    this.blank = false;
   }
 
   /** Einmal je gezeichnetem Bild: Ist es Zeit, die Anzeige zu erneuern? */
@@ -233,6 +236,7 @@ export class Game {
     pads.layout(`${stage.device} ${stage.layout} ${stage.width}`);
     panel.layout(stage.device);
     this.tuning.resize();
+    this.blank = true;
     this.refreshHud();
   }
 

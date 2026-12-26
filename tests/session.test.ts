@@ -64,8 +64,9 @@ describe('Cup', () => {
     expect([session.cup, kept['vibe-zero.cup.v1']]).toEqual([null, '']);
   });
 
-  it('der alte ist erst weg, wenn im neuen ein Rennen gefahren ist', () => {
-    store();
+  it.each(['offenem', 'gesperrtem'])('der alte ist erst weg, wenn im neuen ein Rennen gefahren ist, auch bei %s Speicher', (kind) => {
+    if (kind === 'offenem') store();
+    else vi.stubGlobal('localStorage', { getItem() { throw new Error('gesperrt'); }, setItem() { throw new Error('gesperrt'); } });
     const session = new Session(plain);
     session.open('limelight');
     session.count(race(5));
@@ -76,6 +77,8 @@ describe('Cup', () => {
     session.count(race(2));
     session.drop();
     expect([session.raced, session.cup?.glider]).toEqual([1, 'longshot']);
+    for (const p of [1, 1, 1]) session.count(race(p));
+    expect(session.trophies).toEqual({ medium: 1 });
   });
 
   it('die Klasse eines angefangenen Cups ändert sich nicht mit der Auswahl', () => {
@@ -109,9 +112,9 @@ describe('Abstand im Zwischenstand', () => {
   });
 
   it('bei gleichen Punkten steht dabei, was entscheidet', () => {
-    expect(said(1, 2)).toBe('Level with Vesper, the better single race counts');
+    expect(said(1, 2)).toBe('Level with Vesper, the last race counts'); // beide haben einen Sieg
     expect(said(1, 1)).toBe('8 points ahead of Vesper');
-    expect(gapLine([{ who: 4, place: 1, points: 52, gained: 0, climbed: 0 }, { who: YOU, place: 2, points: 52, gained: 0, climbed: 0 }])).toBe('Level with Marlow, the better single race counts');
+    expect(gapLine([{ who: 4, place: 1, points: 52, best: 1, gained: 0, climbed: 0 }, { who: YOU, place: 2, points: 52, best: 2, gained: 0, climbed: 0 }])).toBe('Level with Marlow, the better single race counts');
   });
 });
 
@@ -145,12 +148,15 @@ describe('Pause', () => {
     expect([pause.on, seen.at(-1)]).toEqual([false, 'zu']);
   });
 
-  it('vor Grün geht es ohne Zählen weiter, Neustart und Verlassen sofort', () => {
+  it('vor Grün geht es ohne Zählen weiter, Neustart sofort, beim Verlassen bleibt es still, bis die Blende zu ist', () => {
     for (const [pick, rolling, answer] of [['resume', false, null], ['restart', true, 'restart'], ['leave', true, 'leave']] as const) {
       const { game, pause } = make();
       pause.open('', '', rolling);
       game.pick = pick;
       expect(pause.update(0.1, none)).toBe(answer);
+      const stays = answer === 'leave';
+      expect([pause.on, game.audio.held]).toEqual([stays, stays]);
+      pause.close();
       expect([pause.on, game.audio.held]).toEqual([false, false]);
     }
     const { pause } = make();

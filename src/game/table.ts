@@ -22,7 +22,7 @@ export function gapLine(table: readonly Standing[]): string {
   const at = table.findIndex((s) => s.who === YOU);
   const me = table[at]!;
   const even = [table[at - 1], table[at + 1]].find((s) => s?.points === me.points);
-  if (even) return `Level with ${nameOf(even.who)}, the better single race counts`;
+  if (even) return `Level with ${nameOf(even.who)}, the ${even.best === me.best ? 'last' : 'better single'} race counts`;
   if (at === 0) return table[1] ? `${points(me.points - table[1].points)} ahead of ${nameOf(table[1].who)}` : points(me.points);
   const [goal, name] = at < 3 ? [table[0]!, nameOf(table[0]!.who)] : [table[2]!, 'third place'];
   return goal.points === me.points ? `Level with ${name}` : `${points(goal.points - me.points)} behind ${name}`;

@@ -32,8 +32,8 @@ describe('Zwischenstand', () => {
   it('nach dem ersten Rennen gilt dessen Reihenfolge, niemand ist auf- oder abgestiegen', () => {
     const table = standings([race({ [YOU]: 5, 0: 1 })]);
     expect(table).toHaveLength(20);
-    expect(table[0]).toEqual({ who: 0, place: 1, points: 30, gained: 30, climbed: 0 });
-    expect(table[4]).toEqual({ who: YOU, place: 5, points: 16, gained: 16, climbed: 0 });
+    expect(table[0]).toEqual({ who: 0, place: 1, points: 30, best: 1, gained: 30, climbed: 0 });
+    expect(table[4]).toEqual({ who: YOU, place: 5, points: 16, best: 5, gained: 16, climbed: 0 });
   });
 
   it('zählt zusammen und nennt, was das letzte Rennen brachte und wie weit es nach vorn ging', () => {

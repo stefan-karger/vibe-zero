@@ -176,11 +176,11 @@ describe('Rennen', () => {
     });
 
     it('zu früh säuft der Motor ab: erst kein Schub und kein Boost, dann fährt er wie alle', () => {
-      const { said, me, other } = start(-1, 3);
+      const { said, me, other } = start(-0.7, 3);
       expect(said).toBe('early');
       expect(other.sim.speed - me.sim.speed).toBeGreaterThan(10);
       expect(me.sim.speed).toBeGreaterThan(80);
-      const still = start(-1, LAUNCH.choke - 0.1).me.sim;
+      const still = start(-0.7, LAUNCH.choke - 0.1).me.sim;
       expect(still.speed).toBeLessThan(0.1);
       still.step({ ...NEUTRAL_INPUT, throttle: 1, boost: true });
       expect([still.boosting, still.energy]).toEqual([false, 100]);
@@ -190,6 +190,8 @@ describe('Rennen', () => {
       const { race, tick } = field(2, () => 278);
       expect(race.ignite(race.racers[0]!)).toBe(''); // noch läuft die Ampel nicht
       race.start(); tick();
+      expect(race.ignite(race.racers[0]!)).toBe(''); // zweimal auf „Start“ getippt
+      while (race.lamps < 3) tick();
       expect([race.ignite(race.racers[0]!), race.ignite(race.racers[0]!)]).toEqual(['early', '']);
       expect(start(LAUNCH.after + 0.05).said).toBe('');
       const alone = field(1, () => 278).race;

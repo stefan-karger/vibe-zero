@@ -428,6 +428,7 @@ export class Hud {
     // Die Ampel bleibt nach Grün kurz stehen, dann ist sie weg
     const lamps = !race ? 0 : race.phase !== 'green' ? race.lamps : race.clock < 0.9 ? 4 : 0;
     this.flag('lamps', lamps);
+    this.flag('starting', race !== null && race.phase !== 'grid' && race.clock < 2.5); // so lange weichen die Worte der Ampel aus, auch wenn sie schon weg ist
     this.flag('event', s.event !== '');
     this.flag('tip', s.tip !== '');
     this.text('event', s.event);

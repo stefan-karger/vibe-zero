@@ -153,8 +153,10 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-fly='true'] .event ellipse { visibility: hidden; }
 /* Solange die Lampen zu sehen sind, sagt der Abstand noch nichts */
 [data-lamps='4'] :is(.fore, .aft) { visibility: hidden !important; }
-/* Hochkant sind die Lampen fast so breit wie das Bild, Worte stehen darunter */
-[data-layout='tall']:is([data-lamps='1'], [data-lamps='2'], [data-lamps='3'], [data-lamps='4']) :is(.message, .event) { transform: translateY(5.4rem); }
+/* Am Start weichen die Worte den Lampen aus: am Rechner darüber, dort hinge darunter das Tor, auf kleinen Bildern darunter */
+[data-starting='true'] .message { transform: translateY(-2.6rem); }
+[data-layout='flat'][data-starting='true'] .message { transform: translateY(8.6rem); }
+[data-layout='tall'][data-starting='true'] :is(.message, .event) { transform: translateY(5.4rem); }
 [data-choosing='true'] .curtain { transition: opacity 0.25s, visibility 0s 0.25s; }
 [data-choosing='true'][data-fade='true'] .curtain { transition: opacity 0.25s; }
 .title .name { font-size: 6.6rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; stroke-width: 0.7rem; }
@@ -256,6 +258,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-layout='flat'] :is(.fore, .aft) { font-size: 1.4rem; }
 /* Auf kleinen Bildern gehört der Platz im Ziel dem Ergebnis */
 #game:is([data-layout='flat'], [data-layout='tall'])[data-panel='result'] :is(.map, .marker, .dots, .gauge) { display: none; }
+#game:is([data-layout='flat'], [data-layout='tall'])[data-panel='result'] #hud { background: rgb(var(--night) / 0.42); transition: background 0.5s; }
 [data-layout='flat'][data-panel='result'] .results { transform: translateY(-3rem); }
 :is([data-layout='flat'], [data-layout='tall']) .event text { stroke: rgb(var(--night) / 0.86); stroke-width: 0.5rem; }
 [data-layout='flat'] .map .visor { visibility: hidden; }
@@ -381,6 +384,9 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-layout='tall'] .words b { font-size: 3.9em; }
 [data-layout='tall'] .line { font-size: 1.8em; }
 [data-layout='tall'] .on .words b { font-size: 5.9em; }
+/* Der längste Name: Er bleibt neben den beiden Gleitern */
+[data-layout='tall'] .on[data-mode='time'] .words b { font-size: 4.4em; }
+[data-layout='tall'] .on[data-mode='time'] .scene { top: -6%; }
 [data-layout='tall'] .on .line { font-size: 2.1em; }
 [data-layout='tall'] .options { position: static; transform: none; justify-content: center; padding-top: 1.6em; gap: 1em; }
 [data-layout='tall'] .options button { height: max(46px, 5.8em); }
@@ -489,8 +495,10 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-layout='flat'] .honor p { font-size: 1.5em; }
 [data-layout='flat'] #panel .honor h2 { font-size: 4em; }
 [data-layout='flat'] .tag > div { font-size: 0.8em; }
-[data-layout='tall'] .honor { top: calc(3.6em + env(safe-area-inset-top, 0px)); }
+/* Auf kurzen Bildschirmen etwas kleiner, sonst stünde die letzte Zeile im Lichtbogen */
+[data-layout='tall'] #panel { container-type: size; }
+[data-layout='tall'] .honor { font-size: min(1em, 1.39cqh); top: calc(3.6em + env(safe-area-inset-top, 0px)); }
 [data-layout='tall'] .honor .emblem { width: 9.6em; }
-[data-layout='tall'] .honor p { font-size: 1.6em; }
+[data-layout='tall'] .honor p { font-size: 1.75em; }
 [data-layout='tall'] #panel .honor h2 { font-size: 4.6em; }
 [data-layout='tall'] .tag > div { flex-direction: column; gap: 0.2em; text-align: center; font-size: 0.78em; }

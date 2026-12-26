@@ -138,8 +138,8 @@ export class Ribbons {
       if (order.length > SHOWN) order.length = SHOWN;
     }
     this.object.visible = order.length > 0;
+    this.object.geometry.setDrawRange(0, order.length * (POINTS - 1) * 6);
     if (!order.length) return;
-    at.fill(0);
     order.forEach((id, r) => {
       const p = id * POINTS * 4;
       const out = r * POINTS * 4;

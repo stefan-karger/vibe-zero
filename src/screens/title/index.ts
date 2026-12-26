@@ -164,7 +164,7 @@ export class TitleScreen implements Screen {
       if (this.wanted && this.age >= OPEN) this.deal();
     }
     // Wer es eilig hat, drückt noch einmal
-    else if ((any || this.since >= LAUNCH) && !curtain.closing && !this.loading) curtain.close(() => this.depart());
+    else if ((any || this.since >= LAUNCH) && !curtain.closing && !(this.loading && this.cards.resume)) curtain.close(() => this.depart());
     if (Number.isNaN(this.since)) return;
     for (this.rest += dt; this.rest >= FIXED_DT; this.rest -= FIXED_DT) {
       craft.before(sim);

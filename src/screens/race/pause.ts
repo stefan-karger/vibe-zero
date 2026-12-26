@@ -54,8 +54,9 @@ export class Pause {
       this.count(dt);
       return null;
     }
+    if (choice === 'leave') return 'leave'; // erst geht die Blende zu, solange bleibt es still
     this.close();
-    return choice === 'resume' ? null : choice as 'restart' | 'leave';
+    return choice === 'resume' ? null : 'restart';
   }
 
   private count(dt: number): void {
@@ -71,7 +72,8 @@ export class Pause {
     this.game.audio.play('lamp', 0.7);
   }
 
-  private close(): void {
+  close(): void {
+    if (!this.on) return;
     this.on = false;
     this.left = 0;
     this.game.audio.hold(false);
