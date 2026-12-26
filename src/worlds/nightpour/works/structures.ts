@@ -8,7 +8,7 @@ import type { Ground } from '../../shared/sunmap';
 
 /** Dunkler Stahl, Verkleidung in Schiefer wie an den Türmen der ersten Strecke, Beton, Weißlicht und was der flüssige Stahl anstrahlt. */
 export const STEEL: Look = { skin: Skin.Stone, color: [0.072, 0.074, 0.096], pane: 7, floor: 7 };
-export const PLATE: Look = { skin: Skin.Stone, color: [0.150, 0.152, 0.186], pane: 9, floor: 6 };
+export const PLATE: Look = { skin: Skin.Stone, color: [0.150, 0.152, 0.186], pane: 19, floor: 13 };
 export const STONE: Look = { skin: Skin.Stone, color: [0.205, 0.202, 0.225], pane: 6, floor: 6 };
 export const DARK: Look = { skin: Skin.Stone, color: [0.014, 0.014, 0.022], pane: 60, floor: 60 };
 const WHITE: Look = { skin: Skin.Light, color: [0.36, 0.41, 0.46] };

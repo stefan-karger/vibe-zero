@@ -38,11 +38,11 @@ function roadMaterial(heat: IUniform<Heat>, sheet: DataTexture, track: Track, ti
           vec3 base = t.rgb * 1.5 + vec3(0.012);
           // Lampen in der Bande beleuchten die Bahn, zur Mitte hin schwächer
           float side = abs(vRoad.z); vec2 q = vec2(vUv.x, 1.0 - vUv.x); q *= q; vec2 far = 1.0 / (1.0 + 60.0 * q); float calm = 1.0 - smoothstep(-240.0, -110.0, along) * uHeat.power;
-          vec3 spill = vec3(0.03, 0.42, 0.48) * (far.x + far.y) * 0.40 * calm; vec3 light = vec3(0.165, 0.172, 0.205) * (0.60 + 0.70 * side * side) + ambient(n) * 1.3 + spill * 2.2;
+          vec3 spill = vec3(0.03, 0.42, 0.48) * (far.x + far.y) * 0.34 * calm; vec3 light = vec3(0.165, 0.172, 0.205) * (0.60 + 0.70 * side * side) + ambient(n) * 1.3 + spill * 2.2;
           col = base * light; float graze = 1.0 - abs(dot(v, n)); graze *= graze; graze *= graze; col += (vSky * 0.75 + spill * 0.5) * graze * (0.45 + 0.55 * wet);
           // Der Boden ist feucht vom Kühlwasser. Trifft der gespiegelte Strahl die Glasbande, steht dort ihr Türkis. Die Glut spiegelt er nicht, Rot auf der Bahn heißt immer heiß
           if (calm > 0.0) { vec3 h = reflect(-v, n); float wide = length(vSide); float over = dot(h, vSide) / wide; float way = wide * (1.0 - sign(over) * vRoad.z) / max(abs(over), 0.02); float y = way * max(dot(h, n), 0.0);
-            col += vec3(0.05, 0.75, 0.85) * 0.22 * (0.12 + 0.88 * wet) * smoothstep(0.5, 1.6, y) * smoothstep(3.6, 1.9, y) * exp(-way / 140.0) * calm; }
+            col += vec3(0.05, 0.75, 0.85) * 0.20 * wet * (0.35 + 0.65 * wet) * smoothstep(0.5, 1.6, y) * smoothstep(3.6, 1.9, y) * exp(-way / 140.0) * calm; }
           if (field > 0.0) {
             // Verzunderter, fast schwarzer Stahl. Wo der Zunder in breiten Schrägen abgeplatzt ist, glüht er: im Kern hell, zu den krustigen Rändern dunkel, zur Leitung hin immer heißer
             const vec2 A = 1.0 / vec2(80.0, 270.0); const vec2 B = 1.0 / vec2(26.0, 64.0); float rough = textureGrad(uClouds, m * A, dm.xy * A, dm.zw * A).r; float crust = textureGrad(uClouds, m * B, dm.xy * B, dm.zw * B).g; float px = abs(dm.x + dm.y) + abs(dm.z + dm.w) + 0.02;
