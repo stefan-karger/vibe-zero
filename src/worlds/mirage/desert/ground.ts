@@ -43,11 +43,11 @@ function rippleTexture(): Texture {
 }
 
 export function sandMaterial(sun: SunMap): ShaderMaterial {
+  const lake = `vec2(${turn(CITY.x, CITY.z).map((x) => x.toFixed(1)).join(', ')})`;
   return new ShaderMaterial({
     name: 'sand',
     uniforms: { uAir: shared.uAir, uTime: shared.uTime, uRipple: { value: rippleTexture() }, ...sun.uniforms },
     vertexShader: /* glsl */ `
-      uniform sampler2D uRipple; uniform float uTime;
       attribute vec4 aLook; // Normale und Sonne
       varying vec3 vN; varying vec4 vAt; varying vec4 vView; // vAt: längs und quer zum Wind, Farbton, Sonne. vView: Blick und Luftspiegelung
       ${FOG_VERTEX} ${sun.vertex}
@@ -56,18 +56,12 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
         vec2 at = vec2(dot(position.xz, ${`vec2(${Dunes.wind.map((x) => x.toFixed(6)).join(', ')})`}), dot(position.xz, ${`vec2(${(-Dunes.wind[1]).toFixed(6)}, ${Dunes.wind[0].toFixed(6)})`}));
         float patch_ = sin(at.x / 83.0 + 1.7 * sin(at.y / 141.0)) * sin(at.y / 117.0 + 1.3 * sin(at.x / 190.0));
         vAt = vec4(at, clamp(0.35 + 0.22 * patch_ + position.y * 0.008, 0.0, 1.0), aLook.w); vView = vec4(cameraPosition - position, 0.0); vFog = fogAt(position);
-        // Luftspiegelung: Wer von weitem flach über den Sand vor der Stadt schaut, sieht dort den Himmel wie einen See, sein Ufer zerfällt in Streifen. Kommt man näher, weicht er zurück.
-        // Je Netzpunkt gerechnet: Im Bildpunkt kostet es überall Zeit, auch wo kein See ist
-        float shore = distance(at, ${`vec2(${turn(CITY.x, CITY.z).map((x) => x.toFixed(1)).join(', ')})`});
-        if (shore < 900.0) {
-          float far = length(vView.xyz); float drift = 6.0 * uTime;
-          float w = textureLod(uRipple, vec2(at.x + drift, at.y) / 1500.0, 2.0).r + textureLod(uRipple, vec2(at.y, at.x - drift) / 2300.0, 2.0).g - 1.0;
-          vView.w = 0.75 * smoothstep(0.095, 0.050, vView.y / far) * smoothstep(300.0, 700.0, far) * smoothstep(720.0, 640.0, shore + 640.0 * w);
-        }
+        // Gebiet der Luftspiegelung: der Sand um die Stadt, von weitem und flach gesehen
+        float far = length(vView.xyz); vView.w = smoothstep(0.095, 0.050, vView.y / far) * smoothstep(300.0, 700.0, far) * smoothstep(900.0, 860.0, distance(at, ${lake}));
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uRipple;
+      uniform sampler2D uRipple; uniform float uTime;
       varying vec3 vN; varying vec4 vAt; varying vec4 vView;
       ${FOG_FRAGMENT} ${DAYLIGHT} ${SUNMAP_FRAGMENT}
       void main() {
@@ -90,7 +84,11 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
         // Im Schatten leuchtet nur der Himmel: kühler, am Kamm noch heller, nach unten hin dunkler
         vec3 shade = ambient(n) * mix(vec3(0.88, 1.00, 1.42) * mix(1.12, 0.66, smoothstep(0.0, 46.0, -above)) * (1.0 + 0.09 * grain.x * close), vec3(1.0), lit);
         vec3 col = sand * (SUNLIGHT * sun * lit + shade) + SUNLIGHT * sand * toward * lit * 0.35 * (1.0 - max(dot(n, v), 0.0));
-        col = mix(col, vec3(0.24, 0.36, 0.48), vView.w); // der See der Luftspiegelung
+        // Luftspiegelung: Dort liegt der Himmel wie ein See auf dem Sand, mit scharfem, zerrissenem Ufer. Kommt man näher, weicht er zurück
+        if (vView.w > 0.01) {
+          float w = textureLod(uRipple, vec2(vAt.x + 6.0 * uTime, vAt.y) / 1500.0, 2.0).r + textureLod(uRipple, vec2(vAt.y, vAt.x - 6.0 * uTime) / 2300.0, 2.0).g - 1.0;
+          col = mix(col, vec3(0.20, 0.50, 0.74), 0.92 * smoothstep(0.30, 0.50, vView.w * smoothstep(740.0, 640.0, distance(vAt.xy, ${lake}) + 640.0 * w)));
+        }
         gl_FragColor = vec4(applyFog(col, vFog), 1.0);
       }`,
   });

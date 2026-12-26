@@ -61,7 +61,7 @@ export class SunMap {
   }
 
   /**
-   * Nimmt die Bauwerke auf. Der Boden fehlt, seinen Schatten kennt `uDunes`. Die Bildpunkte sind flach: Weil das Licht tief
+   * Nimmt die Bauwerke auf. Die Glasbande wirft keinen Schatten: Von ihren Pfosten blieben auf dem Boden nur gepunktete Linien. Der Boden fehlt, seinen Schatten kennt `uDunes`. Die Bildpunkte sind flach: Weil das Licht tief
    * steht, wird jeder auf dem Boden dreimal so lang wie hoch. 16 Bit Tiefe sind 14 Zentimeter, das reicht.
    */
   bake(renderer: WebGLRenderer, parts: readonly Object3D[]): void {
@@ -72,7 +72,7 @@ export class SunMap {
     const before = renderer.getRenderTarget(); const auto = renderer.autoClear; renderer.setRenderTarget(this.target); renderer.autoClear = false; renderer.clear();
     for (const object of parts) {
       const kept: [Mesh, Mesh['material'], boolean, boolean][] = [];
-      object.traverse((o) => { if (o instanceof Mesh) { kept.push([o, o.material, o.visible, o.frustumCulled]); o.material = material; o.visible = true; } });
+      object.traverse((o) => { if (o instanceof Mesh) { kept.push([o, o.material, o.visible, o.frustumCulled]); o.material = material; o.visible = o.name !== 'glasbande'; } });
       renderer.render(object, this.camera); for (const [o, m, visible, culled] of kept) { o.material = m; o.visible = visible; o.frustumCulled = culled; }
     }
     renderer.setRenderTarget(before); renderer.autoClear = auto; material.dispose(); this.uniforms.uSunMap.value = depth;

@@ -4,7 +4,7 @@ import { Body, Skin, type Look, type Rgb } from '../../shared/body';
 import { BRONZE, GOLD, PALE, SLATE, WARM } from './looks';
 
 const STONE: Look = { skin: Skin.Stone, color: [0.74, 0.66, 0.55] };
-const GREEN: Look = { skin: Skin.Stone, color: [0.10, 0.17, 0.055] };
+const GREEN: Look = { skin: Skin.Stone, color: [0.15, 0.25, 0.07] };
 const glass = (color: Rgb, floor = 5, pane = 4): Look => ({ skin: Skin.Glass, color, floor, pane });
 /** Kühles Glas bekommt im Shader Rahmen aus Schiefer, warmes welche aus hellem Stein. */
 const BLUE: Rgb = [0.34, 0.56, 0.70]; const TEAL: Rgb = [0.36, 0.61, 0.62]; const SAND: Rgb = [0.70, 0.51, 0.32];
@@ -27,39 +27,47 @@ const lay = (x: number, y: number, z: number, spin: number, plan: Plan): Vector3
 /** Umrisse von unten nach oben. */
 const stack = (n: number, ring: (t: number) => Vector3[]): Vector3[][] => Array.from({ length: n + 1 }, (_, i) => ring(i / n));
 
-/** Schaft aus `n` geraden Stücken, jedes gegen das darunter versetzt. `ring` nennt den Umriss des Stücks auf Höhe y, um `grow` größer. An jeder Fuge liegt oben und unten ein dunkler Gurt. */
-function pile(b: Body, y: number, high: number, n: number, ring: (t: number, y: number, grow: number) => Vector3[], look: Look, belt = SLATE): void {
-  const h = high / n; const own = { ...look, floor: h / Math.round(h / look.floor!) };
-  for (let i = 0; i < n; i++) { const [lo, hi, t] = [y + i * h, y + (i + 1) * h, i / Math.max(1, n - 1)]; b.skin([ring(t, lo, 0), ring(t, hi, 0)], own, OPEN); if (i) b.skin([ring(t, lo, 0.9), ring(t, lo + 1.5, 0.9)], belt, FLAT); b.skin([ring(t, hi - 1.5, 0.9), ring(t, hi, 0.9)], belt, FLAT); }
+/** Schaft aus geraden Stücken, jedes gegen das darunter versetzt. `parts` nennt ihre Anzahl oder ihre Höhen im Verhältnis zueinander. `ring` nennt den Umriss des Stücks auf Höhe y, um `grow` größer. An jeder Fuge liegt oben und unten ein dunkler Gurt. */
+function pile(b: Body, y: number, high: number, parts: number | readonly number[], ring: (t: number, y: number, grow: number) => Vector3[], look: Look, belt = SLATE): void {
+  const cuts = typeof parts === 'number' ? Array.from({ length: parts }, () => 1) : parts; const unit = high / cuts.reduce((a, c) => a + c, 0); let lo = y;
+  for (const [i, cut] of cuts.entries()) { const h = cut * unit; const hi = lo + h; const t = i / Math.max(1, cuts.length - 1); const own = { ...look, floor: h / Math.round(h / look.floor!) }; b.skin([ring(t, lo, 0), ring(t, hi, 0)], own, OPEN); if (i) b.skin([ring(t, lo, 0.9), ring(t, lo + 1.5, 0.9)], belt, FLAT); b.skin([ring(t, hi - 1.5, 0.9), ring(t, hi, 0.9)], belt, FLAT); lo = hi; }
 }
 /** Mast auf der Spitze. */
 const spike = (b: Body, x: number, y: number, z: number, high: number, r: number, look: Look): void => { b.skin([lay(x, y, z, 0, gon(6, r)), lay(x, y + high * 0.45, z, 0, gon(6, r * 0.6)), lay(x, y + high, z, 0, gon(6, 0.3))], look, FLAT); };
 
 /** Aussichtsdeck: Glasrand auf einer dunklen Platte mit Lichtkante darunter. */
 function deck(b: Body, ring: (grow: number, y: number) => Vector3[], y: number, r: number): void {
-  b.skin([ring(-r * 0.35, y - 5), ring(0, y - 1.2), ring(0, y)], SLATE, FLAT); b.skin([ring(-0.6, y - 1.7), ring(-0.6, y - 1.25)], WARM, OPEN);
+  b.skin([ring(-r * 0.35, y - 5), ring(0, y - 1.2), ring(0, y)], SLATE, FLAT); b.skin([ring(-0.6, y - 2.2), ring(-0.6, y - 1.25)], WARM, OPEN);
   b.skin([ring(-0.8, y), ring(-0.8, y + 2.2)], glass(TEAL, 2.2, 3), OPEN);
 }
 
-/** Zwei Klingen, die sich in Stufen umeinander nach oben winden, dazwischen ein Kern, der in einer Nadel endet. Der höchste Turm. */
+/** Zwei gleich breite Scheiben mit einem offenen Spalt dazwischen, in dem Licht steht. Sie drehen sich in fünf Stücken leicht mit, die eine endet auf zwei Dritteln, beide sind oben schräg geschnitten. Der höchste Turm. */
 function helix(b: Body, x: number, y: number, z: number, high: number): void {
-  for (const side of [0, Math.PI]) {
-    const top = high * (side ? 0.80 : 0.92);
-    pile(b, y, top, side ? 11 : 13, (t, h, g) => { const spin = side + 0.5 + 2.3 * t; const out = mix(20, 5, t); const w = mix(44, 9, t ** 0.85); return lay(x + Math.cos(spin + Math.PI / 2) * out, h, z + Math.sin(spin + Math.PI / 2) * out, spin, wing(w + g, w * 0.42 + g)); }, glass(side ? BLUE : SAND), side ? SLATE : BRONZE);
+  const tall = high * 0.93; const turn = (u: number): number => 0.42 * Math.floor(u * 5 - 1e-6) / 4 - 1.25; // im Verhältnis zur hohen Scheibe
+  /** Umriss auf der Höhe `u` des Stücks, `off` quer zu den Scheiben versetzt. */
+  const at = (u: number, h: number, off: number, plan: Plan): Vector3[] => lay(x - Math.sin(turn(u)) * off, h, z + Math.cos(turn(u)) * off, turn(u), plan);
+  for (const [side, share, look, belt] of [[1, 1, glass(SAND), BRONZE], [-1, 0.6, glass(BLUE), SLATE]] as const) {
+    const n = 5 * share; const slab = (h: number, g: number): Vector3[] => { const u = Math.min(1, ((h - y) / tall)); const w = mix(40, 31, u) + g; return at(u, h, side * 22, cut(w, 13 + g, 5)); };
+    pile(b, y, tall * share, n, (k, h, g) => { const u = (Math.round(k * (n - 1)) + 0.5) / 5; const w = mix(40, 31, u) + g; return at(u, h, side * 22, cut(w, 13 + g, 5)); }, look, belt);
+    // Schräger Schnitt, die Spitzen zeigen auseinander
+    const top = y + tall * share; const low = slab(top, 0); const tip = slab(top, 0); const c = low.reduce((a, p) => a.add(p), new Vector3()).divideScalar(low.length); const e = low[0]!.clone().sub(c); const dir = new Vector3(Math.cos(turn(share)), 0, Math.sin(turn(share))); const long = Math.abs(e.dot(dir));
+    for (const p of tip) p.y += (long + side * p.clone().sub(c).dot(dir)) * 1.1 + 0.5; b.skin([low, tip], look, FLAT);
   }
-  b.skin(stack(4, (t) => lay(x, y + high * (0.02 + 0.98 * t), z, 0, gon(8, mix(9, 0.5, t ** 1.3)))), SLATE, FLAT);
-  for (const t of [0.24, 0.44, 0.62]) { const r = mix(40, 13, t); deck(b, (g, h) => lay(x, h, z, 0.5 + 2.3 * t, cut(r * 1.18 + g, r * 0.95 + g, r * 0.45)), y + high * t, r); }
+  // Im Spalt ein schmaler Kern mit Lichtkanten, dazu vier Stege
+  const slit = 0.6 * tall; for (let i = 0; i < 3; i++) { const u = (i + 0.5) / 5; const [lo, hi] = [y + (slit * i) / 3, y + (slit * (i + 1)) / 3]; b.skin([lo, hi].map((h) => at(u, h, 0, cut(16, 7, 3))), SLATE, FLAT); for (const s of [-1, 1]) b.skin([lo, hi].map((h) => at(u, h, 0, [[s * 17.2, 1.1], [s * 15.5, 1.1], [s * 15.5, -1.1], [s * 17.2, -1.1]])), WARM, FLAT); }
+  for (const u of [0.13, 0.33, 0.52]) b.skin([0, 8].map((h) => at(u, y + tall * u + h, 0, cut(26, 12, 3))), BRONZE, FLAT);
 }
 
-/** Quadratischer Turm aus neun Blöcken, jeder ein Stück weitergedreht. */
+/** Sechs verschieden hohe Blöcke, abwechselnd nach links und nach rechts verdreht, wie aufeinandergestellte Kisten. */
 function twist(b: Body, x: number, y: number, z: number, high: number): void {
-  pile(b, y, high, 9, (t, h, g) => { const r = mix(34, 25, t) + g; return lay(x, h, z, 0.2 + 1.9 * ease(t), cut(r, r, 7)); }, glass(SAND, 4.6, 3.6), BRONZE);
-  b.skin([lay(x, y + high, z, 2.1, cut(26.5, 26.5, 7)), lay(x, y + high + 4, z, 2.1, cut(26.5, 26.5, 7))], GOLD, FLAT); spike(b, x, y + high + 4, z, 46, 3, SLATE);
+  const box = (k: number, h: number, g: number): Vector3[] => { const r = mix(35, 26, k / 5) + g; const way = k % 2 ? 1 : -1; return lay(x + way * 4, h, z - way * 3, 0.3 + way * 0.35, cut(r * (k % 2 ? 0.86 : 1.06), r, 5)); };
+  pile(b, y, high, [5, 2.6, 4, 2, 3.4, 1.8], (t, h, g) => box(Math.round(t * 5), h, g), glass(SAND, 4.6, 3.6), BRONZE);
+  b.skin([box(5, y + high, 1.5), box(5, y + high + 4, 1.5)], GOLD, FLAT);
 }
 
 /** Schlanker Schaft mit Logen in verschiedenen Höhen: die Plätze direkt über dem Start. */
 function lodges(b: Body, x: number, y: number, z: number, high: number): void {
-  b.skin([0, 0.08, 0.2, 0.6, 1].map((t) => lay(x, y + high * t, z, 0, gon(8, mix(13, 6, t) + 9 * (1 - t) ** 6))), SLATE, FLAT);
+  b.skin([0, 0.08, 0.2, 0.6, 1].map((t) => lay(x, y + high * t, z, 0, gon(16, mix(14, 6.6, t) + 9 * (1 - t) ** 6).map(([u, v], i) => { const q = i % 2 ? 0.76 : 1; return [u * q, v * q] as const; }))), SLATE, FLAT);
   for (const [t, r, h, off, turn] of [[0.19, 33, 15, 12, -2.2], [0.40, 25, 11, 7, 0.4], [0.60, 30, 13, 9, -1.4], [0.80, 20, 10, 4, 1.7], [0.955, 27, 12, 0, 0]] as const) {
     const cx = x + Math.cos(turn) * off; const cz = z + Math.sin(turn) * off; const cy = y + high * t; const at = (dy: number, q: number): Vector3[] => lay(cx, cy + dy, cz, turn, gon(12, q));
     b.skin([at(-h * 1.1, r * 0.22), at(-h * 0.55, r * 0.70), at(-1.6, r)], BRONZE, FLAT); b.skin([at(-1.6, r * 1.012), at(0, r * 1.012)], GOLD, OPEN); b.skin([at(0, r), at(h * 0.55, r * 1.02)], glass(TEAL, h * 0.28, 3.2), OPEN);
@@ -86,14 +94,15 @@ function hourglass(b: Body, x: number, y: number, z: number, high: number): void
   deck(b, (g, h) => lay(x, h, z, 0, gon(12, r(1) + 5 + g)), y + high + 2, 30);
 }
 
-/** Breiter Kegel aus versetzten Terrassen, die sich hinaufschrauben. Auf jeder wächst ein Garten. */
+/** Sechs weit gestufte Terrassen, jede gegen die darunter verschoben und niedriger. Von jeder hängt ein Garten über die Kante. */
 function terraces(b: Body, x: number, y: number, z: number, high: number): void {
-  const n = 13;
-  for (let i = 0; i < n; i++) {
-    const t = i / n; const h = high / n; const r = mix(72, 15, t ** 0.72); const a = i * 0.72; const cx = x + Math.cos(a) * r * 0.13; const cz = z + Math.sin(a) * r * 0.13; const cy = y + high * t; const at = (dy: number, q: number): Vector3[] => lay(cx, cy + dy, cz, a, cut(q, q * 0.86, q * 0.42));
-    b.skin([at(i ? 0 : -3, r * 0.93), at(h - 3.4, r * 0.93)], glass(SAND, (h - 3.4) / Math.round((h - 3.4) / 4.6), 4), OPEN); b.skin([at(h - 3.4, r * 0.9), at(h - 2.4, r + 2.5), at(h - 0.6, r + 2.5), at(h, r + 1.6)], i % 3 ? PALE : BRONZE, FLAT); b.skin([at(h, r * 0.99), at(h + 1.7, r * 0.96), at(h + 2.4, r * 0.86)], GREEN, FLAT);
-  }
-  spike(b, x, y + high, z, high * 0.26, 5, GOLD);
+  const steps = [3, 2.5, 2.1, 1.8, 1.5, 1.2]; const unit = high / 12.1; let cy = y;
+  steps.forEach((step, i) => {
+    const h = step * unit; const r = 76 - 11.5 * i; const a = 0.5 + i * 2.1; const cx = x + Math.cos(a) * 6; const cz = z + Math.sin(a) * 6; const base = cy; const at = (dy: number, q: number): Vector3[] => lay(cx, base + dy, cz, 0.3 + i * 0.22, cut(q, q * 0.80, q * 0.30));
+    b.skin([at(i ? 0 : -3, r * 0.95), at(h - 4, r * 0.95)], glass(i % 2 ? TEAL : SAND, (h - 4) / Math.round((h - 4) / 4.6), 4), OPEN); b.skin([at(h - 4, r * 0.95 + 1), at(h, r * 0.95 + 1)], i % 2 ? BRONZE : PALE, FLAT);
+    b.skin([at(h - 2.6, r * 0.95 + 1.6), at(h + 0.8, r * 0.95 + 2.2), at(h + 3.4, r * 0.90), at(h + 4.2, r * 0.70)], GREEN, FLAT); cy += h;
+  });
+  const roof = (dy: number, q: number): Vector3[] => lay(x, cy + dy, z, 1.4, cut(q, q * 0.7, 2.5)); b.skin([roof(2, 10), roof(12, 10)], glass(TEAL, 5, 3), OPEN); b.skin([roof(12, 12), roof(13.6, 12)], GOLD, FLAT);
 }
 
 /** Drei Nadeln verschiedener Höhe auf einem Sockel, die höchste trägt eine Kanzel. */
@@ -101,7 +110,6 @@ function needles(b: Body, x: number, y: number, z: number, high: number): void {
   [[0, 1, 13], [2.2, 0.72, 11], [4.4, 0.52, 10]].forEach(([a, tall, r], i) => {
     const cx = x + Math.cos(a!) * 19; const cz = z + Math.sin(a!) * 19; const top = high * tall!; const look = glass(i === 1 ? SAND : BLUE, 5, 3.4);
     b.skin([0, 0.35, 0.65, 0.86, 1].map((t) => lay(cx, y + top * t, cz, a!, wing(mix(r! * 1.35, 1.2, t ** 1.7), mix(r!, 1, t ** 1.7)))), look, FLAT);
-    for (const t of [0.35, 0.65]) b.skin([-0.9, 0.9].map((k) => lay(cx, y + top * t + k, cz, a!, wing(mix(r! * 1.35, 1.2, t ** 1.7) + 0.9, mix(r!, 1, t ** 1.7) + 0.9))), i === 1 ? BRONZE : SLATE, FLAT);
   });
   deck(b, (g, h) => lay(x + 19, h, z, 0, gon(10, 17 + g)), y + high * 0.60, 17);
 }
