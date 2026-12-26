@@ -7,14 +7,14 @@ import type { Sign } from '../../shared/sign';
 import type { Ground } from '../../shared/sunmap';
 
 /** Dunkler Stahl, Verkleidung in Schiefer wie an den Türmen der ersten Strecke, Beton, Weißlicht und was der flüssige Stahl anstrahlt. */
-export const STEEL: Look = { skin: Skin.Stone, color: [0.072, 0.074, 0.096], pane: 7, floor: 7 };
+export const STEEL: Look = { skin: Skin.Stone, color: [0.094, 0.097, 0.122], pane: 7, floor: 7 };
 export const PLATE: Look = { skin: Skin.Stone, color: [0.150, 0.152, 0.186], pane: 19, floor: 13 };
 export const STONE: Look = { skin: Skin.Stone, color: [0.205, 0.202, 0.225], pane: 6, floor: 6 };
 export const DARK: Look = { skin: Skin.Stone, color: [0.014, 0.014, 0.022], pane: 60, floor: 60 };
 const WHITE: Look = { skin: Skin.Light, color: [0.36, 0.41, 0.46] };
 const light = (r: number, g: number, b: number): Look => ({ skin: Skin.Light, color: [r, g, b] });
 /** Röhren und Dachkanten im Türkis der Bande, Bernstein für Wegweiser, und das gedämpfte Licht hinter den Fensterbändern. */
-export const CYAN = light(0.10, 0.70, 0.78); export const AMBER = light(1.0, 0.44, 0.05); const DIM = light(0.105, 0.128, 0.150); const WARM = light(0.300, 0.240, 0.150);
+export const CYAN = light(0.10, 0.70, 0.78); export const AMBER = light(1.0, 0.44, 0.05); const DIM = light(0.180, 0.215, 0.250); const WARM = light(0.300, 0.240, 0.150);
 const POUR = light(0.62, 0.125, 0.028);
 /** Rückwand der Rinne unter dem Stahl, nur schwach angestrahlt. */
 const SCORCHED = light(0.030, 0.0072, 0.0040);
