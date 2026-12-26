@@ -4,6 +4,7 @@ import { buildBodies, solidAt } from '../src/worlds/moondog/environment';
 import { MOON, NIGHT } from '../src/worlds/moondog/polar/air';
 import { groundTiles } from '../src/worlds/moondog/polar/ground';
 import { Mountain, SEA } from '../src/worlds/moondog/polar/mountain';
+import { swell } from '../src/worlds/moondog/polar/sky';
 import { banks } from '../src/worlds/moondog/polar/structures';
 import { MARKS, moondogRidge } from '../src/worlds/moondog/layout';
 import { Body } from '../src/worlds/shared/body';
@@ -78,6 +79,14 @@ describe('Polarnacht', () => {
   it('meldet Schnee und Stützen als fest, die Fahrbahn nicht', () => {
     for (const f of frames) for (const h of [0.5, 4]) expect(solidAt(track.surface(f, 0, h).pos, mountain, posts)).toBe(false);
     const [x, z, , top] = posts[10]!; expect(solidAt({ x, y: top - 4, z }, mountain, posts)).toBe(true); expect(solidAt({ x, y: mountain.height(x, z) - 1, z }, mountain, [])).toBe(true);
+  });
+
+  it('entfaltet das Polarlicht erst in der letzten Runde, weich und ohne Sprung', () => {
+    const at = (stage: number, since: number): number => swell({ stage, since });
+    expect([at(0, Infinity), at(1, 0), at(1, 60), at(2, 0)]).toEqual([0, 0, 0, 0]);
+    const rise = Array.from({ length: 200 }, (_, i) => at(2, i / 10)); const steps = rise.slice(1).map((v, i) => v - rise[i]!);
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(0); expect(Math.max(...steps)).toBeLessThan(0.03); expect(at(2, 5)).toBeLessThan(0.7); expect(at(2, 12)).toBe(1);
+    expect(at(2, Infinity)).toBe(1); // Zeitfahren und Streckenauswahl zeigen es von Anfang an
   });
 
   it('bleibt auch für Smartphones klein genug', () => {

@@ -1,30 +1,37 @@
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, ShaderMaterial, SphereGeometry } from 'three';
 import { FOG_VERTEX, shared } from '../../../render/shading';
+import type { Progress } from '../../../render/contracts';
+import { LAPS } from '../../../sim/race';
 import { CLEAR, MOON } from './air';
 
 /** Vorhänge des Polarlichts über dem Norden: Ort z, Länge, Ausschlag der Falten, Helligkeit, Versatz und Höhe. */
 const CURTAINS = [[-210, 900, 60, 1.00, 0.0, 150], [-420, 1300, 90, 0.75, 2.1, 230], [-60, 620, 38, 0.55, 4.4, 130], [300, 1100, 80, 0.70, 1.2, 190]] as const;
 const ALONG = 150;
-/** Wie hell das Polarlicht gerade ist, am Himmel und in jeder Spiegelung. */
+/** Stand des Polarlichts, am Himmel, in jeder Spiegelung und als Schein auf dem Schnee: 0 ruhig, 1 ganz entfaltet. */
 export interface Glow { value: number }
+/** So viele Sekunden braucht es dafür, sobald der Führende in die letzte Runde geht. */
+const RISE = 9;
+export function swell({ stage, since }: Progress): number { const t = stage < LAPS - 1 ? 0 : Math.min(1, since / RISE); return t * t * (3 - 2 * t); }
 const num = (x: number): string => x.toFixed(6);
 /** Am Himmel fest: Die Richtung zählt, nicht der Ort. Liegt hinter allem. */
 const AT_SKY = 'vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * d * 100.0, 1.0); gl_Position = p.xyww;';
 
 /** Himmel der Polarnacht: Mond mit Ring und zwei Nebenmonden, Sterne und Polarlicht. */
 export function skyDome(beams: DataTexture, glow: Glow): Group {
-  const root = new Group(); root.name = 'himmel'; const dome = new Mesh(new SphereGeometry(1, 48, 48), domeMaterial()); dome.renderOrder = 4;
+  const root = new Group(); root.name = 'himmel'; const dome = new Mesh(new SphereGeometry(1, 48, 48), domeMaterial(glow)); dome.renderOrder = 4;
   const light = new Mesh(curtains(), auroraMaterial(beams, glow)); light.name = 'polarlicht'; light.renderOrder = 5;
   for (const m of [dome, light]) { m.frustumCulled = false; root.add(m); } return root;
 }
 
-function domeMaterial(): ShaderMaterial {
+function domeMaterial(glow: Glow): ShaderMaterial {
   return new ShaderMaterial({
-    name: 'himmel', uniforms: { uAir: shared.uAir }, side: BackSide, depthWrite: false,
+    name: 'himmel', uniforms: { uAir: shared.uAir, uGlow: glow }, side: BackSide, depthWrite: false,
     vertexShader: /* glsl */ `
-      varying vec3 vCol; varying vec3 vDir;
+      uniform float uGlow; varying vec3 vCol; varying vec3 vDir;
       ${FOG_VERTEX}
-      void main() { vec3 d = normalize(position); vDir = d; vFog = vec4(0.0); vCol = fogColor(cameraPosition + d * ${CLEAR.end.toFixed(1)}); ${AT_SKY} }`,
+      void main() { vec3 d = normalize(position); vDir = d; vFog = vec4(0.0); vCol = fogColor(cameraPosition + d * ${CLEAR.end.toFixed(1)});
+        // Entfaltet schimmert auch der Himmel zwischen den Vorhängen, vor allem im Norden
+        vCol += uGlow * mix(vec3(0.002, 0.026, 0.019), vec3(0.012, 0.007, 0.024), smoothstep(0.15, 0.80, d.y)) * smoothstep(-0.05, 0.22, d.y) * (0.45 - 0.55 * d.z); ${AT_SKY} }`,
     fragmentShader: /* glsl */ `
       varying vec3 vCol; varying vec3 vDir;
       void main() {
@@ -92,25 +99,26 @@ function auroraMaterial(beams: DataTexture, glow: Glow): ShaderMaterial {
       void main() {
         // Zur Falte hin drängen sich die Strahlen. Gröber abgetastet verschwimmen sie dort, statt zu harten Linien zu werden
         float blur = 5.0 * (1.0 - vFold) * (1.0 - vFold); float up = vAt.y; float r = texture2D(uRays, vec2(vAt.x + uTime * 0.0035, 0.5), blur).r; float wide = texture2D(uRays, vec2(vAt.z, 0.5), blur).g;
-        float ray = smoothstep(0.18, 0.85, r); float reach = mix(3.0, 1.15, ray) * mix(2.4, 1.0, vFold); // helle Strahlen reichen höher
+        float ray = smoothstep(0.18, 0.85, r); float reach = mix(3.0, 1.15, ray) * mix(2.4, 1.0, vFold) * (1.0 - 0.48 * uGlow); // helle Strahlen reichen höher
         float live = vFold * mix(vFold, 1.0, 0.7 * ray); // zum Rand hin werden die schwachen Strahlen zuerst dunkel
         float body = smoothstep(0.0, 0.05, up) * exp(-up * reach * 2.1) * (1.0 - smoothstep(0.75, 1.0, up));
-        float k = vBright * smoothstep(0.22, 0.72, wide) * body * live * (0.30 + 1.15 * ray);
+        float k = vBright * smoothstep(0.22 - 0.22 * uGlow, 0.72 - 0.17 * uGlow, wide) * body * live * (0.30 + 1.15 * ray) * (0.78 + 0.36 * uGlow); // entfaltet schließt es seine Lücken, reicht höher und wird heller
         vec3 c = mix(vec3(0.10, 1.00, 0.42), vec3(0.08, 0.55, 0.62), smoothstep(0.10, 0.40, up)); c = mix(c, vec3(0.46, 0.16, 0.80), smoothstep(0.30, 0.75, up));
-        gl_FragColor = vec4(c * k * 0.78 * uGlow, 1.0);
+        c = mix(c, vec3(0.62, 0.10, 0.44), uGlow * (0.30 + 0.60 * ray) * smoothstep(0.085, 0.020, up)); // der rötliche Saum, den nur starkes Polarlicht hat
+        gl_FragColor = vec4(c * k, 1.0);
       }`,
   });
 }
 
-/** Polarlicht in Richtung d, für Spiegelungen: dieselben Vorhänge wie am Himmel, ohne ihre kleinen Falten. */
+/** Polarlicht in Richtung d, für Spiegelungen: dieselben Vorhänge wie am Himmel, ohne ihre kleinen Falten. Gehört hinter `MOONSHINE`. */
 export const AURORA = /* glsl */ `
-  uniform float uTime; uniform float uGlow; uniform sampler2D uRays;
+  uniform float uTime; uniform sampler2D uRays;
   vec3 curtain(vec3 d, float place, float sway, float bright, float shift, float high) {
     if (place * d.z <= 0.0 || d.z * d.z < 0.02 * dot(d.xz, d.xz)) return vec3(0.0); // dahinter, oder längs am Vorhang vorbei
     float t = uTime * 0.05 + shift; float k = place / d.z;
     float z = place + 0.7 * sway * sin(d.x * k * 0.0071 + t); k = max(z / d.z, 0.0); float x = d.x * k;
     float up = (d.y * k - 62.0) / high; float ray = smoothstep(0.18, 0.85, textureLod(uRays, vec2(x * 0.0016 + shift + uTime * 0.0035, 0.5), 1.0).r); float wide = textureLod(uRays, vec2(x * 0.0007 - uTime * 0.006 + shift, 0.5), 0.0).g;
     float body = smoothstep(-0.10, 0.12, up) * exp(-max(up, 0.0) * 3.0) * smoothstep(1.0, 0.7, up) * (1.0 - smoothstep(420.0, 760.0, length(vec2(x, z)))) * smoothstep(0.02, 0.26, d.z * d.z / dot(d.xz, d.xz)) * 1.2;
-    return mix(vec3(0.10, 1.00, 0.42), vec3(0.20, 0.36, 0.72), smoothstep(0.10, 0.65, up)) * bright * smoothstep(0.22, 0.72, wide) * body * (0.30 + 1.15 * ray);
+    return mix(vec3(0.10, 1.00, 0.42), vec3(0.20, 0.36, 0.72), smoothstep(0.10, 0.65, up)) * bright * smoothstep(0.22 - 0.22 * uGlow, 0.72 - 0.17 * uGlow, wide) * body * (0.30 + 1.15 * ray);
   }
-  vec3 aurora(vec3 d) { return uGlow * (${CURTAINS.map(([z, , sway, bright, shift, high]) => `curtain(d, ${[z, sway, bright, shift, high].map((x) => x.toFixed(2)).join(', ')})`).join(' + ')}); }`;
+  vec3 aurora(vec3 d) { return (1.0 + 0.35 * uGlow) * (${CURTAINS.map(([z, , sway, bright, shift, high]) => `curtain(d, ${[z, sway, bright, shift, high].map((x) => x.toFixed(2)).join(', ')})`).join(' + ')}); }`;

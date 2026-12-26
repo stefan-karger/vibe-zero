@@ -56,6 +56,8 @@ export class Race {
   laps: number;
   /** Wie weit das Rennen ist: 0 in der ersten Runde des Führenden, LAPS - 1 in der letzten. Das Zeitfahren besteht nur aus der letzten. */
   stage = 0;
+  /** Seit so vielen Sekunden gilt `stage`. Unendlich, wenn das Rennen schon so begonnen hat. */
+  since = Infinity;
   readonly contacts: Contacts;
   private readonly track: Track;
   private readonly gaps: readonly Zone[];
@@ -82,6 +84,7 @@ export class Race {
     this.phase = 'grid';
     this.clock = 0;
     this.stage = Math.max(0, LAPS - laps);
+    this.since = Infinity;
     this.contacts.reset();
     this.order.length = grid.length;
     for (const r of this.racers) r.out = true;
@@ -131,6 +134,7 @@ export class Race {
       // Auf die Tausendstel genau: der Weg hinter der Linie zählt als Zeit zurück
       if (!r.finish && !r.out && sim.distance >= goal) r.finish = this.clock - Math.min(dt, (sim.distance - goal) / Math.max(1, sim.speed));
     }
+    this.since += dt;
     this.contacts.step(dt);
     this.rank();
     this.advance();
@@ -139,7 +143,8 @@ export class Race {
   /** Beginnt der Führende eine neue Runde, ändert sich die Strecke für alle. */
   private advance(): void {
     const lap = Math.min(this.laps, this.order[0]!.sim.lap);
-    this.stage = Math.max(this.stage, LAPS - 1 - this.laps + lap);
+    const stage = LAPS - 1 - this.laps + lap;
+    if (stage > this.stage) [this.stage, this.since] = [stage, 0];
     for (const { sim } of this.racers) if (sim.stage !== this.stage && !this.heats.some((z) => this.track.wrap(sim.local.s - z.s0 + NOTICE) < z.s1 - z.s0 + NOTICE)) sim.stage = this.stage;
   }
 

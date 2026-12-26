@@ -2,11 +2,12 @@ import { DoubleSide, ShaderMaterial } from 'three';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
 import { SUNMAP_FRAGMENT, type SunMap } from '../../shared/sunmap';
 import { MOONSHINE } from './ground';
+import type { Glow } from './sky';
 
 /** Material aller Bauwerke der Polarnacht: lackiertes Blech mit Fugen, Fenster und Licht. Was nach oben zeigt, ist verschneit. */
-export function hullMaterial(moon: SunMap): ShaderMaterial {
+export function hullMaterial(moon: SunMap, glow: Glow): ShaderMaterial {
   return new ShaderMaterial({
-    name: 'bauwerk', side: DoubleSide, uniforms: { uAir: shared.uAir, ...moon.uniforms },
+    name: 'bauwerk', side: DoubleSide, uniforms: { uAir: shared.uAir, uGlow: glow, ...moon.uniforms },
     vertexShader: /* glsl */ `
       attribute vec4 aCol; varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin;
       ${FOG_VERTEX} ${moon.vertex}

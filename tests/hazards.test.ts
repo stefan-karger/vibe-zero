@@ -244,7 +244,7 @@ describe('Stufen des Rennens', () => {
     ships[2]!.lap = 2;
     ships[2]!.nudge(700, 0);
     race.step(FIXED_DT);
-    expect(race.stage).toBe(1);
+    expect([race.stage, race.since]).toEqual([1, 0]);
     expect(ships.map((s) => s.stage)).toEqual([1, 1, 1, 1]);
     // Fällt der Führende aus, bleibt die Strecke, wie sie ist
     ships[2]!.lost = true;
@@ -252,6 +252,7 @@ describe('Stufen des Rennens', () => {
     race.step(FIXED_DT);
     race.step(FIXED_DT);
     expect(race.stage).toBe(1);
+    expect(race.since).toBeCloseTo(2 * FIXED_DT, 6);
   });
 
   it('ändern nichts für den, der gerade in der Kurve ist oder auf sie zufährt', () => {
@@ -271,7 +272,7 @@ describe('Stufen des Rennens', () => {
     const sim = new ShipSim(foundry, HANDLING);
     const race = new Race(foundry, [sim], 1);
     race.lineUp([0], 1);
-    expect([race.stage, sim.stage]).toEqual([LAPS - 1, LAPS - 1]);
+    expect([race.stage, sim.stage, race.since]).toEqual([LAPS - 1, LAPS - 1, Infinity]);
     race.lineUp([0], LAPS);
     expect([race.stage, sim.stage]).toEqual([0, 0]);
   });

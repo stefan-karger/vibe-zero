@@ -4,6 +4,7 @@ import type { Track } from '../../../track/track';
 import { SHADE_EDGE, SUNMAP_FRAGMENT, type SunMap } from '../../shared/sunmap';
 import { BOUNCE, MOON, MOONLIGHT, SKYLIGHT } from './air';
 import { SEA, type Mountain } from './mountain';
+import type { Glow } from './sky';
 
 /** Felder je Kachel. Jede hat gleich viele, nahe Kacheln sind kleiner. Außen hängt eine Schürze. */
 const N = 32;
@@ -14,11 +15,16 @@ const RANGE = [90, 420, 1500, 3200] as const;
 /** Das ganze Feld: Mitte und halbe Kante. */
 const FIELD = { x: 756, z: -1425, half: 8192 } as const;
 
+/** Was sich Fahrbahn, Boden und Himmel teilen: Schnee und Risse, Strahlen und Stand des Polarlichts. */
+export interface Prints { snow: DataTexture; beams: DataTexture; glow: Glow }
+
 const v3 = (c: readonly number[]): string => `vec3(${c.map((x) => x.toFixed(4)).join(', ')})`;
+/** Licht der Nacht. Jedes Material damit braucht `uGlow`. */
 export const MOONSHINE = /* glsl */ `
+  uniform float uGlow;
   const vec3 MOON = ${v3([MOON.x, MOON.y, MOON.z])}; const vec3 MOONLIGHT = ${v3(MOONLIGHT)}; const vec3 SKYLIGHT = ${v3(SKYLIGHT)}; const vec3 BOUNCE = ${v3(BOUNCE)};
-  /** Himmel von oben, Widerschein des Schnees von unten, Polarlicht vor allem aus Norden. */
-  vec3 ambient(vec3 n) { return mix(BOUNCE, SKYLIGHT, 0.5 + 0.5 * n.y) * (0.82 + 0.30 * n.x) + vec3(0.002, 0.034, 0.026) * clamp(0.15 - 0.85 * n.z, 0.0, 1.0); }
+  /** Himmel von oben, Widerschein des Schnees von unten, Polarlicht vor allem aus Norden. Schwillt es an, färbt es den Schnee von oben. */
+  vec3 ambient(vec3 n) { return mix(BOUNCE, SKYLIGHT, 0.5 + 0.5 * n.y) * (0.82 + 0.30 * n.x) + vec3(0.002, 0.034, 0.026) * (clamp(0.15 - 0.85 * n.z, 0.0, 1.0) * (1.0 + uGlow) + uGlow * (0.75 + 0.75 * n.y)); }
   /** Was der Schnee im Mondlicht ringsum auf Wände und Unterseiten zurückwirft. */
   vec3 snowlight(vec3 n) { return MOONLIGHT * 0.20 * (0.5 - 0.5 * n.y); }`;
 
@@ -42,9 +48,9 @@ export function snowTexture(): DataTexture {
   const t = new DataTexture(data, n, n, RGBAFormat, UnsignedByteType); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
-export function groundMaterial(moon: SunMap, snow: DataTexture): ShaderMaterial {
+export function groundMaterial(moon: SunMap, { snow, glow }: Prints): ShaderMaterial {
   return new ShaderMaterial({
-    name: 'schnee', uniforms: { uAir: shared.uAir, uSnow: { value: snow }, ...moon.uniforms },
+    name: 'schnee', uniforms: { uAir: shared.uAir, uSnow: { value: snow }, uGlow: glow, ...moon.uniforms },
     vertexShader: /* glsl */ `
       varying vec3 vN; varying vec3 vAt; varying vec3 vView;
       ${FOG_VERTEX} ${moon.vertex}

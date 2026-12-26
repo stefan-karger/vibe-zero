@@ -1,16 +1,14 @@
-import { DoubleSide, ShaderMaterial, type DataTexture } from 'three';
+import { DoubleSide, ShaderMaterial } from 'three';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../render/shading';
 import { CYAN, linear, roadTexture, type Paint, type RoadLook } from '../../render/track-mesh';
 import type { Track } from '../../track/track';
 import { shell } from '../shared/shell';
 import { SUNMAP_FRAGMENT, type SunMap } from '../shared/sunmap';
-import { MOONSHINE } from './polar/ground';
-import { AURORA, type Glow } from './polar/sky';
+import { MOONSHINE, type Prints } from './polar/ground';
+import { AURORA } from './polar/sky';
 
 /** Bande in Anthrazit mit eisblauer Kante. Die Linien bleiben, wie man sie kennt. */
 const FROST: Paint = { ...CYAN, glass: [0.022, 0.095, 0.130], arrow: [0.42, 1.10, 1.16], rail: [0.95, 2.05, 2.05], foot: [0.16, 0.70, 0.76], post: [0.012, 0.018, 0.028], opacity: 0.55 };
-/** Was sich Fahrbahn, Boden und Himmel teilen: Schnee und Risse, Strahlen und Helligkeit des Polarlichts. */
-export interface Prints { snow: DataTexture; beams: DataTexture; glow: Glow }
 /** So viele Meter vor und hinter dem Feld läuft das Eis im Bild als Zunge an der Bande aus. Die Regel gilt erst im Feld selbst. */
 const TONGUE = 120;
 

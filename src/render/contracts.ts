@@ -49,6 +49,9 @@ export interface ShipFleet {
   commit(count: number, camera: PerspectiveCamera, time: number): void;
 }
 
+/** Wie weit das Rennen ist, siehe `Race`: seine Stufe und seit wie vielen Sekunden sie gilt. */
+export interface Progress { readonly stage: number; readonly since: number }
+
 export interface Environment {
   /** Setzt, was sich alle Materialien teilen: Luft und Schein. Nach dem Bau und nach jedem Wechsel der Strecke. */
   enter(): void;
@@ -58,7 +61,7 @@ export interface Environment {
   bake?(renderer: WebGLRenderer, road: Object3D): void;
   /** Führt das Licht am Gleiter nach. `at` = seine Lage auf der Strecke. */
   light(at: TrackLocal, dt: number): void;
-  update(camera: PerspectiveCamera, dt: number, time: number): void;
+  update(camera: PerspectiveCamera, dt: number, time: number, race: Progress): void;
   /** Steckt dieser Punkt in einem Haus, einem Pfeiler oder einer Hochstraße? */
   solid(at: Vector3): boolean;
   /** Bögen und Ringe dicht um die Fahrbahn, als Bogenlängen. Wer hindurchfliegt, hört sie vorbeizischen. */

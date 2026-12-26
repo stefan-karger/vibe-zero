@@ -11,7 +11,7 @@ import { CLEAR, NIGHT, ON_CRAFT } from './polar/air';
 import { groundMaterial, groundMesh, groundTiles, snowTexture } from './polar/ground';
 import { hullMaterial } from './polar/hull';
 import { Mountain } from './polar/mountain';
-import { rays, skyDome } from './polar/sky';
+import { rays, skyDome, swell } from './polar/sky';
 import { banks, gate, SIGN, STONE } from './polar/structures';
 import { polarRoad } from './road';
 
@@ -25,13 +25,13 @@ export function createPolarNight(scene: Object3D, track: Track): Environment {
   const enter = (): void => setAir(CLEAR);
   enter();
   const root = new Group(); root.name = 'umgebung';
-  const mountain = new Mountain(track); const moon = new SunMap(mountain, NIGHT); const prints = { snow: snowTexture(), beams: rays(), glow: { value: 1 } };
-  const hull = hullMaterial(moon); const built = new Group(); built.name = 'bauwerke';
+  const mountain = new Mountain(track); const moon = new SunMap(mountain, NIGHT); const prints = { snow: snowTexture(), beams: rays(), glow: { value: 0 } };
+  const hull = hullMaterial(moon, prints.glow); const built = new Group(); built.name = 'bauwerke';
   const { arch, under, drifts, posts } = buildBodies(track, mountain);
   for (const [name, body] of Object.entries({ tor: arch, stuetzen: under })) { const mesh = new Mesh(body.geometry(), hull); mesh.name = name; built.add(mesh); }
   // Die Wehen haben den Stoff des Bodens, so bleibt keine Naht. `Body` dreht seine Dreiecke anders herum als der Boden
-  const snow = new Mesh(drifts.geometry(), groundMaterial(moon, prints.snow)); snow.name = 'wehen'; snow.material.side = DoubleSide; for (const o of [built.getObjectByName('stuetzen')!, snow]) o.renderOrder = 1; // nach der Fahrbahn, unter der sie meist verschwinden
-  root.add(groundMesh(groundTiles(track, mountain), groundMaterial(moon, prints.snow)), built, snow, gateSign(track, track.name, SIGN), skyDome(prints.beams, prints.glow));
+  const snow = new Mesh(drifts.geometry(), groundMaterial(moon, prints)); snow.name = 'wehen'; snow.material.side = DoubleSide; for (const o of [built.getObjectByName('stuetzen')!, snow]) o.renderOrder = 1; // nach der Fahrbahn, unter der sie meist verschwinden
+  root.add(groundMesh(groundTiles(track, mountain), groundMaterial(moon, prints)), built, snow, gateSign(track, track.name, SIGN), skyDome(prints.beams, prints.glow));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   scene.add(root); root.updateMatrixWorld(true);
   const craft = new LightOnCraft(track, ON_CRAFT);
@@ -40,7 +40,7 @@ export function createPolarNight(scene: Object3D, track: Track): Environment {
     road: polarRoad(moon, prints),
     bake(renderer, road) { moon.bake(renderer, [built, road]); craft.lit = moon.probe(renderer, craft.spots); },
     light(at, dt) { craft.update(at, dt); },
-    update() {},
+    update(_camera, _dt, _time, race) { prints.glow.value = swell(race); },
     solid(at) { return solidAt(at, mountain, posts); },
     arches: [0],
     stands: [],

@@ -6,7 +6,7 @@ import type { Sign } from '../../shared/sign';
 import type { Ground } from '../../shared/sunmap';
 
 /** Blech in Anthrazit, Signalrot und kaltes Licht. */
-export const STEEL: Look = { skin: Skin.Stone, color: [0.030, 0.042, 0.062], pane: 6, floor: 6 };
+export const STEEL: Look = { skin: Skin.Stone, color: [0.045, 0.060, 0.085], pane: 6, floor: 6 };
 /** Stützen: roher, bereifter Beton, heller als das Blech. */
 export const STONE: Look = { skin: Skin.Stone, color: [0.30, 0.335, 0.38], pane: 6, floor: 6 };
 const DARK: Look = { skin: Skin.Stone, color: [0.010, 0.013, 0.020], pane: 60, floor: 60 };
