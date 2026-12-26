@@ -145,10 +145,10 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 /* Flug über die Aufstellung: nur, was gleich gefahren wird */
 [data-fly='true'] #hud > svg:not(.event) > :not(.visor, linearGradient), [data-fly='true'] :is(.marker, .dots) { display: none; }
 [data-fly='true'][data-layout='flat'] .gauge { display: none !important; }
-/* Oben links ist dabei Platz, in der Mitte zieht das Tor vorbei */
+/* Oben links ist dabei Platz, hochkant unten links. In der Mitte zieht das Tor vorbei */
 [data-fly='true'] .event { transform: translate(calc(var(--in, 6rem) + env(safe-area-inset-left, 0px) - 50vw), var(--off, 3rem)); }
 [data-fly='true'][data-layout='flat'] .event { --off: -19.4rem; }
-[data-fly='true'][data-layout='tall'] .event { --in: 4rem; --off: -14rem; }
+[data-fly='true'][data-layout='tall'] .event { --in: 4rem; --off: 0; top: auto !important; bottom: 1.4rem; }
 [data-fly='true'] .event text { text-anchor: start; }
 [data-fly='true'] .event ellipse { visibility: hidden; }
 /* Solange die Lampen zu sehen sind, sagt der Abstand noch nichts */
