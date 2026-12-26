@@ -28,6 +28,8 @@ export interface RoadLook {
   /** Ohne Angabe Glas und Linien in Cyan. */
   paint?: Paint;
   concrete: Rgb; top: Rgb; back: Rgb; under: Rgb; edge: Rgb;
+  /** Warnlippe an der offenen Kante: eigene Farbe und ein dunkler Streifen dahinter, wo der Untergrund so hell ist, dass sie sonst untergeht. */
+  lip?: { color: Rgb; brim: number };
   extra(half: number, spot: SurfacePoint, bow: { lateral: number; normal: number }): Rgb;
   material(track: Track, tile: number): ShaderMaterial;
 }
@@ -368,15 +370,16 @@ export function createTrackVisual(track: Track, look: RoadLook): TrackVisual {
         ...Array.from({ length: bottom + 1 }, (_, i) => ({ u: ((i / bottom) * 2 - 1) * 0.8 * half, h: -2.4, x: 0, color: look.under, tex: 0 })),
         { u: half + 0.9, h: -0.9, x: 0, color: look.edge, tex: 0 },
       ]);
-      const open = track.zoneAt('open', mid) !== undefined;
+      const open = track.zoneAt('open', mid) !== undefined; const { color: warning, brim } = look.lip ?? { color: WARNING, brim: 0 };
       for (const side of [-1, 1]) {
         if (open) {
           // Keine Bande: nur eine flache, hell leuchtende Lippe warnt vor dem Abgrund
           strip.sweep(track, a, b, tile, (half) => [
-            { u: side * (half - 1.1), h: 0.05, x: 0, color: WARNING, tex: 0 },
-            { u: side * half, h: 0.4, x: 0, color: WARNING, tex: 0 },
+            { u: side * (half - 1.1), h: 0.05, x: 0, color: warning, tex: 0 },
+            { u: side * half, h: 0.4, x: 0, color: warning, tex: 0 },
             { u: side * (half + 0.25), h: 0.4, x: 0, color: look.edge, tex: 0 },
-            { u: side * (half + 0.9), h: -0.9, x: 0, color: look.edge, tex: 0 },
+            ...(brim ? [{ u: side * (half + 0.25 + brim), h: 0.4, x: 0, color: look.edge, tex: 0 }] : []),
+            { u: side * (half + 0.9 + brim), h: -0.9, x: 0, color: look.edge, tex: 0 },
           ]);
           continue;
         }

@@ -141,7 +141,7 @@ A 12.4 km circuit over a glacier in the polar night, one lap takes about 45 seco
 
 [![Map of the desert and the track with all dunes, towers, their shadows and the eight sections](docs/desert-map.webp)](docs/desert-map.webp)
 
-A 14.7 km circuit through the desert, one lap takes a little over 50 seconds. Behind the first corner there is nothing but sand. The road rolls up into a pipe, and you drive on the outside of it. Spiral around it as often as you like, there is no edge. The boost pads are on the underside, for those who dare. A high bridge without walls carries you back to the towers, where the rich watch you dive into the loop. This map comes from the game data as well: every dune, every tower and every shadow is where you race past it.
+A 14.7 km circuit through the desert, one lap takes a little over 50 seconds. Behind the first corner there is nothing but sand. The road rolls up into a pipe, and you drive on the outside of it. Spiral around it as often as you like, there is no edge. The boost pads are on the underside, for those who dare. A high bridge without walls carries you back to the towers, where the rich watch you dive into the loop. On the start straight the sand beyond the towers shimmers like a lake that retreats as you come closer. This map comes from the game data as well: every dune, every tower and every shadow is where you race past it.
 
 ### Nightpour Foundry, Cinder Basin
 
