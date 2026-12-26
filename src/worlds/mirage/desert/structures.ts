@@ -6,6 +6,8 @@ import { Body, Skin, type Look } from '../../shared/body';
 import type { Sign } from '../../shared/sign';
 
 export const PALE: Look = { skin: Skin.Stone, color: [0.66, 0.60, 0.52] };
+/** Dunkle Bronze: Fugen, Manschetten und Kerne, damit helle Bauten vor hellem Sand Halt bekommen. */
+export const BRONZE: Look = { skin: Skin.Stone, color: [0.090, 0.078, 0.070] };
 const GOLD: Look = { skin: Skin.Gold, color: [0.80, 0.47, 0.17] };
 const DARK: Look = { skin: Skin.Stone, color: [0.05, 0.05, 0.055] };
 const CYAN: Look = { skin: Skin.Light, color: [0.10, 0.85, 0.95] };

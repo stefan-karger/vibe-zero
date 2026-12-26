@@ -10,10 +10,15 @@ import { SNOW } from './ground';
 export const STEEL: Look = { skin: Skin.Stone, color: [0.045, 0.060, 0.085], pane: 6, floor: 6 };
 /** Stützen: roher, bereifter Beton, heller als das Blech. */
 export const STONE: Look = { skin: Skin.Stone, color: [0.30, 0.335, 0.38], pane: 6, floor: 6 };
-const DARK: Look = { skin: Skin.Stone, color: [0.010, 0.013, 0.020], pane: 60, floor: 60 };
-const RED: Look = { skin: Skin.Stone, color: [0.42, 0.022, 0.038], pane: 60, floor: 60 };
+export const DARK: Look = { skin: Skin.Stone, color: [0.010, 0.013, 0.020], pane: 60, floor: 60 };
+export const RED: Look = { skin: Skin.Stone, color: [0.42, 0.022, 0.038], pane: 60, floor: 60 };
 const HEAP: Look = { skin: Skin.Stone, color: SNOW, pane: 60, floor: 60 };
-const ICY: Look = { skin: Skin.Light, color: [0.30, 0.86, 0.92] };
+/** Verkleidung der großen Bauten: Schiefer, wie die Türme der ersten Strecke. */
+export const SLATE: Look = { skin: Skin.Stone, color: [0.092, 0.112, 0.150], pane: 5, floor: 3 };
+const light = (r: number, g: number, b: number): Look => ({ skin: Skin.Light, color: [r, g, b] });
+export const ICY = light(0.30, 0.86, 0.92);
+/** Röhren und Kanten im Türkis der Bande, Bernstein für Wegweiser, Eisweiß für Fenster und Maschinen, Rot nur für Blinklichter. */
+export const CYAN = light(0.10, 0.70, 0.78); export const AMBER = light(1.0, 0.44, 0.05); export const WHITE = light(0.40, 0.47, 0.52); export const BEACON = light(1, 0.05, 0.035);
 const UP = new Vector3(0, 1, 0);
 
 /** Schild am Balken des Starttors. */

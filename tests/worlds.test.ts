@@ -6,9 +6,11 @@ import { buildBodies, solidAt } from '../src/worlds/mirage/environment';
 import { Dunes } from '../src/worlds/mirage/desert/dunes';
 import { buildBodies as buildStation, solidAt as solidAtStation } from '../src/worlds/moondog/environment';
 import { Mountain } from '../src/worlds/moondog/polar/mountain';
+import { STATION } from '../src/worlds/moondog/polar/station';
 import { buildBodies as buildWorks, solidAt as solidAtWorks } from '../src/worlds/nightpour/environment';
 import { Yard } from '../src/worlds/nightpour/works/yard';
 import { buildCity } from '../src/worlds/saltglass/city/build';
+import { canWrite } from '../src/worlds/shared/lettering';
 import { createCourse, Driver } from '../src/sim/driver';
 import { CRUISE, LAPS, Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
@@ -26,6 +28,11 @@ const SOLID: Record<string, (track: Track) => (at: Vector3) => boolean> = {
   moondog: (track) => { const mountain = new Mountain(track); const { posts } = buildStation(track, mountain); return (at) => solidAtStation(at, mountain, posts); },
   nightpour: (track) => { const yard = new Yard(); const { posts } = buildWorks(track, yard); return (at) => solidAtWorks(at, yard, posts); },
 };
+it('jeder Streckenname lässt sich mit den eigenen Blockbuchstaben schreiben', () => {
+  for (const world of WORLDS) expect(canWrite(trackOf(world).name.toUpperCase()), trackOf(world).name).toBe(true);
+  expect(canWrite(STATION.toUpperCase())).toBe(true);
+});
+
 function openAir(world: World): (at: Vector3) => boolean {
   const make = SOLID[world.id]; if (!make) throw new Error(`In SOLID fehlt ein Eintrag für ${world.id}`);
   const solid = make(trackOf(world));

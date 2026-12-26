@@ -16,13 +16,16 @@ export class Body {
   }
 
   /**
-   * Haut über aufeinanderfolgende geschlossene Umrisse mit gleich vielen Punkten, von unten nach oben und von oben gesehen im
-   * Uhrzeigersinn um die Achse. `smooth` rundet die Kanten rundum, sonst steht jede Seite für sich.
+   * Haut über aufeinanderfolgende geschlossene Umrisse mit gleich vielen Punkten. Wie herum sie laufen, ist gleich: Die Flächen zeigen
+   * immer nach außen, sonst suchte jede ihren Schatten im Inneren. `smooth` rundet die Kanten rundum, sonst steht jede Seite für sich.
    */
   skin(rings: readonly (readonly Vector3[])[], look: Look, { smooth = true, caps = true }: { smooth?: boolean; caps?: boolean } = {}): this {
     const m = rings[0]!.length; const e1 = new Vector3(); const e2 = new Vector3(); const at = (k: number, j: number): Vector3 => rings[Math.max(0, Math.min(rings.length - 1, k))]![((j % m) + m) % m]!;
     const face = (k: number, j: number): Vector3 => e1.subVectors(at(k, j + 1), at(k, j)).add(e2.subVectors(at(k + 1, j + 1), at(k + 1, j))).cross(e2.subVectors(at(k + 1, j), at(k, j)).add(at(k + 1, j + 1)).sub(at(k, j + 1))).normalize().clone();
     const faces = rings.slice(0, -1).map((_, k) => Array.from({ length: m }, (_, j) => face(k, j)));
+    // Von der Achse aus gesehen: Zeigen die Flächen zu ihr, laufen die Umrisse falsch herum
+    let out = 0; faces.forEach((row, k) => { const axis = new Vector3(); for (let j = 0; j < m; j++) axis.add(at(k, j)).add(at(k + 1, j)); axis.divideScalar(2 * m); row.forEach((q, j) => { out += e1.addVectors(at(k, j), at(k + 1, j + 1)).multiplyScalar(0.5).sub(axis).dot(q); }); });
+    if (out < 0) return this.skin(rings.map((r) => [...r].reverse()), look, { smooth, caps });
     const high = [0]; for (let k = 1; k < rings.length; k++) high.push(high[k - 1]! + Math.max(at(k, 0).distanceTo(at(k - 1, 0)), at(k, m >> 1).distanceTo(at(k - 1, m >> 1))));
     // Breite einer Seite am breitesten Umriss, so laufen die Pfosten senkrecht durch
     const wide = Array.from({ length: m }, (_, j) => Math.max(...rings.map((_, k) => at(k, j).distanceTo(at(k, j + 1))))); const { pane = 3 } = look; const round = [0]; for (let j = 0; j < m; j++) round.push(round[j]! + (pane && Math.round(wide[j]! / pane) * pane));

@@ -12,14 +12,14 @@ import { pillars, type Post } from '../shared/pillars';
 import { gateSign } from '../shared/sign';
 import { desertRoad } from './road';
 import { skyDome } from './desert/sky';
-import { cradle, gate, hoops, hoopSpots, PALE, SIGN } from './desert/structures';
+import { BRONZE, cradle, gate, hoops, hoopSpots, PALE, SIGN } from './desert/structures';
 import { SunMap } from '../shared/sunmap';
 import { buildTowers, inTower, TOWERS } from './desert/towers';
 
 /** Alle Bauwerke als Netze, dazu die Stützen für die Kollision. */
 export function buildBodies(track: Track, dunes: Dunes): { city: Body; rings: Body; under: Body; posts: Post[] } {
   const city = new Body(); buildTowers(city, dunes); cradle(city, track, dunes); gate(city, track, dunes);
-  const rings = new Body(); hoops(rings, track); const under = new Body(); return { city, rings, under, posts: pillars(under, track, dunes, PALE) };
+  const rings = new Body(); hoops(rings, track); const under = new Body(); return { city, rings, under, posts: pillars(under, track, dunes, PALE, BRONZE) };
 }
 
 /** Baut die Wüste vor Neo Dubai. */

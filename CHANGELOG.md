@@ -2,6 +2,29 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.19.0] - 2026-12-26
+
+Moondog Ridge gets its station, and looks like it belongs next to Saltglass Barrage.
+
+### Added
+
+- **Whiteline Station** stands beside the start of Moondog Ridge, five parts on skids. The crowd watches the race from behind the glass.
+- **A data archive in the ice**, straight ahead for most of the climb.
+- **Signs that help you drive.** A magenta sign announces each hairpin, with one, two or three diamonds for the first, second and third. Arrow boards and poles stand on the outside of the bend, and a pair of poles with a cold light marks where each field of ice begins.
+- A light arch where the ridge begins, like the ones in Saltglass City. You hear it when you fly through.
+- **Light on the road.** The barriers of Moondog Ridge light up the asphalt and the snow next to them, and the lane lights glow inside the clear ice.
+
+### Changed
+
+- The barriers on Moondog Ridge glow in the same cyan as on the first track.
+- The name above every start gate is written in the block letters of Saltglass City.
+- The pillars below the road are angular on every track, with a dark cuff below the head.
+
+### Fixed
+
+- Pillars and some towers looked up their shadow inside the solid.
+- Distant signs and lights no longer flicker.
+
 ## [0.18.0] - 2026-12-26
 
 You can see who is about to blow up, and you had better not be next to them.
