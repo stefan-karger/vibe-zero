@@ -56,8 +56,8 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
         vec2 at = vec2(dot(position.xz, ${`vec2(${Dunes.wind.map((x) => x.toFixed(6)).join(', ')})`}), dot(position.xz, ${`vec2(${(-Dunes.wind[1]).toFixed(6)}, ${Dunes.wind[0].toFixed(6)})`}));
         float patch_ = sin(at.x / 83.0 + 1.7 * sin(at.y / 141.0)) * sin(at.y / 117.0 + 1.3 * sin(at.x / 190.0));
         vAt = vec4(at, clamp(0.35 + 0.22 * patch_ + position.y * 0.008, 0.0, 1.0), aLook.w); vView = vec4(cameraPosition - position, 0.0); vFog = fogAt(position);
-        // Gebiet der Luftspiegelung: der Sand um die Stadt, von weitem und flach gesehen, nicht von der hohen Brücke
-        float far = length(vView.xyz); vView.w = smoothstep(0.095, 0.050, vView.y / far) * smoothstep(300.0, 700.0, far) * smoothstep(75.0, 45.0, vView.y) * smoothstep(900.0, 860.0, distance(at, ${lake}));
+        // Gebiet der Luftspiegelung: der Sand um die Stadt, von weitem und flach gesehen, nur von unten: Von der hohen Brücke und der Dünenkuppe vor dem Looping aus lägen Pfützen an den Hängen
+        float far = length(vView.xyz); vView.w = smoothstep(0.095, 0.050, vView.y / far) * smoothstep(300.0, 700.0, far) * smoothstep(62.0, 54.0, cameraPosition.y) * smoothstep(900.0, 860.0, distance(at, ${lake}));
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -96,7 +96,7 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
           // Nur wo der Sand eben liegt, Wasser läuft keinen Hang hinauf. Heller, je flacher der Blick und wo die Luft gerade flimmert
           float pond = vView.w * smoothstep(740.0, 640.0, distance(vAt.xy, ${lake}) + 640.0 * w) * smoothstep(0.92, 0.98, up.y);
           float glow = clamp(1.0 - v.y / 0.055, 0.0, 1.0) * 0.6 + 0.4 * smoothstep(0.35, 0.75, texture2D(uRipple, vec2(vAt.x + 11.0 * uTime, vAt.y - 4.0 * uTime) / 210.0).r);
-          col = mix(col, mix(vec3(0.16, 0.44, 0.70), vec3(0.46, 0.68, 0.82), glow), 0.92 * smoothstep(0.30, 0.50, pond));
+          col = mix(col, mix(vec3(0.24, 0.51, 0.74), vec3(0.46, 0.68, 0.82), glow), 0.92 * smoothstep(0.24, 0.56, pond));
         }
         gl_FragColor = vec4(applyFog(col, vFog), 1.0);
       }`,

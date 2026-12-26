@@ -11,7 +11,7 @@ const DUNE: Paint = { ...CYAN, glass: [0.030, 0.400, 0.450], arrow: [0.42, 1.35,
 /** Trockener, blaugrauer Asphalt in der Sonne, der Sockel der Bande dunkel wie in der Stadt. */
 export function desertRoad(sun: SunMap): RoadLook {
   return {
-    paint: DUNE, concrete: linear(0x5a5d68), top: linear(0x8f959d), back: linear(0x464955), under: linear(0x62626a), edge: linear(0x23262f), lip: { color: linear(0xff5f18, 2.4), brim: 1.6 },
+    paint: DUNE, concrete: linear(0x4c5468), top: linear(0x8f959d), back: linear(0x464955), under: linear(0x62626a), edge: linear(0x23262f), lip: { color: linear(0xff5f18, 2.4), brim: 1.6 },
     extra: () => [0, 0, 0],
     material: (_, tile) => roadMaterial(sun, tile),
   };

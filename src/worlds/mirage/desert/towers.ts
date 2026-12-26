@@ -24,8 +24,6 @@ const gon = (n: number, r: number): Plan => Array.from({ length: n }, (_, i) => 
 const wing = (w: number, d: number): Plan => [[w, 0.14 * d], [0.46 * w, d], [-0.46 * w, d], [-w, 0.14 * d], [-w, -0.14 * d], [-0.46 * w, -d], [0.46 * w, -d], [w, -0.14 * d]];
 /** Grundriss auf Höhe y um (x, z), um `spin` gedreht. */
 const lay = (x: number, y: number, z: number, spin: number, plan: Plan): Vector3[] => { const c = Math.cos(spin); const s = Math.sin(spin); return plan.map(([u, v]) => new Vector3(x + u * c - v * s, y, z + u * s + v * c)); };
-/** Umrisse von unten nach oben. */
-const stack = (n: number, ring: (t: number) => Vector3[]): Vector3[][] => Array.from({ length: n + 1 }, (_, i) => ring(i / n));
 
 /** Schaft aus geraden Stücken, jedes gegen das darunter versetzt. `parts` nennt ihre Anzahl oder ihre Höhen im Verhältnis zueinander. `ring` nennt den Umriss des Stücks auf Höhe y, um `grow` größer. An jeder Fuge liegt oben und unten ein dunkler Gurt. */
 function pile(b: Body, y: number, high: number, parts: number | readonly number[], ring: (t: number, y: number, grow: number) => Vector3[], look: Look, belt = SLATE): void {
@@ -86,12 +84,17 @@ function blade(b: Body, x: number, y: number, z: number, high: number): void {
   for (const side of [-1, 1]) b.pipe(STEPS.map((t) => { const w = side * (mix(46, 34, t) + 1.5); const p = slant(lay(x, y + high * t, z, spin, [[w, bow(w)]])[0]!, t); if (t === 1) p.y += 7; return p; }), (k) => mix(3.4, 1.6, k / 3), side > 0 ? GOLD : SLATE);
 }
 
-/** Taille wie eine Sanduhr, außen ein Netz aus schrägen Streben. */
-function hourglass(b: Body, x: number, y: number, z: number, high: number): void {
-  const r = (t: number): number => 21 + 26 * Math.abs(t - 0.62) ** 1.35 * 1.75; const n = 12;
-  b.skin(stack(7, (t) => lay(x, y + high * t, z, 0, gon(12, r(t) - 2.4))), glass(TEAL, 5, 3.8), FLAT);
-  for (let k = 0; k < n; k++) for (const way of [-1, 1]) b.pipe(Array.from({ length: 13 }, (_, i) => { const t = i / 12; const a = (k / n) * Math.PI * 2 + way * t * 1.75; return new Vector3(x + Math.cos(a) * r(t), y + high * t, z + Math.sin(a) * r(t)); }), () => 1.15, PALE, 4);
-  deck(b, (g, h) => lay(x, h, z, 0, gon(12, r(1) + 5 + g)), y + high + 2, 30);
+/** Zwei gerade Blöcke übereinander, der obere quer zum unteren und mit Überstand. Dazwischen eine dunkle Fuge mit Licht, davor aufrechte Rippen, die über das Dach hinausragen. */
+function crossed(b: Body, x: number, y: number, z: number, high: number): void {
+  const spin = 0.35; const block = (rx: number, rz: number, off: number, lo: number, hi: number, crown: number): void => {
+    const at = (h: number, g: number): Vector3[] => lay(x + Math.cos(spin) * off, y + h, z + Math.sin(spin) * off, spin, cut(rx + g, rz + g, 4));
+    b.skin([at(lo, 0), at(hi, 0)], glass(TEAL, (hi - lo) / Math.round((hi - lo) / 5), 3.8), OPEN);
+    for (const [h, tall] of [[lo, 5], [hi - 3, 5]] as const) b.skin([at(h, 1), at(h + tall, 1)], SLATE, FLAT);
+    const ribs = (n: number, put: (u: number) => readonly [number, number]): void => { for (let i = 0; i < n; i++) { const [u, v] = put((i + 0.5) / n * 2 - 1); const plan: Plan = [[u + 0.9, v + 0.9], [u - 0.9, v + 0.9], [u - 0.9, v - 0.9], [u + 0.9, v - 0.9]]; b.skin([lo - 2, hi + crown].map((h) => lay(x + Math.cos(spin) * off, y + h, z + Math.sin(spin) * off, spin, plan)), PALE, FLAT); } };
+    for (const s of [-1, 1]) { ribs(Math.round(rx / 5), (u) => [u * (rx - 4), s * (rz + 1.6)]); ribs(Math.round(rz / 5), (u) => [s * (rx + 1.6), u * (rz - 4)]); }
+  };
+  const [seam, step] = [high * 0.52, 11]; const core = (h: number, g: number): Vector3[] => lay(x, y + h, z, spin, cut(18 + g, 18 + g, 4));
+  block(37, 23, 0, 0, seam, 0); b.skin([core(seam, 0), core(seam + step, 0)], SLATE, FLAT); b.skin([core(seam + 4, 0.8), core(seam + 6.5, 0.8)], WARM, OPEN); block(22, 35, 5, seam + step, high, 9);
 }
 
 /** Sechs weit gestufte Terrassen, jede gegen die darunter verschoben und niedriger. Von jeder hängt ein Garten über die Kante. */
@@ -130,7 +133,7 @@ export const TOWERS: readonly Tower[] = [
   { name: 'Drehturm', x: -770, z: -340, r: 48, high: 400, build(b, x, y, z) { twist(b, x, y, z, this.high); } },
   { name: 'Logenturm', x: -395, z: 135, r: 45, high: 285, build(b, x, y, z) { lodges(b, x, y, z, this.high); } },
   { name: 'Scheibe', x: -985, z: -640, r: 60, high: 470, build(b, x, y, z) { blade(b, x, y, z, this.high); } },
-  { name: 'Sanduhr', x: -645, z: -730, r: 50, high: 330, build(b, x, y, z) { hourglass(b, x, y, z, this.high); } },
+  { name: 'Querblock', x: -645, z: -730, r: 50, high: 330, build(b, x, y, z) { crossed(b, x, y, z, this.high); } },
   { name: 'Terrassen', x: 90, z: 330, r: 82, high: 250, build(b, x, y, z) { terraces(b, x, y, z, this.high); } },
   { name: 'Nadeln', x: 390, z: -190, r: 36, high: 430, build(b, x, y, z) { needles(b, x, y, z, this.high); } },
   { name: 'Himmelstor', x: -120, z: 0, r: 0, high: 300, build(b, x, y, z) { portal(b, x, y, z, this.high); } },
