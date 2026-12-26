@@ -128,7 +128,7 @@ async function bild() {
     const [x, y] = [await load(p), await load(q)]; let n = 0; for (let k = 0; k < x.length; k += 4) if (Math.abs(x[k] - y[k]) + Math.abs(x[k + 1] - y[k + 1]) + Math.abs(x[k + 2] - y[k + 2]) > 6) n++; return n;
   }, [a, b]);
   const go = [['Enter', 3.5], ['Enter', 4]];
-  const cases = [['moondog', [['Space', 2], ['KeyD', 3], ...go]], ['mirage', [['Space', 2], ['KeyA', 3], ...go]], ['saltglass', [['Space', 2], ['KeyD', 2.5], ['KeyA', 3], ...go]]];
+  const cases = [['moondog', [['Space', 2], ['KeyD', 3], ...go]], ['nightpour', [['Space', 2], ['KeyA', 3], ...go]], ['saltglass', [['Space', 2], ['KeyD', 2.5], ['KeyA', 3], ...go]]];
   const compare = async ([world, moves]) => {
     const direct = await shot(`&track=${world}`, []); const changed = await shot('', moves);
     const n = []; for (let i = 0; i < direct.length; i++) n.push(await differ(direct[i], changed[i]));

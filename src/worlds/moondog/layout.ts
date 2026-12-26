@@ -63,8 +63,9 @@ export const moondogRidge: TrackLayout = {
     ...recharge(pen.past('ridge', 200), pen.past('ridge', 520)),
     dash(pen.past('climb', 1650), -0.2, 0.2, PLATE),
     // Blankeis von Bande zu Bande, jedes Mal etwas ernster: kurz vor der ersten Kehre, dann durch die ganze zweite, schon ab der
-    // Geraden davor, und zuletzt noch einmal kurz, bevor die dritte zugeht. Nie im Ausgang einer Kehre: Dort trägt es am Handy jeden hinaus
-    ice(pen.past('first', 260), pen.past('first', 560)),
+    // Geraden davor, und zuletzt noch einmal kurz, bevor die dritte zugeht. Das erste und das letzte enden, bevor
+    // die Kehre ganz zu ist: Weiter hinten trägt es am Handy jeden hinaus
+    ice(pen.past('first', 340), pen.past('first', 560)),
     ice(pen.past('second', 1165), pen.past('third', 135)),
     ice(pen.past('third', 1570), pen.past('third', 1830)),
   ],

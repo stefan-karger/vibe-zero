@@ -14,7 +14,7 @@ export interface Course {
   line: RacingLine;
   /** Dieselbe Linie, aber über die Ladestreifen. */
   charge: RacingLine;
-  /** Wo es zwei Wege gibt, der andere: über das Eis, oder außen an der Hitze vorbei. */
+  /** Der andere Weg, wo es zwei gibt: außen an der Hitze vorbei. */
   ways: readonly Way[];
   /** Freie Fahrt in Metern ab s, bis die nächste Kurve für vollen Boost zu eng ist oder eine Schubplatte kommt. */
   clear: (s: number) => number;

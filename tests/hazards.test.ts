@@ -12,6 +12,7 @@ import { moondogRidge } from '../src/worlds/moondog/layout';
 import { nightpourFoundry } from '../src/worlds/nightpour/layout';
 
 const ridge = new Track(moondogRidge);
+const dry = new Track({ ...moondogRidge, zones: moondogRidge.zones!.filter((z) => z.kind !== 'ice') });
 const foundry = new Track(nightpourFoundry);
 const ices = ridge.zones.filter((z) => z.kind === 'ice');
 /** Das lange in der mittleren Kehre. */
@@ -62,6 +63,25 @@ describe('Blankeis', () => {
     expect(ridge.curvatureAt(ice.s0).lateral).toBeCloseTo(0, 3); // das lange beginnt auf der Geraden
     expect(ridge.curvatureAt((ice.s0 + ice.s1) / 2).lateral).toBeGreaterThan(1 / 400);
     ices.slice(1).forEach(({ s0 }, i) => expect(s0 - ices[i]!.s1).toBeGreaterThan(900)); // dazwischen über drei Sekunden Asphalt
+    for (const { s0, s1 } of ices) expect(s1 - s0).toBeLessThan(1100);
+  });
+
+  it('endet beim ersten und beim letzten Mal, bevor die Kehre ganz zu ist, beim langen Mal erst auf der Geraden', () => {
+    const bend = (s: number): number => Math.abs(ridge.curvatureAt(s).lateral);
+    for (const { s1 } of [ices[0]!, ices[2]!]) expect(bend(s1 + 100)).toBeGreaterThan(1.25 * bend(s1));
+    expect(bend(ice.s1)).toBeLessThan(1 / 3000);
+  });
+
+  it('macht ein wenig schneller, auch die Gegner, aber nie viel', () => {
+    for (const { handling, name } of VEHICLES) {
+      const [slick, asphalt] = [ridge, dry].map((track) => pass(track, handling, top, home, false));
+      const gain = asphalt!.time - slick!.time;
+      expect(gain, name).toBeGreaterThan(0.1);
+      expect(gain, name).toBeLessThan(0.6);
+      // Wer sein Tempo begrenzt, wie jeder Gegner, darf auf Eis im selben Maß darüber
+      const limit = handling.maxSpeed * 0.9;
+      expect(pass(ridge, handling, 8300, ice.s1 - 200, false, { limit }).top, name).toBeGreaterThan(limit * 1.03);
+    }
   });
 
   it('geht mit jedem Gleiter ohne Bandenberührung, wer den Seitenschub nutzt. Mit Boost kurz davor streift er höchstens einmal', () => {
@@ -90,7 +110,7 @@ describe('Blankeis', () => {
   });
 
   it('rutscht: Dieselbe Lenkung trägt viel weiter zur Seite als auf Asphalt, der Seitenschub hält dagegen', () => {
-    /** So viele Meter driftet er quer zur Nase, wenn er eine Sekunde lang gleich einlenkt. */
+    /** So viele Meter driftet er quer zur Nase, wenn er eine halbe Sekunde lang gleich einlenkt. */
     const drift = (at: number, lean: boolean): number => {
       const sim = new ShipSim(ridge, HANDLING);
       sim.placeAt(at, 0, HANDLING.maxSpeed);

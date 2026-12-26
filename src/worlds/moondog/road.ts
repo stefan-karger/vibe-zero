@@ -66,7 +66,7 @@ function roadMaterial(map: SunMap, { snow, beams, glow }: Prints, track: Track, 
             vec4 sift = texture2D(uSnow, m.yx / vec2(97.0, 41.0));
             float crack = max(max(wide.b * wide.b * smoothstep(0.34, 0.48, sift.a), 0.85 * sift.b * sift.b * smoothstep(0.40, 0.54, wide.a)), 0.6 * fine.b * fine.b * smoothstep(0.50, 0.62, 0.5 * wide.a + 0.5 * grain.a));
             // Ein schmaler, ausgefranster Saum aus Schnee trennt Eis und Asphalt
-            float dust = max(smoothstep(1.7, 0.2, abs(rim - 0.3) + (grain.r - 0.5) * 1.6), 0.6 * smoothstep(0.58, 0.76, 0.65 * sift.a + 0.35 * grain.a) * bare);
+            float dust = max(1.0 - smoothstep(0.2, 1.7, abs(rim - 0.3) + (grain.r - 0.5) * 1.6), 0.6 * smoothstep(0.58, 0.76, 0.65 * sift.a + 0.35 * grain.a) * bare);
             vec3 sheet = mix(mix(vec3(0.034, 0.120, 0.200), vec3(0.155, 0.300, 0.400), smoothstep(0.30, 0.70, wide.a * 0.45 + fine.a * 0.55)), vec3(0.62, 0.77, 0.85), crack);
             base = mix(mix(base, sheet, bare), vec3(0.78, 0.85, 0.92), dust); clear = bare * (1.0 - 0.8 * max(crack, dust)); bare = max(bare, dust); tilt = (grain.rg - 0.5) * 0.04 * clear;
           }
