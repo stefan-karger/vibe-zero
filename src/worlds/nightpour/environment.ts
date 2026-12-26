@@ -9,7 +9,7 @@ import { gateSign } from '../shared/sign';
 import { steelRoad } from './road';
 import { NIGHT, ON_CRAFT } from './works/air';
 import { hullMaterial } from './works/hull';
-import { skyDome, steam } from './works/sky';
+import { clouds, skyDome, steam } from './works/sky';
 import { gate, mains, PORTAL, SIGN, STONE, works } from './works/structures';
 import { groundMesh, HEAT, Yard, type Heat } from './works/yard';
 
@@ -40,14 +40,14 @@ export const solidAt = (at: Vector3, yard: Yard, posts: readonly Post[]): boolea
 /** Baut das Stahlwerk im Cinder Basin. ENTWURF für die Probe auf Verwechslung. */
 export function createFoundry(scene: Object3D, track: Track): Environment {
   const enter = (): void => setAir(NIGHT); enter();
-  const root = new Group(); root.name = 'umgebung'; const yard = new Yard(); const heat: IUniform<Heat> = { value: { edge: 1 / 3, power: 0, level: 0 } }; const hull = hullMaterial(heat);
+  const root = new Group(); root.name = 'umgebung'; const yard = new Yard(); const heat: IUniform<Heat> = { value: { edge: 1 / 3, power: 0, level: 0 } }; const sheet = clouds(); const hull = hullMaterial(heat);
   const { arch, under, plant, posts } = buildBodies(track, yard);
   for (const [name, body] of Object.entries({ tor: arch, stuetzen: under, werk: plant })) { const mesh = new Mesh(body.geometry(), hull); mesh.name = name; root.add(mesh); }
-  root.add(groundMesh(yard), gateSign(track, track.name, SIGN), heatSign(track, heat), skyDome(), steam());
+  root.add(groundMesh(yard), gateSign(track, track.name, SIGN), heatSign(track, heat), skyDome(), steam(sheet));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); scene.add(root); root.updateMatrixWorld(true);
   const craft = new LightOnCraft(track, ON_CRAFT);
   return {
-    enter, road: steelRoad(heat), light(at, dt) { craft.update(at, dt); },
+    enter, road: steelRoad(heat, sheet), light(at, dt) { craft.update(at, dt); },
     update(_camera, _dt, _time, race) { heat.value.power = race.stage > 0 ? 1 : 0; heat.value.edge = race.stage > 1 ? 0 : 1 / 3; heat.value.level = race.stage > 1 ? 1 : 0; },
     solid(at) { return solidAt(at, yard, posts); },
     arches: [0], stands: [], dispose() {},

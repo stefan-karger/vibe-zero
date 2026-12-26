@@ -15,17 +15,17 @@ export function skyDome(): Mesh {
 
 /** So viele Meter überspannt die Wolkentextur, mehr als die breiteste Wand. */
 const SPAN = 8320;
-/** Wolken aus vier Lagen Rauschen, nahtlos, in g noch einmal quer gelegt (rg). Gerechnet je Bildpunkt kostete derselbe Dampf bis zu 5 ms. */
-function clouds(): DataTexture {
+/** Wolken aus vier Lagen Rauschen, nahtlos, in g noch einmal quer gelegt (rg). Gerechnet je Bildpunkt kostete derselbe Dampf bis zu 5 ms. Die Fahrbahn nimmt sie für Zunder und Glut. */
+export function clouds(): DataTexture {
   const n = 512; const rnd = seeded(77); const data = new Uint8Array(n * n * 2); const sum = new Float32Array(n * n);
   for (const [cells, gain] of [[16, 0.52], [34, 0.27], [69, 0.14], [142, 0.07]] as const) { const f = lattice(rnd, cells, cells); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) sum[y * n + x]! += gain * f(x / n, y / n); }
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) data[(y * n + x) * 2] = data[(x * n + y) * 2 + 1] = Math.round(255 * sum[y * n + x]!);
-  const t = new DataTexture(data, n, n, RGFormat, UnsignedByteType); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+  const t = new DataTexture(data, n, n, RGFormat, UnsignedByteType); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
 /** Dampf über dem Werk: stehende Wände, von unten rostrot angestrahlt. Mitte x, z, Breite, Höhe, Helligkeit. */
 const PLUMES = [[4750, -900, 6400, 3000, 1.0], [2900, -4200, 4600, 1300, 0.86], [1100, 3700, 5000, 1900, 0.85], [-2900, 2000, 5200, 2800, 0.90]] as const;
-export function steam(): Mesh {
+export function steam(sheet: DataTexture): Mesh {
   const pos: number[] = []; const uv: number[] = []; const at: number[] = []; const idx: number[] = []; const n = 24; let lane = 0;
   for (const [x, z, wide, high, gain] of PLUMES) {
     const a = Math.atan2(z + 300, x - 1200); const base = pos.length / 3; // Jede Wand steht quer zur Mitte der Strecke, leicht um sie gebogen
@@ -34,7 +34,7 @@ export function steam(): Mesh {
   }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('aUv', new BufferAttribute(new Float32Array(uv), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(at), 2)); g.setIndex(idx);
   const mesh = new Mesh(g, new ShaderMaterial({
-    name: 'dampf', uniforms: { uTime: shared.uTime, uClouds: { value: clouds() } }, transparent: true, depthWrite: false, side: 2,
+    name: 'dampf', uniforms: { uTime: shared.uTime, uClouds: { value: sheet } }, transparent: true, depthWrite: false, side: 2,
     // Wie der Himmel ganz hinten: Der Rückspiegel sieht nur 1700 m weit und schnitte die Wände sonst senkrecht ab
     vertexShader: 'attribute vec3 aUv; varying vec3 vUv; varying vec2 vAt; void main() { vUv = aUv; vAt = uv; gl_Position = (projectionMatrix * viewMatrix * vec4(position, 1.0)).xyww; }',
     fragmentShader: `uniform float uTime; uniform sampler2D uClouds; varying vec3 vUv; varying vec2 vAt;
