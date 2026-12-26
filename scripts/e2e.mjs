@@ -100,15 +100,23 @@ try {
   await page.keyboard.press('KeyR'); await page.waitForTimeout(100);
   const quick = await state();
   check('R bricht die Explosion ab', quick.age < 0 && quick.ship && !quick.blastSeen && quick.e > 99);
-  // Zu langsam in die Lücke: Aufprall am Pfeiler. Ohne Lücke über die offene Kante der Brücke in den Sand. Danach geht es auf der Strecke weiter
+  // Zu langsam in die Lücke: Aufprall am Pfeiler. Ohne Lücke über die offene Kante. Wo es rundum Banden gibt, stürzt niemand von selbst, dort von Hand. Danach geht es auf der Strecke weiter
   await launch();
-  const brim = await page.evaluate(() => { const { sim } = window.vibeZero; const { track } = sim; const gap = track.zones.find((z) => z.kind === 'gap'); if (gap) { sim.placeAt(track.wrap(gap.s0 - 14), 0, 620 / 3.6); return false; } const edge = track.zones.findLast((z) => z.kind === 'open'); const s = (edge.s0 + edge.s1) / 2; sim.placeAt(s, track.frameAt(s).width / 2 - 2, 620 / 3.6); return true; });
+  const brim = await page.evaluate(() => { const { sim } = window.vibeZero; const { track } = sim; const gap = track.zones.find((z) => z.kind === 'gap'); if (gap) { sim.placeAt(track.wrap(gap.s0 - 14), 0, 620 / 3.6); return false; } const edge = track.zones.findLast((z) => z.kind === 'open'); if (!edge) { sim.placeAt(track.wrap(2000), 0, 620 / 3.6); sim.lose('fall'); return null; } sim.placeAt((edge.s0 + edge.s1) / 2, 0.9, 620 / 3.6); return true; });
   if (brim) await page.keyboard.down('KeyD');
   const crash = await until((x) => x.age > 0.08, 4000);
-  check('Sturz endet mit einem Knall am Pfeiler oder im Sand', crash.ok && !crash.ship && crash.blastSeen && crash.v < 1 && crash.e > 0, `nach ${crash.after} ms${crash.ok ? '' : ', ohne Knall'}, ${crash.v.toFixed(0)} km/h, Energie ${crash.e.toFixed(0)}`);
+  check('Sturz endet mit einem Knall', crash.ok && !crash.ship && crash.blastSeen && (brim !== false || crash.v < 1) && crash.e > 0, `nach ${crash.after} ms${crash.ok ? '' : ', ohne Knall'}, ${crash.v.toFixed(0)} km/h, Energie ${crash.e.toFixed(0)}`);
   if (brim) await page.keyboard.up('KeyD');
   const back = await until((x) => x.age < 0, 3000);
   check('danach geht es auf der Strecke weiter', back.ok && back.after < 1900 && back.ship && !back.blastSeen && back.v > 300 && Math.abs(back.s - a.s) > 100, `${back.after} ms, ${back.v.toFixed(0)} km/h`);
+
+  // Heißer Stahl kostet Energie, der Rest der Fahrbahn daneben nicht
+  const hot = await page.evaluate(() => { const { sim } = window.vibeZero; const { track } = sim; const zone = track.zones.findLast((z) => z.kind === 'heat'); if (!zone) return null; return { s: (zone.s0 + zone.s1) / 2, on: (zone.u0 + zone.u1) / 2, off: (zone.u0 - 1) / 2 }; });
+  if (hot) {
+    const cost = (lane) => page.evaluate(([s, lane]) => { const { sim, run } = window.vibeZero; sim.placeAt(s, lane, 700 / 3.6); sim.energy = 90; run(0.25); return 90 - sim.energy; }, [hot.s, lane]);
+    const [on, off] = [await cost(hot.on), await cost(hot.off)];
+    check('heißer Stahl kostet Energie, daneben nicht', on > 0.3 && off === 0, `${on.toFixed(1)} und ${off.toFixed(1)}`);
+  }
 
   check('keine Fehler in der Konsole', errors.length === 0, errors.join(' | '));
 } finally {

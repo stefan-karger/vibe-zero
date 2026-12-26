@@ -106,7 +106,9 @@ try {
   check('Boost, auch beim Lenken', boosts > 0 && both > 0, `${boosts} mal, davon ${both} beim Lenken`);
   }
   if (part !== 'runde') {
-  if (part) await page.waitForTimeout(1500);
+  // Nach einer Runde ist das Zeitfahren im Ziel, für die Griffe braucht es eine neue Fahrt
+  if (!part) { await up(1); await page.evaluate(() => window.vibeZero.restart(true)); await page.waitForTimeout(200); await launch(); await down(1, x0, y0); }
+  await page.waitForTimeout(1500);
   // Vom Finger bis zur Zündung, im Bildtakt gemessen
   await page.waitForFunction(() => !window.vibeZero.sim.boosting && window.vibeZero.sim.energy > 20, null, { timeout: 5000 }).catch(() => {});
   await page.evaluate(() => { const { sim } = window.vibeZero; window.lag = new Promise((done) => window.addEventListener('pointerdown', () => { const from = performance.now(); const look = () => (sim.boosting ? done(performance.now() - from) : performance.now() - from > 1000 ? done(-1) : requestAnimationFrame(look)); look(); }, { once: true })); });
