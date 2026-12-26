@@ -4,7 +4,7 @@ import { glut, HEAT, type Heat } from './heat';
 import { FURNACE } from './structures';
 import { NIGHTSHIFT, type Yard } from './yard';
 
-/** Schwarzer Stahl mit Fugen, dazu Flächen, die leuchten. Was zur Gießhalle zeigt, ist rostrot angehaucht. */
+/** Stahl und Schiefer mit Fugen, dazu Flächen, die leuchten. Was zur Gießhalle zeigt, ist rostrot angehaucht, was von ihr weg zeigt, blau vom Nachthimmel. */
 export function hullMaterial(heat: IUniform<Heat>, yard: Yard): ShaderMaterial {
   return new ShaderMaterial({
     name: 'bauwerk', side: DoubleSide, uniforms: { uAir: shared.uAir, uTime: shared.uTime, uHeat: heat },
@@ -19,7 +19,7 @@ export function hullMaterial(heat: IUniform<Heat>, yard: Yard): ShaderMaterial {
         else if (vSkin > 2.5) col = vCol * 2.6;
         else {
           float edge = 1.0 - max(dot(n, v), 0.0); edge *= edge; edge *= edge; float gap = max(seam(vUv.x, 0.03), seam(vUv.y, 0.03));
-          float warm = max(dot(n, GLOW), 0.0); col = vCol * (1.0 - 0.5 * gap) * (ambient(n) * 2.2 + EMBER * 0.22 * warm) + EMBER * 0.035 * edge * (0.15 + warm);
+          float warm = max(dot(n, GLOW), 0.0); col = vCol * (1.0 - 0.5 * gap) * (ambient(n) * 2.6 + EMBER * 0.24 * warm + vec3(0.060, 0.080, 0.150) * max(-dot(n, GLOW), 0.0)) + EMBER * 0.035 * edge * (0.15 + warm);
           // Leitung und Schacht glühen, solange der Turm heizt, an den Fugen dunkler
           if (vSkin > 1.5) { col += vec3(0.36, 0.019, 0.012) * glut(cameraPosition - vView) * (1.0 - 0.7 * gap) * (0.55 + 0.45 * max(dot(n, v), 0.0)) * (0.92 + 0.08 * sin(uTime * 1.7)); }
         }

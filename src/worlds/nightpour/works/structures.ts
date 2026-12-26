@@ -1,23 +1,28 @@
 import { Vector3 } from 'three';
 import type { Track } from '../../../track/track';
+import { arch, rib } from '../../shared/arch';
 import { outline, Skin, type Body, type Look } from '../../shared/body';
+import { seeded } from '../../shared/noise';
 import type { Sign } from '../../shared/sign';
 import type { Ground } from '../../shared/sunmap';
 
-/** Schwarzstahl, etwas helleres Blech, Beton, Weißlicht und was der flüssige Stahl anstrahlt. */
-export const STEEL: Look = { skin: Skin.Stone, color: [0.060, 0.052, 0.056], pane: 7, floor: 7 };
-export const PLATE: Look = { skin: Skin.Stone, color: [0.115, 0.098, 0.100], pane: 9, floor: 6 };
-export const STONE: Look = { skin: Skin.Stone, color: [0.150, 0.135, 0.135], pane: 6, floor: 6 };
+/** Dunkler Stahl, Verkleidung in Schiefer wie an den Türmen der ersten Strecke, Beton, Weißlicht und was der flüssige Stahl anstrahlt. */
+export const STEEL: Look = { skin: Skin.Stone, color: [0.072, 0.074, 0.096], pane: 7, floor: 7 };
+export const PLATE: Look = { skin: Skin.Stone, color: [0.150, 0.152, 0.186], pane: 9, floor: 6 };
+export const STONE: Look = { skin: Skin.Stone, color: [0.205, 0.202, 0.225], pane: 6, floor: 6 };
+export const DARK: Look = { skin: Skin.Stone, color: [0.014, 0.014, 0.022], pane: 60, floor: 60 };
 const WHITE: Look = { skin: Skin.Light, color: [0.36, 0.41, 0.46] };
 const light = (r: number, g: number, b: number): Look => ({ skin: Skin.Light, color: [r, g, b] });
+/** Röhren und Dachkanten im Türkis der Bande, Bernstein für Wegweiser, und das gedämpfte Licht hinter den Fensterbändern. */
+export const CYAN = light(0.10, 0.70, 0.78); export const AMBER = light(1.0, 0.44, 0.05); const DIM = light(0.105, 0.128, 0.150);
 const POUR = light(0.62, 0.125, 0.028);
 /** Rückwand der Rinne unter dem Stahl, nur schwach angestrahlt. */
 const SCORCHED = light(0.030, 0.0072, 0.0040);
 const CHERRY = [0.050, 0.0036, 0.0022] as const;
 /** Glüht nur, solange der Turm heizt: Diese Oberfläche liest `uHeat`, siehe hull.ts. */
-const HOT: Look = { skin: Skin.Gold, color: [0.085, 0.072, 0.074], pane: 11, floor: 5 };
+const HOT: Look = { skin: Skin.Gold, color: [0.120, 0.110, 0.125], pane: 11, floor: 5 };
 export const UP = new Vector3(0, 1, 0);
-export const SIGN = { wide: 34, high: 2.9, up: 27.4, out: 4.45, ground: [0.010, 0.009, 0.010], ink: [1.5, 1.6, 1.7] } as const satisfies Sign;
+export const SIGN = { wide: 34, high: 2.9, up: 27.4, out: 4.45, ground: [0.010, 0.009, 0.010], ink: [1.30, 2.10, 2.25] } as const satisfies Sign;
 
 /** Ein Bau um (x, z), um `spin` gedreht: Punkt aus Metern längs, hoch und quer. */
 export const place = (land: Ground, x: number, z: number, spin: number, sink = 4): ((u: number, y: number, v: number) => Vector3) => { const y0 = land.height(x, z) - sink; const c = Math.cos(spin); const s = Math.sin(spin); return (u, y, v) => new Vector3(x + u * c - v * s, y0 + y, z + u * s + v * c); };
@@ -41,6 +46,8 @@ function mainTower(b: Body, land: Ground): void {
   const { x, z, high, spin, belt } = MAIN; const at = place(land, x, z, spin); const top = high * 0.80; frame(b, at, top, 43, 29, 7, 1.4);
   b.skin([[0, 17], [0.16, 17], [0.30, 27], [0.62, 24], [0.86, 14], [1, 14]].map(([t, r]) => round(at, top * t!, r!, 10)), PLATE, { smooth: false });
   b.skin([box(at, top - 4, 34, 34), box(at, top + 9, 46, 46), box(at, high - 12, 46, 46), box(at, high, 34, 34)], PLATE, { smooth: false }); b.beam(at(0, high - 1, 0), at(0, high + 46, 0), at(1, 0, 0).sub(at(0, 0, 0)), 4, 4, STEEL, 1, 1);
+  // Um den Kopf läuft ein Gurt, darüber ein Fensterband, oben eine türkise Kante
+  b.skin([box(at, top + 13, 47.5, 47.5), box(at, top + 18, 47.5, 47.5)], DARK, { smooth: false }); for (const [y, h, look, a, c] of [[top + 27, 3.4, WHITE, -38, 12], [top + 27, 3.4, DIM, 18, 38], [high - 13.2, 2.2, CYAN, -46, 46]] as const) for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const e = 46.4; b.beam(at(p * e + q * a, y, q * e + p * a), at(p * e + q * c, y, q * e + p * c), UP, h, 0.8, look); }
   const low = at(-belt, 0, 0); low.y = land.height(low.x, low.z) + 9; const up = at(-30, top + 4, 0); b.beam(low, up, UP, 8, 11, PLATE);
   for (const t of [0.3, 0.62]) { const p = low.clone().lerp(up, t); const y = land.height(p.x, p.z) - 3; for (const k of [-1, 1]) b.beam(at(0, 0, k * 13).sub(at(0, 0, 0)).add(new Vector3(p.x, y, p.z)), p, UP, 2.8, 2.8, STEEL); }
   const foot = place(land, low.x, low.z, spin); b.skin([box(foot, 0, 24, 18), box(foot, 24, 24, 18)], PLATE, { smooth: false });
@@ -59,7 +66,8 @@ function furnace(b: Body, land: Ground): void {
 /** Drei Winderhitzer: hohe Zylinder mit Kuppel, oben durch ein Rohr verbunden. */
 function stoves(b: Body, land: Ground, x: number, z: number, spin: number, high: number, r: number): void {
   const at = place(land, x, z, spin); const gap = r * 2.7;
-  for (const k of [-1, 0, 1]) b.skin([[0, 1], [0.84, 1], [0.92, 0.86], [0.975, 0.55], [1, 0.12]].map(([t, q]) => round(at, high * t!, r * q!, 16, k * gap)), PLATE);
+  for (const k of [-1, 0, 1]) b.skin([[0, 1], [0.84, 1], [0.92, 0.86], [0.975, 0.55], [1, 0.12]].map(([t, q]) => round(at, high * t!, r * q!, 12, k * gap)), PLATE, { smooth: false });
+  for (const k of [-1, 0, 1]) for (const y of [0.26, 0.62]) b.skin([round(at, high * y, r * 1.05, 12, k * gap), round(at, high * (y + 0.035), r * 1.05, 12, k * gap)], DARK, { smooth: false });
   b.pipe([at(-gap, high * 0.985, 0), at(-gap, high * 1.09, 0), at(gap, high * 1.09, 0), at(gap, high * 0.985, 0)], () => r * 0.16, STEEL, 8); b.pipe([at(-gap * 1.5, high * 0.12, r * 1.2), at(gap * 1.5, high * 0.12, r * 1.2)], () => r * 0.24, STEEL, 8);
 }
 
@@ -72,23 +80,25 @@ function gasholder(b: Body, land: Ground): void {
   for (let i = 0; i < n; i++) { b.beam(p(i, 0), p(i, high), UP, 2.4, 2.4, STEEL); for (const y of [0.55, 1]) b.beam(p(i, high * y), p(i + 1, high * y), UP, 2.2, 1.6, STEEL); }
 }
 
-/** Lange Halle mit Sägedach. `slots` weiße Schlitze auf beiden Längsseiten. */
+/** Lange Halle mit Sägedach auf dunklem Sockel, unter dem Dach ein Gurt. Dazwischen lange Fensterbänder, jedes anders lang, manche dunkel. `slots` weiße Schlitze auf beiden Längsseiten. */
 function hall(b: Body, land: Ground, x: number, z: number, long: number, wide: number, high: number, spin: number, slots = 0, look = STEEL): void {
   const at = place(land, x, z, spin, 5); b.skin([box(at, 0, long / 2, wide / 2), box(at, high, long / 2, wide / 2)], look, { smooth: false });
+  b.skin([box(at, 0, long / 2 + 1.2, wide / 2 + 1.2), box(at, high * 0.15, long / 2 + 1.2, wide / 2 + 1.2)], DARK, { smooth: false }); b.skin([box(at, high * 0.80, long / 2 + 1, wide / 2 + 1), box(at, high * 0.86, long / 2 + 1, wide / 2 + 1)], DARK, { smooth: false });
+  const rnd = seeded(Math.round(Math.abs(x * 3 + z))); if (!slots) for (const side of [-1, 1]) for (let u = -long / 2 + 14; u < long / 2 - 30;) { const e = Math.min(u + 18 + rnd() * 74, long / 2 - 12); const lit = rnd(); if (lit > 0.35) b.beam(at(u, high * 0.70, side * (wide / 2 + 0.3)), at(e, high * 0.70, side * (wide / 2 + 0.3)), UP, 3.2, 0.8, lit > 0.82 ? WHITE : DIM); u = e + 9 + rnd() * 30; }
   const n = Math.round(long / 46); for (let i = 0; i < n; i++) { const u = -long / 2 + ((i + 0.5) * long) / n; b.beam(at(u - 9, high + 7, -wide / 2), at(u - 9, high + 7, wide / 2), UP, 16, 5, look); }
   for (let i = 0; i < slots; i++) for (const side of [-1, 1]) { const u = (i - (slots - 1) / 2) * long * 0.27; b.beam(at(u, high * 0.22, side * (wide / 2 + 0.4)), at(u, high * 0.86, side * (wide / 2 + 0.4)), at(1, 0, 0).sub(at(0, 0, 0)), 5.5, 1, WHITE); }
 }
 
-/** Ein Bogen, wie er in Saltglass über der Fahrbahn steht, auf zwei Sockeln, quer zur z-Achse. */
-function arch(b: Body, land: Ground, x: number, z: number, color: Look['color']): void {
-  const look: Look = { skin: Skin.Cast, color }; const y = land.height(x, z); b.pipe(Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * Math.PI; return new Vector3(x + Math.cos(a) * 44, y + 5 + Math.sin(a) * 44, z); }), () => 3.4, look, 12);
-  for (const k of [-1, 1]) b.beam(new Vector3(x + k * 44, y - 3, z), new Vector3(x + k * 44, y + 6, z), UP, 14, 14, STONE);
+/** Ein Lichtbogen, wie er in Saltglass über der Fahrbahn steht, noch ohne Röhren und glühend, auf zwei Sockeln, quer zur z-Achse. */
+function casting(b: Body, land: Ground, x: number, z: number, color: Look['color']): void {
+  const y = land.height(x, z); rib(b, { pos: new Vector3(x, y + 4, z), tangent: new Vector3(0, 0, 1), width: 62 }, land, { skin: Skin.Cast, color });
+  for (const k of [-1, 1]) b.beam(new Vector3(x + k * 46, y - 3, z), new Vector3(x + k * 46, y + 6, z), UP, 14, 14, STONE);
 }
 
 /** Kühlreihe: Frisch gegossene Bögen verlöschen einer nach dem anderen, vom Gießen weg immer dunkler. */
 function coolingRow(b: Body, land: Ground): void {
   const n = 9; const shades = [[0.250, 0.0300, 0.0075], [0.130, 0.0100, 0.0040], [0.045, 0.0036, 0.0022], [0.0060, 0.0022, 0.0020]] as const;
-  for (let i = 0; i < n; i++) { const q = (i / (n - 1)) * 3; const k = Math.min(2, Math.floor(q)); const c = shades[k]!.map((v, j) => v + (shades[k + 1]![j]! - v) * (q - k)); arch(b, land, 2130 - i * 165, 1345, [c[0]!, c[1]!, c[2]!]); }
+  for (let i = 0; i < n; i++) { const q = (i / (n - 1)) * 3; const k = Math.min(2, Math.floor(q)); const c = shades[k]!.map((v, j) => v + (shades[k + 1]![j]! - v) * (q - k)); casting(b, land, 2130 - i * 165, 1345, [c[0]!, c[1]!, c[2]!]); }
   hall(b, land, 2440, 1520, 380, 170, 105, 0, 0, PLATE);
 }
 
@@ -109,7 +119,7 @@ export function works(b: Body, land: Ground): void {
     for (let i = 0; i <= 14; i++) { const p = a.clone().lerp(c, i / 14); b.beam(new Vector3(p.x, land.height(p.x, p.z) - 3, p.z), p, UP, 6, 9, STONE); }
     for (const p of [a, c]) { const at = place(land, p.x, p.z, TAP.spin); b.skin([box(at, 0, 34, TAP.deep), box(at, 74, 34, TAP.deep), box(at, 88, 20, TAP.deep)], PLATE, { smooth: false }); } }
   // Ein fertiger Bogen, noch dunkelrot, unter seinem Portalkran
-  { const [x, z] = [760, 440]; const y = land.height(x, z); arch(b, land, x, z, CHERRY);
+  { const [x, z] = [760, 440]; const y = land.height(x, z); casting(b, land, x, z, CHERRY);
     for (const k of [-1, 1]) { b.beam(new Vector3(x + k * 22, y + 43, z), new Vector3(x + k * 22, y + 70, z), UP, 1, 1, STEEL); for (const v of [-10, 10]) b.beam(new Vector3(x + k * 62, y - 3, z + v), new Vector3(x + k * 58, y + 70, z + v * 0.4), UP, 4, 4, STEEL); }
     b.beam(new Vector3(x - 74, y + 73, z), new Vector3(x + 74, y + 73, z), UP, 8, 9, STEEL); }
   // Flutlichter auf wenigen Masten im Gleisfeld
@@ -134,6 +144,10 @@ export function mains(b: Body, track: Track, land: Ground): void {
   const near = line.reduce((a, q) => (Math.hypot(q.x - FURNACE.x, q.z - FURNACE.z) < Math.hypot(a.x - FURNACE.x, a.z - FURNACE.z) ? q : a)); b.pipe([near, new Vector3(FURNACE.x, near.y + 4, FURNACE.z)], () => 3.6, HOT, 8);
   const end = line.at(-1)!; b.pipe([end, end.clone().add(new Vector3(-14, -3, 0)), new Vector3(end.x - 18, land.height(end.x, end.z) - 2, end.z)], () => 3.1, HOT, 8);
 }
+
+/** Bogenlänge des fertigen Lichtbogens über der Startgeraden, er steht dort wie in Saltglass. */
+export const FINISHED = 480;
+export const finished = (b: Body, track: Track, land: Ground): void => arch(b, track.frameAt(FINISHED), land, { steel: STEEL, tube: CYAN, tick: AMBER });
 
 /** Starttor: ein schwerer Portalkran, an dem Ampel und Schild hängen. */
 export function gate(b: Body, track: Track, land: Ground): void {

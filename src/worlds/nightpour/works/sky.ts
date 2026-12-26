@@ -6,7 +6,7 @@ import { haze, HEAT, type Heat } from './heat';
 import { FURNACE } from './structures';
 import type { Yard } from './yard';
 
-/** Schwarzer Himmel, nur der Verlauf der Luft. */
+/** Nachthimmel, nur der Verlauf der Luft. */
 export function skyDome(): Mesh {
   const sky = new Mesh(new SphereGeometry(1, 48, 48), new ShaderMaterial({
     name: 'himmel', uniforms: { uAir: shared.uAir }, side: BackSide, depthWrite: false,
@@ -46,7 +46,10 @@ export function steam(sheet: DataTexture, heat: IUniform<Heat>, yard: Yard): Mes
         // Das eine Feld verbiegt das andere, so reißt der Dampf in Fetzen, statt zu fleckeln
         float c = texture2D(uClouds, p + 0.07 * texture2D(uClouds, p * 0.7 + vec2(uTime * 0.0002, 0.37)).rg).r;
         float side = smoothstep(0.0, 0.28, u.x) * smoothstep(1.0, 0.72, u.x); float body = smoothstep(0.22, 0.86, c * 1.1 + 0.45 * side - 0.70 * u.y) * side * smoothstep(1.0, 0.5, u.y);
-        float lit = exp(-u.y * 1.5) * (0.58 + 0.78 * c); vec3 col = mix(vec3(0.030, 0.0095, 0.0085), vec3(0.340, 0.140, 0.100), clamp(lit * vUv.z * 1.1, 0.0, 1.0));
+        float lit = clamp(exp(-u.y * 1.5) * (0.58 + 0.78 * c) * vUv.z * 1.1, 0.0, 1.0);
+        // Vier flache Stufen mit weichem Saum, wie die Wolken über den anderen Strecken
+        float k = lit * 4.0; float w = max(fwidth(k), 0.10); lit = (floor(k) + smoothstep(1.0 - w, 1.0, fract(k))) / 4.0;
+        vec3 col = mix(vec3(0.040, 0.020, 0.036), vec3(0.330, 0.120, 0.100), lit);
         gl_FragColor = vec4(col * haze(normalize(vRay)), body * 0.94);
       }`,
   }));

@@ -1,6 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import type { Track } from '../../../track/track';
 import { outline, Skin, type Body, type Look } from '../../shared/body';
+import { seeded } from '../../shared/noise';
 import type { Ground } from '../../shared/sunmap';
 import { box, HOLDER, place, PLATE, STEEL, STONE, TAP, UP } from './structures';
 
@@ -92,5 +93,17 @@ function stacker(b: Body, track: Track, land: Ground): void {
   b.skin([0, 0.10, 0.28, 0.5, 0.72, 0.88, 0.96, 1].map((t, k) => outline(c.x, low + high * t, c.z, 28, 0, (a) => { const r = high * 1.42 * (1 - t + 0.015 * t) * (1 + (0.05 * Math.sin(3 * a + 0.8) + 0.035 * Math.sin(7 * a + k * 0.4) + 0.02 * Math.sin(13 * a + k)) * (1 - t)); return [Math.cos(a) * r, Math.sin(a) * r]; })), ORE);
 }
 
+/** Alte Schlacke: x, z, Kammhöhe, Kammlänge, Drehung. Drei Gruppen: neben der Startgeraden, neben dem Slalom und in der letzten Kehre. */
+const HEAPS = [[455, -262, 46, 150, 0.12], [640, -222, 34, 96, -0.22], [800, -284, 58, 170, 0.05], [205, 1168, 40, 110, 0.5], [330, 1232, 60, 180, 0.2], [488, 1190, 36, 90, -0.3], [-560, 402, 42, 120, 1.2], [-516, 520, 56, 160, 1.45], [-585, 640, 34, 90, 1.0]] as const;
+const SLAG: Look = { skin: Skin.Stone, color: [0.118, 0.110, 0.140], pane: 0, floor: 0 };
+/** Kantiger Rücken aus Schlacke, gekippt von Wagen, die oben entlangfuhren: gerade Flanken im Schüttwinkel, der Kamm steigt und fällt. */
+function heaps(b: Body, land: Ground): void {
+  for (const [x, z, high, long, spin] of HEAPS) {
+    const rnd = seeded(Math.round(x + z * 7)); const n = 12; const wob = Array.from({ length: n }, () => 0.86 + 0.28 * rnd()); const rise = Array.from({ length: n }, () => rnd());
+    const ring = (t: number): Vector3[] => { const c = Math.cos(spin); const s = Math.sin(spin); return Array.from({ length: n }, (_, j) => { const a = (j / n) * Math.PI * 2; const w = (high * 1.38 * (1 - t)) * (t < 1 ? wob[j]! : 1) + 1.5; const u = Math.cos(a) * w + Math.sign(Math.cos(a)) * Math.min(1, Math.abs(Math.cos(a)) * 1.3) * (long / 2); const v = Math.sin(a) * w; const [p, q] = [x + u * c - v * s, z + u * s + v * c]; return new Vector3(p, t ? land.height(x, z) - 3 + high * (t - 0.16 * t * rise[(j * (n - 1)) % n]!) : land.height(p, q) - 3, q); }); };
+    b.skin([ring(0), ring(0.52), ring(1)], SLAG, { smooth: false });
+  }
+}
+
 /** Was dicht an der Bahn steht, wo sonst nur Bande und Nacht wären. Jeder Bau hat im Werk eine Aufgabe und kommt nur einmal vor. */
-export function nearby(b: Body, track: Track, land: Ground): void { pipeRack(b, track, land); ladleLine(b, land); stacker(b, track, land); }
+export function nearby(b: Body, track: Track, land: Ground): void { pipeRack(b, track, land); ladleLine(b, land); stacker(b, track, land); heaps(b, land); }
