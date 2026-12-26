@@ -95,13 +95,14 @@ function stacker(b: Body, track: Track, land: Ground): void {
 
 /** Alte Schlacke: x, z, Kammhöhe, Kammlänge, Drehung. Drei Gruppen: neben der Startgeraden, neben dem Slalom und in der letzten Kehre. */
 const HEAPS = [[455, -262, 46, 150, 0.12], [640, -222, 34, 96, -0.22], [800, -284, 58, 170, 0.05], [205, 1168, 40, 110, 0.5], [330, 1232, 60, 180, 0.2], [488, 1190, 36, 90, -0.3], [-560, 402, 42, 120, 1.2], [-516, 520, 56, 160, 1.45], [-585, 640, 34, 90, 1.0]] as const;
-const SLAG: Look = { skin: Skin.Stone, color: [0.118, 0.110, 0.140], pane: 0, floor: 0 };
+const SLAG: Look = { skin: Skin.Stone, color: [0.118, 0.110, 0.140], pane: 0, floor: 0 }; const FOOT: Look = { ...SLAG, color: [0.062, 0.058, 0.078] };
 /** Kantiger Rücken aus Schlacke, gekippt von Wagen, die oben entlangfuhren: gerade Flanken im Schüttwinkel, der Kamm steigt und fällt. */
 function heaps(b: Body, land: Ground): void {
   for (const [x, z, high, long, spin] of HEAPS) {
     const rnd = seeded(Math.round(x + z * 7)); const n = 9; const wob = Array.from({ length: n }, (_, i) => (i % 2 ? 0.74 : 1.06) + 0.22 * rnd()); const rise = Array.from({ length: n }, () => rnd());
-    const ring = (t: number): Vector3[] => { const c = Math.cos(spin); const s = Math.sin(spin); return Array.from({ length: n }, (_, j) => { const a = (j / n) * Math.PI * 2; const w = (high * 1.38 * (1 - t)) * (t < 1 ? wob[j]! : 1) + 1.5; const u = Math.cos(a) * w + Math.sign(Math.cos(a)) * Math.min(1, Math.abs(Math.cos(a)) * 1.3) * (long / 2); const v = Math.sin(a) * w; const [p, q] = [x + u * c - v * s, z + u * s + v * c]; return new Vector3(p, t ? land.height(x, z) - 3 + high * (t - 0.24 * t * rise[Math.min(j, n - j)]!) : land.height(p, q) - 3, q); }); };
-    b.skin([ring(0), ring(0.58), ring(1)], SLAG, { smooth: false });
+    const ring = (t: number): Vector3[] => { const c = Math.cos(spin); const s = Math.sin(spin); return Array.from({ length: n }, (_, j) => { const a = (j / n) * Math.PI * 2; const w = (high * 1.38 * (1 - t)) * (t < 1 ? wob[j]! : 1) + (t < 1 ? 1.5 : 0); const u = Math.cos(a) * w + Math.sign(Math.cos(a)) * Math.min(1, Math.abs(Math.cos(a)) * 1.3) * (long / 2); const v = Math.sin(a) * w; const [p, q] = [x + u * c - v * s, z + u * s + v * c]; return new Vector3(p, t ? land.height(x, z) - 3 + high * (t - 0.24 * t * rise[Math.min(j, n - j)]!) : land.height(p, q) - 3, q); }); };
+    // Der Fuß ist dunkler, dort liegt die älteste Schlacke. Oben läuft sie ohne Deckel in einem Grat zusammen
+    b.skin([ring(0), ring(0.25)], FOOT, { smooth: false, caps: false }); b.skin([ring(0.25), ring(0.62), ring(1)], SLAG, { smooth: false, caps: false });
   }
 }
 

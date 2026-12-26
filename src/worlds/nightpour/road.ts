@@ -31,7 +31,7 @@ function roadMaterial(heat: IUniform<Heat>, sheet: DataTexture, track: Track, ti
       void main() {
         vec3 col = vCol.rgb; vec3 v = normalize(vView);
         if (vCol.a > 0.5 && vCol.a < 1.5) {
-          vec4 t = texture2D(uMap, vUv); float wet = smoothstep(0.23, 0.13, t.g); t.rgb *= t.rgb; vec3 n = normalize(vN);
+          vec4 t = texture2D(uMap, vUv); float wet = smoothstep(0.205, 0.135, t.g); t.rgb *= t.rgb; vec3 n = normalize(vN);
           vec2 m = vec2(vRoad.z * ${at(half)}, vRoad.x); vec4 dm = vec4(dFdx(m), dFdy(m)); float along = min(vRoad.x, vRoad.y); float edge = (vRoad.z - uHeat.edge) * ${at(half)}; float field = smoothstep(-60.0, 0.0, along) * uHeat.power;
           // Wo es heiß wird, enden die Spurlinien schon vor der Einfahrt, Anstrich wie Leuchten. Die einzige helle Linie ist dann die Grenze
           float bare = smoothstep(-6.0, -4.0, edge) * smoothstep(-240.0, -110.0, along) * uHeat.power; t.rgb = min(t.rgb, vec3(mix(1.0, 0.045, bare))); t.a *= (1.0 - 0.6 * field) * (1.0 - bare);

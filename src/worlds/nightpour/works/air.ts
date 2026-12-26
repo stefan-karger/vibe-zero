@@ -14,7 +14,7 @@ export const ON_CRAFT: Shine = { dir: GLOW, glow: [0.20, 0.13, 0.12], bounce: [0
 const flat = Math.hypot(GLOW.x, GLOW.z);
 /** Tiefe Nacht im Werk: violettblauer Himmel wie über Saltglass nach Mitternacht, zur Gießhalle hin rußiges Rostrot. */
 export const NIGHT = {
-  high: [0.0120, 0.0120, 0.0290], low: [0.0200, 0.0160, 0.0270], mid: [0.0260, 0.0210, 0.0400], cool: [0.0420, 0.0310, 0.0520], warm: [0.110, 0.045, 0.045],
+  high: [0.0190, 0.0190, 0.0460], low: [0.0200, 0.0160, 0.0270], mid: [0.0400, 0.0340, 0.0660], cool: [0.0600, 0.0470, 0.0840], warm: [0.110, 0.045, 0.045],
   sun: [GLOW.x / flat, GLOW.z / flat], density: 0.00019, end: 7200, rise: 0.55,
   haze: [], tint: [0, 0, 0], hazeGain: 0,
   dip: { at: [0, 0, 1], by: 0 },

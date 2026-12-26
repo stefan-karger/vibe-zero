@@ -14,7 +14,7 @@ export const DARK: Look = { skin: Skin.Stone, color: [0.014, 0.014, 0.022], pane
 const WHITE: Look = { skin: Skin.Light, color: [0.36, 0.41, 0.46] };
 const light = (r: number, g: number, b: number): Look => ({ skin: Skin.Light, color: [r, g, b] });
 /** Röhren und Dachkanten im Türkis der Bande, Bernstein für Wegweiser, und das gedämpfte Licht hinter den Fensterbändern. */
-export const CYAN = light(0.10, 0.70, 0.78); export const AMBER = light(1.0, 0.44, 0.05); const DIM = light(0.105, 0.128, 0.150);
+export const CYAN = light(0.10, 0.70, 0.78); export const AMBER = light(1.0, 0.44, 0.05); const DIM = light(0.105, 0.128, 0.150); const WARM = light(0.300, 0.240, 0.150);
 const POUR = light(0.62, 0.125, 0.028);
 /** Rückwand der Rinne unter dem Stahl, nur schwach angestrahlt. */
 const SCORCHED = light(0.030, 0.0072, 0.0040);
@@ -81,12 +81,18 @@ function gasholder(b: Body, land: Ground): void {
 }
 
 /** Lange Halle mit Sägedach auf dunklem Sockel, unter dem Dach ein Gurt. Dazwischen lange Fensterbänder, jedes anders lang, manche dunkel. `slots` weiße Schlitze auf beiden Längsseiten. */
-function hall(b: Body, land: Ground, x: number, z: number, long: number, wide: number, high: number, spin: number, slots = 0, look = STEEL): void {
+function hall(b: Body, land: Ground, x: number, z: number, long: number, wide: number, high: number, spin: number, slots = 0, look = STEEL, bands = !slots): void {
   const at = place(land, x, z, spin, 5); b.skin([box(at, 0, long / 2, wide / 2), box(at, high, long / 2, wide / 2)], look, { smooth: false });
   b.skin([box(at, 0, long / 2 + 1.2, wide / 2 + 1.2), box(at, high * 0.15, long / 2 + 1.2, wide / 2 + 1.2)], DARK, { smooth: false }); b.skin([box(at, high * 0.80, long / 2 + 1, wide / 2 + 1), box(at, high * 0.86, long / 2 + 1, wide / 2 + 1)], DARK, { smooth: false });
-  const rnd = seeded(Math.round(Math.abs(x * 3 + z))); if (!slots) for (const side of [-1, 1]) for (let u = -long / 2 + 14; u < long / 2 - 30;) { const e = Math.min(u + 18 + rnd() * 74, long / 2 - 12); const lit = rnd(); if (lit > 0.35) b.beam(at(u, high * 0.70, side * (wide / 2 + 0.3)), at(e, high * 0.70, side * (wide / 2 + 0.3)), UP, 3.2, 0.8, lit > 0.82 ? WHITE : DIM); u = e + 9 + rnd() * 30; }
+  const rnd = seeded(Math.round(Math.abs(x * 3 + z))); if (bands) for (const side of [-1, 1]) for (let u = -long / 2 + 14; u < long / 2 - 30;) { const e = Math.min(u + 18 + rnd() * 74, long / 2 - 12); const lit = rnd(); if (lit > 0.35) b.beam(at(u, high * 0.70, side * (wide / 2 + 0.3)), at(e, high * 0.70, side * (wide / 2 + 0.3)), UP, 3.2, 0.8, lit > 0.82 ? WHITE : DIM); u = e + 9 + rnd() * 30; }
   const n = Math.round(long / 46); for (let i = 0; i < n; i++) { const u = -long / 2 + ((i + 0.5) * long) / n; b.beam(at(u - 9, high + 7, -wide / 2), at(u - 9, high + 7, wide / 2), UP, 16, 5, look); }
   for (let i = 0; i < slots; i++) for (const side of [-1, 1]) { const u = (i - (slots - 1) / 2) * long * 0.27; b.beam(at(u, high * 0.22, side * (wide / 2 + 0.4)), at(u, high * 0.86, side * (wide / 2 + 0.4)), at(1, 0, 0).sub(at(0, 0, 0)), 5.5, 1, WHITE); }
+}
+
+/** Montagehalle an der letzten Kurve, hier bekommen die Bögen ihre Röhren. Die Nachtschicht arbeitet: drei Reihen Fenster zur Bahn hin, in Gruppen erleuchtet, warm und eisweiß gemischt wie in der Stadt. */
+function assembly(b: Body, land: Ground): void {
+  const [x, z, long, wide, high, spin] = [-1185, -150, 500, 96, 88, -0.62] as const; hall(b, land, x, z, long, wide, high, spin, 0, PLATE, false); const at = place(land, x, z, spin, 5); const rnd = seeded(41); const step = 10.4; const n = Math.floor((long - 30) / step);
+  for (const y of [0.30, 0.45, 0.60]) for (let i = 0; i < n;) { const run = 1 + Math.floor(rnd() * 6); const q = rnd(); if (q > 0.36) for (let k = i; k < Math.min(n, i + run); k++) { const u = (k - (n - 1) / 2) * step; b.beam(at(u - 3.6, high * y, wide / 2 + 0.3), at(u + 3.6, high * y, wide / 2 + 0.3), UP, 5.4, 0.8, q > 0.62 ? WARM : q > 0.5 ? WHITE : DIM); } i += run + 1; }
 }
 
 /** Ein Lichtbogen, wie er in Saltglass über der Fahrbahn steht, noch ohne Röhren und glühend, auf zwei Sockeln, quer zur z-Achse. */
@@ -112,7 +118,7 @@ export function works(b: Body, land: Ground): void {
   hall(b, land, 3790, -760, 760, 150, 120, Math.PI / 2 + 0.05); hall(b, land, 3860, 220, 900, 150, 96, Math.PI / 2 - 0.08); hall(b, land, 3960, -330, 420, 90, 150, Math.PI / 2);
   for (const [x, z, h] of [[3930, -30, 290], [3985, 60, 255]] as const) { const at = place(land, x, z, 0); b.skin([round(at, 0, 11, 12), round(at, h * 0.7, 7.5, 12), round(at, h, 7, 12)], STEEL); }
   hall(b, land, 1500, 2350, 1300, 140, 92, 0.05); hall(b, land, -1900, 720, 900, 130, 88, Math.PI / 2 + 0.1); hall(b, land, 3050, -2850, 900, 140, 96, 0.5);
-  coolingRow(b, land);
+  coolingRow(b, land); assembly(b, land);
   // Gießrinne: aufgeständert, von einem Abstichhaus zum nächsten. Man sieht nur die Rückwand, oben hell, nach unten verrußt
   { const [a, c] = [new Vector3(3440, 60, -1050), new Vector3(TAP.x, 60, TAP.z)]; const side = c.clone().sub(a).cross(UP).normalize().multiplyScalar(-1); const wall = (y: number, d: number, high: number, look: Look): void => { const o = side.clone().multiplyScalar(d).add(new Vector3(0, y, 0)); b.beam(a.clone().add(o), c.clone().add(o), UP, high, 1.4, look); };
     b.beam(a, c, UP, 7, 17, STEEL); wall(5, -7.5, 5, STEEL); wall(9, 7.6, 13, PLATE); wall(12.4, 6.6, 2.2, POUR); wall(8.6, 6.6, 5.2, SCORCHED); wall(16.6, 7.6, 2, STEEL);
