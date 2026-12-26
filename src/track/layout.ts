@@ -11,8 +11,8 @@ export interface ControlPoint {
   curl: number;
 }
 
-/** Schubplatte, Ladestreifen, Lücke zum Springen, Rand ohne Bande. */
-export type ZoneKind = 'dash' | 'recharge' | 'gap' | 'open';
+/** Schubplatte, Ladestreifen, Lücke zum Springen, Rand ohne Bande, Blankeis, Hitze. */
+export type ZoneKind = 'dash' | 'recharge' | 'gap' | 'open' | 'ice' | 'heat';
 
 /** Zonen hängen am Kontrollpunkt-Parameter t, damit sie Layoutänderungen mitmachen. */
 export interface ZoneDef {
@@ -22,6 +22,8 @@ export interface ZoneDef {
   /** Querlage als Anteil der halben Breite, -1 = linke Kante, 1 = rechte Kante. */
   u0?: number;
   u1?: number;
+  /** Nur in dieser Stufe des Rennens, siehe Race.stage. Ohne Angabe immer. */
+  stage?: number;
 }
 
 export interface TrackLayout {

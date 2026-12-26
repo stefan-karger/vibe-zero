@@ -1,5 +1,5 @@
-// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, das Zeitfahren gegen den Geist, die Auswahl der Strecke und des Gleiters, je vier Stellen beider Strecken, Handys, alle Gleiter im Studio, die Pläne beider Strecken.
-// node scripts/pictures.mjs [titel] [rennen] [zeitfahren] [auswahl] [umsteigen] [strecke] [wueste] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
+// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, das Zeitfahren gegen den Geist, die Auswahl der Strecke und des Gleiters, je vier Stellen aller Strecken, Handys, alle Gleiter im Studio, die Pläne aller Strecken.
+// node scripts/pictures.mjs [titel] [rennen] [zeitfahren] [auswahl] [umsteigen] [strecke] [wueste] [stahlwerk] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -18,6 +18,8 @@ const TRACK = [12, 18.4, 31.2, 34.4];
 /** In der Wüste: Start, letzte Kurve, Looping. Dazu die Röhre: Stelle auf der Strecke in Metern und wie lange der Gleiter dort mit gehaltenem Lenken herumwandert. */
 const DUNES = [3.2, 33, 41.6];
 const PIPE = { s: 3700, after: 1.3 };
+/** Stahlwerk: Start, Engstelle, glühende Kurve in der letzten Runde, Kühlbögen. Jede Stelle mit dem Gleiter, der dort dicht hinter anderen fährt. */
+const FOUNDRY = [['medium', 'limelight', 3.9], ['easy', 'limelight', 10.75], ['medium', 'undertow', 106.75], ['medium', 'parallax', 33.5]];
 /** Zeitfahren: Sekunden seit Grün. Der zweite Versuch gibt etwas später Gas und zieht vor dem Bild zur Seite, so ist der Geist zu sehen. */
 const TRIAL = { at: 12.6, late: 0.045, aside: 0.45 };
 const PHONES = { hoch: { at: 28, width: 390, height: 844, show: 352 }, quer: { at: 18.4, width: 844, height: 390, show: 1120 } };
@@ -47,7 +49,7 @@ try {
     }
     return files;
   };
-  const four = (files, to) => magick('montage', ...files, '-tile', '2x', '-geometry', '800x450+3+3', '-background', '#0a1020', '-quality', '84', to);
+  const four = (files, to) => magick('montage', ...files, '-tile', files.length === 3 ? '3x' : '2x', '-geometry', '800x450+3+3', '-background', '#0a1020', '-quality', '84', to);
   await page.setViewportSize({ width: 1600, height: 900 });
   if (want('titel')) magick(...(await stops(page, `${FIELD}&glider=longshot`, [TITLE], 'titel')), '-quality', '88', 'docs/vibe-zero.jpg');
   if (want('rennen')) four([...(await stops(page, FIELD, RACE, 'rennen')), ...(await stops(page, FAST, [WIN], 'ziel'))], 'docs/race.jpg');
@@ -94,7 +96,7 @@ try {
     await page.goto(new URL('?level=0', base).href, { waitUntil: 'load', timeout: 60000 });
     await page.waitForFunction(() => window.vibeZero?.titled, null, { timeout: 60000 });
     await page.keyboard.press('Space');
-    for (const world of ['saltglass', 'mirage']) {
+    for (const world of ['saltglass', 'mirage', 'nightpour']) {
       await page.waitForFunction((w) => window.vibeZero.choosing && window.vibeZero.world === w && !window.vibeZero.dark, world, { timeout: 60000 });
       await page.waitForTimeout(1500);
       files.push(`${dir}/auswahl-${world}.png`);
@@ -128,11 +130,16 @@ try {
     await page.goto(new URL('?track=mirage&rivals=0&freeze&level=0', base).href, { waitUntil: 'load', timeout: 60000 });
     await page.waitForFunction(() => window.vibeZero?.step, null, { timeout: 60000 });
     for (const key of ['KeyW', 'KeyD']) await page.keyboard.down(key);
-    await page.evaluate(({ s, after }) => { const { sim, step } = window.vibeZero; step(0.1); sim.placeAt(s, 0, 270); step(after); }, PIPE);
+    await page.evaluate(({ s, after }) => { const { sim, race, run, step } = window.vibeZero; while (race.phase !== 'green') run(1 / 120); run(3); sim.placeAt(s, 0, 270); step(after); }, PIPE);
     for (const key of ['KeyW', 'KeyD']) await page.keyboard.up(key);
     await page.waitForTimeout(200);
     await page.screenshot({ path: pipe });
     four([start, pipe, bend, loop], 'docs/mirage.jpg');
+  }
+  if (want('stahlwerk')) {
+    const files = [];
+    for (const [level, glider, t] of FOUNDRY) files.push(...(await stops(page, `?track=nightpour&auto=calm&rivals=19&class=${level}&glider=${glider}`, [t], `stahlwerk-${glider}`)));
+    four(files, 'docs/nightpour.jpg');
   }
   if (want('handy')) {
     const shown = [];
@@ -163,4 +170,4 @@ try {
 } finally {
   await browser.close();
 }
-if (want('plan')) for (const track of ['saltglass', 'mirage']) execFileSync(process.execPath, ['scripts/plot-map.ts', track], { stdio: 'inherit' });
+if (want('plan')) for (const track of ['saltglass', 'mirage', 'nightpour']) execFileSync(process.execPath, ['scripts/plot-map.ts', track], { stdio: 'inherit' });

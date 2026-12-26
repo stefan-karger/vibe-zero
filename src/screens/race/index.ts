@@ -8,7 +8,7 @@ import { formatTime, type HudState } from '../../game/hud';
 import type { Presses } from '../../game/input';
 import type { FrameLook } from '../../render/pipeline';
 import { Driver } from '../../sim/driver';
-import { LAPS } from '../../sim/race';
+import { LAPS, type Race } from '../../sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, type ShipInput } from '../../sim/ship-sim';
 import type { Craft } from './craft';
 import { Ears } from './ears';
@@ -27,6 +27,8 @@ const CALLED = 8;
 const NAGGING = 20;
 /** Und nach einem Unglück erst einmal gar nichts. */
 const SHOCK = 8;
+/** Ändert sich die Strecke, meldet es das Display frühestens und spätestens so lange danach und lässt es so lange stehen, in Sekunden. */
+const NEWS = { after: 2.2, until: 10, stays: 2.4 } as const;
 /** Funken zwischen zwei Gegnern sieht man nur bis hier, in Metern. */
 const SIGHT = 400;
 
@@ -67,6 +69,8 @@ export class RaceScreen implements Screen {
   /** Bestzeit vor der letzten Zieldurchfahrt, für den Abstand in der Meldung. */
   private bestBefore = 0;
   private messageLeft = 0;
+  /** Bis zu diesem Stand der Strecke ist alles gemeldet. */
+  private told = 0;
   /** Noch nicht gerechnete Zeit, weniger als ein Physik-Tick. */
   private rest = 0;
   /** Im Spiegel nicht zu sehen: der eigene Gleiter und was nur um die Kamera herum schwebt. */
@@ -159,7 +163,7 @@ export class RaceScreen implements Screen {
 
   /** Zurück an den Start. `fresh` lost Tagesform und Startplätze neu aus. */
   restart(fresh = true): void {
-    const { pads, venues, venue: { race, field, me, sim, pilot, cruise, cruiseEyes } } = this.game;
+    const { pads, venues, venue: { field, sim, pilot, cruise, cruiseEyes } } = this.game;
     pads.go = false; // am Touchscreen gibt es kein Gas zum Festhalten, dort wartet „Start“
     this.choice = this.nextChoice;
     this.waiting = true;
@@ -167,8 +171,7 @@ export class RaceScreen implements Screen {
       venues.dice.rewind();
       field.draw();
     }
-    if (this.trial) race.lineUp([me.id], 1);
-    else race.lineUp(field.grid, LAPS);
+    this.lineUp();
     field.reset(this.choice === 'solo' ? 'medium' : this.choice);
     cruise.reset();
     cruiseEyes.reset();
@@ -178,11 +181,19 @@ export class RaceScreen implements Screen {
     if (!this.racing) sim.reset(); // Messfahrten beginnen am festen Startpunkt
     this.ghost.lineUp(sim, this.trial);
     Object.assign(this.input, NEUTRAL_INPUT);
-    this.rest = this.fastest = this.lamps = this.wrongWayFor = this.warnAt = this.look.flash = 0;
+    this.rest = this.fastest = this.lamps = this.wrongWayFor = this.warnAt = this.told = this.look.flash = 0;
     this.craft.settle();
     this.say('', 0);
     this.alarm.reset();
+    this.game.audio.quiet('wake');
     this.mend();
+  }
+
+  /** Stellt auf, wer in der gewählten Klasse fährt. */
+  lineUp(): void {
+    const { race, field, me } = this.game.venue;
+    if (this.trial) race.lineUp([me.id], 1);
+    else race.lineUp(field.grid, LAPS);
   }
 
   /** Nach einem Unglück oder am Start: Der Gleiter ist wieder ganz, die Kamera hängt ohne Übergang an ihm. */
@@ -201,13 +212,23 @@ export class RaceScreen implements Screen {
     this.messageLeft = seconds;
   }
 
+  /** Hat sich die Strecke geändert, steht es einmal im Display, sobald dort Platz ist. Wer gleich über die Linie fährt, bekommt erst seine Runde gemeldet. Wenn es längst zu sehen war, kommt nichts mehr. */
+  private tell({ stage, since }: Race): void {
+    const { world, track, sim } = this.game.venue;
+    const news = world.news?.[stage - 1];
+    if (!news || this.told >= stage || this.messageLeft > 0 || this.finished || this.lostFor > 0 || since < NEWS.after || since > NEWS.until) return;
+    if (track.length - sim.local.s < 1.25 * sim.speed * NEWS.stays) return; // auch wenn er noch boostet
+    this.say(news[0], NEWS.stays, news[1]);
+    this.told = stage;
+  }
+
   notice(text: string): void {
     // Im Stand steht es in der Tastenhilfe, am Touchscreen zeigt es das Symbol
     if (!this.panel.showHelp && this.game.stage.device !== 'touch') this.say(text, 1.2);
   }
 
   update(dt: number, pressed: Presses): void {
-    const { config, reader, curtain, audio, pads, venue: { sim, pilot } } = this.game;
+    const { config, reader, curtain, audio, pads, venue: { sim, race, pilot } } = this.game;
     const { input, alarm } = this;
     if (!pilot) {
       const held = input.boost; // bleibt, bis ein Tick ihn verbraucht
@@ -233,6 +254,7 @@ export class RaceScreen implements Screen {
     if (alarm.raised) this.warn();
     if (config.pulse !== null && alarm.level) alarm.pulse = config.pulse;
     if (this.messageLeft > 0 && (this.messageLeft -= dt) <= 0) Object.assign(this.panel, { message: '', record: false });
+    if (this.racing) this.tell(race);
     this.idleFor = sim.speed < 1 && this.lostFor === 0 && (!this.racing || this.waiting) ? this.idleFor + dt : 0;
     const against = sim.speed > 20 && sim.vel.dot(sim.local.frame.tangent) < 0;
     this.wrongWayFor = against ? this.wrongWayFor + dt : 0;
@@ -268,7 +290,7 @@ export class RaceScreen implements Screen {
   }
 
   private tick(): void {
-    const { audio, display: { chase }, venue: { sim, race, field, pilot, cruise, cruiseEyes } } = this.game;
+    const { audio, display: { chase }, venue: { world, sim, race, field, pilot, cruise, cruiseEyes } } = this.game;
     const { input, craft, look, finished } = this;
     craft.before(sim);
     if (finished) {
@@ -283,6 +305,7 @@ export class RaceScreen implements Screen {
         if (!this.alone) field.step(race);
       }
       race.step(FIXED_DT);
+      if (race.since === 0) audio.perform('wake', `wake-${world.id}`); // gerade ändert sich die Strecke
       if (green && this.trial && !finished) this.ghost.step(sim, input.throttle);
       if (race.lamps > this.lamps) this.lampLit();
     } else if (!this.waiting) sim.step(input);
@@ -341,7 +364,7 @@ export class RaceScreen implements Screen {
     if (!pilot && best) saveBest(world.bestKey, time);
   }
 
-  /** Im Ziel: Die Menge jubelt, je weiter vorn, desto lauter, und der Ansager nennt den Platz. Allein zählt nur die Zeit. */
+  /** Im Ziel: Die Menge jubelt oder das Horn der Station grüßt, je weiter vorn, desto lauter, und der Ansager nennt den Platz. Allein zählt nur die Zeit. */
   private cheer(): void {
     const { audio, vehicle, venue: { sim, world, me: { finish, place } } } = this.game;
     audio.quiet('voice'); // was er noch sagen wollte, zählt nicht mehr
@@ -356,10 +379,11 @@ export class RaceScreen implements Screen {
   }
 
   private lost(reason: keyof typeof AFTER): void {
-    const { audio, time, venue: { wreck, sim } } = this.game;
+    const { audio, time, venue: { wreck, sim, world } } = this.game;
     audio.quiet('voice');
     this.warnAt = Math.max(this.warnAt, time + SHOCK);
     const fall = reason === 'fall';
+    if (this.messageLeft > 0 && world.news?.some(([text]) => text === this.panel.message)) this.told--; // das hat er nicht zu Ende gelesen
     if (!this.finished) this.say(fall ? 'Off the track' : this.alone ? 'Out of energy' : 'Eliminated', fall ? 1.6 : 2, this.alone || fall ? '' : 'Out of energy');
     this.lostFor = 1e-6;
     this.doom = reason;
@@ -403,7 +427,7 @@ export class RaceScreen implements Screen {
     venue.draw(chase.camera, dt, time, racing ? race.lamps : 0, !racing ? 99 : race.phase === 'green' ? race.clock : -1);
     if (!alone) field.place(race, alpha, dt, race.phase === 'lights' ? 0.55 + 0.45 * Math.sin(time * 9) ** 2 : 0.2);
     if (rear.tick(dt)) {
-      rear.aim(target.pos, chase.fwd, chase.up);
+      rear.aim(target.pos, chase.fwd, chase.up, venue.environment.rear);
       if (!alone) field.show(rear.camera, time);
       rear.capture(renderer, scene, this.notInMirror);
     }

@@ -4,12 +4,16 @@ import { Field } from '../src/game/field';
 import type { ShipFleet } from '../src/render/contracts';
 import { buildBodies, solidAt } from '../src/worlds/mirage/environment';
 import { Dunes } from '../src/worlds/mirage/desert/dunes';
+import { buildBodies as buildStation, solidAt as solidAtStation } from '../src/worlds/moondog/environment';
+import { Mountain } from '../src/worlds/moondog/polar/mountain';
+import { buildBodies as buildWorks, solidAt as solidAtWorks } from '../src/worlds/nightpour/environment';
+import { Yard } from '../src/worlds/nightpour/works/yard';
 import { buildCity } from '../src/worlds/saltglass/city/build';
 import { createCourse, Driver } from '../src/sim/driver';
-import { CRUISE, Race } from '../src/sim/race';
+import { CRUISE, LAPS, Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
 import type { Track } from '../src/track/track';
-import { trackOf, WORLDS, type World } from '../src/worlds';
+import { ALL_WORLDS, trackOf, type World } from '../src/worlds';
 import { garage } from '../src/game/drivers';
 import { HANDLING } from '../src/vehicles/limelight/handling';
 
@@ -19,6 +23,8 @@ const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 21
 const SOLID: Record<string, (track: Track) => (at: Vector3) => boolean> = {
   saltglass: (track) => { const { solids } = buildCity(track); return (at) => solids.inside(at.x, at.y, at.z); },
   mirage: (track) => { const dunes = new Dunes(track); const { posts } = buildBodies(track, dunes); return (at) => solidAt(at, dunes, posts); },
+  moondog: (track) => { const mountain = new Mountain(track); const { posts } = buildStation(track, mountain); return (at) => solidAtStation(at, mountain, posts); },
+  nightpour: (track) => { const yard = new Yard(); const { posts } = buildWorks(track, yard); return (at) => solidAtWorks(at, yard, posts); },
 };
 function openAir(world: World): (at: Vector3) => boolean {
   const make = SOLID[world.id]; if (!make) throw new Error(`In SOLID fehlt ein Eintrag für ${world.id}`);
@@ -28,18 +34,18 @@ function openAir(world: World): (at: Vector3) => boolean {
 
 describe('Auswahl der Strecke', () => {
   it('behält Kurznamen und Schlüssel der Bestzeiten, sonst verlieren alle ihre Zeiten', () => {
-    expect(WORLDS.slice(0, 2).map((w) => [w.id, w.bestKey])).toEqual([['saltglass', 'vibe-zero.best.saltglass-barrage.v1'], ['mirage', 'vibe-zero.best.mirage-meridian.v1']]);
+    expect(Object.fromEntries(ALL_WORLDS.map((w) => [w.id, w.bestKey]))).toMatchObject({ saltglass: 'vibe-zero.best.saltglass-barrage.v1', mirage: 'vibe-zero.best.mirage-meridian.v1' });
   });
 
   it('kennt jede Welt mit eigenem Namen, Ort und eigener Bestzeit', () => {
-    for (const pick of [(w: World) => w.id, (w: World) => w.layout.name, (w: World) => w.place, (w: World) => w.bestKey]) expect(new Set(WORLDS.map(pick)).size).toBe(WORLDS.length);
+    for (const pick of [(w: World) => w.id, (w: World) => w.layout.name, (w: World) => w.place, (w: World) => w.bestKey]) expect(new Set(ALL_WORLDS.map(pick)).size).toBe(ALL_WORLDS.length);
   });
 
   it('jede Strecke hat Musik, deren Schleife nach vorn läuft', () => {
-    for (const { songs } of WORLDS) for (const { title, from, to, volume } of songs) expect(title !== '' && from > 0 && to > from && volume > 0 && volume <= 1, title).toBe(true);
+    for (const { songs } of ALL_WORLDS) for (const { title, from, to, volume } of songs) expect(title !== '' && from > 0 && to > from && volume > 0 && volume <= 1, title).toBe(true);
   });
 
-  it.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s: Die Kamera steht frei, neben der Strecke, und sieht sie', { timeout: 30000 }, (_, world) => {
+  it.each(ALL_WORLDS.map((w) => [w.layout.name, w] as const))('%s: Die Kamera steht frei, neben der Strecke, und sieht sie', { timeout: 30000 }, (_, world) => {
     const free = openAir(world); const track = trackOf(world);
     const from = new Vector3(...world.view.from); const at = new Vector3(...world.view.at);
     // Sie schwebt bis zu 14 Meter hin und her
@@ -57,10 +63,11 @@ describe('Auswahl der Strecke', () => {
     expect(seen).toBeGreaterThan(300);
   });
 
-  it.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s: Dahinter fahren die Gegner verteilt über die ganze Strecke', { timeout: 30000 }, (_, world) => {
+  it.each(ALL_WORLDS.map((w) => [w.layout.name, w] as const))('%s: Dahinter fahren die Gegner verteilt über die ganze Strecke', { timeout: 30000 }, (_, world) => {
     const track = trackOf(world); const fleet = { object: { visible: true }, set() {}, commit() {} } as unknown as ShipFleet;
     const field = new Field(track, garage(19), fleet, seeded(4)); const race = new Race(track, [...field.ships, new ShipSim(track, HANDLING)]);
     field.join(race); field.parade(race, world.view.at);
+    expect([race.stage, race.since]).toEqual([LAPS - 1, Infinity]); // die Strecke zeigt sich ohne Übergang wie in der letzten Runde
     // Schon beim Öffnen fährt jemand durchs Bild
     const seen = new Vector3(...world.view.at); expect(Math.min(...field.ships.map((s) => s.pos.distanceTo(seen)))).toBeLessThan(200);
     for (let t = 0; t < 90; t += FIXED_DT) { field.step(race); race.step(FIXED_DT); race.contacts.touched = 0; }
@@ -75,7 +82,7 @@ describe('Auswahl der Strecke', () => {
   });
 });
 
-describe.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s lässt sich fahren', (_, world) => {
+describe.each(ALL_WORLDS.map((w) => [w.layout.name, w] as const))('%s lässt sich fahren', (_, world) => {
   const track = trackOf(world); const course = createCourse(track, HANDLING);
   it.each([['mit vollem Einsatz', { boost: true }], ['im Ausrolltempo nach dem Ziel', { speedLimit: CRUISE }]] as const)('%s: zwei Runden ohne Sturz und ohne Berührung', (_, options) => {
     const sim = new ShipSim(track, HANDLING); const driver = new Driver(sim, course, { ...options }); const input = { ...NEUTRAL_INPUT };

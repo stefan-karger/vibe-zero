@@ -2,7 +2,7 @@ import { DoubleSide, ShaderMaterial } from 'three';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
 import { AFTERNOON } from './air';
 import { DAYLIGHT } from './ground';
-import { SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './sunmap';
+import { SUNMAP_FRAGMENT, type SunMap } from '../../shared/sunmap';
 
 const v3 = (c: readonly number[]): string => `vec3(${c.map((x) => x.toFixed(4)).join(', ')})`;
 
@@ -12,7 +12,7 @@ export function facadeMaterial(sun: SunMap): ShaderMaterial {
     name: 'bauwerk', side: DoubleSide, uniforms: { uAir: shared.uAir, uTime: shared.uTime, ...sun.uniforms },
     vertexShader: /* glsl */ `
       attribute vec4 aCol; varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin;
-      ${FOG_VERTEX} ${SUNMAP_VERTEX}
+      ${FOG_VERTEX} ${sun.vertex}
       void main() {
         vN = normal; vView = cameraPosition - position; vUv = uv; vCol = aCol.rgb / 255.0; vCol *= vCol; vSkin = aCol.a; vFog = fogAt(position); vSun = sunAt(position, normal);
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);

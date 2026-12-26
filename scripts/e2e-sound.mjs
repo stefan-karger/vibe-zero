@@ -1,5 +1,5 @@
 // Prüft den Ton in Chrome: Musik erst nach dem Start, M und das Symbol am Handy, Merken, verdeckter Tab, die Naht der Schleife
-// und ob jeder Klang im richtigen Augenblick kommt. Braucht laufendes npm run dev. node scripts/e2e-sound.mjs [keys|gamepad|effects|passing|travel|recipes|packs|missing|silent|seam|change|early|touch|title]
+// und ob jeder Klang im richtigen Augenblick kommt. Braucht laufendes npm run dev. node scripts/e2e-sound.mjs [keys|gamepad|effects|wake|passing|travel|recipes|packs|missing|silent|seam|change|early|touch|title]
 import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL ?? 'http://localhost:5188';
@@ -189,8 +189,9 @@ const record = (page) => page.evaluate(async () => {
   window.played = []; window.said = []; window.started = 0; window.stopped = 0;
   const { drive } = Soundscape.prototype;
   window.match = [0, 0];
-  // Klingt der nächste Gegner nach seinem eigenen Gleiter? Gezählt wird, solange er gut zu hören ist
-  Soundscape.prototype.drive = function (d) { drive.call(this, d); if (d.rival > 0.12) { window.match[1]++; if (this.rival.buffer === this.stock.loops.get(`engine-${d.kind}`)) window.match[0]++; } };
+  // Klingt der nächste Gegner nach seinem eigenen Gleiter? Gezählt wird, solange er gut zu hören ist.
+  // Dazu, wie laut das Hindernis klingt, etwa Eis. Ohne Aufnahme ist es still, auch wenn die Lautstärke stimmt
+  Soundscape.prototype.drive = function (d) { drive.call(this, d); window.hazard = this.hazard.recorded ? this.hazard.loud : 0; if (d.rival > 0.12) { window.match[1]++; if (this.rival.buffer === this.stock.loops.get(`engine-${d.kind}`)) window.match[0]++; } };
   Soundscape.prototype.perform = function (solo, name, ...rest) { window.said.push(name); return perform.call(this, solo, name, ...rest); };
   Soundscape.prototype.play = function (name, ...rest) { if (!name.startsWith('stray')) window.played.push(name); return play.call(this, name, ...rest); };
   AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop) window.started++; return start.apply(this, a); };
@@ -286,6 +287,33 @@ async function effects() {
   await page.context().close();
 }
 
+/** Die Strecke ändert sich im Rennen: Ihr Klang kommt genau einmal, und R oder ein ausgeschalteter Ton brechen ihn ab. */
+async function wake() {
+  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, '?track=nightpour&rivals=3&class=medium');
+  await record(page);
+  const line = async (stage) => {
+    await page.keyboard.down('KeyW');
+    await page.waitForFunction(() => window.vibeZero.race.phase === 'green' && window.vibeZero.race.clock > 0.5 && window.vibeZero.stock.ready.has('wake-nightpour'), null, { timeout: 20000 });
+    await page.evaluate(() => { const { sim } = window.vibeZero; window.said.length = 0; sim.energy = 100; sim.placeAt(sim.track.length - 60, 0, 230); sim.odometer = sim.nextLine - 60; });
+    await page.waitForFunction((stage) => window.vibeZero.race.stage === stage, stage, { timeout: 8000 });
+    await page.waitForTimeout(700);
+    return page.evaluate(() => { const at = window.stopped; return [window.said.filter((n) => n.startsWith('wake')).join(), at]; });
+  };
+  const [first, before] = await line(1);
+  check('Aufwachen: der Klang kommt genau einmal', first === 'wake-nightpour', first);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('KeyR');
+  check('Aufwachen: R bricht ihn ab', await until(page, () => page.evaluate((n) => window.stopped > n, before), 2000));
+  const [again, then] = await line(1);
+  await page.keyboard.press('KeyM');
+  check('Aufwachen: ohne Ton auch', again === 'wake-nightpour' && await until(page, () => page.evaluate((n) => window.stopped > n, then), 2000), again);
+  await page.keyboard.press('KeyM');
+  const [last] = await line(2);
+  check('Aufwachen: in der letzten Runde wieder', last === 'wake-nightpour', last);
+  check('Aufwachen: keine Fehler', seen.errors.length === 0, seen.errors.join(' | '));
+  await page.context().close();
+}
+
 /** Was vorbeikommt: ein Gegner, ein Bogen, ein Platz mehr oder weniger. */
 async function passing(world) {
   const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, `?track=${world}&rivals=3&class=medium`);
@@ -309,7 +337,7 @@ async function passing(world) {
   await page.context().close();
 }
 
-/** Ein Rennen in der Wüste, während in der Auswahl gerade noch die Stadt und ein anderer Gleiter zu hören waren. */
+/** Ein Rennen im Stahlwerk, während in der Auswahl gerade noch die Stadt und ein anderer Gleiter zu hören waren. */
 async function travel(name, options) {
   const { page, seen } = await open(options, undefined, '?rivals=19&class=medium');
   await page.waitForFunction(() => window.vibeZero.titled);
@@ -317,9 +345,9 @@ async function travel(name, options) {
   await cooked(page);
   await page.keyboard.press('Space');
   await page.waitForFunction(() => window.vibeZero.choosing && !window.vibeZero.dark);
-  await page.keyboard.press('ArrowRight');
-  await page.waitForFunction(() => window.vibeZero.world === 'mirage' && !window.vibeZero.dark, null, { timeout: 20000 });
-  check(`${name}: die neue Strecke bringt ihre Klänge mit`, await until(page, () => page.evaluate(() => { const { loops } = window.vibeZero.stock; return loops.has('air-mirage') && loops.has('stands-mirage'); }), 10000));
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(() => window.vibeZero.world === 'nightpour' && !window.vibeZero.dark, null, { timeout: 20000 });
+  check(`${name}: die neue Strecke bringt ihre Klänge mit`, await until(page, () => page.evaluate(() => { const { loops } = window.vibeZero.stock; return loops.has('air-nightpour') && loops.has('hazard-nightpour'); }), 10000));
   if (options.isMobile) check(`${name}: die der alten sind aus dem Speicher`, await page.evaluate(() => !window.vibeZero.stock.loops.has('air-saltglass')));
   await page.waitForTimeout(400);
   await page.keyboard.press('Enter');
@@ -348,6 +376,9 @@ async function travel(name, options) {
   await page.waitForFunction(() => window.vibeZero.race.clock > 7, null, { timeout: 20000 });
   const [same, total] = await page.evaluate(() => window.match);
   check(`${name}: die Gegner klingen nach ihren eigenen Gleitern`, total > 60 && same / total > 0.7, `${same} von ${total}`);
+  // In der letzten Runde glüht die ganze innere Hälfte
+  const [hot, beside] = await page.evaluate(async () => { const out = []; const { sim } = window.vibeZero; const zone = sim.track.zones.findLast(({ kind }) => kind === 'heat'); for (const u of [0.5, -0.5]) { sim.stage = 2; sim.energy = 100; sim.placeAt(zone.s0 + 60, u, 200); await new Promise((r) => setTimeout(r, 250)); out.push(window.hazard); } return out; });
+  check(`${name}: auf dem heißen Stahl klingt es anders als daneben`, hot > 0.5 && beside === 0, `${hot}, ${beside}`);
   check(`${name}: keine Fehler`, seen.errors.length === 0, seen.errors.join(' | '));
   await page.context().close();
 }
@@ -378,15 +409,15 @@ async function packs() {
   const { page } = await open({}, undefined, BARE);
   const { bad, names, seconds } = await page.evaluate(async () => {
     const { Stock } = await import('/src/audio/stock.ts');
-    const { WORLDS } = await import('/src/worlds/index.ts'); const { VEHICLES } = await import('/src/vehicles/index.ts');
+    const { ALL_WORLDS } = await import('/src/worlds/index.ts'); const { VEHICLES } = await import('/src/vehicles/index.ts');
     const { IMPACTS } = await import('/src/audio/packs/impacts.ts'); const { AIR } = await import('/src/audio/packs/air.ts'); const { VOICE } = await import('/src/audio/packs/voice.ts');
-    const all = [IMPACTS, AIR, VOICE, ...VEHICLES.map((v) => v.sound), ...WORLDS.map((w) => w.sound)];
+    const all = [IMPACTS, AIR, VOICE, ...VEHICLES.map((v) => v.sound), ...ALL_WORLDS.map((w) => w.sound)];
     const names = all.flatMap(({ shots, loops }) => [...Object.keys(shots), ...Object.keys(loops ?? {})]);
     const bad = []; let seconds = 0;
     if (new Set(names).size !== names.length) bad.push('ein Name kommt zweimal vor');
     const needed = [
       ...['bang', 'blast', 'hit', 'wall', 'boost', 'dash', 'land', 'pass', 'ring', 'up', 'down', 'three', 'two', 'one', 'start', 'final', 'low'], ...Array.from({ length: 8 }, (_, i) => `place-${i + 1}`),
-      ...['flame', 'wind', 'draft', 'hall', 'scrape', 'charge'], ...VEHICLES.flatMap(({ id }) => [`engine-${id}`, `roll-${id}`]), ...WORLDS.flatMap(({ id }) => [`air-${id}`, `stray-${id}`, `crowd-${id}`]),
+      ...['flame', 'wind', 'draft', 'hall', 'scrape', 'charge'], ...VEHICLES.flatMap(({ id }) => [`engine-${id}`, `roll-${id}`]), ...ALL_WORLDS.flatMap(({ id, layout, news }) => [`air-${id}`, `stray-${id}`, `crowd-${id}`, ...(layout.zones.some(({ kind }) => kind === 'ice' || kind === 'heat') ? [`hazard-${id}`] : []), ...(news ? [`wake-${id}`] : [])]),
     ];
     for (const name of needed) if (!names.includes(name)) bad.push(`${name} fehlt`);
     for (const [rate, lean] of [[48000, false], [32000, true]]) {
@@ -406,7 +437,7 @@ async function packs() {
         if (Math.abs(data[0] - data[n - 1]) > usual || peak > 1 || peak < 0.05) bad.push(`${name} bei ${rate}: Sprung ${Math.abs(data[0] - data[n - 1]).toFixed(3)}, sonst ${usual.toFixed(3)}, Spitze ${peak.toFixed(2)}`);
         if (!lean) seconds += buffer.duration;
       }
-      const [world] = WORLDS; stock.drop(world.sound);
+      const [world] = ALL_WORLDS; stock.drop(world.sound);
       if (stock.loops.has(`air-${world.id}`) || stock.ready.has(`crowd-${world.id}`) || !stock.ready.has('boost')) bad.push('drop() räumt nicht auf');
     }
     return { bad, names: names.length, seconds };
@@ -448,7 +479,7 @@ async function recipes() {
 /** Spielt die Schleife jedes Stücks im Browser ab und vergleicht den Sprung mit der Stelle, an die er führt: Rechts der Naht muss es klingen wie dort. */
 async function seam() {
   const { page } = await open({}, undefined, BARE);
-  const songs = await page.evaluate(async () => { const { WORLDS } = await import('/src/worlds/index.ts'); return [...new Map(WORLDS.flatMap((w) => w.songs).map((s) => [s.url, s])).values()]; });
+  const songs = await page.evaluate(async () => { const { ALL_WORLDS } = await import('/src/worlds/index.ts'); return [...new Map(ALL_WORLDS.flatMap((w) => w.songs).map((s) => [s.url, s])).values()]; });
   for (const song of songs) {
     const r = await page.evaluate(async (song) => {
       const rate = 48000;
@@ -516,7 +547,7 @@ async function change() {
 }
 
 const parts = {
-  effects: [effects], keys: [keys], gamepad: [gamepad],
+  effects: [effects], wake: [wake], keys: [keys], gamepad: [gamepad],
   touch: [direct, () => touch('Handy hochkant', { width: 390, height: 750 }), () => touch('Handy quer', { width: 844, height: 390 })],
   title: [
     () => title('Startbildschirm', { viewport: { width: 960, height: 540 } }, (page) => page.keyboard.press('Space')),

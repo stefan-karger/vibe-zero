@@ -1,11 +1,11 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createFrame, type TrackLocal } from '../src/track/track';
-import { trackOf, WORLDS } from '../src/worlds';
+import { ALL_WORLDS, trackOf } from '../src/worlds';
 
 /** So viel Luft bleibt zwischen zwei Stellen der Strecke, in Metern. In Mirage liegen Ein- und Ausfahrt des Loopings nebeneinander. */
 const APART: Record<string, number> = { mirage: 54 };
-const TRACKS = WORLDS.map((world) => ({ track: trackOf(world), apart: APART[world.id] ?? 60 }));
+const TRACKS = ALL_WORLDS.map((world) => ({ track: trackOf(world), apart: APART[world.id] ?? 60 }));
 
 describe.each(TRACKS)('Strecke $track.name', ({ track, apart }) => {
   it('ist geschlossen, auch in Lage und Rollwinkel', () => {

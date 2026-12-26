@@ -4,7 +4,7 @@
 
 ### ▶ [Play in your browser](https://stefan-karger.github.io/vibe-zero/)
 
-Race at 1000 km/h through a neon megacity at blue hour or across the dunes of Neo Dubai. Four gliders, 19 rivals, two tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang. Between races you can hunt the ghost of your own best run.
+Race at 1000 km/h through a neon megacity at blue hour, across the dunes of Neo Dubai or through a steelworks that wakes up as you race. Four gliders, 19 rivals, three tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang. Between races you can hunt the ghost of your own best run.
 
 Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account: press any key, choose a track and a glider and go.
 
@@ -58,7 +58,7 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 
 ## The race
 
-**Energy is everything.** It is both shield and fuel. Boosts, walls and collisions cost energy, green strips on both sides of the road recharge it. Below a quarter, the display and the glider warn you in amber, below a tenth in red. At zero it is over.
+**Energy is everything.** It is both shield and fuel. Boosts, walls, collisions and hot steel cost energy, green strips on both sides of the road recharge it. Below a quarter, the display and the glider warn you in amber, below a tenth in red. At zero it is over.
 
 **Slipstream.** Tuck in behind someone and you go up to 6% faster. The speed display changes colour and the word Slipstream appears. Stay close, pull out, pass. Your rivals know this trick too.
 
@@ -68,11 +68,11 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 
 **Fair play.** Rivals use the same physics and the same rules as you. They never wait for you and never get a hidden boost to catch up.
 
-| Class | Best rival on Saltglass Barrage | on Mirage Meridian | Good for |
-| --- | --- | --- | --- |
-| Easy | about 2:13 | about 2:48 | first races, you can afford to touch the wall |
-| Medium | about 2:02 | about 2:33 | a clean line and a few boosts per lap |
-| Hard | about 1:53 | about 2:25 | drivers who keep their boost under control |
+| Class | Best rival on Saltglass Barrage | on Mirage Meridian | on Nightpour Foundry | Good for |
+| --- | --- | --- | --- | --- |
+| Easy | about 2:13 | about 2:48 | about 2:22 | first races, you can afford to touch the wall |
+| Medium | about 2:02 | about 2:33 | about 2:09 | a clean line and a few boosts per lap |
+| Hard | about 1:53 | about 2:25 | about 2:04 | drivers who keep their boost under control |
 
 Times are for three laps.
 
@@ -115,7 +115,7 @@ At the start the game picks the sharpest resolution your graphics chip can handl
 
 ## The tracks
 
-![Choosing a track: Saltglass Barrage in Saltglass City and Mirage Meridian in Neo Dubai, each with its map](docs/tracks.jpg)
+![Choosing a track: Saltglass Barrage in Saltglass City, Mirage Meridian in Neo Dubai and Nightpour Foundry in Cinder Basin, each with its map](docs/tracks.jpg)
 
 ### Saltglass Barrage, Saltglass City
 
@@ -133,6 +133,14 @@ A 12 km circuit through the megacity of Saltglass, one lap takes a little over 4
 
 A 14.7 km circuit through the desert, one lap takes a little over 50 seconds. Behind the first corner there is nothing but sand. The road rolls up into a pipe, and you drive on the outside of it. Spiral around it as often as you like, there is no edge. The boost pads are on the underside, for those who dare. A high bridge without walls carries you back to the towers, where the rich watch you dive into the loop. This map comes from the game data as well: every dune, every tower and every shadow is where you race past it.
 
+### Nightpour Foundry, Cinder Basin
+
+![Four places on the track: green lights at the gantry, side by side in the narrows, the furnace bend in the last lap with its glowing inner half, the slalom past the red-hot cooling arches](docs/nightpour.jpg)
+
+[![Map of the steelworks and the track with the tower, the furnace, the glowing pipe, the cooling arches and the seven sections](docs/foundry-map.webp)](docs/foundry-map.webp)
+
+A 12.4 km circuit through a steelworks deep in the night, one lap takes about 43 seconds. The road keeps changing its width: 70 metres in the bend around the furnace, less than half of that in the narrows before it. And the works change while you race. On the first lap the furnace is cold. When the leader starts the second, fire climbs up the shaft, a pipe carries the heat along the bend and the inside lane begins to glow. On the last lap the whole inner half does. Hot steel costs energy for as long as you are above it, so the short way round has its price. It never finishes you off, but once you run low it slows you down. In the time trial it always glows as on the last lap.
+
 ## The gliders
 
 ![Choosing a glider: Limelight, Parallax, Undertow and Longshot at the starting gate, each with bars for top speed, thrust, agility and shield](docs/gliders.jpg)
@@ -144,7 +152,7 @@ A 14.7 km circuit through the desert, one lap takes a little over 50 seconds. Be
 | 64 | **Undertow** | A flying wing whose tips rise like sickles, four flat engines in a row | Corners. Turns and accelerates best, but runs out of top speed on the straights |
 | 47 | **Longshot** | A needle on two curved blades, with one big ring turbine around its tail | Clean lines. The fastest of them all, but every scrape hurts |
 
-A practised driver gets around either track in almost the same time with any of them: the difference is less than one percent. Your rivals drive all four as well.
+A practised driver gets around each track in almost the same time with any of them: the difference is less than two percent. Your rivals drive all four as well.
 
 ![The four gliders side by side: from the front, from above and from behind](docs/glider.jpg)
 
@@ -180,7 +188,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 <details>
 <summary><b>How it works</b></summary>
 
-**Physics.** On the ground, a magnetic field holds the glider to the surface. Velocity and nose lie in the tangent plane and the surface normal is carried along in every tick, so wall rides and the barrel roll cost no speed. Grip turns the velocity towards the nose, with a cap on lateral acceleration: boost, and you drift wider. In the air it follows a ballistic arc with adjustable gravity, and below the road the pillars and buildings are solid. The tuning values of each glider are in its `handling.ts` below `src/vehicles/`, `src/sim/params.ts` says what they mean. `node scripts/bench-gliders.ts` lets the same driver lap both tracks with every glider.
+**Physics.** On the ground, a magnetic field holds the glider to the surface. Velocity and nose lie in the tangent plane and the surface normal is carried along in every tick, so wall rides and the barrel roll cost no speed. Grip turns the velocity towards the nose, with a cap on lateral acceleration: boost, and you drift wider. In the air it follows a ballistic arc with adjustable gravity, and below the road the pillars and buildings are solid. The tuning values of each glider are in its `handling.ts` below `src/vehicles/`, `src/sim/params.ts` says what they mean. `node scripts/bench-gliders.ts` lets the same driver lap every track with every glider.
 
 **Rivals.** While loading, `src/sim/racing-line.ts` computes a racing line in about 40 ms: as little curvature as possible, a short path, across all boost pads, plus a second line over the recharge strips. `src/sim/driver.ts` follows it with the same inputs a human has: steering, strafe, throttle and boost. It fires the boost when the road is clear and the last one is used up, and picks up energy when a recharge strip is worth it. `src/sim/traffic.ts` is its pair of eyes: 20 times a second it chooses the clearest of 17 lanes beside the racing line, avoids, overtakes, or lifts off when there is no way through.
 
@@ -204,17 +212,19 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Desert.** `src/worlds/mirage/desert/` computes the dunes from a few wave trains and cuts them back wherever the track needs room. The sun never moves, so the shadows of the dunes are calculated once and those of all buildings are rendered once into a depth map. During the race every pixel only looks them up.
 
-**Two worlds.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. `src/app/venues.ts` swaps the whole bundle while the picture is faded out. While you choose, a desktop keeps both worlds ready; a phone and every race hold just one.
+**Steelworks.** `src/worlds/nightpour/works/` builds the plant from a few merged meshes. The steam is a texture on a handful of large sheets, and everything that heats up during the race reads the same small set of numbers from `heat.ts`: how far the fire has climbed, how far the light has travelled, how much of the road is hot. That keeps furnace, pipe, steam, sign and road in step, and the rules use the same hot lane you see.
 
-**Changing the track.** Each track draws its control points in `layout.ts` in its own folder below `src/worlds/`, with position, roll, width and curvature. There are two tools for that in `src/track/pen.ts`: one puts points on a map, the other drives and steers like a pen and can close the lap by itself. Zones (recharge strips, boost pads, gaps, open edges) refer to the index of a control point. `node scripts/plot-track.ts mirage` draws plan, elevation and curvature to `.shots/track.svg`, `node scripts/plot-map.ts mirage` the map in this README. What is special about each map is in `scripts/maps/`.
+**One world at a time.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. `src/app/venues.ts` swaps the whole bundle while the picture is faded out. While you choose, a desktop keeps every world you have looked at ready; a phone and every race hold just one.
 
-**Adding a track.** A new track is a folder in `src/worlds/` with the same four files as the other two, `layout.ts`, `road.ts`, `environment.ts` and `index.ts`, plus one entry in `src/worlds/index.ts`. The selection, the maps, the rivals, the best time and the general track tests pick it up from that list. `gate` in `index.ts` says where the sign of the start screen hangs. `tests/worlds.test.ts` also needs one line in `SOLID` that says what counts as a building there.
+**Changing the track.** Each track draws its control points in `layout.ts` in its own folder below `src/worlds/`, with position, roll, width and curvature. There are two tools for that in `src/track/pen.ts`: one puts points on a map, the other drives and steers like a pen and can close the lap by itself. Zones (recharge strips, boost pads, gaps, open edges, clear ice, hot steel) refer to the index of a control point. `node scripts/plot-track.ts mirage` draws plan, elevation and curvature to `.shots/track.svg`, `node scripts/plot-map.ts mirage` the map in this README. What is special about each map is in `scripts/maps/`.
+
+**Adding a track.** A new track is a folder in `src/worlds/` with the same four files as the others, `layout.ts`, `road.ts`, `environment.ts` and `index.ts`, plus one entry in `WORLDS` in `src/worlds/index.ts`. The selection, the maps, the rivals, the best time and the general track tests pick it up from that list. `gate` in `index.ts` says where the sign of the start screen hangs. `tests/worlds.test.ts` also needs one line in `SOLID` that says what counts as a building there. A track that is only in `ALL_WORLDS` is still being built: the tests cover it and `?track=` leads to it, but it is not in the selection. Right now that is `moondog`, a glacier in the polar night.
 
 **Adding a glider.** A glider is a folder in `src/vehicles/` with `handling.ts`, `paint.ts` and `index.ts`, plus one entry in `src/vehicles/index.ts`. The selection, its bars, the rivals and the general tests pick it up from that list. The three newer ones are drawn as code in `tools/blender/gliders/forms.py` and painted in `liveries.ts` next to it. `node tools/blender/gliders/build.mjs undertow --bake` turns that into four levels of detail and their textures; it needs [Blender](https://www.blender.org), its path goes into `BLENDER`. All four share the same style: broad flat surfaces, crisp edges, about 6000 to 8500 triangles for the player.
 
 **Adding a song.** Put the MP3 file into `src/audio/songs/` and describe it in `index.ts` there: title, the loop in seconds and the volume. Then add it to the `songs` of a track. The end of the loop has to sound like its beginning, there has to be some intro before the loop, and the file has to go on for at least 0.3 seconds after it; `node scripts/e2e-sound.mjs seam` checks that. Every minute takes 23 MB of memory while it plays, 15 on a phone. Because the signals of the game use E, B and F sharp, songs in E minor or a related key fit best.
 
-**Adding a sound.** `tools/audio/recipe.json` lists every sound of every pack: which sources it is made of, how loud it ends up, where it is cut and faded. Several sources for one name take turns in the game, so the third bump does not sound like a tape. `blender -b --python tools/audio/pack.py -- <folder with WAV files> impacts` writes the pack and its table of contents; the single sources are not part of this repository. Then play it with `audio.play('name')`. `node scripts/e2e-sound.mjs packs` checks that nothing is missing, clips or clicks. A new glider needs `engine-<id>` and `roll-<id>`, a new track `air-<id>`, `stray-<id>` and `crowd-<id>`.
+**Adding a sound.** `tools/audio/recipe.json` lists every sound of every pack: which sources it is made of, how loud it ends up, where it is cut and faded. Several sources for one name take turns in the game, so the third bump does not sound like a tape. `blender -b --python tools/audio/pack.py -- <folder with WAV files> impacts` writes the pack and its table of contents; the single sources are not part of this repository. Then play it with `audio.play('name')`. `node scripts/e2e-sound.mjs packs` checks that nothing is missing, clips or clicks. A new glider needs `engine-<id>` and `roll-<id>`, a new track `air-<id>`, `stray-<id>` and `crowd-<id>`, one with ice or heat on the road also `hazard-<id>`, and one that announces `news` between laps `wake-<id>`.
 
 </details>
 
@@ -222,7 +232,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 <summary><b>Testing and measuring</b></summary>
 
 ```sh
-npm test                      # physics, tracks, city, desert, light, drivers, classes, collisions, race rules, ghost, input, quality control, energy warning, music, loading sounds, what you hear while driving
+npm test                      # physics, tracks, city, desert, polar night, steelworks, ice and heat, light, drivers, classes, collisions, race rules, ghost, input, quality control, energy warning, music, loading sounds, what you hear while driving
 npm run build                 # type check and production build
 node scripts/telemetry.ts     # driving data without a browser
 node scripts/e2e.mjs          # driving, energy and crashes with real key presses in Chrome; like everything below it needs npm run dev to be running
@@ -247,7 +257,7 @@ A few URL parameters help with development. You need none of them to play: `?tra
 
 ## Limits of the prototype
 
-- Two tracks, four gliders.
+- Three tracks, four gliders.
 - No racing against other people.
 - On iPhones, full screen only works from the home screen. Safari does not allow anything else.
 - The frame rate was measured on integrated Intel graphics (UHD 630): around 120 frames per second on desktop with all 19 rivals, a steady 60 on an emulated phone. It has not been measured on real phones yet.

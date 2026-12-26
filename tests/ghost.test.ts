@@ -11,7 +11,7 @@ import { LAPS, Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
 import { HANDLING } from '../src/vehicles/limelight/handling';
 import { VEHICLES } from '../src/vehicles';
-import { trackOf, WORLDS } from '../src/worlds';
+import { ALL_WORLDS, trackOf, WORLDS } from '../src/worlds';
 
 const blank = (): GhostPose => ({ pos: new Vector3(), forward: new Vector3(), normal: new Vector3(), roll: 0, power: 0, gone: true });
 
@@ -41,7 +41,7 @@ function lap(world = WORLDS[0]!, share = 1, spoil: (sim: ShipSim, clock: number)
 }
 
 describe('Aufzeichnung', () => {
-  it.each(WORLDS.map((w) => [w.id, w] as const))('fährt auf %s dieselbe Runde noch einmal', (_, world) => {
+  it.each(ALL_WORLDS.map((w) => [w.id, w] as const))('fährt auf %s dieselbe Runde noch einmal', (_, world) => {
     const { run, ticks } = lap(world);
     const playback = new Playback(run);
     const pose = blank();
@@ -52,7 +52,7 @@ describe('Aufzeichnung', () => {
       playback.at(clock, pose);
       off = Math.max(off, pose.pos.distanceTo(pos));
       bent = Math.max(bent, Math.abs(pose.forward.dot(pose.normal)), Math.abs(pose.forward.length() - 1));
-      if (clock > 0.5) late = Math.max(late, Math.abs(playback.timeAt(way) - clock));
+      if (clock > 0.5) late = Math.max(late, Math.abs(playback.timeAt(way) - Math.min(clock, run.time))); // der letzte Tick liegt schon hinter der Linie
       expect(pose.gone).toBe(false);
     }
     expect(run.time).toBeGreaterThan(30);

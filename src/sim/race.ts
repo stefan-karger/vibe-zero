@@ -1,5 +1,6 @@
 import type { Track, Zone } from '../track/track';
 import { Contacts } from './contact';
+import { PART } from './racing-line';
 import type { ShipSim } from './ship-sim';
 
 export const LAPS = 3;
@@ -16,6 +17,12 @@ const LANE = 0.3;
 
 /** Sturz im Rennen: so lange weg, dann mit gebremstem Tempo hinter der Lücke zurück und kurz unberührbar. Wer frühestens `before` Meter vor ihr abstürzt, hat den Sprung verfehlt. */
 const FALL = { away: 1.5, behindGap: 40, before: 150, speed: 0.65, cost: 20, least: 10, safe: 1.5 } as const;
+
+/** Wer so nah vor einer Hitze ist, in Metern, für den ändert sich erst in der nächsten Runde etwas: Niemand wird überrascht, und vorher entscheidet sich auch kein Gegner für einen Weg. */
+const NOTICE = PART + 300;
+
+/** So viele Sekunden braucht die Strecke, um sich zu ändern. Erst danach gilt es für die Gleiter: Nichts brennt, bevor es zu sehen ist. Der Führende ist dann noch weit vor jeder Hitze. */
+export const WAKE = 5;
 
 /** Nach dem Ziel fahren alle gemütlich weiter, in m/s. Muss für jeden Sprung reichen: Auf Saltglass Barrage braucht der Limelight 205. */
 export const CRUISE = 225;
@@ -50,9 +57,14 @@ export class Race {
   /** Nach Platz sortiert, nur wer mitfährt. */
   readonly order: Racer[];
   laps: number;
+  /** Wie weit das Rennen ist: 0 in der ersten Runde des Führenden, LAPS - 1 in der letzten. Das Zeitfahren besteht nur aus der letzten. */
+  stage = 0;
+  /** Seit so vielen Sekunden gilt `stage`. Unendlich, wenn das Rennen schon so begonnen hat. */
+  since = Infinity;
   readonly contacts: Contacts;
   private readonly track: Track;
   private readonly gaps: readonly Zone[];
+  private readonly heats: readonly Zone[];
   /** Startaufstellung: wer auf welchem Platz steht. */
   private grid: readonly number[];
 
@@ -64,6 +76,7 @@ export class Race {
     this.grid = this.racers.map((r) => r.id);
     this.contacts = new Contacts(track, this.racers);
     this.gaps = track.zones.filter((z) => z.kind === 'gap');
+    this.heats = track.zones.filter((z) => z.kind === 'heat');
     this.lineUp();
   }
 
@@ -73,12 +86,15 @@ export class Race {
     this.laps = laps;
     this.phase = 'grid';
     this.clock = 0;
+    this.stage = Math.max(0, LAPS - laps);
+    this.since = Infinity;
     this.contacts.reset();
     this.order.length = grid.length;
     for (const r of this.racers) r.out = true;
     grid.forEach((id, i) => {
       const r = this.racers[id]!;
       r.sim.reset();
+      r.sim.stage = this.stage;
       r.sim.placeAt(this.track.wrap(-POLE - i * (ROW / 2)), grid.length === 1 ? 0 : i % 2 ? LANE : -LANE, 0);
       r.place = i + 1;
       r.finish = r.away = r.safe = 0;
@@ -121,8 +137,19 @@ export class Race {
       // Auf die Tausendstel genau: der Weg hinter der Linie zählt als Zeit zurück
       if (!r.finish && !r.out && sim.distance >= goal) r.finish = this.clock - Math.min(dt, (sim.distance - goal) / Math.max(1, sim.speed));
     }
+    this.since += dt;
     this.contacts.step(dt);
     this.rank();
+    this.advance();
+  }
+
+  /** Beginnt der Führende eine neue Runde, ändert sich die Strecke für alle, `WAKE` Sekunden später auch für die Gleiter. */
+  private advance(): void {
+    const lap = Math.min(this.laps, this.order[0]!.sim.lap);
+    const stage = LAPS - 1 - this.laps + lap;
+    if (stage > this.stage) [this.stage, this.since] = [stage, 0];
+    if (this.since < WAKE) return;
+    for (const { sim } of this.racers) if (sim.stage !== this.stage && !this.heats.some((z) => this.track.wrap(sim.local.s - z.s0 + NOTICE) < z.s1 - z.s0 + NOTICE)) sim.stage = this.stage;
   }
 
   private fallen(r: Racer, dt: number): void {

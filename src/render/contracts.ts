@@ -1,6 +1,7 @@
 import type { Matrix4, Object3D, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import type { TrackLocal } from '../track/track';
 import type { RoadLook } from './track-mesh';
+import type { RacePhase } from '../sim/race';
 
 /** Alles, was das Gleitermodell pro Bild über den Zustand der Simulation wissen muss. */
 export interface ShipVisualState {
@@ -49,8 +50,11 @@ export interface ShipFleet {
   commit(count: number, camera: PerspectiveCamera, time: number): void;
 }
 
+/** Wie weit das Rennen ist, siehe `Race`: seine Stufe und seit wie vielen Sekunden sie gilt. */
+export interface Progress { readonly stage: number; readonly since: number; readonly phase: RacePhase }
+
 export interface Environment {
-  /** Setzt, was sich alle Materialien teilen: Luft und Schein. Nach dem Bau und nach jedem Wechsel der Strecke. */
+  /** Setzt, was sich alle Materialien teilen: Luft und Schein. Nach dem Bau und nach jedem Wechsel der Strecke oder des Bildschirms: Danach steht alles sofort so, wie es soll. */
   enter(): void;
   /** Aussehen der Fahrbahn. */
   road: RoadLook;
@@ -58,9 +62,11 @@ export interface Environment {
   bake?(renderer: WebGLRenderer, road: Object3D): void;
   /** Führt das Licht am Gleiter nach. `at` = seine Lage auf der Strecke. */
   light(at: TrackLocal, dt: number): void;
-  update(camera: PerspectiveCamera, dt: number, time: number): void;
+  update(camera: PerspectiveCamera, dt: number, time: number, race: Progress): void;
   /** Steckt dieser Punkt in einem Haus, einem Pfeiler oder einer Hochstraße? */
   solid(at: Vector3): boolean;
+  /** So viele Meter weit sieht der Rückspiegel hier, wenn das Übliche nicht reicht. */
+  readonly rear?: number;
   /** Bögen und Ringe dicht um die Fahrbahn, als Bogenlängen. Wer hindurchfliegt, hört sie vorbeizischen. */
   readonly arches: readonly number[];
   /** Hier stehen Zuschauer. */

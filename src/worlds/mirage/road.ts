@@ -2,7 +2,8 @@ import { DoubleSide, ShaderMaterial } from 'three';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../render/shading';
 import { linear, roadTexture, type RoadLook } from '../../render/track-mesh';
 import { DAYLIGHT } from './desert/ground';
-import { SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './desert/sunmap';
+import { shell } from '../shared/shell';
+import { SUNMAP_FRAGMENT, type SunMap } from '../shared/sunmap';
 
 /** Trockene Fahrbahn in der Sonne, heller Beton, Kanten aus Bronze. */
 export function desertRoad(sun: SunMap): RoadLook {
@@ -18,7 +19,7 @@ function roadMaterial(map: SunMap, tile: number): ShaderMaterial {
     name: 'fahrbahn', side: DoubleSide,
     uniforms: { uAir: shared.uAir, uMap: { value: roadTexture() }, ...map.uniforms },
     vertexShader: /* glsl */ `
-      ${FOG_VERTEX} ${SUNMAP_VERTEX}
+      ${FOG_VERTEX} ${map.vertex}
       attribute vec4 aCol;
       varying vec2 vUv; varying vec4 vCol; varying vec3 vN; varying vec3 vView; varying vec3 vSky;
       void main() {
@@ -48,21 +49,7 @@ function roadMaterial(map: SunMap, tile: number): ShaderMaterial {
           float gleam = max(dot(reflect(-v, n), SUN), 0.0); gleam *= gleam; gleam *= gleam; gleam *= gleam;
           col += (vSky * 0.20 * edge + SUNLIGHT * lit * edge * (0.10 * gleam + 0.45 * gleam * gleam * gleam)) * (1.0 - 0.7 * drift);
           col += t.rgb * t.a * 3.0 * (1.0 - drift);
-        } else {
-          // Beton: Die Fläche selbst gibt die Normale, zum Betrachter hin
-          vec3 n = normalize(cross(dFdx(vView), dFdy(vView))); n *= sign(dot(n, v) + 1e-5);
-          // Das Netz kennt nur die Normale der Fahrbahn. Für ihre Unterseite muss der Punkt nach unten aus dem Beton heraus, nicht nach oben hinein
-          float lit = duneLit(duneAbove()); if (lit > 0.0) lit *= builtLit(vSun + mat3(uSunView) * ((n - vN) * 1.1));
-          vec3 light = SUNLIGHT * max(dot(n, SUN), 0.0) * lit + ambient(n) * 1.25;
-          if (vCol.a > 1.5) {
-            float along = fract(vUv.y * 4.0); float seam = smoothstep(0.012, 0.0, abs(fract(vUv.y * 2.0 + 0.41) - 0.5));
-            float bar = smoothstep(0.08, 0.1, along) * smoothstep(0.62, 0.6, along); float slot = smoothstep(0.30, 0.36, vUv.x) * smoothstep(0.76, 0.70, vUv.x);
-            col *= light * (0.72 + 0.28 * vUv.x) * (1.0 - 0.5 * seam);
-            col = mix(col, vec3(0.012), slot * smoothstep(0.05, 0.07, along) * smoothstep(0.65, 0.63, along)) + vec3(2.3, 0.62, 0.05) * bar * slot;
-          } else if (max(col.r, col.g) < 1.0) {
-            float seam = smoothstep(0.018, 0.0, abs(fract(vUv.y * ${(tile / 16).toFixed(4)}) - 0.5));
-            col *= light * (1.0 - 0.35 * seam);
-          }
+        } else {${shell({ light: 'SUNLIGHT', dir: 'SUN', slot: 0.012, lamp: [2.3, 0.62, 0.05], tile })}
         }
         gl_FragColor = vec4(applyFog(col, vFog), 1.0);
       }`,

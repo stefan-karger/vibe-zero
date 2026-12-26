@@ -42,6 +42,8 @@ export interface Zone {
   /** Querlage als Anteil der halben Breite. */
   u0: number;
   u1: number;
+  /** Nur in dieser Stufe des Rennens, sonst immer. */
+  stage?: number | undefined;
 }
 
 export function createFrame(): TrackFrame {
@@ -141,8 +143,9 @@ export class Track {
     }
 
     this.zones = [...this.closed(), ...layout.zones.map((z) => ({
-      kind: z.kind, s0: this.sAtT(z.t0), s1: this.sAtT(z.t1), u0: z.u0 ?? -1, u1: z.u1 ?? 1,
+      kind: z.kind, s0: this.sAtT(z.t0), s1: this.sAtT(z.t1), u0: z.u0 ?? -1, u1: z.u1 ?? 1, stage: z.stage,
     }))];
+    for (const z of this.zones) if (z.s1 <= z.s0) throw new Error(`${layout.name}: ${z.kind} reicht über die Ziellinie oder ist leer`);
     this.startS = this.wrap(-layout.startBehindLine);
   }
 
@@ -242,11 +245,11 @@ export class Track {
     return s >= z.s0 && s < z.s1 && uFrac >= z.u0 && uFrac <= z.u1;
   }
 
-  zoneAt(kind: ZoneKind, s: number, uFrac = 0): Zone | undefined {
+  zoneAt(kind: ZoneKind, s: number, uFrac = 0, stage = 0): Zone | undefined {
     // Schleife statt find(): läuft pro Gleiter mehrfach je Tick und soll keinen Müll erzeugen.
     for (let i = 0; i < this.zones.length; i++) {
       const z = this.zones[i]!;
-      if (z.kind === kind && this.inZone(z, s, uFrac)) return z;
+      if (z.kind === kind && this.inZone(z, s, uFrac) && (z.stage === undefined || z.stage === stage)) return z;
     }
     return undefined;
   }

@@ -1,8 +1,12 @@
 import { Vector3 } from 'three';
 import { createSurfacePoint, type Track, type Zone } from '../track/track';
 import type { ShipParams } from './params';
-import { lineRoom, racingLines, type RacingLine } from './racing-line';
-import type { ShipInput, ShipSim } from './ship-sim';
+import { lineRoom, PART, racingLines, type RacingLine, type Way } from './racing-line';
+import { HEAT, ICE, type ShipInput, type ShipSim } from './ship-sim';
+
+/** Was die Hitze innen ungefähr kostet, und wie viel er davor mindestens braucht, um darin nicht an Tempo zu verlieren. */
+export const HEAT_COST = 8;
+export const HEAT_NEED = HEAT.low + HEAT_COST;
 
 /** Was alle Fahrer über die Strecke wissen. Einmal beim Laden berechnet, die Linien für einen Gleiter mit diesen Fahrwerten. */
 export interface Course {
@@ -10,6 +14,8 @@ export interface Course {
   line: RacingLine;
   /** Dieselbe Linie, aber über die Ladestreifen. */
   charge: RacingLine;
+  /** Wo es zwei Wege gibt, der andere: über das Eis, oder außen an der Hitze vorbei. */
+  ways: readonly Way[];
   /** Freie Fahrt in Metern ab s, bis die nächste Kurve für vollen Boost zu eng ist oder eine Schubplatte kommt. */
   clear: (s: number) => number;
   recharges: readonly Zone[];
@@ -32,7 +38,7 @@ export const TUNE = {
 };
 
 export function createCourse(track: Track, params: ShipParams): Course {
-  const { line, charge } = racingLines(track, params);
+  const { line, charge, ways } = racingLines(track, params);
   // Von hinten nach vorn, zwei Runden lang, dann stimmt auch der Übergang am Ziel
   const n = Math.round(track.length / 10);
   const h = track.length / n;
@@ -45,7 +51,7 @@ export function createCourse(track: Track, params: ShipParams): Course {
     left = stop ? 0 : left + h;
     free[i] = left;
   }
-  return { track, line, charge, clear: (s) => free[Math.floor(track.wrap(s) / h) % n]!, recharges: track.zones.filter((z) => z.kind === 'recharge') };
+  return { track, line, charge, ways, clear: (s) => free[Math.floor(track.wrap(s) / h) % n]!, recharges: track.zones.filter((z) => z.kind === 'recharge') };
 }
 
 const courses = new WeakMap<Track, Map<ShipParams, Course>>();
@@ -68,6 +74,8 @@ export interface DriverOptions {
   reserve?: number;
   /** Mindestens so viele Sekunden zwischen zwei Boosts. */
   rest?: number;
+  /** Nimmt er den anderen Weg? Wird einmal je Durchfahrt gefragt. Ohne Antwort bleibt er auf der Ideallinie. */
+  takes?: (way: Way) => boolean;
 }
 
 /** Fährt die Ideallinie mit denselben Eingaben wie ein Mensch: Lenkung, Seitenschub, Gas und Boost. */
@@ -97,6 +105,9 @@ export class Driver {
   /** 0 = Ideallinie, 1 = Linie über die Ladestreifen. */
   private charging = 0;
   private mix = 0;
+  /** Eis oder Hitze, auf die er gerade zufährt, und ob er dort den anderen Weg nimmt. */
+  private fork: Way | null = null;
+  private other: RacingLine | null = null;
   private limit = 0;
   private wish = 0;
 
@@ -108,6 +119,7 @@ export class Driver {
 
   reset(): void {
     this.leaning = this.charging = this.wish = this.off = 0;
+    this.other = this.fork = null;
     this.leanFor = 1;
     this.shoveFor = this.rested = 0;
     this.settle();
@@ -149,6 +161,8 @@ export class Driver {
     }
     this.charging += Math.max(-dt * 2, Math.min(dt * 2, this.wish - this.charging));
 
+    if (course.ways.length) this.choose(s);
+
     // Weich auf die gewählte Spur gleiten
     const rate = Math.max(-TUNE.dodge, Math.min(TUNE.dodge, (this.goal - this.shift) * 2.6));
     this.shiftRate += Math.max(-TUNE.dodgeRise * dt, Math.min(TUNE.dodgeRise * dt, rate - this.shiftRate));
@@ -162,13 +176,13 @@ export class Driver {
     track.surface(sim.local.frame, sim.local.u, 0, surf);
     this.way.copy(sim.speed > 5 ? sim.vel : sim.forward).normalize();
     // So stark biegt die Bahn hier und dort, wo die Lenkung greift. Lenkung und Haftung brauchen einen Moment
-    const aside = this.blend(line.ease(s), charge.ease(s)) * (sim.local.u - this.blend(line.at(s), charge.at(s)));
+    const aside = this.blend('ease', s) * (sim.local.u - this.blend('at', s));
     const ahead = s + v * TUNE.lead;
-    const bendHere = this.blend(line.bend(s), charge.bend(s)) + aside;
-    const road = this.blend(line.bend(ahead), charge.bend(ahead)) + aside;
+    const bendHere = this.blend('bend', s) + aside;
+    const road = this.blend('bend', ahead) + aside;
     const bendSoon = road + this.detour(ahead);
     // Der Weg folgt der Nase mit Verzug. Gerechnet wird mit dem Winkel, der sich ohne neue Lenkung gleich einstellt
-    const turning = sim.grounded ? (sim.lean * p.leanForce - sim.slip * p.grip) / v : 0;
+    const turning = sim.grounded ? (sim.lean * p.leanForce - sim.slip * p.grip * sim.hold) / v : 0;
     const angle = this.way.dot(surf.lateral) - slope + TUNE.foresee * (turning - v * bendHere);
     const back = Math.max(-TUNE.angle, Math.min(TUNE.angle, (-off * TUNE.pull) / v));
     const want = v * bendSoon + (back - angle) * TUNE.turn;
@@ -196,13 +210,13 @@ export class Driver {
     const helped = (want - sim.lean * p.leanYaw) / (can * (1 + p.leanTurn * sim.lean * Math.sign(want) * Math.min(1, Math.abs(sim.steer) * 2)));
     out.steer = Math.max(-1, Math.min(1, helped));
     out.drift = false;
-    const top = Math.min(options.speedLimit ?? Infinity, this.hold);
+    const top = Math.min((options.speedLimit ?? Infinity) * (sim.icy ? ICE.top : 1), this.hold);
     out.throttle = sim.speed > top ? 0 : 1;
     out.brake = sim.speed > this.hold + 5 ? Math.min(1, (sim.speed - this.hold - 5) / 30) : 0;
 
     // Boost, wenn die Bahn frei ist, der letzte Schub verbraucht und die Energie bis zum nächsten Streifen reicht
     this.rested += dt;
-    const spare = sim.energy - p.boostCost - (options.reserve ?? 12);
+    const spare = sim.energy - p.boostCost - Math.max(options.reserve ?? 12, this.heatAhead(s) ? HEAT_NEED : 0);
     out.boost = Boolean(options.boost) && this.rested >= (options.rest ?? 0) && sim.grounded && !sim.boosting && spare > 0
       && sim.speed > p.maxSpeed * 0.55 && sim.speed < p.maxSpeed * TUNE.boostBelow
       && course.clear(s) > TUNE.boostClear && Math.abs(need) < 0.6 && !this.calm && this.hold === Infinity && Math.abs(this.goal - this.shift) < 3;
@@ -210,8 +224,42 @@ export class Driver {
     return out;
   }
 
-  private blend(onLine: number, onCharge: number): number {
-    return onLine + (onCharge - onLine) * this.mix;
+  /** Ein Wert der Linie, auf der er gerade ist: zwischen Ideallinie, Ladestreifen und anderem Weg. */
+  private blend(what: 'at' | 'bend' | 'ease', s: number): number {
+    const { line, charge } = this.course;
+    const onLine = line[what](s);
+    const on = onLine + (charge[what](s) - onLine) * this.mix;
+    return this.other ? on + this.other[what](s) - onLine : on;
+  }
+
+  /** Eis oder Hitze voraus: Er entscheidet sich einmal, solange beide Wege noch dieselbe Linie sind, und bleibt dabei. */
+  private choose(s: number): void {
+    const { course: { track, line, ways }, sim, options } = this;
+    if (this.fork) {
+      const { s0, s1 } = this.fork.zone;
+      if (track.wrap(s - s0 + PART) < s1 - s0 + 2 * PART) return;
+    }
+    this.fork = this.other = null;
+    for (const w of ways) {
+      if (w.zone.stage !== undefined && w.zone.stage !== sim.stage) continue;
+      // Wer erst mittendrin dazukommt, etwa nach dem Zurücksetzen, bleibt auf der Ideallinie. Sonst spränge seine Spur
+      if (track.wrap(s - w.zone.s0 + PART) >= PART || Math.abs(w.line.at(s) - line.at(s)) > 1.5) continue;
+      this.fork = w;
+      this.other = options.takes?.(w) ? w.line : null;
+      return;
+    }
+  }
+
+  /** Nimmt er gerade den anderen Weg? */
+  get aside(): boolean {
+    return this.other !== null;
+  }
+
+  /** Will er innen durch die Hitze, die vor ihm liegt oder in der er gerade ist? */
+  private heatAhead(s: number): boolean {
+    if (this.aside || this.fork?.zone.kind !== 'heat') return false;
+    const { s0, s1 } = this.fork.zone;
+    return this.course.track.wrap(s - s0 + PART) < s1 - s0 + PART;
   }
 
   /** Gewünschte Querlage bei s. */
@@ -241,8 +289,25 @@ export class Driver {
 
   /** Linie ohne Versatz. */
   path(s: number): number {
-    const { line, charge } = this.course;
-    return this.blend(line.at(s), charge.at(s));
+    return this.blend('at', s);
+  }
+
+  /** Wo ein anderer bei `to` ungefähr ist, der jetzt bei `from` die Querlage `u` hat: Er behält seinen Abstand zur Linie. Gibt es zwei Wege, zu der näheren. */
+  follow(from: number, u: number, to: number): number {
+    const { ways, line } = this.course;
+    let near = this.path(from);
+    let then = this.path(to);
+    if (!ways.length) return then + u - near;
+    for (let i = -1; i < ways.length; i++) {
+      const l = i < 0 ? line : ways[i]!.line;
+      const stage = i < 0 ? undefined : ways[i]!.zone.stage;
+      if (stage !== undefined && stage !== this.sim.stage) continue;
+      const at = l.at(from);
+      if (Math.abs(u - at) >= Math.abs(u - near) - 1) continue;
+      near = at;
+      then = l.at(to);
+    }
+    return then + u - near;
   }
 
   private readonly strip = { ahead: 0, gain: 0 };

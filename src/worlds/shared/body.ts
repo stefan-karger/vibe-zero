@@ -1,10 +1,10 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 
-/** Oberflächen der Bauwerke, siehe facade.ts. */
-export const Skin = { Stone: 0, Glass: 1, Gold: 2, Light: 3 } as const;
+/** Oberflächen der Bauwerke. Was eine davon zeigt, bestimmt der Shader der Strecke, `Cast` ist glühender Guss und kommt nur im Stahlwerk vor. */
+export const Skin = { Stone: 0, Glass: 1, Gold: 2, Light: 3, Cast: 4 } as const;
 export type Rgb = readonly [number, number, number];
 
-/** Aussehen einer Fläche. `floor` und `pane` sind Stockwerk und Scheibenbreite in Metern. */
+/** Aussehen einer Fläche. `floor` und `pane` sind Stockwerk und Scheibenbreite in Metern, 0 heißt ohne Fugen. */
 export interface Look { skin: (typeof Skin)[keyof typeof Skin]; color: Rgb; floor?: number; pane?: number }
 
 /** Sammelt Flächen in einem Netz. Jeder Punkt kennt Normale, Farbe, Oberfläche und seine Lage auf der Fassade in Metern. */
@@ -12,7 +12,7 @@ export class Body {
   private readonly pos: number[] = []; private readonly nrm: number[] = []; private readonly uv: number[] = []; private readonly col: number[] = []; private readonly idx: number[] = [];
 
   private point(p: Vector3, n: Vector3, u: number, v: number, look: Look): number {
-    this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); this.uv.push(u / (look.pane ?? 3), v / (look.floor ?? 4)); this.col.push(...look.color, look.skin); return this.pos.length / 3 - 1;
+    this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); const { pane = 3, floor = 4 } = look; this.uv.push(pane ? u / pane : 0.5, floor ? v / floor : 0.5); this.col.push(...look.color, look.skin); return this.pos.length / 3 - 1;
   }
 
   /**
@@ -25,7 +25,7 @@ export class Body {
     const faces = rings.slice(0, -1).map((_, k) => Array.from({ length: m }, (_, j) => face(k, j)));
     const high = [0]; for (let k = 1; k < rings.length; k++) high.push(high[k - 1]! + Math.max(at(k, 0).distanceTo(at(k - 1, 0)), at(k, m >> 1).distanceTo(at(k - 1, m >> 1))));
     // Breite einer Seite am breitesten Umriss, so laufen die Pfosten senkrecht durch
-    const wide = Array.from({ length: m }, (_, j) => Math.max(...rings.map((_, k) => at(k, j).distanceTo(at(k, j + 1))))); const round = [0]; for (let j = 0; j < m; j++) round.push(round[j]! + Math.round(wide[j]! / (look.pane ?? 3)) * (look.pane ?? 3));
+    const wide = Array.from({ length: m }, (_, j) => Math.max(...rings.map((_, k) => at(k, j).distanceTo(at(k, j + 1))))); const { pane = 3 } = look; const round = [0]; for (let j = 0; j < m; j++) round.push(round[j]! + (pane && Math.round(wide[j]! / pane) * pane));
     const n = new Vector3();
     if (smooth) {
       const from = rings.map((_, k) => Array.from({ length: m + 1 }, (_, j) => {
@@ -50,9 +50,9 @@ export class Body {
 
   private quad(a: number, b: number, c: number, d: number): void { this.idx.push(a, d, b, b, d, c); }
 
-  /** Balken von a nach b mit rechteckigem Querschnitt, `w` längs `side`, `t` quer dazu. Am Ende optional andere Maße. */
+  /** Balken von a nach b mit rechteckigem Querschnitt, `w` längs `side`, `t` quer dazu. Am Ende optional andere Maße. Läuft er selbst längs `side`, zählt x, ersatzweise z. */
   beam(a: Vector3, b: Vector3, side: Vector3, w: number, t: number, look: Look, w1 = w, t1 = t): this {
-    const d = b.clone().sub(a).normalize(); const s = side.clone().addScaledVector(d, -side.dot(d)).normalize(); const q = d.clone().cross(s);
+    const d = b.clone().sub(a).normalize(); const s = side.clone().addScaledVector(d, -side.dot(d)); if (s.lengthSq() < 1e-6 * side.lengthSq()) { s.set(Math.abs(d.x) < 0.9 ? 1 : 0, 0, Math.abs(d.x) < 0.9 ? 0 : 1); s.addScaledVector(d, -s.dot(d)); } s.normalize(); const q = d.clone().cross(s);
     const ring = (p: Vector3, x: number, y: number): Vector3[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => p.clone().addScaledVector(s, (i! * x) / 2).addScaledVector(q, (k! * y) / 2));
     return this.skin([ring(a, w, t), ring(b, w1, t1)], look, { smooth: false });
   }

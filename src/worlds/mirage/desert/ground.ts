@@ -1,9 +1,9 @@
 import { BatchedMesh, BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGFormat, ShaderMaterial, UnsignedByteType, type Texture } from 'three';
 import type { Track } from '../../../track/track';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
-import { BOUNCE, SKYLIGHT, SUN, SUNLIGHT } from './air';
+import { BOUNCE, DAY, SKYLIGHT, SUN, SUNLIGHT } from './air';
 import { Dunes } from './dunes';
-import { onShade, SHADE_EDGE, SUNMAP_FRAGMENT, SUNMAP_VERTEX, type SunMap } from './sunmap';
+import { onShade, SHADE_EDGE, SUNMAP_FRAGMENT, type SunMap } from '../../shared/sunmap';
 
 /**
  * Felder je Kachel längs des Winds und quer dazu. Jede Kachel hat gleich viele, nahe Kacheln sind kleiner. Quer sind es doppelt so
@@ -49,7 +49,7 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
     vertexShader: /* glsl */ `
       attribute vec4 aLook; // Normale und Sonne
       varying vec3 vN; varying vec4 vAt; varying vec3 vView; // vAt: längs und quer zum Wind, Farbton, Sonne
-      ${FOG_VERTEX} ${SUNMAP_VERTEX}
+      ${FOG_VERTEX} ${sun.vertex}
       void main() {
         vN = aLook.xyz; vSun = sunAt(position, vN);
         vec2 at = vec2(dot(position.xz, ${`vec2(${Dunes.wind.map((x) => x.toFixed(6)).join(', ')})`}), dot(position.xz, ${`vec2(${(-Dunes.wind[1]).toFixed(6)}, ${Dunes.wind[0].toFixed(6)})`}));
@@ -124,7 +124,7 @@ function facets(pos: Float32Array, height: (x: number, z: number) => number): Bu
 
 function tile(dunes: Dunes, a0: number, b0: number, size: number, near: boolean): BufferGeometry {
   // Liegt die ganze Kachel auf der Karte der Dünenschatten, braucht sie keinen eigenen Wert für die Sonne
-  const mapped = [[a0, b0], [a0 + size, b0], [a0, b0 + size], [a0 + size, b0 + size]].every(([a, b]) => onShade(a! * Dunes.wind[0] - b! * Dunes.wind[1], a! * Dunes.wind[1] + b! * Dunes.wind[0]));
+  const mapped = [[a0, b0], [a0 + size, b0], [a0, b0 + size], [a0 + size, b0 + size]].every(([a, b]) => onShade(DAY, a! * Dunes.wind[0] - b! * Dunes.wind[1], a! * Dunes.wind[1] + b! * Dunes.wind[0]));
   const cell = size / N; const line = size / ROWS; const pos = new Float32Array(SIDE * LINES * 3); const look = new Int8Array(SIDE * LINES * 4); const [wx, wz] = Dunes.wind; const E = 0.6; const along = new Float64Array(SIDE);
   for (let k = 1; k < LINES - 1; k++) {
     const b = b0 + (k - 1) * line;

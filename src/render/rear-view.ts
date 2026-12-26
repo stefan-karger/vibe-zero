@@ -8,6 +8,8 @@ import { GRADE, hdrTarget } from './pipeline';
 const RATE = 30;
 /** Spalten des Netzes, damit der Spiegel der Wölbung des Visiers folgt. */
 export const MIRROR_COLUMNS = 24;
+/** So viele Meter weit sieht er, viel kürzer als der Blick nach vorn. Eine Strecke darf mehr verlangen. */
+const FAR = 1700;
 /** Breiter als so viele Pixel wird das Spiegelbild nie aufgenommen. */
 const MAX_WIDTH = 720;
 
@@ -22,11 +24,11 @@ export interface MirrorShape {
 }
 
 /**
- * Rückspiegel: eine zweite Kamera schaut nach hinten und zeichnet mit halber Fernsicht in ein kleines Ziel.
+ * Rückspiegel: eine zweite Kamera schaut nach hinten und zeichnet mit weniger Fernsicht in ein kleines Ziel.
  * Das Bild landet seitenverkehrt auf einer gewölbten Fläche, so wie in einem echten Spiegel.
  */
 export class RearView {
-  readonly camera = new PerspectiveCamera(22, 4, 0.5, 1700);
+  readonly camera = new PerspectiveCamera(22, 4, 0.5, FAR);
   /** Mit true wird beim nächsten Bild auf jeden Fall neu aufgenommen. */
   due = true;
   private readonly target = hdrTarget(true);
@@ -103,8 +105,9 @@ export class RearView {
   }
 
   /** Stellt die Kamera über das Heck, Blick zurück. `forward` ist die geglättete Fahrtrichtung, damit das Bild nicht zappelt. */
-  aim(ship: Vector3, forward: Vector3, up: Vector3): void {
+  aim(ship: Vector3, forward: Vector3, up: Vector3, far = FAR): void {
     const { camera } = this;
+    if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
     camera.position.copy(ship).addScaledVector(up, 2.1).addScaledVector(forward, -3.4);
     camera.up.copy(up);
     camera.lookAt(ship.x - forward.x * 40 + up.x * 0.8, ship.y - forward.y * 40 + up.y * 0.8, ship.z - forward.z * 40 + up.z * 0.8);

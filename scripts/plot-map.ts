@@ -1,14 +1,15 @@
 // Zeichnet die Streckenpläne fürs README aus denselben Daten, aus denen das Spiel Strecke und Umgebung baut.
-// node scripts/plot-map.ts saltglass|mirage [ausgabe.webp]   braucht Chrome und ImageMagick (magick)
+// node scripts/plot-map.ts saltglass|moondog|mirage|nightpour [ausgabe.webp]   braucht Chrome und ImageMagick (magick)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Plan, Spot } from './maps/plan.ts';
 import './ts-resolve.mjs';
 const { isTube } = await import('../src/track/track.ts');
+const { LAPS } = await import('../src/sim/race.ts');
 
 const world = process.argv[2] ?? '';
-if (!['saltglass', 'mirage'].includes(world)) throw new Error('node scripts/plot-map.ts saltglass|mirage [ausgabe.webp]');
+if (!['saltglass', 'moondog', 'mirage', 'nightpour'].includes(world)) throw new Error('node scripts/plot-map.ts saltglass|moondog|mirage|nightpour [ausgabe.webp]');
 const plan = ((await import(`./maps/${world}.ts`)) as Record<string, Plan>)[world]!;
 const { track, sections: SECTIONS } = plan;
 const out = process.argv[3] ?? plan.file;
@@ -28,7 +29,8 @@ const parts: string[] = [plan.backdrop({ k, X, Y, poly, line, mix, MAP, H })];
 // Strecke, zuoberst und mit Schein
 const step = 12; const N = Math.floor(track.length / step);
 const spine = Array.from({ length: N + 1 }, (_, i) => track.frameAt((i % N) * step).pos.clone());
-const piece = (from: number, to: number): string => { const a: string[] = []; const n = Math.max(2, Math.ceil((to - from) / 8)); for (let i = 0; i <= n; i++) { const p = track.frameAt(from + ((to - from) * i) / n).pos; a.push(`${X(p.x, p.y).toFixed(1)} ${Y(p.z, p.y).toFixed(1)}`); } return `M${a.join('L')}`; };
+/** Dieses Stück der Strecke, um `aside` Pixel nach rechts versetzt. */
+const piece = (from: number, to: number, aside = 0): string => { const a: string[] = []; const n = Math.max(2, Math.ceil((to - from) / 8)); for (let i = 0; i <= n; i++) { const { pos: p, right } = track.frameAt(from + ((to - from) * i) / n); a.push(`${(X(p.x, p.y) + right.x * aside).toFixed(1)} ${(Y(p.z, p.y) + right.z * aside).toFixed(1)}`); } return `M${a.join('L')}`; };
 const lap = line(spine);
 /** Dunkler Rand, Fahrbahnkanten und ihr dunkler Grund. */
 const strand = (d: string, color = '#7fefff', wide = 7, glow = true): void => { parts.push(`<path d="${d}" fill="none" stroke="#04070f" stroke-width="${wide + 8}" stroke-linejoin="round" opacity=".75"/>${glow ? `<path d="${d}" fill="none" stroke="${color === '#7fefff' ? '#35e0f0' : color}" stroke-width="13" opacity=".35" filter="url(#glow)"/>` : ''}<path d="${d}" fill="none" stroke="${color}" stroke-width="${wide}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#0d1a2c" stroke-width="${wide - 4}" stroke-linejoin="round"/>`); };
@@ -36,7 +38,8 @@ const strand = (d: string, color = '#7fefff', wide = 7, glow = true): void => { 
 const dress = (from: number, to: number): void => {
   for (const [a, b] of plan.open ?? []) if (a < to && b > from) strand(piece(Math.max(a, from), Math.min(b, to)), '#ff4fc3');
   for (const z of track.zones) {
-    const color = { recharge: '#a4f04a', dash: '#ffd866', gap: '#ff4fc3' }[z.kind as string]; if (!color || z.s0 < from || z.s1 > to) continue;
+    const color = { recharge: '#a4f04a', dash: '#ffd866', gap: '#ff4fc3', ice: '#ffffff', heat: '#ff4a3d' }[z.kind as string]; if (!color || z.s0 < from || z.s1 > to || (z.stage ?? LAPS - 1) < LAPS - 1) continue; // so wie in der letzten Runde
+    if (z.kind === 'ice' || z.kind === 'heat') { parts.push(`<path d="${piece(z.s0, z.s1, (z.u0 + z.u1) * 2)}" fill="none" stroke="${color}" stroke-width="${(z.u1 - z.u0) * 4}"/>`); continue; } // liegt nur auf einer Hälfte
     const pad = z.kind === 'dash' ? 16 : 0;
     parts.push(`<path d="${piece(z.s0 - pad, z.s1 + pad)}" fill="none" stroke="${color}" stroke-width="8"/>`);
   }

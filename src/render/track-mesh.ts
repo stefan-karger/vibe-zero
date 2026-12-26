@@ -13,10 +13,6 @@ const TILE = 48;
 /** Weiter weg ist die Fahrbahn im Dunst verschwunden. */
 const FAR = 3200;
 
-/** Leuchtfarben der Strecke: Glasbande und Spurlinien, Lichtleisten am Bandenfuß. */
-export const GLASS = 0x39e6e0;
-export const AMBER = 0xff8a24;
-
 /**
  * Punkt eines Querschnitts. `tex`: 0 = nur Farbe, 1 bis 1,49 = Fahrbahntextur, je nach Wölbung, 2 = Bandenfuß mit
  * Lichtleisten. Bei der Fahrbahn steht in `color` die Fahrtrichtung.
@@ -29,12 +25,30 @@ export const linear = (hex: number, gain = 1): [number, number, number] => {
 };
 /** Aussehen der Fahrbahn: Farben von Bandenfuß, Unterseite und Kante, das Material und was es an jedem Punkt noch wissen will. */
 export interface RoadLook {
+  /** Ohne Angabe Glas und Linien in Cyan. */
+  paint?: Paint;
   concrete: Rgb; top: Rgb; back: Rgb; under: Rgb; edge: Rgb;
   extra(half: number, spot: SurfacePoint, bow: { lateral: number; normal: number }): Rgb;
   material(track: Track, tile: number): ShaderMaterial;
 }
 type Rgb = readonly [number, number, number];
-const WARNING = linear(AMBER, 2.4);
+
+/** Farben von Glasbande und Fahrbahnlinien. */
+export interface Paint {
+  /** Linear: Scheibe, Pfeile darauf, Handlauf, Linie am Fuß und Pfosten. */
+  glass: Rgb; arrow: Rgb; rail: Rgb; foot: Rgb; post: Rgb;
+  /** So viel verdeckt die Scheibe von dem, was dahinter liegt. */
+  opacity: number;
+  /** Spurlinien, Mittelstriche und die dünnen Linien ganz außen. */
+  lane: string; middle: string; outer: string;
+}
+export const CYAN: Paint = {
+  glass: [0.035, 0.62, 0.66], arrow: [0.22, 1.35, 1.35], rail: [0.30, 2.1, 2.05], foot: [0.1, 0.9, 0.95], post: [0.035, 0.045, 0.065], opacity: 0.5,
+  lane: '#4fe6ff', middle: '#cfe4ff', outer: '#ff9a34',
+};
+const vec3 = (c: Rgb): string => `vec3(${c.map((x) => x.toFixed(4)).join(', ')})`;
+/** Leuchtende Lippe an der offenen Kante. */
+const WARNING = linear(0xff8a24, 2.4);
 
 class Strip {
   readonly pos: number[] = [];
@@ -92,7 +106,7 @@ class Strip {
 }
 
 /** Fahrbahntextur: rgb = Farbe, a = Leuchtkraft. Eine einzige Textur, ein Zugriff pro Pixel. */
-export function roadTexture(): DataTexture {
+export function roadTexture({ lane, middle, outer }: Paint = CYAN): DataTexture {
   const W = 512;
   const H = 1024;
   const layer = (draw: (c: CanvasRenderingContext2D) => void): Uint8ClampedArray => {
@@ -107,9 +121,9 @@ export function roadTexture(): DataTexture {
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   // Leuchtelemente: [x, y, Breite, Höhe, Farbe, Kraft]
   const lights: [number, number, number, number, string, number][] = [
-    [W * 0.3 - 4, 0, 7, H, '#4fe6ff', 1], [W * 0.7 - 3, 0, 7, H, '#4fe6ff', 1],
-    [W / 2 - 2, 0, 4, H * 0.2, '#cfe4ff', 0.4], [W / 2 - 2, H / 2, 4, H * 0.2, '#cfe4ff', 0.4],
-    [12, 0, 3, H, '#ff9a34', 0.35], [W - 15, 0, 3, H, '#ff9a34', 0.35],
+    [W * 0.3 - 4, 0, 7, H, lane, 1], [W * 0.7 - 3, 0, 7, H, lane, 1],
+    [W / 2 - 2, 0, 4, H * 0.2, middle, 0.4], [W / 2 - 2, H / 2, 4, H * 0.2, middle, 0.4],
+    [12, 0, 3, H, outer, 0.35], [W - 15, 0, 3, H, outer, 0.35],
   ];
   const color = layer((c) => {
     c.fillStyle = '#343741';
@@ -196,7 +210,7 @@ export function roadTexture(): DataTexture {
 }
 
 /** Glasbande: ein einziges Band pro Seite, Pfosten, Pfeile und Handlauf entstehen im Shader. */
-function glassMaterial(): ShaderMaterial {
+function glassMaterial(paint: Paint): ShaderMaterial {
   return new ShaderMaterial({
     name: 'glasbande',
     uniforms: shared,
@@ -221,10 +235,10 @@ function glassMaterial(): ShaderMaterial {
         float foot = line(v - 0.03, 0.025, pv);
         float sweep = fract(vUv.y / 160.0 - uTime * 1.1); sweep *= sweep; sweep *= sweep;
         float lines = 0.5 + 0.5 * sin(v * 56.0);
-        vec3 glass = vec3(0.035, 0.62, 0.66) * (0.70 + 0.30 * v + 0.16 * lines * step(pv, 0.05) + 0.8 * sweep);
-        vec3 col = glass + vec3(0.22, 1.35, 1.35) * arrow + vec3(0.30, 2.1, 2.05) * rail + vec3(0.1, 0.9, 0.95) * foot;
-        float alpha = 0.5;
-        col = mix(col, vec3(0.035, 0.045, 0.065), post * (1.0 - rail));
+        vec3 glass = ${vec3(paint.glass)} * (0.70 + 0.30 * v + 0.16 * lines * step(pv, 0.05) + 0.8 * sweep);
+        vec3 col = glass + ${vec3(paint.arrow)} * arrow + ${vec3(paint.rail)} * rail + ${vec3(paint.foot)} * foot;
+        float alpha = ${paint.opacity.toFixed(3)};
+        col = mix(col, ${vec3(paint.post)}, post * (1.0 - rail));
         alpha = mix(alpha, 1.0, max(post, rail * 0.8));
         gl_FragColor = vec4(col * vFog.a + vFog.rgb * alpha, alpha);
       }`,
@@ -292,7 +306,7 @@ function rim(f: TrackFrame): number {
 }
 
 /** Glas über dem Bandenfuß, überall dort, wo die Strecke Banden hat. */
-function glassMesh(track: Track, parts: readonly number[]): Mesh {
+function glassMesh(track: Track, parts: readonly number[], paint: Paint): Mesh {
   const strip = new Strip(plain);
   for (let k = 0; k + 1 < parts.length; k++) {
     const a = parts[k]!;
@@ -308,7 +322,7 @@ function glassMesh(track: Track, parts: readonly number[]): Mesh {
       });
     }
   }
-  const mesh = new Mesh(strip.geometry(), glassMaterial());
+  const mesh = new Mesh(strip.geometry(), glassMaterial(paint));
   mesh.name = 'glasbande';
   mesh.renderOrder = 4;
   return mesh;
@@ -384,7 +398,7 @@ export function createTrackVisual(track: Track, look: RoadLook): TrackVisual {
     chunks.push({ mesh, sphere: mesh.geometry.boundingSphere! });
   }
 
-  object.add(glassMesh(track, split(0, track.length, cuts)));
+  object.add(glassMesh(track, split(0, track.length, cuts), look.paint ?? CYAN));
   object.add(zoneMesh(track, track.zones, 'dash'), zoneMesh(track, track.zones, 'recharge'));
   object.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   object.updateMatrixWorld(true);

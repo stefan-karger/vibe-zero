@@ -39,6 +39,7 @@ export class ChooseScreen implements Screen {
 
   leave(): void {
     this.game.hud.choose(null);
+    this.game.race.lineUp(); // die Vorbeifahrt ist vorbei, die Strecke sieht wieder aus wie am Start
   }
 
   /** Hier ist kein Platz dafür. */
@@ -74,7 +75,9 @@ export class ChooseScreen implements Screen {
   /** Blättert zur nächsten oder vorigen Strecke. */
   private turn(by: number): void {
     const { audio, curtain, hud, stage, tuning, venues } = this.game;
-    const to = this.named = WORLDS[(WORLDS.indexOf(this.named) + by + WORLDS.length) % WORLDS.length]!;
+    // Eine Strecke im Bau steht nicht in der Liste. Von ihr geht es rechts zur ersten, links zur letzten
+    const from = Math.max(WORLDS.indexOf(this.named), by > 0 ? -1 : 0);
+    const to = this.named = WORLDS[(from + by + WORLDS.length) % WORLDS.length]!;
     saveTrack(to.id);
     hud.choose(to);
     if (to === venues.current.world) {

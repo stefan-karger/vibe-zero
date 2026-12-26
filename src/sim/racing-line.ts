@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { createFrame, createSurfacePoint, isTube, type Track } from '../track/track';
+import { createFrame, createSurfacePoint, isTube, type Track, type Zone } from '../track/track';
 import type { ShipParams } from './params';
 
 /** Stützpunkte der Linie in Metern Abstand. */
@@ -16,7 +16,12 @@ const TUBE_SHARE = 0.6;
 const RADIUS = 300;
 /** Wie viel ein Meter kürzerer Weg gegen Krümmung zählt. */
 const SHORTER = 0.4;
-const HOLD = { wall: 40, dash: 0.5, open: 0.3, recharge: 0.25 } as const;
+const HOLD = { wall: 40, same: 8, dash: 0.5, open: 0.3, recharge: 0.25 } as const;
+/** Der zweite Weg hält so viel Luft zum Rand von Eis oder Hitze und trennt sich so weit davor von der Ideallinie, in Metern. */
+const BESIDE = 5;
+export const PART = 900;
+/** Auf dem Eis bleibt er so viel weiter von der Bande weg als sonst, und noch so lange danach: Was hinausträgt, trägt nach. In Metern. */
+const SLIDE = { room: 4, after: 300 } as const;
 /** Überhang an beiden Enden der Runde, in Stützpunkten. */
 const LAP_PAD = 60;
 
@@ -61,7 +66,9 @@ interface Road {
   n: number;
   h: number;
   half: Float64Array;
-  limit: Float64Array;
+  /** Zwischen diesen Querlagen darf die Linie liegen. */
+  low: Float64Array;
+  high: Float64Array;
   /** [Stützpunkt * OFFSETS + Querlage] */
   bend: Float64Array;
   long: Float64Array;
@@ -72,7 +79,7 @@ function survey(track: Track, margin: number): Road {
   const n = Math.round(track.length / SPACING);
   const h = track.length / n;
   const road: Road = {
-    n, h, half: new Float64Array(n), limit: new Float64Array(n), bend: new Float64Array(n * OFFSETS), long: new Float64Array(n * OFFSETS),
+    n, h, half: new Float64Array(n), low: new Float64Array(n), high: new Float64Array(n), bend: new Float64Array(n * OFFSETS), long: new Float64Array(n * OFFSETS),
   };
   const frame = createFrame();
   // Je Querlage: Fahrtrichtung in der Fläche und Normale, eine halbe Teilung vor und hinter dem Stützpunkt
@@ -106,7 +113,8 @@ function survey(track: Track, margin: number): Road {
     const half = frame.width / 2;
     road.half[i] = half;
     const room = half - margin;
-    road.limit[i] = Math.abs(frame.curl) > TUBE_CURL ? Math.min(room, half * TUBE_SHARE) : room;
+    road.high[i] = Math.abs(frame.curl) > TUBE_CURL ? Math.min(room, half * TUBE_SHARE) : room;
+    road.low[i] = -road.high[i]!;
     for (let j = 0; j < OFFSETS; j++) {
       // Wie in ShipSim: Die Fahrtrichtung dreht sich mit der Fläche mit. Was danach zur neuen Richtung fehlt, muss gelenkt werden
       const [p, q] = [before[j]!, after[j]!];
@@ -150,12 +158,42 @@ function solveBand(d: Float64Array, e: Float64Array, f: Float64Array, b: Float64
  * Gesucht ist die Querlage u(s), deren Weg sich mit bend(s, u) + u'' krümmt. Das ist je Schritt ein lineares Ausgleichsproblem
  * mit fünf Diagonalen und in wenigen Millisekunden direkt gelöst.
  */
-export function racingLines(track: Track, params: ShipParams): { line: RacingLine; charge: RacingLine } {
+export function racingLines(track: Track, params: ShipParams): { line: RacingLine; charge: RacingLine; ways: Way[] } {
   const road = survey(track, lineRoom(params));
-  return { line: findLine(track, road, false), charge: findLine(track, road, true) };
+  const line = findLine(track, road, false);
+  const ways = track.zones.filter((z) => z.kind === 'ice' || z.kind === 'heat').map((z) => ({ zone: z, line: findLine(track, fence(road, z), false, { zone: z, line }) }));
+  return { line, charge: findLine(track, road, true), ways };
 }
 
-function findLine(track: Track, road: Road, recharge: boolean): RacingLine {
+/** Zweiter Weg durch einen Abschnitt: über das Eis, oder außen an der Hitze vorbei. */
+export interface Way {
+  zone: Zone;
+  line: RacingLine;
+}
+
+/** Dieselbe Fahrbahn, aber neben dem Feld ist kein Platz für die Linie, bei Hitze auf ihm. */
+function fence(road: Road, zone: Zone): Road {
+  const low = road.low.slice();
+  const high = road.high.slice();
+  const left = zone.u0 + zone.u1 < 0;
+  const ice = zone.kind === 'ice';
+  if (ice) for (let i = Math.ceil(zone.s0 / road.h); i * road.h < zone.s1 + SLIDE.after; i++) {
+    const k = i % road.n;
+    if (left) low[k]! += SLIDE.room;
+    else high[k]! -= SLIDE.room;
+  }
+  for (let i = Math.ceil(zone.s0 / road.h); i * road.h < zone.s1; i++) {
+    const k = i % road.n;
+    const half = road.half[k]!;
+    // Der Rand des Felds, der zur Mitte zeigt. Auf dem Eis bleibt die Linie auf seiner Seite, bei Hitze auf der anderen
+    if (ice === left) high[k] = Math.min(high[k]!, (left ? zone.u1 : zone.u0) * half - BESIDE);
+    else low[k] = Math.max(low[k]!, (left ? zone.u1 : zone.u0) * half + BESIDE);
+  }
+  return { ...road, low, high };
+}
+
+/** `base`: Außerhalb dieses Felds bleibt sie auf jener Linie. */
+function findLine(track: Track, road: Road, recharge: boolean, base?: { zone: Zone; line: RacingLine }): RacingLine {
   const { n, h } = road;
   const hold = new Float64Array(n);
   const goal = new Float64Array(n);
@@ -168,7 +206,7 @@ function findLine(track: Track, road: Road, recharge: boolean): RacingLine {
       if (!weight) continue;
       const middle = Math.round((z.s0 + z.s1) / 2 / h) % n;
       const centre = ((z.u0 + z.u1) / 2) * road.half[middle]!;
-      if (Math.abs(centre) > road.limit[middle]!) continue; // unten an der Röhre, dort fährt nur der Spieler
+      if (Math.abs(centre) > road.high[middle]!) continue; // unten an der Röhre, dort fährt nur der Spieler
       const twin = track.zones.some((o) => o !== z && o.kind === z.kind && o.s0 === z.s0 && Math.abs(((o.u0 + o.u1) / 2) * road.half[middle]! - u[middle]!) < Math.abs(centre - u[middle]!));
       if (twin || (pass === 0 && track.zones.some((o) => o !== z && o.kind === z.kind && o.s0 === z.s0))) continue;
       // Einen Tick vor und hinter der Zone schon auf der Spur sein
@@ -189,6 +227,11 @@ function findLine(track: Track, road: Road, recharge: boolean): RacingLine {
         hold[k] = HOLD.open;
         goal[k] = (u[k]! < 0 ? -1 : 1) * share * road.half[k]!;
       }
+    }
+    if (base) for (let i = 0; i < n; i++) {
+      if (track.wrap(i * h - base.zone.s0 + PART) < base.zone.s1 - base.zone.s0 + 2 * PART) continue;
+      hold[i] = HOLD.same;
+      goal[i] = base.line.at(i * h);
     }
     relax(road, hold, goal, u);
   }
@@ -219,10 +262,9 @@ function relax(road: Road, hold: Float64Array, goal: Float64Array, u: Float64Arr
     for (let q = 0; q < N; q++) {
       const i = (q - LAP_PAD + n) % n;
       const now = u[i]!;
-      const limit = road.limit[i]!;
-      if (Math.abs(now) > limit) {
+      if (now > road.high[i]! || now < road.low[i]!) {
         d[q]! += HOLD.wall;
-        b[q]! += HOLD.wall * Math.sign(now) * limit;
+        b[q]! += HOLD.wall * (now > road.high[i]! ? road.high[i]! : road.low[i]!);
       }
       d[q]! += hold[i]!;
       b[q]! += hold[i]! * goal[i]!;
@@ -246,5 +288,5 @@ function relax(road: Road, hold: Float64Array, goal: Float64Array, u: Float64Arr
     solveBand(d, e, f, b);
     for (let i = 0; i < n; i++) u[i] = b[i + LAP_PAD]!;
   }
-  for (let i = 0; i < n; i++) u[i] = Math.max(-road.limit[i]! - 0.6, Math.min(road.limit[i]! + 0.6, u[i]!));
+  for (let i = 0; i < n; i++) u[i] = Math.max(road.low[i]! - 0.6, Math.min(road.high[i]! + 0.6, u[i]!));
 }

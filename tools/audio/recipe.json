@@ -87,5 +87,28 @@
       "air-mirage": { "of": "mirage_wind_loop_b", "loud": -14 },
       "stands-mirage": { "of": "tribuene_loop", "loud": -14 }
     }
+  },
+  "moondog": {
+    "kbps": 96, "stereo": true,
+    "shots": {
+      "stray-moondog": { "of": ["moondog_eis_01", "moondog_schnee_01", "moondog_eis_02"], "loud": [-8, -17, -8], "fade": 2 },
+      "crowd-moondog": { "of": ["moondog_horn"], "loud": -18, "fade": 1.5 }
+    },
+    "loops": {
+      "air-moondog": { "of": "moondog_wind_loop", "loud": -14 },
+      "hazard-moondog": { "of": "moondog_eis_loop", "loud": -15 }
+    }
+  },
+  "nightpour": {
+    "kbps": 96, "stereo": true,
+    "shots": {
+      "stray-nightpour": { "of": ["nightpour_hammer", "nightpour_hammer_2"], "loud": -11, "fade": 1.5 },
+      "crowd-nightpour": { "of": ["nightpour_pfeife"], "loud": -18, "tone": { "150": 0, "300": 2.5, "550": 2, "1100": -1, "2400": -2, "5000": -2 }, "fade": 1.5 },
+      "wake-nightpour": { "of": ["nightpour_grollen"], "loud": -10, "from": 0, "fade": 1.5 }
+    },
+    "loops": {
+      "air-nightpour": { "of": "nightpour_luft_loop", "loud": -14 },
+      "hazard-nightpour": { "of": "nightpour_glut_loop", "loud": -14, "tone": { "160": 0, "300": 3, "700": 1, "2000": 0, "3800": -2, "6000": -5 } }
+    }
   }
 }

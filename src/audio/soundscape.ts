@@ -10,20 +10,20 @@ const HUM = 0.31;
 const SPOKEN = 0.5;
 const DONE = 0.3;
 /** Klänge der Fahrt. Alle anderen sagen dem Spieler etwas und bleiben darüber. */
-const RIDE: ReadonlySet<string> = new Set(['boost', 'dash', 'wall', 'hit', 'land', 'blast', 'bang', 'pass', 'ring', 'stray']);
-/** Kanäle, in denen immer nur einer zu hören ist: der Ansager, und der Gleiter, der in der Auswahl hereinrollt. */
-export type Solo = 'voice' | 'roll';
+const RIDE: ReadonlySet<string> = new Set(['boost', 'dash', 'wall', 'hit', 'land', 'blast', 'bang', 'pass', 'ring', 'stray', 'wake']);
+/** Kanäle, in denen immer nur einer zu hören ist: der Ansager, der Gleiter, der in der Auswahl hereinrollt, und die Strecke, die sich gerade ändert. */
+export type Solo = 'voice' | 'roll' | 'wake';
 
 /** Klänge, die es nur als Aufnahme gibt. Bis ihr Paket da ist, bleibt es an ihrer Stelle still, nur für `bang` springt `blast` ein. */
 type SampleName = 'bang' | 'pass' | 'ring' | 'up' | 'down'
-  | 'three' | 'two' | 'one' | 'start' | 'final' | 'low' | `place-${number}` | `${'roll' | 'stray' | 'crowd'}-${string}`;
+  | 'three' | 'two' | 'one' | 'start' | 'final' | 'low' | `place-${number}` | `${'roll' | 'stray' | 'crowd' | 'wake'}-${string}`;
 export type ShotName = SoundName | SampleName;
 
 /** Was gerade zu hören sein soll, alles 0 bis 1, `speed` relativ zur Höchstgeschwindigkeit. */
 export interface Drive {
   /** Der Gleiter ist ganz. Nach einer Explosion schweigt er. */
   alive: boolean;
-  /** Er ist im Ziel und rollt nur noch aus. Jetzt gehört der Ton der Menge. */
+  /** Er ist im Ziel und rollt nur noch aus. Jetzt gehört der Ton denen, die ihn dort begrüßen. */
   done: boolean;
   speed: number;
   throttle: number;
@@ -33,6 +33,10 @@ export interface Drive {
   draft: number;
   scraping: boolean;
   recharging: boolean;
+  /** Er fährt über das Hindernis dieser Strecke, etwa Eis. */
+  hazard: boolean;
+  /** Und zwar über Glut. Die ist auch zu hören, wenn er steht. */
+  hot: boolean;
   /** Der nächste Gegner: 0 = weit weg, 1 = direkt daneben. */
   rival: number;
   /** Seite, auf der er ist, -1 links bis 1 rechts. */
@@ -50,7 +54,7 @@ export interface Drive {
 
 /** Niemand fährt. */
 export const PARKED: Readonly<Drive> = {
-  alive: false, done: false, speed: 0, throttle: 0, boost: 0, airborne: false, draft: 0, scraping: false, recharging: false,
+  alive: false, done: false, speed: 0, throttle: 0, boost: 0, airborne: false, draft: 0, scraping: false, recharging: false, hazard: false, hot: false,
   rival: 0, side: 0, doppler: 1, kind: '', hall: 0, stands: 0, standSide: 0,
 };
 
@@ -84,7 +88,7 @@ export class Soundscape {
   private readonly ride: GainNode;
   private readonly spoken: GainNode;
   private shots: GainNode;
-  /** Signale, Ansager und Jubel. */
+  /** Signale, Ansager und der Gruß im Ziel. */
   private calls: GainNode;
   private readonly hum: OscillatorNode[] = [];
   private readonly humTone: BiquadFilterNode;
@@ -103,6 +107,7 @@ export class Soundscape {
   private readonly hall: Bed;
   private readonly scrape: Bed;
   private readonly charge: Bed;
+  private readonly hazard: Bed;
   private readonly rival: Bed;
   private readonly rivalHum: OscillatorNode;
   private readonly rivalPan: StereoPannerNode;
@@ -117,10 +122,13 @@ export class Soundscape {
   private strayAt: number = STRAY[0];
   /** Seit wann der Boost brennt. */
   private litAt = -1;
+  /** Wann der Gleiter zuletzt über Glut war und wann sie zuletzt aufgezischt hat. */
+  private hotAt = -9;
+  private hissAt = -9;
   /** Der nächste Gegner, und seit wann er es ist. */
   private kind = '';
   private kindAt = 0;
-  private readonly solo: Record<Solo, Shot[]> = { voice: [], roll: [] };
+  private readonly solo: Record<Solo, Shot[]> = { voice: [], roll: [], wake: [] };
   /** Welche Fassung zuletzt an der Reihe war. */
   private readonly turn = new Map<string, number>();
   /** Wann sie zuletzt zu hören war. */
@@ -189,6 +197,8 @@ export class Soundscape {
     pulse.frequency.value = 9;
     for (const [f, level] of [[329.63, 0.4], [493.88, 0.35], [659.26, 0.3], [1318.5, 0.12]] as const) this.osc('triangle', this.gain(level, shimmer)).frequency.value = f;
 
+    this.hazard = new Bed(context, bed);
+
     this.rivalPan = context.createStereoPanner();
     this.rivalPan.connect(bed);
     this.rival = new Bed(context, this.rivalPan);
@@ -227,6 +237,7 @@ export class Soundscape {
     this.charge.play(loops.get('charge'));
     this.air.play(loops.get(`air-${this.place}`) ?? null);
     this.stands.play(loops.get(`stands-${this.place}`) ?? null);
+    this.hazard.play(loops.get(`hazard-${this.place}`) ?? null);
   }
 
   /** `pan` -1 links bis 1 rechts, `rate` macht höher und kürzer. */
@@ -235,12 +246,12 @@ export class Soundscape {
   }
 
   /**
-   * Der Ansager redet sich nicht ins Wort, was er noch zu sagen hat, kommt danach. Beim Auftritt eines Gleiters geht der vorige.
+   * Der Ansager redet sich nicht ins Wort, was er noch zu sagen hat, kommt danach. In den anderen Kanälen geht der vorige Auftritt.
    * Beginnt frühestens in `after` Sekunden. Ergebnis: in wie vielen Sekunden es losgeht und wie lange es dauert.
    */
   perform(solo: Solo, name: ShotName, after = 0): { after: number; seconds: number } | null {
     const now = this.context.currentTime;
-    if (solo === 'roll') this.quiet(solo);
+    if (solo !== 'voice') this.quiet(solo);
     const queue = this.solo[solo] = this.solo[solo].filter(({ ends }) => ends > now);
     after = Math.max(after, (queue.at(-1)?.ends ?? 0) - now);
     const shot = this.shoot(name, 1, 0, 1, after);
@@ -312,6 +323,14 @@ export class Soundscape {
     this.hall.set(on * 0.9 * d.hall * Math.min(1, speed), 0.2, 0.8 + 0.3 * speed);
     this.scrape.set(on && d.scraping ? 1.6 : 0, d.scraping ? 0.015 : 0.05, 0.85 + 0.25 * speed);
     this.charge.set(on && d.recharging ? 1 : 0, 0.06);
+    let danger = Math.min(2.2, 2.3 * speed);
+    if (d.hot) {
+      // Glut zischt beim Darüberfahren kurz auf, das warnt. Danach bleibt sie leiser und nervt nicht. Auch nicht, wer an ihrer Kante pendelt
+      if (now - this.hotAt > 1) this.hissAt = now;
+      this.hotAt = now;
+      danger = Math.max(1, danger) * (1 + Math.exp(-5 * (now - this.hissAt)));
+    }
+    this.hazard.set(on && d.hazard ? danger : 0, d.hazard ? 0.03 : 0.12, 0.8 + 0.25 * speed);
     this.meet(d);
     this.air.set(0.62 * Math.max(0.16, 1 - 1.4 * speed), 0.4);
     this.stands.set(1.2 * d.stands, 0.12);
@@ -346,7 +365,7 @@ export class Soundscape {
     this.to(this.rivalPan.pan, d.side, 0.06);
   }
 
-  /** Ab und zu kommt etwas vorbei: in der Stadt ein Flugauto, in der Wüste eine Böe. Bei Tempo hörte es niemand. */
+  /** Ab und zu kommt etwas vorbei: in der Stadt ein Flugauto, in der Wüste eine Böe, in der Polarnacht reißt fern das Eis, im Stahlwerk fällt der Schmiedehammer. Bei Tempo hörte es niemand. */
   private stray(speed: number): void {
     const now = this.context.currentTime;
     if (speed > 0.2 || !this.place) this.strayAt = Math.max(this.strayAt, now + STRAY[0]);

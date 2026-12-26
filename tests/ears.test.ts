@@ -6,17 +6,19 @@ import type { Venue } from '../src/game/venue';
 import type { ChaseCamera } from '../src/render/chase-camera';
 import type { Craft } from '../src/screens/race/craft';
 import { Ears } from '../src/screens/race/ears';
-import { ShipSim } from '../src/sim/ship-sim';
+import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
 import { Track } from '../src/track/track';
 import { HANDLING } from '../src/vehicles/limelight/handling';
+import { nightpourFoundry } from '../src/worlds/nightpour/layout';
+import { moondogRidge } from '../src/worlds/moondog/layout';
 import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 
-const track = new Track(saltglassBarrage);
+const city = new Track(saltglassBarrage);
 /** So oft führt das Spiel den Ton nach. */
 const STEP = 1 / 30;
 
 /** Der Spieler und zwei Gegner auf der ersten Geraden. Jeder fährt gleichmäßig in der Spur `u`, gerechnet wird keine Physik. */
-function scene() {
+function scene(track = city) {
   const sim = new ShipSim(track, HANDLING);
   const ships = [new ShipSim(track, HANDLING), new ShipSim(track, HANDLING)];
   const played: string[] = [];
@@ -90,6 +92,33 @@ describe('Was der Spieler hört', () => {
     s.venue.race.clock = 20; s.venue.me.finish = 90; change(18, 2);
     expect(s.played).toEqual(['up', 'down']);
     expect(s.drives.at(-1)!.done).toBe(true);
+  });
+
+  it('Eis ist nur zu hören, solange er darauf fährt', () => {
+    const track = new Track(moondogRidge);
+    const { sim, drives, go } = scene(track);
+    const { s0 } = track.zones.find(({ kind }) => kind === 'ice')!;
+    const heard = [-0.5, 0.5].map((u) => {
+      sim.placeAt(s0 + 100, u, 200);
+      sim.step(NEUTRAL_INPUT, FIXED_DT); // erst die Physik stellt fest, worauf er fährt
+      go(STEP / 2, []);
+      return drives.at(-1)!.hazard;
+    });
+    expect(heard).toEqual([true, false]);
+  });
+
+  it('Glut ist auch im Stand zu hören, aber erst, wenn die Kurve heiß ist', () => {
+    const track = new Track(nightpourFoundry);
+    const { sim, drives, go } = scene(track);
+    const { s0 } = track.zones.find(({ kind }) => kind === 'heat')!;
+    const heard = [0, 1, 2].map((stage) => {
+      sim.placeAt(s0 + 100, 0.15, 0);
+      sim.stage = stage;
+      sim.step(NEUTRAL_INPUT, FIXED_DT);
+      go(STEP / 2, []);
+      return [drives.at(-1)!.hazard, drives.at(-1)!.hot];
+    });
+    expect(heard).toEqual([[false, false], [false, false], [true, true]]);
   });
 
   it('Zuschauer sind nur in der Nähe zu hören', () => {

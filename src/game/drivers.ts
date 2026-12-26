@@ -14,19 +14,21 @@ export interface Style {
   slips: number;
   /** So viel Energie hebt er auf. */
   reserve: number;
+  /** So viel will er nach der Hitze noch haben. Reicht es dafür nicht, fährt er außen herum. */
+  thrift: number;
 }
 
 export const STYLES = {
   /** Saubere Linie, kaum Fehler. */
-  clean: { berth: 1.4, follow: 13, tow: 0, ram: 0, slips: 0.15, reserve: 14 },
+  clean: { berth: 1.4, follow: 13, tow: 0, ram: 0, slips: 0.15, reserve: 14, thrift: 30 },
   /** Hängt sich an andere und schert aus dem Windschatten aus. */
-  tow: { berth: 1, follow: 12, tow: 1, ram: 0.15, slips: 0.3, reserve: 18 },
+  tow: { berth: 1, follow: 12, tow: 1, ram: 0.15, slips: 0.3, reserve: 18, thrift: 30 },
   /** Drängelt, rempelt und fährt den Akku leer. */
-  push: { berth: 0.6, follow: 9, tow: 0.3, ram: 1, slips: 0.45, reserve: 12 },
+  push: { berth: 0.6, follow: 9, tow: 0.3, ram: 1, slips: 0.45, reserve: 12, thrift: 15 },
   /** Hält Abstand und spart Energie. */
-  calm: { berth: 1.8, follow: 24, tow: 0, ram: 0, slips: 0.1, reserve: 42 },
+  calm: { berth: 1.8, follow: 24, tow: 0, ram: 0, slips: 0.1, reserve: 42, thrift: 50 },
   /** Schnell, aber mit vielen Fehlern. */
-  wild: { berth: 0.8, follow: 11, tow: 0.2, ram: 0.35, slips: 1.5, reserve: 8 },
+  wild: { berth: 0.8, follow: 11, tow: 0.2, ram: 0.35, slips: 1.5, reserve: 8, thrift: 15 },
 } as const satisfies Record<string, Style>;
 
 export interface Pilot {
