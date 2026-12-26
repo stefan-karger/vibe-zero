@@ -9,6 +9,7 @@ import { Ears } from '../src/screens/race/ears';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
 import { Track } from '../src/track/track';
 import { HANDLING } from '../src/vehicles/limelight/handling';
+import { nightpourFoundry } from '../src/worlds/nightpour/layout';
 import { moondogRidge } from '../src/worlds/moondog/layout';
 import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 
@@ -104,6 +105,20 @@ describe('Was der Spieler hört', () => {
       return drives.at(-1)!.hazard;
     });
     expect(heard).toEqual([true, false]);
+  });
+
+  it('Glut ist auch im Stand zu hören, aber erst, wenn die Kurve heiß ist', () => {
+    const track = new Track(nightpourFoundry);
+    const { sim, drives, go } = scene(track);
+    const { s0 } = track.zones.find(({ kind }) => kind === 'heat')!;
+    const heard = [0, 1, 2].map((stage) => {
+      sim.placeAt(s0 + 100, 0.15, 0);
+      sim.stage = stage;
+      sim.step(NEUTRAL_INPUT, FIXED_DT);
+      go(STEP / 2, []);
+      return [drives.at(-1)!.hazard, drives.at(-1)!.hot];
+    });
+    expect(heard).toEqual([[false, false], [false, false], [true, true]]);
   });
 
   it('Zuschauer sind nur in der Nähe zu hören', () => {

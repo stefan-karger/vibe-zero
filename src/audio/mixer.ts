@@ -52,6 +52,7 @@ export class Mixer {
 
   toggle(): void {
     this.speaker.toggle();
+    if (this.muted) this.quiet('wake'); // das Rennen läuft stumm weiter, später passte es nicht mehr zum Bild
   }
 
   /** Öffnet die Tonausgabe. Geht nur, solange der Browser eine Eingabe gelten lässt. */

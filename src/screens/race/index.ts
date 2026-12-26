@@ -185,6 +185,7 @@ export class RaceScreen implements Screen {
     this.craft.settle();
     this.say('', 0);
     this.alarm.reset();
+    this.game.audio.quiet('wake');
     this.mend();
   }
 
@@ -289,7 +290,7 @@ export class RaceScreen implements Screen {
   }
 
   private tick(): void {
-    const { audio, display: { chase }, venue: { sim, race, field, pilot, cruise, cruiseEyes } } = this.game;
+    const { audio, display: { chase }, venue: { world, sim, race, field, pilot, cruise, cruiseEyes } } = this.game;
     const { input, craft, look, finished } = this;
     craft.before(sim);
     if (finished) {
@@ -304,6 +305,7 @@ export class RaceScreen implements Screen {
         if (!this.alone) field.step(race);
       }
       race.step(FIXED_DT);
+      if (race.since === 0) audio.perform('wake', `wake-${world.id}`); // gerade ändert sich die Strecke
       if (green && this.trial && !finished) this.ghost.step(sim, input.throttle);
       if (race.lamps > this.lamps) this.lampLit();
     } else if (!this.waiting) sim.step(input);

@@ -98,5 +98,17 @@
       "air-moondog": { "of": "moondog_wind_loop", "loud": -14 },
       "hazard-moondog": { "of": "moondog_eis_loop", "loud": -15 }
     }
+  },
+  "nightpour": {
+    "kbps": 96, "stereo": true,
+    "shots": {
+      "stray-nightpour": { "of": ["nightpour_hammer", "nightpour_hammer_2"], "loud": -11, "fade": 1.5 },
+      "crowd-nightpour": { "of": ["nightpour_pfeife"], "loud": -18, "tone": { "150": 0, "300": 2.5, "550": 2, "1100": -1, "2400": -2, "5000": -2 }, "fade": 1.5 },
+      "wake-nightpour": { "of": ["nightpour_grollen"], "loud": -10, "from": 0, "fade": 1.5 }
+    },
+    "loops": {
+      "air-nightpour": { "of": "nightpour_luft_loop", "loud": -14 },
+      "hazard-nightpour": { "of": "nightpour_glut_loop", "loud": -14, "tone": { "160": 0, "300": 3, "700": 1, "2000": 0, "3800": -2, "6000": -5 } }
+    }
   }
 }

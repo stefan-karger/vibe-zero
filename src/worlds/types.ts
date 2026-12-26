@@ -22,7 +22,7 @@ export interface World {
   gate: { high: number; out: number; wide: number; tall: number };
   /** Bei jedem Besuch ist das nächste an der Reihe. */
   songs: readonly [Song, ...Song[]];
-  /** Wie es hier klingt: `air-<id>` immer, `stray-<id>` ab und zu, `crowd-<id>` im Ziel, `stands-<id>` bei den Zuschauern, `hazard-<id>` auf Eis und in der Hitze. */
+  /** Wie es hier klingt: `air-<id>` immer, `stray-<id>` ab und zu, `crowd-<id>` im Ziel, `stands-<id>` bei den Zuschauern, `hazard-<id>` auf Eis und in der Hitze, `wake-<id>`, wenn sich die Strecke im Rennen ändert. */
   sound: Pack;
   /** Was im Display steht, wenn sich die Strecke in der zweiten und in der dritten Runde des Führenden ändert: Meldung und Zeile darunter. */
   news?: readonly (readonly [string, string])[];

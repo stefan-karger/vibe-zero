@@ -1,5 +1,5 @@
 // Prüft den Ton in Chrome: Musik erst nach dem Start, M und das Symbol am Handy, Merken, verdeckter Tab, die Naht der Schleife
-// und ob jeder Klang im richtigen Augenblick kommt. Braucht laufendes npm run dev. node scripts/e2e-sound.mjs [keys|gamepad|effects|passing|travel|recipes|packs|missing|silent|seam|change|early|touch|title]
+// und ob jeder Klang im richtigen Augenblick kommt. Braucht laufendes npm run dev. node scripts/e2e-sound.mjs [keys|gamepad|effects|wake|passing|travel|recipes|packs|missing|silent|seam|change|early|touch|title]
 import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL ?? 'http://localhost:5188';
@@ -287,6 +287,33 @@ async function effects() {
   await page.context().close();
 }
 
+/** Die Strecke ändert sich im Rennen: Ihr Klang kommt genau einmal, und R oder ein ausgeschalteter Ton brechen ihn ab. */
+async function wake() {
+  const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, '?track=nightpour&rivals=3&class=medium');
+  await record(page);
+  const line = async (stage) => {
+    await page.keyboard.down('KeyW');
+    await page.waitForFunction(() => window.vibeZero.race.phase === 'green' && window.vibeZero.race.clock > 0.5 && window.vibeZero.stock.ready.has('wake-nightpour'), null, { timeout: 20000 });
+    await page.evaluate(() => { const { sim } = window.vibeZero; window.said.length = 0; sim.energy = 100; sim.placeAt(sim.track.length - 60, 0, 230); sim.odometer = sim.nextLine - 60; });
+    await page.waitForFunction((stage) => window.vibeZero.race.stage === stage, stage, { timeout: 8000 });
+    await page.waitForTimeout(700);
+    return page.evaluate(() => { const at = window.stopped; return [window.said.filter((n) => n.startsWith('wake')).join(), at]; });
+  };
+  const [first, before] = await line(1);
+  check('Aufwachen: der Klang kommt genau einmal', first === 'wake-nightpour', first);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('KeyR');
+  check('Aufwachen: R bricht ihn ab', await until(page, () => page.evaluate((n) => window.stopped > n, before), 2000));
+  const [again, then] = await line(1);
+  await page.keyboard.press('KeyM');
+  check('Aufwachen: ohne Ton auch', again === 'wake-nightpour' && await until(page, () => page.evaluate((n) => window.stopped > n, then), 2000), again);
+  await page.keyboard.press('KeyM');
+  const [last] = await line(2);
+  check('Aufwachen: in der letzten Runde wieder', last === 'wake-nightpour', last);
+  check('Aufwachen: keine Fehler', seen.errors.length === 0, seen.errors.join(' | '));
+  await page.context().close();
+}
+
 /** Was vorbeikommt: ein Gegner, ein Bogen, ein Platz mehr oder weniger. */
 async function passing(world) {
   const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, `?track=${world}&rivals=3&class=medium`);
@@ -390,7 +417,7 @@ async function packs() {
     if (new Set(names).size !== names.length) bad.push('ein Name kommt zweimal vor');
     const needed = [
       ...['bang', 'blast', 'hit', 'wall', 'boost', 'dash', 'land', 'pass', 'ring', 'up', 'down', 'three', 'two', 'one', 'start', 'final', 'low'], ...Array.from({ length: 8 }, (_, i) => `place-${i + 1}`),
-      ...['flame', 'wind', 'draft', 'hall', 'scrape', 'charge'], ...VEHICLES.flatMap(({ id }) => [`engine-${id}`, `roll-${id}`]), ...WORLDS.flatMap(({ id, layout }) => [`air-${id}`, `stray-${id}`, `crowd-${id}`, ...(layout.zones.some(({ kind }) => kind === 'ice' || kind === 'heat') ? [`hazard-${id}`] : [])]),
+      ...['flame', 'wind', 'draft', 'hall', 'scrape', 'charge'], ...VEHICLES.flatMap(({ id }) => [`engine-${id}`, `roll-${id}`]), ...WORLDS.flatMap(({ id, layout, news }) => [`air-${id}`, `stray-${id}`, `crowd-${id}`, ...(layout.zones.some(({ kind }) => kind === 'ice' || kind === 'heat') ? [`hazard-${id}`] : []), ...(news ? [`wake-${id}`] : [])]),
     ];
     for (const name of needed) if (!names.includes(name)) bad.push(`${name} fehlt`);
     for (const [rate, lean] of [[48000, false], [32000, true]]) {
@@ -520,7 +547,7 @@ async function change() {
 }
 
 const parts = {
-  effects: [effects], keys: [keys], gamepad: [gamepad],
+  effects: [effects], wake: [wake], keys: [keys], gamepad: [gamepad],
   touch: [direct, () => touch('Handy hochkant', { width: 390, height: 750 }), () => touch('Handy quer', { width: 844, height: 390 })],
   title: [
     () => title('Startbildschirm', { viewport: { width: 960, height: 540 } }, (page) => page.keyboard.press('Space')),
