@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, CustomBlending, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor,
-  DoubleSide, OneMinusSrcAlphaFactor, RedFormat, ShaderMaterial, Vector4, ZeroFactor, type Matrix4, type Vector3,
+  OneMinusSrcAlphaFactor, RedFormat, ShaderMaterial, Vector4, ZeroFactor, type Matrix4, type Vector3,
 } from 'three';
 import { createFrame, createSurfacePoint, isTube, type Track, type TrackLocal } from '../track/track';
 import { FOG_VERTEX, shared } from './shading';
@@ -21,6 +21,8 @@ export const SPOT = 16;
 const REACH = 6;
 /** Je Meter, den der Schatten der Sonne zur Seite rückt, zählt er um so viel näher an der Kamera: Weiter außen weicht die Fahrbahn stärker von der gedachten Fläche ab. */
 export const SLANT = 0.06;
+/** Mehr nie, in Metern: Darüber schwebt schon der Rumpf, und den dunkelt er nicht ab. */
+export const LIFT = 0.8;
 /** So hoch über der Fahrbahn wirft ein Gleiter keinen Schatten mehr. */
 const HIGH = 26;
 
@@ -47,12 +49,12 @@ export class Footing {
     if (!(h > -0.6 && h < HIGH) || (!round && Math.abs(u) > half + 3) || track.zoneAt('gap', s)) return null;
     const { pos: p, normal: n, lateral: r } = track.surface(frame, u, 0, spot); const t = frame.tangent;
     if (track.zoneAt('gap', s + REACH) || track.zoneAt('gap', s - REACH)) return null; // sonst ragte er über die Kante
-    track.surface(track.frameAt(s + REACH, this.frame), u, 0, fore); track.surface(track.frameAt(s - REACH, this.frame), u, 0, aft); const a = fore.pos.sub(p); const b = aft.pos.sub(p);
+    track.surface(track.frameAt(s + REACH, this.frame), u, 0, fore); track.surface(track.frameAt(s - REACH, this.frame), u, 0, aft); const a = fore.pos.sub(p); const b = aft.pos.sub(p); const far = a.distanceTo(b) / 2;
     const ahead = -(m[8]! * t.x + m[9]! * t.y + m[10]! * t.z); const aside = -(m[8]! * r.x + m[9]! * r.y + m[10]! * r.z);
     out[0] = p.x; out[1] = p.y; out[2] = p.z; out[3] = Math.max(0, h);
     out[4] = n.x; out[5] = n.y; out[6] = n.z; out[7] = frame.curl / frame.width;
     // Fahrtrichtung und Wölbung so, dass die Fläche durch beide Punkte geht: Beim Übergang in eine Röhre hebt oder senkt sich der Rand anders als die Mitte
-    const k = 1 / (2 * REACH); out[8] = (a.x - b.x) * k; out[9] = (a.y - b.y) * k; out[10] = (a.z - b.z) * k; out[11] = (a.dot(n) + b.dot(n)) / (REACH * REACH);
+    const k = 1 / (2 * far); out[8] = (a.x - b.x) * k; out[9] = (a.y - b.y) * k; out[10] = (a.z - b.z) * k; out[11] = (a.dot(n) + b.dot(n)) / (far * far);
     out[12] = u; out[13] = round ? -half : half; out[14] = Math.atan2(aside, ahead); out[15] = sun ? 0.99 * Math.max(0, Math.min(1, sun.lit(s))) : 0;
     return out;
   }
@@ -125,7 +127,7 @@ export class Shadows {
     }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(corner), 3)); g.setIndex(index);
     this.object = new Mesh(g, new ShaderMaterial({
-      name: 'schatten', transparent: true, depthWrite: false, side: DoubleSide,
+      name: 'schatten', transparent: true, depthWrite: false, // nur von oben: Durch die dünne Haut einer Röhre soll er nicht nach außen scheinen
       // Dunkelt nur ab, was schon da ist. Den Alphakanal lässt er in Ruhe
       blending: CustomBlending, blendSrc: ZeroFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
       uniforms: { uAir: shared.uAir, uSpot: { value: this.spots }, uSun: { value: this.light }, uShape: { value: outlines } },
@@ -136,7 +138,7 @@ export class Shadows {
         const vec2 HALF = vec2(${((ACROSS * CELL) / 2).toFixed(3)}, ${((ALONG * CELL) / 2).toFixed(3)});
         void main() {
           int k = int(position.z) * 4; vec4 p = uSpot[k]; vec4 a = uSpot[k + 1]; vec4 b = uSpot[k + 2]; vec4 c = uSpot[k + 3];
-          vec3 n = a.xyz; vec3 t = b.xyz; vec3 r = cross(t, n); float h = p.w;
+          vec3 n = a.xyz; vec3 t = b.xyz; vec3 r = normalize(cross(t, n)); float h = p.w;
           gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vAt = vec4(0.0); vDark = vec3(0.0); vEdge = vec3(0.0); vFog = vec4(0.0); vForm = floor(c.w); if (dot(n, n) < 0.5) return;
           // Schatten der Sonne: Je höher er schwebt, desto weiter liegt er zur Seite
           float up = dot(uSun.xyz, n); vec2 off = -vec2(dot(uSun.xyz, r), dot(uSun.xyz, t)) * h / max(up, 0.1); float away = length(off);
@@ -150,7 +152,7 @@ export class Shadows {
           vEdge = vec3(c.x + q.x, abs(c.y), c.y);
           vec4 at = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * at;
           // Die Fahrbahn besteht aus ebenen Stücken und ragt in Röhren über die gedachte Fläche. Darum zählt eine Tiefe, die um so viel vor ihr liegt
-          float cell = vEdge.y / 7.0; float lift = 0.05 + 0.13 * cell * cell * abs(a.w) + ${(0.13 * 64).toFixed(2)} * abs(b.w) + ${SLANT} * length(off);
+          float cell = vEdge.y / 7.0; float lift = min(${LIFT}, 0.05 + 0.13 * cell * cell * abs(a.w) + ${(0.13 * 64).toFixed(2)} * abs(b.w) + ${SLANT} * length(off));
           vec3 eye = cameraPosition - w; float far = length(eye); float near = 1.0 - min(0.5, lift / max(abs(dot(eye, n)), 0.05 * far));
           at.xyz *= near; vec4 front = projectionMatrix * at; gl_Position.z = front.z / front.w * gl_Position.w;
         }`,

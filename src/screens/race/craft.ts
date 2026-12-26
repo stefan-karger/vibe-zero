@@ -178,7 +178,7 @@ export class Craft {
   ground({ field: { footing }, sim }: Pick<Venue, 'field' | 'sim'>): void {
     const { object, form, shadow } = this;
     object.updateMatrix();
-    shadow.set(0, footing.under(object.matrix, sim.local.s), outline(form, form.mesh(0)), footing.sun);
+    shadow.set(0, footing.under(object.matrix, sim.local.s), outline(form, form.mesh(3)), footing.sun);
   }
 
   /** Er schwebt auf der Stelle. `amount` 0 bis 1, nach update() aufrufen. */
