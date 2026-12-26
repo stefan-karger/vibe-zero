@@ -56,8 +56,8 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
         vec2 at = vec2(dot(position.xz, ${`vec2(${Dunes.wind.map((x) => x.toFixed(6)).join(', ')})`}), dot(position.xz, ${`vec2(${(-Dunes.wind[1]).toFixed(6)}, ${Dunes.wind[0].toFixed(6)})`}));
         float patch_ = sin(at.x / 83.0 + 1.7 * sin(at.y / 141.0)) * sin(at.y / 117.0 + 1.3 * sin(at.x / 190.0));
         vAt = vec4(at, clamp(0.35 + 0.22 * patch_ + position.y * 0.008, 0.0, 1.0), aLook.w); vView = vec4(cameraPosition - position, 0.0); vFog = fogAt(position);
-        // Gebiet der Luftspiegelung: der Sand um die Stadt, von weitem und flach gesehen, nur von unten: Von der hohen Brücke und der Dünenkuppe vor dem Looping aus lägen Pfützen an den Hängen
-        float far = length(vView.xyz); vView.w = smoothstep(0.095, 0.050, vView.y / far) * smoothstep(300.0, 700.0, far) * smoothstep(62.0, 54.0, cameraPosition.y) * smoothstep(900.0, 860.0, distance(at, ${lake}));
+        // Gebiet der Luftspiegelung: der Sand um die Stadt, von weitem und flach gesehen, nur von unten und nicht aus der Senke vor dem Looping. Von dort und von der hohen Brücke aus lägen Pfützen an den Hängen
+        float far = length(vView.xyz); vView.w = smoothstep(0.095, 0.050, vView.y / far) * smoothstep(300.0, 700.0, far) * smoothstep(62.0, 54.0, cameraPosition.y) * (1.0 - smoothstep(-900.0, -800.0, cameraPosition.x) * smoothstep(-60.0, -110.0, cameraPosition.z)) * smoothstep(900.0, 860.0, distance(at, ${lake}));
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
