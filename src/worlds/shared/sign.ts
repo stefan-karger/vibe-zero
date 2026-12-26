@@ -1,6 +1,8 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../render/shading';
 import type { Track } from '../../track/track';
+import { dashes, frame, glyph } from './glyphs';
+import { canWrite, steps, word } from './lettering';
 
 /** Breite und Höhe in Metern, Höhe über der Fahrbahn, Abstand vor der Linie, Farbe von Grund und Schrift. */
 export interface Sign { wide: number; high: number; up: number; out: number; ground: readonly [number, number, number]; ink: readonly [number, number, number] }
@@ -9,7 +11,13 @@ const v3 = (c: readonly number[]): string => `vec3(${c.map((x) => x.toFixed(4)).
 /** Tafel mit Leuchtschrift, noch ohne Ort. */
 export function litSign(text: string, { wide, high, ground, ink }: Pick<Sign, 'wide' | 'high' | 'ground' | 'ink'>): Mesh {
   const canvas = document.createElement('canvas'); canvas.width = 2048; canvas.height = Math.round((2048 * high) / wide); const c = canvas.getContext('2d')!;
-  c.fillStyle = '#000'; c.fillRect(0, 0, canvas.width, canvas.height); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${canvas.height * 0.78}px Bahnschrift, 'DIN Alternate', 'Segoe UI', system-ui, sans-serif`; c.letterSpacing = '26px'; c.fillText(text.toUpperCase(), canvas.width / 2, canvas.height * 0.54, canvas.width * 0.96);
+  const name = text.toUpperCase(); const [w, h] = [canvas.width, canvas.height]; if (!canWrite(name)) throw new Error(`Für „${text}“ fehlen Buchstaben`);
+  // Wie die Schilder der ersten Stadt: Blockbuchstaben in einem Rahmen mit gekappten Ecken, an beiden Enden ein Zeichen, davor ein Strichband
+  const tall = h * 0.52; const long = Math.min(steps(name) * tall * 1.18, w - 2.8 * h); const end = (w - long) / 2;
+  c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = c.strokeStyle = c.shadowColor = '#fff'; c.shadowBlur = h * 0.09; word(c, name, w / 2, h / 2, long, tall); c.shadowBlur = 0; word(c, name, w / 2, h / 2, long, tall);
+  c.fillStyle = c.strokeStyle = '#8a8a8a'; frame(c, h * 0.09, h * 0.09, w - h * 0.18, h * 0.82, h * 0.035, h * 0.2);
+  for (const [k, x] of [h * 0.72, w - h * 0.72].entries()) glyph(c, text.length * 3 + k * 5, x, h / 2, h * 0.46);
+  const band = end - 1.6 * h; if (band > h * 0.5) for (const x of [h * 1.25, w - h * 1.25 - band]) dashes(c, text.length, x, h / 2, band, h * 0.07);
   const map = new CanvasTexture(canvas); map.colorSpace = NoColorSpace; map.minFilter = LinearMipmapLinearFilter; map.magFilter = LinearFilter; map.anisotropy = 4;
   const mesh = new Mesh(new PlaneGeometry(wide, high), new ShaderMaterial({
     name: 'schild', uniforms: { uAir: shared.uAir, uText: { value: map } },

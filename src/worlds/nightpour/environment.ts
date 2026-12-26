@@ -11,7 +11,7 @@ import { NIGHT, ON_CRAFT } from './works/air';
 import { cold, HEAT, kindle, type Heat } from './works/heat';
 import { hullMaterial } from './works/hull';
 import { clouds, skyDome, steam } from './works/sky';
-import { gate, mains, PORTAL, SIGN, STONE, works } from './works/structures';
+import { gate, mains, PORTAL, SIGN, STEEL, STONE, works } from './works/structures';
 import { nearby, RACK, STACKER } from './works/nearby';
 import { groundMesh, Yard } from './works/yard';
 
@@ -36,7 +36,7 @@ function heatSign(track: Track, heat: IUniform<Heat>): Mesh {
 
 /** Alles Gebaute neben und unter der Fahrbahn. */
 export function buildBodies(track: Track, yard: Yard): { arch: Body; under: Body; plant: Body; posts: Post[] } {
-  const arch = new Body(); gate(arch, track, yard); const under = new Body(); const posts = pillars(under, track, yard, STONE); const plant = new Body(); works(plant, yard); mains(plant, track, yard); nearby(plant, track, yard); return { arch, under, plant, posts };
+  const arch = new Body(); gate(arch, track, yard); const under = new Body(); const posts = pillars(under, track, yard, STONE, STEEL); const plant = new Body(); works(plant, yard); mains(plant, track, yard); nearby(plant, track, yard); return { arch, under, plant, posts };
 }
 
 /** Steckt der Punkt im Boden oder in einem Pfeiler? */

@@ -1,6 +1,7 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
 import { makeRandom } from './batch';
-import { corners, dashes, frame, glyph, minis, signet, type Ctx } from './glyphs';
+import { corners, dashes, frame, glyph, minis, signet, type Ctx } from '../../shared/glyphs';
+import { word } from '../../shared/lettering';
 
 /**
  * Ein Texturfeld für die ganze Stadt. Die Kanäle sind Masken, keine Farben:
@@ -328,38 +329,6 @@ function surfaces(all: Uint8Array): void {
     l.rect(2, x, y, w, h, 60 + 150 * r());
     if (r() < 0.5) l.rect(3, x + 4, y + 4, 5, 5, 255);
   }
-}
-
-/* ---------- Schrift ---------- */
-
-/** Eigene Blockbuchstaben für die drei erlaubten Wörter, Raster 4 x 6 mit gekappten Ecken. */
-const LETTERS: Record<string, readonly (readonly number[])[]> = {
-  S: [[4, 0, 1, 0, 0, 1, 0, 2, 1, 3, 3, 3, 4, 4, 4, 5, 3, 6, 0, 6]],
-  A: [[0, 6, 0, 2, 2, 0, 4, 2, 4, 6], [1.2, 4, 4, 4]],
-  L: [[0, 0, 0, 5, 1, 6, 4, 6]],
-  T: [[0, 0, 4, 0], [2, 1.1, 2, 6]],
-  G: [[4, 0, 1, 0, 0, 1, 0, 5, 1, 6, 4, 6, 4, 3.2, 2.2, 3.2]],
-  B: [[0, 1.2, 0, 6, 3, 6, 4, 5, 4, 4, 3, 3, 1.2, 3], [0, 0, 3, 0, 3.7, 1, 3, 3]],
-  R: [[0, 6, 0, 0, 3, 0, 4, 1, 4, 2, 3, 3, 1.2, 3], [2.4, 3.6, 4, 6]],
-  E: [[4, 0, 0, 0], [0, 1.2, 0, 5, 1, 6, 4, 6], [1.2, 3, 3.6, 3]],
-  I: [[2, 0, 2, 6]],
-  O: [[2, 0, 3, 0, 4, 1, 4, 5, 3, 6, 1, 6, 0, 5, 0, 1, 1, 0, 2.1, 0]],
-  V: [[0, 0, 0, 1.2, 2, 5.7, 4, 1.2, 4, 0]],
-  Z: [[0, 0, 4, 0, 4, 1, 0, 5, 0, 6, 4, 6]],
-};
-/** Breite eines Zeichens in Schritten. */
-const stepOf = (ch: string): number => (ch === 'I' ? 0.46 : ch === ' ' ? 0.5 : 1);
-
-function word(c: Ctx, text: string, cx: number, cy: number, w: number, h: number): void {
-  const pitch = w / [...text].reduce((sum, ch) => sum + stepOf(ch), 0); let x = cx - w / 2;
-  c.save(); c.lineCap = 'butt'; c.lineJoin = 'miter'; c.miterLimit = 2;
-  for (const ch of text) {
-    const step = pitch * stepOf(ch);
-    c.save(); c.translate(x + step / 2 - pitch * 0.36, cy - h / 2); c.scale((pitch * 0.72) / 4, h / 6); c.lineWidth = 0.95;
-    for (const p of LETTERS[ch] ?? []) { c.beginPath(); c.moveTo(p[0]!, p[1]!); for (let k = 2; k < p.length; k += 2) c.lineTo(p[k]!, p[k + 1]!); c.stroke(); }
-    c.restore(); x += step;
-  }
-  c.restore();
 }
 
 /** Zeichnet Graustufen auf eine Leinwand und legt sie mit weichem Hof in einen Kanal. */

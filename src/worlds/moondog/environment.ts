@@ -13,12 +13,12 @@ import { hullMaterial } from './polar/hull';
 import { Mountain } from './polar/mountain';
 import { rays, skyDome, swell } from './polar/sky';
 import { NAME, signAt, station } from './polar/station';
-import { banks, gate, SIGN, STONE } from './polar/structures';
+import { banks, DARK, gate, SIGN, STONE } from './polar/structures';
 import { polarRoad } from './road';
 
 /** Alle Bauwerke als Netze, dazu die Stützen für die Kollision. */
 export function buildBodies(track: Track, mountain: Mountain): { arch: Body; base: Body; under: Body; drifts: Body; posts: Post[] } {
-  const arch = new Body(); gate(arch, track, mountain); const base = new Body(); station(base, track, mountain); const under = new Body(); const posts = pillars(under, track, mountain, STONE); const drifts = new Body(); banks(drifts, posts, mountain); return { arch, base, under, drifts, posts };
+  const arch = new Body(); gate(arch, track, mountain); const base = new Body(); station(base, track, mountain); const under = new Body(); const posts = pillars(under, track, mountain, STONE, DARK); const drifts = new Body(); banks(drifts, posts, mountain); return { arch, base, under, drifts, posts };
 }
 
 /** Baut die Polarnacht an der Station Whiteline. */
