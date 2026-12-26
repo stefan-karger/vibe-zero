@@ -1,11 +1,14 @@
 import { Matrix4, Vector3 } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { ACROSS, ALONG, CELL, Footing, silhouette } from '../src/render/shadows';
+import { ACROSS, ALONG, CELL, Footing, silhouette, SLANT } from '../src/render/shadows';
 import { createFrame, createSurfacePoint, isTube, type Track, type TrackLocal } from '../src/track/track';
 import { VEHICLES } from '../src/vehicles';
 import { trackOf, WORLDS } from '../src/worlds';
+import { ON_CRAFT as DESERT } from '../src/worlds/mirage/desert/air';
+import { ON_CRAFT as POLAR } from '../src/worlds/moondog/polar/air';
 
 const HOVER = 1.6;
+const [DESERT_TRACK, POLAR_TRACK] = ['Mirage Meridian', 'Moondog Ridge'];
 
 /** Lage eines Gleiters über dieser Stelle, um `turn` nach rechts gedreht. */
 function above(track: Track, s: number, u: number, h = HOVER, turn = 0): Matrix4 {
@@ -20,7 +23,7 @@ describe.each(WORLDS.map((world) => ({ track: trackOf(world) })))('Schatten auf 
   it('liegen unter dem Gleiter und schmiegen sich an die Fahrbahn, auch in Röhre, Looping und Kuppe', () => {
     let worst = 0; let where = '';
     for (let s = 5; s < track.length; s += 23) {
-      if (track.zoneAt('gap', s)) continue;
+      if ([-6, 0, 6].some((d) => track.zoneAt('gap', s + d))) continue;
       const f = track.frameAt(s); const half = f.width / 2; const round = isTube(f);
       for (const lane of [-0.8, -0.3, 0, 0.5]) {
         const u = lane * half; const spot = footing.under(above(track, s, u), s)!; expect(spot, `s=${s} u=${u}`).not.toBeNull();
@@ -38,6 +41,24 @@ describe.each(WORLDS.map((world) => ({ track: trackOf(world) })))('Schatten auf 
     expect(worst, where).toBeLessThan(0.3);
   });
 
+  const sky = { [DESERT_TRACK]: DESERT.dir, [POLAR_TRACK]: POLAR.dir }[track.name];
+  it.runIf(sky)('der Sonne tauchen auch neben dem Gleiter nicht in die Fahrbahn', () => {
+    let worst = -Infinity; let where = '';
+    for (let s = 5; s < track.length; s += 7) for (const lane of [-0.8, -0.3, 0, 0.5]) {
+      const f = track.frameAt(s); const u = (lane * f.width) / 2; const spot = footing.under(above(track, s, u), s); if (!spot) continue;
+      p.fromArray(spot, 0); n.fromArray(spot, 4); t.fromArray(spot, 8); r.crossVectors(t, n); const up = sky!.dot(n); if (up < 0.13) continue; // flacher fällt kaum noch Licht auf die Fahrbahn
+      const x = -sky!.dot(r) * HOVER / up; const y = -sky!.dot(t) * HOVER / up; const away = Math.hypot(x, y); if (away > 12) continue;
+      for (const [dx, dy] of [[0, 0], [-2.5, 0], [2.5, 0], [0, -4], [0, 4]] as const) {
+        const [a, b] = [x + dx, y + dy]; const q = p.clone().addScaledVector(r, a).addScaledVector(t, b).addScaledVector(n, 0.5 * (spot[7]! * a * a + spot[11]! * b * b));
+        const to = track.locate(q, s + b, local); if (!isTube(to.frame) && Math.abs(to.u) > to.frame.width / 2) continue;
+        // Wie der Shader ihn nach vorn holt
+        const cell = Math.abs(spot[13]!) / 7; const lift = 0.05 + 0.13 * cell * cell * Math.abs(spot[7]!) + 8.32 * Math.abs(spot[11]!) + SLANT * away;
+        if (-to.h - lift > worst) { worst = -to.h - lift; where = `s=${s} u=${u.toFixed(1)} away=${away.toFixed(1)}`; }
+      }
+    }
+    expect(worst, where).toBeLessThan(0);
+  });
+
   it('drehen sich mit dem Gleiter', () => {
     for (const turn of [-0.4, 0.25]) expect(footing.under(above(track, 300, 2, HOVER, turn), 300)![14]).toBeCloseTo(turn, 2);
   });
@@ -47,7 +68,7 @@ describe.each(WORLDS.map((world) => ({ track: trackOf(world) })))('Schatten auf 
     expect(footing.under(new Matrix4().setPosition(0, -1e5, 0), 300)).toBeNull();
     const flat = [...Array(200).keys()].map((i) => i * 20).find((s) => !isTube(track.frameAt(s)) && Math.abs(track.frameAt(s).curl) < 1e-6)!;
     expect(footing.under(above(track, flat, track.frameAt(flat).width / 2 + 5), flat)).toBeNull();
-    for (const { kind, s0, s1 } of track.zones) if (kind === 'gap') expect(footing.under(above(track, (s0 + s1) / 2, 0), (s0 + s1) / 2)).toBeNull();
+    for (const { kind, s0, s1 } of track.zones) if (kind === 'gap') for (const s of [s0 - 4, (s0 + s1) / 2, s1 + 4]) expect(footing.under(above(track, s, 0), s)).toBeNull();
   });
 
   it('der Sonne bleiben aus, wo ein Bauwerk im Weg steht', () => {

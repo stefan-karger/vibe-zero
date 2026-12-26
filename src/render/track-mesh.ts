@@ -291,7 +291,7 @@ function zoneMesh(track: Track, zones: readonly Zone[], kind: 'dash' | 'recharge
     for (let i = from + 1; i < strip.uv.length; i += 2) strip.uv[i]! -= z.s0;
   }
   const mesh = new Mesh(strip.geometry(), zoneMaterial(kind));
-  mesh.renderOrder = 5;
+  mesh.renderOrder = -0.6; // vor den Schatten der Gleiter, damit sie auch hier liegen
   return mesh;
 }
 

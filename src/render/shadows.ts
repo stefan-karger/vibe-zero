@@ -19,6 +19,8 @@ export interface Sun {
 export const SPOT = 16;
 /** So weit vor und hinter dem Gleiter wird die Fahrbahn abgetastet, in Metern: etwa seine halbe Länge. */
 const REACH = 6;
+/** Je Meter, den der Schatten der Sonne zur Seite rückt, zählt er um so viel näher an der Kamera: Weiter außen weicht die Fahrbahn stärker von der gedachten Fläche ab. */
+export const SLANT = 0.06;
 /** So hoch über der Fahrbahn wirft ein Gleiter keinen Schatten mehr. */
 const HIGH = 26;
 
@@ -44,6 +46,7 @@ export class Footing {
     const round = isTube(frame); const half = frame.width / 2;
     if (!(h > -0.6 && h < HIGH) || (!round && Math.abs(u) > half + 3) || track.zoneAt('gap', s)) return null;
     const { pos: p, normal: n, lateral: r } = track.surface(frame, u, 0, spot); const t = frame.tangent;
+    if (track.zoneAt('gap', s + REACH) || track.zoneAt('gap', s - REACH)) return null; // sonst ragte er über die Kante
     track.surface(track.frameAt(s + REACH, this.frame), u, 0, fore); track.surface(track.frameAt(s - REACH, this.frame), u, 0, aft); const a = fore.pos.sub(p); const b = aft.pos.sub(p);
     const ahead = -(m[8]! * t.x + m[9]! * t.y + m[10]! * t.z); const aside = -(m[8]! * r.x + m[9]! * r.y + m[10]! * r.z);
     out[0] = p.x; out[1] = p.y; out[2] = p.z; out[3] = Math.max(0, h);
@@ -107,7 +110,7 @@ const CORE = 0.88;
 
 /**
  * Weiche Schatten der Gleiter auf der Fahrbahn: direkt unter dem Rumpf, weil er den Himmel und die Lichter verdeckt, und wo eine Sonne
- * steht, noch einer auf ihrer abgewandten Seite. Alle zusammen ein Zeichenaufruf. Die Lagen gehen als Uniforms zur Grafikkarte, siehe Sparks.
+ * steht, noch einer auf ihrer abgewandten Seite. Ein Zeichenaufruf für die ganze Flotte. Die Lagen gehen als Uniforms zur Grafikkarte, siehe Sparks.
  */
 export class Shadows {
   readonly object: Mesh<BufferGeometry, ShaderMaterial>;
@@ -147,7 +150,7 @@ export class Shadows {
           vEdge = vec3(c.x + q.x, abs(c.y), c.y);
           vec4 at = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * at;
           // Die Fahrbahn besteht aus ebenen Stücken und ragt in Röhren über die gedachte Fläche. Darum zählt eine Tiefe, die um so viel vor ihr liegt
-          float cell = vEdge.y / 7.0; float lift = 0.05 + 0.13 * cell * cell * abs(a.w) + ${(0.13 * 64).toFixed(2)} * abs(b.w);
+          float cell = vEdge.y / 7.0; float lift = 0.05 + 0.13 * cell * cell * abs(a.w) + ${(0.13 * 64).toFixed(2)} * abs(b.w) + ${SLANT} * length(off);
           vec3 eye = cameraPosition - w; float far = length(eye); float near = 1.0 - min(0.5, lift / max(abs(dot(eye, n)), 0.05 * far));
           at.xyz *= near; vec4 front = projectionMatrix * at; gl_Position.z = front.z / front.w * gl_Position.w;
         }`,
@@ -160,7 +163,7 @@ export class Shadows {
         }`,
     }));
     this.object.name = 'schatten'; this.object.frustumCulled = false; this.object.matrixAutoUpdate = false;
-    this.object.renderOrder = -0.5; // vor allem, was leuchtet
+    this.object.renderOrder = -0.5; // nach den Streifen auf der Fahrbahn, vor allem, was darüber leuchtet
   }
 
   /** Legt einen Schatten hin. `spot` von Footing.under(), null nimmt ihn weg. */
