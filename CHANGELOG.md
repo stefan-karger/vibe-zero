@@ -2,6 +2,14 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.21.1] - 2026-12-26
+
+A new trailer with all four tracks.
+
+### Changed
+
+- The [trailer](https://stefan-karger.github.io/vibe-zero/trailer.mp4) shows the ice hairpin of Moondog Ridge under the northern lights for the first time, and Mirage Meridian and Nightpour Foundry in their new look. It is still 16 seconds long.
+
 ## [0.21.0] - 2026-12-26
 
 Mirage Meridian joins the family. All four tracks now look like one game.
