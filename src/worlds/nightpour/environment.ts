@@ -50,6 +50,6 @@ export function createFoundry(scene: Object3D, track: Track): Environment {
     enter, road: steelRoad(heat, sheet), light(at, dt) { craft.update(at, dt); },
     update(_camera, _dt, _time, race) { heat.value.power = race.stage > 0 ? 1 : 0; heat.value.edge = race.stage > 1 ? 0 : 1 / 3; heat.value.level = race.stage > 1 ? 1 : 0; },
     solid(at) { return solidAt(at, yard, posts); },
-    arches: [0], stands: [], dispose() {},
+    arches: [0], stands: [], rear: 5000 /* sonst verschwände der Heizturm mitten auf der Geraden vor dem hellen Dampf */, dispose() {},
   };
 }

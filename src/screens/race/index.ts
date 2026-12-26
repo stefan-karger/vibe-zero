@@ -409,7 +409,7 @@ export class RaceScreen implements Screen {
     venue.draw(chase.camera, dt, time, racing ? race.lamps : 0, !racing ? 99 : race.phase === 'green' ? race.clock : -1);
     if (!alone) field.place(race, alpha, dt, race.phase === 'lights' ? 0.55 + 0.45 * Math.sin(time * 9) ** 2 : 0.2);
     if (rear.tick(dt)) {
-      rear.aim(target.pos, chase.fwd, chase.up);
+      rear.aim(target.pos, chase.fwd, chase.up, venue.environment.rear);
       if (!alone) field.show(rear.camera, time);
       rear.capture(renderer, scene, this.notInMirror);
     }

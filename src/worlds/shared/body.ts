@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 
-/** Oberflächen der Bauwerke, siehe facade.ts. */
-export const Skin = { Stone: 0, Glass: 1, Gold: 2, Light: 3 } as const;
+/** Oberflächen der Bauwerke. Was eine davon zeigt, bestimmt der Shader der Strecke, `Cast` ist glühender Guss und kommt nur im Stahlwerk vor. */
+export const Skin = { Stone: 0, Glass: 1, Gold: 2, Light: 3, Cast: 4 } as const;
 export type Rgb = readonly [number, number, number];
 
 /** Aussehen einer Fläche. `floor` und `pane` sind Stockwerk und Scheibenbreite in Metern. */

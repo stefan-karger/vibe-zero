@@ -13,7 +13,7 @@ const light = (r: number, g: number, b: number): Look => ({ skin: Skin.Light, co
 const POUR = light(0.62, 0.125, 0.028);
 /** Rückwand der Rinne unter dem Stahl, nur schwach angestrahlt. */
 const SCORCHED = light(0.030, 0.0072, 0.0040);
-const CHERRY = light(0.050, 0.0036, 0.0022);
+const CHERRY = [0.050, 0.0036, 0.0022] as const;
 /** Glüht nur, solange der Turm heizt: Diese Oberfläche liest `uHeat`, siehe hull.ts. */
 const HOT: Look = { skin: Skin.Gold, color: [0.085, 0.072, 0.074], pane: 11, floor: 5 };
 const UP = new Vector3(0, 1, 0);
@@ -65,28 +65,28 @@ function stoves(b: Body, land: Ground, x: number, z: number, spin: number, high:
 
 /** Gasometer: flacher Zylinder in einem Kranz aus Führungssäulen. */
 function gasholder(b: Body, land: Ground, x: number, z: number, r: number, high: number): void {
-  const at = place(land, x, z, 0); b.skin([round(at, 0, r, 28), round(at, high * 0.62, r, 28), round(at, high * 0.70, r * 0.55, 28)], PLATE, { smooth: false });
+  const at = place(land, x, z, 0, 6); b.skin([round(at, 0, r, 28), round(at, high * 0.62, r, 28), round(at, high * 0.70, r * 0.55, 28)], PLATE, { smooth: false });
   const n = 14; const p = (i: number, y: number): Vector3 => { const a = (i / n) * Math.PI * 2; return at(Math.cos(a) * (r + 5), y, Math.sin(a) * (r + 5)); };
   for (let i = 0; i < n; i++) { b.beam(p(i, 0), p(i, high), UP, 2.4, 2.4, STEEL); for (const y of [0.55, 1]) b.beam(p(i, high * y), p(i + 1, high * y), UP, 2.2, 1.6, STEEL); }
 }
 
 /** Lange Halle mit Sägedach. `slots` weiße Schlitze auf beiden Längsseiten. */
 function hall(b: Body, land: Ground, x: number, z: number, long: number, wide: number, high: number, spin: number, slots = 0, look = STEEL): void {
-  const at = place(land, x, z, spin, 3); b.skin([box(at, 0, long / 2, wide / 2), box(at, high, long / 2, wide / 2)], look, { smooth: false });
+  const at = place(land, x, z, spin, 5); b.skin([box(at, 0, long / 2, wide / 2), box(at, high, long / 2, wide / 2)], look, { smooth: false });
   const n = Math.round(long / 46); for (let i = 0; i < n; i++) { const u = -long / 2 + ((i + 0.5) * long) / n; b.beam(at(u - 9, high + 7, -wide / 2), at(u - 9, high + 7, wide / 2), UP, 16, 5, look); }
   for (let i = 0; i < slots; i++) for (const side of [-1, 1]) { const u = (i - (slots - 1) / 2) * long * 0.27; b.beam(at(u, high * 0.22, side * (wide / 2 + 0.6)), at(u, high * 0.86, side * (wide / 2 + 0.6)), at(1, 0, 0).sub(at(0, 0, 0)), 5.5, 1, WHITE); }
 }
 
 /** Ein Bogen, wie er in Saltglass über der Fahrbahn steht, auf zwei Sockeln, quer zur z-Achse. */
-function arch(b: Body, land: Ground, x: number, z: number, look: Look): void {
-  const y = land.height(x, z); b.pipe(Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * Math.PI; return new Vector3(x + Math.cos(a) * 44, y + 5 + Math.sin(a) * 44, z); }), () => 3.4, look, 6);
+function arch(b: Body, land: Ground, x: number, z: number, color: Look['color']): void {
+  const look: Look = { skin: Skin.Cast, color }; const y = land.height(x, z); b.pipe(Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * Math.PI; return new Vector3(x + Math.cos(a) * 44, y + 5 + Math.sin(a) * 44, z); }), () => 3.4, look, 12);
   for (const k of [-1, 1]) b.beam(new Vector3(x + k * 44, y - 3, z), new Vector3(x + k * 44, y + 6, z), UP, 14, 14, STONE);
 }
 
 /** Kühlreihe: Frisch gegossene Bögen verlöschen einer nach dem anderen, vom Gießen weg immer dunkler. */
 function coolingRow(b: Body, land: Ground): void {
   const n = 9; const shades = [[0.250, 0.0300, 0.0075], [0.130, 0.0100, 0.0040], [0.045, 0.0036, 0.0022], [0.0060, 0.0022, 0.0020]] as const;
-  for (let i = 0; i < n; i++) { const q = (i / (n - 1)) * 3; const k = Math.min(2, Math.floor(q)); const c = shades[k]!.map((v, j) => v + (shades[k + 1]![j]! - v) * (q - k)); arch(b, land, 2130 - i * 165, 1345, light(c[0]!, c[1]!, c[2]!)); }
+  for (let i = 0; i < n; i++) { const q = (i / (n - 1)) * 3; const k = Math.min(2, Math.floor(q)); const c = shades[k]!.map((v, j) => v + (shades[k + 1]![j]! - v) * (q - k)); arch(b, land, 2130 - i * 165, 1345, [c[0]!, c[1]!, c[2]!]); }
   hall(b, land, 2440, 1520, 380, 170, 105, 0, 0, PLATE);
 }
 

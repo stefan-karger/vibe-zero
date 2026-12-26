@@ -12,7 +12,9 @@ export function hullMaterial(heat: IUniform<Heat>): ShaderMaterial {
       float seam(float x, float w) { float p = fwidth(x); float f = abs(fract(x) - 0.5) * 2.0; return mix(smoothstep(1.0 - w - p, 1.0 - w + p, f), w, smoothstep(0.35, 1.1, p)); }
       void main() {
         vec3 v = normalize(vView); vec3 n = normalize(vN); n *= sign(dot(n, v) + 1e-5); vec3 col;
-        if (vSkin > 2.5) col = vCol * 2.6;
+        // Glühender Guss ist rund, zum Rand hin und an den Fugen seiner Segmente dunkler, Lampen und flüssiger Stahl leuchten gleichmäßig
+        if (vSkin > 3.5) col = vCol * 2.6 * (0.25 + 0.80 * max(dot(n, v), 0.0)) * (1.0 - 0.6 * seam(vUv.y / 3.2, 0.05));
+        else if (vSkin > 2.5) col = vCol * 2.6;
         else {
           float edge = 1.0 - max(dot(n, v), 0.0); edge *= edge; edge *= edge; float gap = max(seam(vUv.x, 0.03), seam(vUv.y, 0.03));
           float warm = max(dot(n, GLOW), 0.0); col = vCol * (1.0 - 0.5 * gap) * (ambient(n) * 2.2 + EMBER * 0.22 * warm) + EMBER * 0.035 * edge * (0.15 + warm);

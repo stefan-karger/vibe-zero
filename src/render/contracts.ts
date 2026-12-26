@@ -64,6 +64,8 @@ export interface Environment {
   update(camera: PerspectiveCamera, dt: number, time: number, race: Progress): void;
   /** Steckt dieser Punkt in einem Haus, einem Pfeiler oder einer Hochstraße? */
   solid(at: Vector3): boolean;
+  /** So viele Meter weit sieht der Rückspiegel hier, wenn das Übliche nicht reicht. */
+  readonly rear?: number;
   /** Bögen und Ringe dicht um die Fahrbahn, als Bogenlängen. Wer hindurchfliegt, hört sie vorbeizischen. */
   readonly arches: readonly number[];
   /** Hier stehen Zuschauer. */

@@ -14,9 +14,9 @@ export const NIGHTSHIFT = /* glsl */ `
 export interface Heat { edge: number; power: number; level: number }
 export const HEAT = 'struct Heat { float edge; float power; float level; }; uniform Heat uHeat;';
 
-/** Das Werksgelände: eine Ebene aus Schlacke, im Norden die Halde, über die die Bahn klettert. */
+/** Das Werksgelände: eine Ebene aus Schlacke, im Norden die Halde, über die die Bahn klettert, im Süden eine Mulde unter ihrer tiefsten Kurve. */
 export class Yard implements Ground {
-  height(x: number, z: number): number { const a = x - 2650; const b = z + 1500; return 30 + 52 * Math.exp(-(a * a + b * b) / 845000); }
+  height(x: number, z: number): number { const a = x - 2650; const b = z + 1500; const c = x - 2690; const d = z - 1180; return 30 + 52 * Math.exp(-(a * a + b * b) / 845000) - 8 * Math.exp(-(c * c + d * d) / 58000); }
 }
 
 export function groundMesh(yard: Yard): Mesh {

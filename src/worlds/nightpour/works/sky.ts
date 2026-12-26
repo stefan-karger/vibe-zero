@@ -35,7 +35,7 @@ export function steam(sheet: DataTexture): Mesh {
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('aUv', new BufferAttribute(new Float32Array(uv), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(at), 2)); g.setIndex(idx);
   const mesh = new Mesh(g, new ShaderMaterial({
     name: 'dampf', uniforms: { uTime: shared.uTime, uClouds: { value: sheet } }, transparent: true, depthWrite: false, side: 2,
-    // Wie der Himmel ganz hinten: Der Rückspiegel sieht nur 1700 m weit und schnitte die Wände sonst senkrecht ab
+    // Wie der Himmel ganz hinten: Wo der Rückspiegel aufhört, schnitte er die Wände sonst senkrecht ab
     vertexShader: 'attribute vec3 aUv; varying vec3 vUv; varying vec2 vAt; void main() { vUv = aUv; vAt = uv; gl_Position = (projectionMatrix * viewMatrix * vec4(position, 1.0)).xyww; }',
     fragmentShader: `uniform float uTime; uniform sampler2D uClouds; varying vec3 vUv; varying vec2 vAt;
       void main() {
