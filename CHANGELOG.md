@@ -2,6 +2,26 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.21.0] - 2026-12-26
+
+Mirage Meridian joins the family. All four tracks now look like one game.
+
+### Added
+
+- **A mirage around the city.** On the start straight the sand beyond the towers shimmers like a lake. Come closer and it retreats.
+- A magenta sign announces the pipe, the bridge and the loop. Arrow boards stand on the outside of the two tightest bends.
+
+### Changed
+
+- The eight towers have flat sides and hard edges like the buildings of Saltglass City. Four of them are new designs: two slabs with light in the slit between them, two blocks set across each other, a stack of twisted boxes, and wide steps with hanging gardens. Slate and dark bronze replace a third of the cream and gold.
+- The road is blue-grey asphalt with dark kerbs, and the glass barriers hold their cyan in front of bright sand. The bridge without walls has a dark rim behind its warning light.
+- The rings around the pipe carry the same broken light tubes as the arches of Saltglass City.
+- Hidden parts of the towers are no longer shaded, which pays for the new effects: Mirage Meridian runs as fast as before.
+
+### Fixed
+
+- From far away the shadows of the bridge pillars no longer break up into dots on the sand.
+
 ## [0.20.0] - 2026-12-26
 
 Nightpour Foundry looks like it belongs to the same world as Saltglass City.
