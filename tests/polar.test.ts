@@ -85,8 +85,8 @@ describe('Polarnacht', () => {
     const at = (stage: number, since: number): number => swell({ stage, since });
     expect([at(0, Infinity), at(1, 0), at(1, 60), at(2, 0)]).toEqual([0, 0, 0, 0]);
     const rise = Array.from({ length: 200 }, (_, i) => at(2, i / 10)); const steps = rise.slice(1).map((v, i) => v - rise[i]!);
-    expect(Math.min(...steps)).toBeGreaterThanOrEqual(0); expect(Math.max(...steps)).toBeLessThan(0.03); expect(at(2, 5)).toBeLessThan(0.7); expect(at(2, 12)).toBe(1);
-    expect(at(2, Infinity)).toBe(1); // Zeitfahren und Streckenauswahl zeigen es von Anfang an
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(0); expect(Math.max(...steps)).toBeLessThan(0.03); expect(at(2, 4)).toBeCloseTo(0.5, 6); expect(at(2, 12)).toBe(1);
+    expect(at(2, Infinity)).toBe(1); // Zeitfahren und Streckenauswahl zeigen es von Anfang an, siehe `since` dort
   });
 
   it('bleibt auch für Smartphones klein genug', () => {

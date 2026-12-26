@@ -39,7 +39,7 @@ export function createPolarNight(scene: Object3D, track: Track): Environment {
     enter,
     road: polarRoad(moon, prints),
     bake(renderer, road) { moon.bake(renderer, [built, road]); craft.lit = moon.probe(renderer, craft.spots); },
-    light(at, dt) { craft.update(at, dt); },
+    light(at, dt) { craft.update(at, dt, 1 + 0.9 * prints.glow.value); },
     update(_camera, _dt, _time, race) { prints.glow.value = swell(race); },
     solid(at) { return solidAt(at, mountain, posts); },
     arches: [0],

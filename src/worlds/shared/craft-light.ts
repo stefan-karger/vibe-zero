@@ -26,7 +26,8 @@ export class LightOnCraft {
     for (let i = 0; i < COUNT; i++) { const f = track.frameAt((i / COUNT) * track.length); p.copy(f.pos).addScaledVector(f.up, 3).toArray(this.spots, i * 3); }
   }
 
-  update(at: TrackLocal, dt: number): void {
+  /** `lift` hebt den Widerschein, wenn es ringsum heller wird. */
+  update(at: TrackLocal, dt: number, lift = 1): void {
     const { track, frame, spot, lit, shine: { dir, glow, bounce, veil } } = this; track.surface(track.frameAt(at.s, frame), at.u, 0, spot); const { lateral: r, normal: u } = spot; const v = frame.tangent;
     shared.uFrame.value.set(r.x, r.y, r.z, u.x, u.y, u.z, -v.x, -v.y, -v.z);
     const x = (track.wrap(at.s) / track.length) * COUNT; const i = Math.floor(x) % COUNT; const t = x - Math.floor(x); const side = dir.dot(r); const top = dir.dot(u);
@@ -34,7 +35,7 @@ export class LightOnCraft {
     const seen = (lit[i]! * (1 - t) + lit[(i + 1) % COUNT]! * t) * Math.max(0, Math.min(1, (top + 0.12) * 5));
     const jump = !(Math.abs(track.delta(this.last, at.s)) < 120); this.last = at.s; this.now += (seen - this.now) * (jump ? 1 : 1 - Math.exp(-dt / LAG));
     const e = shared.uShine.value.elements; const now = this.now;
-    for (let c = 0; c < 3; c++) { e[c] = bounce[c]! + glow[c]! * now * Math.max(0, -side) * 0.75; e[3 + c] = bounce[c]! + glow[c]! * now * Math.max(0, side) * 0.75; e[6 + c] = bounce[c]! * 0.4 + glow[c]! * now * Math.max(0, top) * 0.75; }
+    for (let c = 0; c < 3; c++) { const b = bounce[c]! * lift; e[c] = b + glow[c]! * now * Math.max(0, -side) * 0.75; e[3 + c] = b + glow[c]! * now * Math.max(0, side) * 0.75; e[6 + c] = b * 0.4 + glow[c]! * now * Math.max(0, top) * 0.75; }
     shared.uOpen.value = 0.60 + 0.40 * now; shared.uVeil.value = veil;
   }
 }

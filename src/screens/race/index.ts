@@ -159,7 +159,7 @@ export class RaceScreen implements Screen {
 
   /** Zurück an den Start. `fresh` lost Tagesform und Startplätze neu aus. */
   restart(fresh = true): void {
-    const { pads, venues, venue: { race, field, me, sim, pilot, cruise, cruiseEyes } } = this.game;
+    const { pads, venues, venue: { field, sim, pilot, cruise, cruiseEyes } } = this.game;
     pads.go = false; // am Touchscreen gibt es kein Gas zum Festhalten, dort wartet „Start“
     this.choice = this.nextChoice;
     this.waiting = true;
@@ -167,8 +167,7 @@ export class RaceScreen implements Screen {
       venues.dice.rewind();
       field.draw();
     }
-    if (this.trial) race.lineUp([me.id], 1);
-    else race.lineUp(field.grid, LAPS);
+    this.lineUp();
     field.reset(this.choice === 'solo' ? 'medium' : this.choice);
     cruise.reset();
     cruiseEyes.reset();
@@ -183,6 +182,13 @@ export class RaceScreen implements Screen {
     this.say('', 0);
     this.alarm.reset();
     this.mend();
+  }
+
+  /** Stellt auf, wer in der gewählten Klasse fährt. */
+  lineUp(): void {
+    const { race, field, me } = this.game.venue;
+    if (this.trial) race.lineUp([me.id], 1);
+    else race.lineUp(field.grid, LAPS);
   }
 
   /** Nach einem Unglück oder am Start: Der Gleiter ist wieder ganz, die Kamera hängt ohne Übergang an ihm. */

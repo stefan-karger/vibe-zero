@@ -8,7 +8,7 @@ import { buildBodies as buildStation, solidAt as solidAtStation } from '../src/w
 import { Mountain } from '../src/worlds/moondog/polar/mountain';
 import { buildCity } from '../src/worlds/saltglass/city/build';
 import { createCourse, Driver } from '../src/sim/driver';
-import { CRUISE, Race } from '../src/sim/race';
+import { CRUISE, LAPS, Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
 import type { Track } from '../src/track/track';
 import { trackOf, WORLDS, type World } from '../src/worlds';
@@ -64,6 +64,7 @@ describe('Auswahl der Strecke', () => {
     const track = trackOf(world); const fleet = { object: { visible: true }, set() {}, commit() {} } as unknown as ShipFleet;
     const field = new Field(track, garage(19), fleet, seeded(4)); const race = new Race(track, [...field.ships, new ShipSim(track, HANDLING)]);
     field.join(race); field.parade(race, world.view.at);
+    expect([race.stage, race.since]).toEqual([LAPS - 1, Infinity]); // die Strecke zeigt sich ohne Übergang wie in der letzten Runde
     // Schon beim Öffnen fährt jemand durchs Bild
     const seen = new Vector3(...world.view.at); expect(Math.min(...field.ships.map((s) => s.pos.distanceTo(seen)))).toBeLessThan(200);
     for (let t = 0; t < 90; t += FIXED_DT) { field.step(race); race.step(FIXED_DT); race.contacts.touched = 0; }

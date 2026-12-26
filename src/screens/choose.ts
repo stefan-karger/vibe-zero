@@ -39,6 +39,7 @@ export class ChooseScreen implements Screen {
 
   leave(): void {
     this.game.hud.choose(null);
+    this.game.race.lineUp(); // die Vorbeifahrt ist vorbei, die Strecke sieht wieder aus wie am Start
   }
 
   /** Hier ist kein Platz dafür. */

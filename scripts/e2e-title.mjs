@@ -43,9 +43,9 @@ async function tasten() {
   await chosen(page); const took = Date.now() - t; const c = await read(page);
   check('und die Auswahl kommt', c.shown.includes('.title .name') && c.flags.title === 'none' && !c.sign && took < 2500, `nach ${took} ms`);
 
-  await page.keyboard.press('KeyD'); await page.waitForFunction(() => window.vibeZero.world === 'mirage' && !window.vibeZero.dark, null, { timeout: 30000 });
+  await page.keyboard.press('KeyD'); await page.waitForFunction(() => window.vibeZero.world === 'moondog' && !window.vibeZero.dark, null, { timeout: 30000 });
   await page.keyboard.press('Escape'); await waits(page); await page.waitForTimeout(1200); const d = await read(page);
-  check('Esc führt zurück, jetzt vor das Tor der anderen Strecke', d.world === 'mirage' && d.sign && d.shown.join() === '.prompt span' && d.speed === 0, d.shown.join(' '));
+  check('Esc führt zurück, jetzt vor das Tor der anderen Strecke', d.world === 'moondog' && d.sign && d.shown.join() === '.prompt span' && d.speed === 0, d.shown.join(' '));
   t = Date.now(); await page.keyboard.press('KeyR'); await page.waitForTimeout(120); await page.keyboard.press('KeyR'); await chosen(page); const quick = Date.now() - t;
   check('ein zweiter Druck kürzt ab', quick < took - 300, `${quick} statt ${took} ms`);
   await page.keyboard.press('Enter'); await page.waitForFunction(() => window.vibeZero.hangar && !window.vibeZero.dark, null, { timeout: 10000 }); await page.keyboard.press('Enter'); await page.waitForFunction(() => !window.vibeZero.hangar && !window.vibeZero.choosing && !window.vibeZero.titled && !window.vibeZero.dark, null, { timeout: 10000 }); await page.waitForTimeout(400);
@@ -54,7 +54,7 @@ async function tasten() {
 
   await page.reload({ waitUntil: 'commit' }); await page.waitForFunction(() => document.querySelector('#game')?.dataset.device); await page.keyboard.press('Space'); await waits(page); const early = await read(page); await chosen(page);
   check('ein Druck beim Laden gilt, sobald die Blende offen ist', early.flags.title === 'wait' && early.sign);
-  await page.reload({ waitUntil: 'load' }); await waits(page); check('beim nächsten Mal beginnt er auf der letzten Strecke', (await read(page)).world === 'mirage');
+  await page.reload({ waitUntil: 'load' }); await waits(page); check('beim nächsten Mal beginnt er auf der letzten Strecke', (await read(page)).world === 'moondog');
   await page.mouse.click(300, 300); check('ein Klick gilt auch', await page.waitForFunction(() => document.querySelector('#game').dataset.title === 'go', null, { timeout: 3000 }).then(() => true, () => false));
   await page.goto(`${base}/?level=4&track=saltglass`, { waitUntil: 'load' }); await page.waitForFunction(() => window.vibeZero); const f = await read(page);
   check('?track= geht daran vorbei, der Schriftzug vom Laden ist weg', !f.titled && !f.choosing && f.flags.loading === 'false' && f.shown.includes('.speed'));

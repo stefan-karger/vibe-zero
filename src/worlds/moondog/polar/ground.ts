@@ -24,7 +24,7 @@ export const MOONSHINE = /* glsl */ `
   uniform float uGlow;
   const vec3 MOON = ${v3([MOON.x, MOON.y, MOON.z])}; const vec3 MOONLIGHT = ${v3(MOONLIGHT)}; const vec3 SKYLIGHT = ${v3(SKYLIGHT)}; const vec3 BOUNCE = ${v3(BOUNCE)};
   /** Himmel von oben, Widerschein des Schnees von unten, Polarlicht vor allem aus Norden. Schwillt es an, färbt es den Schnee von oben. */
-  vec3 ambient(vec3 n) { return mix(BOUNCE, SKYLIGHT, 0.5 + 0.5 * n.y) * (0.82 + 0.30 * n.x) + vec3(0.002, 0.034, 0.026) * (clamp(0.15 - 0.85 * n.z, 0.0, 1.0) * (1.0 + uGlow) + uGlow * (0.75 + 0.75 * n.y)); }
+  vec3 ambient(vec3 n) { return mix(BOUNCE, SKYLIGHT, 0.5 + 0.5 * n.y) * (0.82 + 0.30 * n.x) + vec3(0.002, 0.034, 0.026) * clamp(0.15 - 0.85 * n.z, 0.0, 1.0) * (1.0 + 0.7 * uGlow) + uGlow * vec3(0.012, 0.031, 0.029) * (0.5 + 0.5 * n.y); }
   /** Was der Schnee im Mondlicht ringsum auf Wände und Unterseiten zurückwirft. */
   vec3 snowlight(vec3 n) { return MOONLIGHT * 0.20 * (0.5 - 0.5 * n.y); }`;
 
