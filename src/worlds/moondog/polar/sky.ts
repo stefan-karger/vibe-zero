@@ -12,6 +12,11 @@ export interface Glow { value: number }
 /** So viele Sekunden braucht es dafür, sobald der Führende in die letzte Runde geht. */
 const RISE = 8;
 export function swell({ stage, since }: Progress): number { const t = stage < LAPS - 1 ? 0 : Math.min(1, since / RISE); return t * t * (3 - 2 * t); }
+/** Was sich beim Entfalten ändert. Himmel und Spiegelung rechnen damit gleich. */
+const UNFOLD = /* glsl */ `
+  float tall() { return 1.0 + 0.45 * uGlow; } // der Vorhang wächst in die Höhe
+  float full(float wide) { return smoothstep(0.22 - 0.15 * uGlow, 0.72 - 0.13 * uGlow, wide); } // seine Lücken schließen sich
+  float hue(float up) { return up * (1.0 + 0.30 * uGlow); } // die Farben wachsen nicht ganz mit, sonst stünde das Violett über dem Bild`;
 const num = (x: number): string => x.toFixed(6);
 /** Am Himmel fest: Die Richtung zählt, nicht der Ort. Liegt hinter allem. */
 const AT_SKY = 'vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * d * 100.0, 1.0); gl_Position = p.xyww;';
@@ -73,14 +78,15 @@ function auroraMaterial(beams: DataTexture, glow: Glow): ShaderMaterial {
   return new ShaderMaterial({
     name: 'polarlicht', uniforms: { uTime: shared.uTime, uRays: { value: beams }, uGlow: glow }, side: DoubleSide, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: /* glsl */ `
-      uniform float uTime; uniform float uGlow; attribute vec4 aLook; attribute float aEnd; varying vec3 vAt; varying float vBright; varying float vFold; // aEnd: So weit nach links und rechts ist der Vorhang zu sehen
+      uniform float uTime; uniform float uGlow; ${UNFOLD}
+      attribute vec4 aLook; attribute float aEnd; varying vec3 vAt; varying float vBright; varying float vFold; // aEnd: So weit nach links und rechts ist der Vorhang zu sehen
       /** Falten: lange Wellen wandern langsam, kurze schneller. */
       float place(float x, float t) { return position.z + aLook.x * (sin(x * 0.0071 + t) + 0.34 * sin(x * 0.019 - t * 2.3 + aLook.z) + 0.05 * sin(x * 0.053 + t * 4.1)); }
       vec2 look(float x, float t) { x = clamp(x, -aEnd, aEnd); return normalize(vec2(x, place(x, t))); }
       void main() {
         float x = position.x; float t = uTime * 0.05 + aLook.z;
         // Der untere Saum liegt überall gleich hoch, wie in Wirklichkeit. Entfaltet wächst der Vorhang darüber in die Höhe
-        vec3 d = vec3(x, 62.0 + position.y * aLook.w * (1.0 + 0.45 * uGlow), place(x, t)); float far = length(d.xz); vec2 here = d.xz / far;
+        vec3 d = vec3(x, 62.0 + position.y * aLook.w * tall(), place(x, t)); float far = length(d.xz); vec2 here = d.xz / far;
         // Wie weit ist es am Himmel bis zur nächsten Falte oder zum Ende? Dafür zählt der größte Winkel, den der Vorhang nach links und nach rechts noch erreicht.
         // Dorthin läuft er aus, gemessen im Winkel: Wo er schräg wegläuft, wären auch viele Meter nur ein paar Bildpunkte
         float turn = place(x + 1.0, t) - place(x - 1.0, t); float way = sign(here.x * turn - here.y * 2.0); vec2 open = vec2(0.0);
@@ -95,7 +101,8 @@ function auroraMaterial(beams: DataTexture, glow: Glow): ShaderMaterial {
         ${AT_SKY}
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uRays; uniform float uTime; uniform float uGlow; varying vec3 vAt; varying float vBright; varying float vFold;
+      uniform sampler2D uRays; uniform float uTime; uniform float uGlow; ${UNFOLD}
+      varying vec3 vAt; varying float vBright; varying float vFold;
       void main() {
         // Zur Falte hin drängen sich die Strahlen. Gröber abgetastet verschwimmen sie dort, statt zu harten Linien zu werden
         float blur = 5.0 * (1.0 - vFold) * (1.0 - vFold); float up = vAt.y; float r = texture2D(uRays, vec2(vAt.x + uTime * 0.0035, 0.5), blur).r; float wide = texture2D(uRays, vec2(vAt.z, 0.5), blur).g;
@@ -103,8 +110,8 @@ function auroraMaterial(beams: DataTexture, glow: Glow): ShaderMaterial {
         float live = vFold * mix(vFold, 1.0, 0.7 * ray); // zum Rand hin werden die schwachen Strahlen zuerst dunkel
         // Entfaltet enden sie oben ungleich hoch, sonst sähe man die Kante des Vorhangs
         float body = smoothstep(0.0, 0.05, up) * exp(-up * reach * 2.1) * (1.0 - smoothstep(0.75 - 0.25 * uGlow, 1.0, up * (1.0 + 0.40 * uGlow * (1.0 - ray))));
-        float k = vBright * smoothstep(0.22 - 0.15 * uGlow, 0.72 - 0.13 * uGlow, wide) * body * live * (0.30 + 1.15 * ray) * (0.78 + 0.32 * uGlow * smoothstep(0.12, 0.45, up)); // entfaltet schließt es seine Lücken und reicht höher. Heller wird nur die Krone, sonst überstrahlte es, wo Vorhänge hintereinander hängen
-        vec3 c = mix(vec3(0.10, 1.00, 0.42), vec3(0.08, 0.55, 0.62), smoothstep(0.10, 0.40, up)); c = mix(c, vec3(0.46, 0.16, 0.80), smoothstep(0.30, 0.75, up));
+        float k = vBright * full(wide) * body * live * (0.30 + 1.15 * ray) * (0.78 + 0.22 * uGlow * smoothstep(0.12, 0.45, up)); // entfaltet schließt es seine Lücken und reicht höher. Heller wird nur die Krone, sonst überstrahlte es, wo Vorhänge hintereinander hängen
+        vec3 c = mix(vec3(0.10, 1.00, 0.42), vec3(0.08, 0.55, 0.62), smoothstep(0.10, 0.40, hue(up))); c = mix(c, vec3(0.46, 0.16, 0.80), smoothstep(0.30, 0.75, hue(up)));
         gl_FragColor = vec4(c * k, 1.0);
       }`,
   });
@@ -112,13 +119,13 @@ function auroraMaterial(beams: DataTexture, glow: Glow): ShaderMaterial {
 
 /** Polarlicht in Richtung d, für Spiegelungen: dieselben Vorhänge wie am Himmel, ohne ihre kleinen Falten. Gehört hinter `MOONSHINE`. */
 export const AURORA = /* glsl */ `
-  uniform float uTime; uniform sampler2D uRays;
+  uniform float uTime; uniform sampler2D uRays; ${UNFOLD}
   vec3 curtain(vec3 d, float place, float sway, float bright, float shift, float high) {
     if (place * d.z <= 0.0 || d.z * d.z < 0.02 * dot(d.xz, d.xz)) return vec3(0.0); // dahinter, oder längs am Vorhang vorbei
     float t = uTime * 0.05 + shift; float k = place / d.z;
     float z = place + 0.7 * sway * sin(d.x * k * 0.0071 + t); k = max(z / d.z, 0.0); float x = d.x * k;
-    float up = (d.y * k - 62.0) / (high * (1.0 + 0.45 * uGlow)); float ray = smoothstep(0.18, 0.85, textureLod(uRays, vec2(x * 0.0016 + shift + uTime * 0.0035, 0.5), 1.0).r); float wide = textureLod(uRays, vec2(x * 0.0007 - uTime * 0.006 + shift, 0.5), 0.0).g;
+    float up = (d.y * k - 62.0) / (high * tall()); float ray = smoothstep(0.18, 0.85, textureLod(uRays, vec2(x * 0.0016 + shift + uTime * 0.0035, 0.5), 1.0).r); float wide = textureLod(uRays, vec2(x * 0.0007 - uTime * 0.006 + shift, 0.5), 0.0).g;
     float body = smoothstep(-0.10, 0.12, up) * exp(-max(up, 0.0) * 3.0 * (1.0 - 0.34 * uGlow)) * smoothstep(1.0, 0.7 - 0.2 * uGlow, up) * (1.0 - smoothstep(420.0, 760.0, length(vec2(x, z)))) * smoothstep(0.02, 0.26, d.z * d.z / dot(d.xz, d.xz)) * 1.2;
-    return mix(vec3(0.10, 1.00, 0.42), vec3(0.20 + 0.16 * uGlow, 0.36 - 0.12 * uGlow, 0.72), smoothstep(0.10, 0.65, up)) * bright * smoothstep(0.22 - 0.15 * uGlow, 0.72 - 0.13 * uGlow, wide) * body * (0.30 + 1.15 * ray);
+    return mix(vec3(0.10, 1.00, 0.42), vec3(0.20 + 0.16 * uGlow, 0.36 - 0.12 * uGlow, 0.72), smoothstep(0.10, 0.65, hue(up))) * bright * full(wide) * body * (0.30 + 1.15 * ray);
   }
   vec3 aurora(vec3 d) { return (1.0 + 0.2 * uGlow) * (${CURTAINS.map(([z, , sway, bright, shift, high]) => `curtain(d, ${[z, sway, bright, shift, high].map((x) => x.toFixed(2)).join(', ')})`).join(' + ')}); }`;

@@ -97,8 +97,8 @@ export class Venue {
 
   /** Welt, Fahrbahn und Tor für ein Bild aus dieser Kamera. `lamps` und `clock` wie bei StartLights. */
   draw(camera: PerspectiveCamera, dt: number, time: number, lamps: number, clock: number): void {
-    this.environment.light(this.sim.local, dt);
     this.environment.update(camera, dt, time, this.race);
+    this.environment.light(this.sim.local, dt);
     this.trackVisual.update(camera);
     this.lights.update(lamps, clock);
     shared.uTime.value = time;
