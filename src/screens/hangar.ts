@@ -193,6 +193,7 @@ export class HangarScreen implements Screen {
     craft.hover(still, time);
     craft.object.position.addScaledVector(this.ahead, along);
     craft.object.visible = along < AWAY.gone;
+    craft.ground(venue);
     this.aim(still * time);
     streaks.update(chase.camera.position, STILL, 0, 0);
     sparks.update(time);

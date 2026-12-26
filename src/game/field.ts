@@ -2,6 +2,7 @@ import { Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import type { ShipFleet } from '../render/contracts';
 import type { Sparks } from '../render/effects';
 import type { Ribbons } from '../render/ribbons';
+import { Footing } from '../render/shadows';
 import { courseOf, Driver, HEAT_COST, HEAT_NEED, type DriverOptions } from '../sim/driver';
 import { CRUISE, LAPS, type Race } from '../sim/race';
 import { Nerves } from '../sim/nerves';
@@ -57,6 +58,8 @@ export class Field {
   readonly grid: number[] = [];
   /** Meldet jede Explosion eines Gegners. */
   onBang: (sim: ShipSim) => void = () => {};
+  /** Wo die Schatten liegen. */
+  readonly footing: Footing;
   private latest = 0;
   private race: Race | null = null;
   private readonly all: Rival[] = [];
@@ -73,6 +76,7 @@ export class Field {
     this.dice = dice;
     this.track = track;
     this.fleet = fleet;
+    this.footing = new Footing(track);
     this.wrecks = [new Wreck(track, LIMELIGHT), new Wreck(track, LIMELIGHT)];
     for (const { handling } of garage) {
       const sim = new ShipSim(track, handling);
@@ -224,7 +228,7 @@ export class Field {
       // Dieselbe Schwelle wie die rote Warnung beim eigenen Gleiter, auch sie schweigt beim Laden
       r.dying = sim.lost || sim.recharging || share > (r.dying < 0 ? CRITICAL.on : CRITICAL.off) ? -1 : r.dying < 0 ? 0 : r.dying + dt;
       // Beginnt auf dem Gipfel, damit es sofort auffällt
-      this.fleet.set(i, this.matrix, r.power, r.dying < 0 ? 0 : 0.675 + 0.325 * Math.cos(r.dying * CRITICAL.rate * 2 * Math.PI));
+      this.put(i, sim, r.power, r.dying < 0 ? 0 : 0.675 + 0.325 * Math.cos(r.dying * CRITICAL.rate * 2 * Math.PI));
     }
     // Danach, damit eine neue Explosion im selben Bild erscheint, in dem der Gleiter verschwindet
     for (const w of this.wrecks) w.update(dt);
@@ -252,7 +256,7 @@ export class Field {
   /** Alle weg, bis pose() einzelne hinstellt. */
   clear(): void {
     this.matrix.identity().elements[13] = -1e5;
-    for (let i = 0; i < this.all.length; i++) this.fleet.set(i, this.matrix, 0, 0);
+    for (let i = 0; i < this.all.length; i++) this.fleet.set(i, this.matrix, 0, 0, null, null);
   }
 
   /** Stellt einen an diese Stelle, er schwebt dort. `power` = Leistung der Triebwerke. */
@@ -263,7 +267,13 @@ export class Field {
     this.right.crossVectors(sim.forward, sim.normal);
     this.back.copy(sim.forward).negate();
     this.matrix.makeBasis(this.right, sim.normal, this.back).setPosition(sim.pos.x, sim.pos.y + 0.05 * Math.sin(time * 1.3 + i), sim.pos.z);
-    this.fleet.set(i, this.matrix, power, 0);
+    this.put(i, sim, power, 0);
+  }
+
+  /** Gibt ihn mit seiner Lage aus `matrix` an die Flotte. */
+  private put(i: number, sim: ShipSim, power: number, harm: number): void {
+    const { footing, matrix } = this;
+    this.fleet.set(i, matrix, power, harm, footing.under(matrix, sim.local.s), footing.sun);
   }
 
   /** Wählt aus, was diese Kamera sieht. */

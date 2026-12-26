@@ -64,6 +64,7 @@ export class Venue {
     this.wreck = new Wreck(track, vehicle);
     this.sim = new ShipSim(track, vehicle.handling);
     this.field = new Field(track, garage, fleet, dice);
+    this.field.footing.sun = this.environment.sun ?? null;
     this.race = new Race(track, [...this.field.ships, this.sim]);
     this.me = this.race.racers.at(-1)!;
     this.field.join(this.race);

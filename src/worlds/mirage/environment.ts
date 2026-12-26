@@ -43,6 +43,7 @@ export function createDesert(scene: Object3D, track: Track): Environment {
     enter,
     road: desertRoad(sun),
     bake(renderer, road) { sun.bake(renderer, [built, road]); craft.lit = sun.probe(renderer, craft.spots); },
+    sun: { dir: ON_CRAFT.dir, share: 0.66, lit: (s) => craft.litAt(s) },
     light(at, dt) { craft.update(at, dt); },
     update() {},
     solid(at) { return solidAt(at, dunes, posts); },

@@ -169,13 +169,6 @@ export function roadTexture({ lane, middle, outer }: Paint = CYAN): DataTexture 
         c.fillRect(x, y, w, h);
       });
     }
-    // Verblasste Farbflächen quer zur Fahrt
-    for (const [x, y, w, h, a] of [[176, 90, 92, 150, 0.12], [262, 610, 80, 120, 0.09], [392, 380, 96, 190, 0.1], [28, 700, 88, 170, 0.09]] as const) {
-      c.fillStyle = `rgb(206 214 232 / ${a})`;
-      c.beginPath();
-      c.moveTo(x, y); c.lineTo(x + w, y + h * 0.35); c.lineTo(x + w, y + h); c.lineTo(x, y + h * 0.65);
-      c.fill();
-    }
     // Dehnungsfugen
     c.fillStyle = 'rgb(8 9 15 / 0.75)';
     for (let y = 0; y < H; y += 256) c.fillRect(0, y, W, 5);
