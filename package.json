@@ -3,7 +3,7 @@
   "version": "0.16.0",
   "private": true,
   "type": "module",
-  "description": "Anti-grav racing in your browser: 1000 km/h through a neon megacity. Boosting burns the energy that keeps you alive.",
+  "description": "Anti-grav racing in your browser: 1000 km/h through a neon megacity, a desert and a steelworks. Boosting burns the energy that keeps you alive.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

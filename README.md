@@ -152,7 +152,7 @@ A 12.4 km circuit through a steelworks deep in the night, one lap takes about 43
 | 64 | **Undertow** | A flying wing whose tips rise like sickles, four flat engines in a row | Corners. Turns and accelerates best, but runs out of top speed on the straights |
 | 47 | **Longshot** | A needle on two curved blades, with one big ring turbine around its tail | Clean lines. The fastest of them all, but every scrape hurts |
 
-A practised driver gets around each track in almost the same time with any of them: the difference is less than one percent. Your rivals drive all four as well.
+A practised driver gets around each track in almost the same time with any of them: the difference is less than two percent. Your rivals drive all four as well.
 
 ![The four gliders side by side: from the front, from above and from behind](docs/glider.jpg)
 
@@ -257,7 +257,7 @@ A few URL parameters help with development. You need none of them to play: `?tra
 
 ## Limits of the prototype
 
-- Four tracks, four gliders.
+- Three tracks, four gliders.
 - No racing against other people.
 - On iPhones, full screen only works from the home screen. Safari does not allow anything else.
 - The frame rate was measured on integrated Intel graphics (UHD 630): around 120 frames per second on desktop with all 19 rivals, a steady 60 on an emulated phone. It has not been measured on real phones yet.

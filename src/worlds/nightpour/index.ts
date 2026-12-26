@@ -10,7 +10,7 @@ export const NIGHTPOUR: World = {
   layout: nightpourFoundry,
   place: 'Cinder Basin',
   bestKey: 'vibe-zero.best.nightpour-foundry.v1',
-  view: { from: [2450, 305, -2030], at: [3026, 222, -1586], fov: 62 },
+  view: { from: [2450, 305, -2030], at: [3026, 262, -1586], fov: 62 },
   gate: { high: 27.4, out: 6.4, wide: 35.4, tall: 3.8 },
   songs: [NEON_VELOCITY],
   sound: SOUND,

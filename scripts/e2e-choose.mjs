@@ -80,7 +80,7 @@ async function ablauf() {
   await page.goto(`${base}/?level=4&track=moondog`, { waitUntil: 'load' }); await ready(page, () => window.vibeZero); const f = await read(page);
   check('?track= geht an der Auswahl vorbei', !f.choosing && f.world === 'moondog');
   await page.keyboard.press('Escape'); await ready(page); const seen = [];
-  for (const world of ['saltglass', 'mirage', 'nightpour', 'saltglass']) { await page.keyboard.press('KeyD'); await settled(page, world); seen.push((await read(page)).name); }
+  for (const [key, world] of [['KeyA', 'nightpour'], ['KeyD', 'saltglass'], ['KeyD', 'mirage'], ['KeyD', 'nightpour']]) { await page.keyboard.press(key); await settled(page, world); seen.push((await read(page)).name); }
   check('die Strecke im Bau steht nicht in der Auswahl', !seen.includes('Moondog Ridge'), seen.join(', '));
   await page.close();
 }

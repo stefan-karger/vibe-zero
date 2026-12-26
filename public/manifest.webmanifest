@@ -1,7 +1,7 @@
 {
   "name": "Vibe Zero",
   "short_name": "Vibe Zero",
-  "description": "Anti-grav racing in your browser: 1000 km/h through a neon megacity and across the dunes of Neo Dubai.",
+  "description": "Anti-grav racing in your browser: 1000 km/h through a neon megacity, across the dunes of Neo Dubai and around a furnace that wakes up as you race.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
