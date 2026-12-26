@@ -37,22 +37,22 @@ async function ablauf() {
   check('dahinter fahren die Gegner', s1.filter((s, i) => Math.abs(s - s0[i]) > 50).length >= 17);
 
   const t0 = Date.now(); await page.keyboard.press('KeyD');
-  await page.waitForFunction(() => document.querySelector('.title .name').textContent === 'Mirage Meridian'); const said = Date.now() - t0;
+  await page.waitForFunction(() => document.querySelector('.title .name').textContent === 'Moondog Ridge'); const said = Date.now() - t0;
   const b = await read(page);
-  check('D nennt sofort die nächste Strecke', b.where === 'Neo Dubai' && b.kept === 'mirage' && b.map !== a.map, `nach ${said} ms`);
-  await settled(page, 'mirage'); check('und zeigt sie', true, `nach ${Date.now() - t0} ms`);
+  check('D nennt sofort die nächste Strecke', b.where === 'Whiteline Station' && b.kept === 'moondog' && b.map !== a.map, `nach ${said} ms`);
+  await settled(page, 'moondog'); check('und zeigt sie', true, `nach ${Date.now() - t0} ms`);
   const t1 = Date.now(); await page.keyboard.press('ArrowLeft'); await settled(page, 'saltglass');
   check('zurück geht es ohne Bauzeit', Date.now() - t1 < 1500, `${Date.now() - t1} ms`);
   await page.keyboard.press('KeyA'); await page.waitForTimeout(80); await page.keyboard.press('KeyD'); await page.waitForTimeout(700);
   const c = await read(page); check('schnell hin und zurück bleibt es bei der alten', c.world === 'saltglass' && c.name === 'Saltglass Barrage' && !c.dark && c.flags.fade !== 'true');
-  await page.mouse.click(1480, 280); await settled(page, 'mirage'); check('Klick auf den Pfeil blättert', (await read(page)).name === 'Mirage Meridian');
-  await page.mouse.click(1480, 280, { button: 'right' }); await page.waitForTimeout(400); check('die rechte Maustaste nicht', (await read(page)).name === 'Mirage Meridian');
+  await page.mouse.click(1480, 280); await settled(page, 'moondog'); check('Klick auf den Pfeil blättert', (await read(page)).name === 'Moondog Ridge');
+  await page.mouse.click(1480, 280, { button: 'right' }); await page.waitForTimeout(400); check('die rechte Maustaste nicht', (await read(page)).name === 'Moondog Ridge');
 
   // Mit W bestätigt und festgehalten: Beim Gleiter ist erst einmal Schluss, danach darf das Rennen noch nicht beginnen
   await page.keyboard.down('KeyW'); await inHangar(page); await page.waitForTimeout(500); check('W führt zum Gleiter und festgehalten nicht weiter', (await read(page)).hangar);
   await page.keyboard.up('KeyW'); await page.waitForTimeout(80); await page.keyboard.down('KeyW'); await inGrid(page); await page.waitForTimeout(500);
   const d = await read(page);
-  check('noch einmal W führt in die Aufstellung', !d.choosing && d.world === 'mirage' && d.flags.choosing === 'false' && d.race.includes('.speed') && d.pick.length === 0, d.pick.join(' '));
+  check('noch einmal W führt in die Aufstellung', !d.choosing && d.world === 'moondog' && d.flags.choosing === 'false' && d.race.includes('.speed') && d.pick.length === 0, d.pick.join(' '));
   check('festgehalten startet es noch nicht', d.phase === 'grid');
   await page.keyboard.up('KeyW'); await page.waitForTimeout(80); await page.keyboard.down('KeyW'); await page.waitForTimeout(300);
   check('neu gedrückt läuft die Ampel', (await read(page)).phase === 'lights');
@@ -63,7 +63,7 @@ async function ablauf() {
   await page.waitForFunction(() => { const { boosting, alarm } = document.querySelector('#game').dataset; return boosting === 'true' && (alarm ?? '0') !== '0'; }, null, { timeout: 5000 }).catch(() => {}); const hot = await read(page);
   await page.keyboard.press('Escape'); await page.evaluate(() => clearInterval(window.hold)); await ready(page);
   const e = await read(page); check('und räumt Boost und Warnung ab', hot.flags.boosting === 'true' && hot.flags.alarm !== '0' && e.flags.boosting !== 'true' && e.flags.alarm === '0', `${hot.flags.boosting}/${hot.flags.alarm} → ${e.flags.boosting}/${e.flags.alarm}`);
-  check('Esc führt zur Auswahl zurück', e.choosing && e.world === 'mirage' && e.race.length === 0 && e.pick.length === 4);
+  check('Esc führt zur Auswahl zurück', e.choosing && e.world === 'moondog' && e.race.length === 0 && e.pick.length === 4);
   await page.keyboard.press('KeyA'); await page.waitForTimeout(60); await page.keyboard.press('Enter');
   await inHangar(page); check('Enter gilt auch, während die Blende noch zugeht', (await read(page)).world === 'saltglass');
   await page.keyboard.press('Enter'); await inGrid(page);
@@ -71,17 +71,13 @@ async function ablauf() {
   // Speicher: Nach dem Bestätigen liegt nur noch eine Strecke auf der Grafikkarte, und beim Hin und Her wächst nichts
   const sizes = [];
   for (let i = 0; i < 4; i++) {
-    await page.keyboard.press('Escape'); await ready(page); await page.keyboard.press(i % 2 ? 'KeyA' : 'KeyD'); await settled(page, i % 2 ? 'saltglass' : 'mirage'); await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape'); await ready(page); await page.keyboard.press(i % 2 ? 'KeyA' : 'KeyD'); await settled(page, i % 2 ? 'saltglass' : 'moondog'); await page.keyboard.press('Enter');
     await inHangar(page); await page.keyboard.press('Enter'); await inGrid(page); await page.waitForTimeout(300); const { memory } = await read(page); sizes.push([memory.geometries, memory.textures]);
   }
   check('Speicher wächst nicht', String(sizes[0]) === String(sizes[2]) && String(sizes[1]) === String(sizes[3]), JSON.stringify(sizes));
   await page.reload({ waitUntil: 'load' }); await pass(page); check('merkt sich die letzte Strecke', (await read(page)).name === 'Saltglass Barrage');
-  // Moondog Ridge ist noch im Bau: Nur der Link führt hin, blättern nicht
-  await page.goto(`${base}/?level=4&track=moondog`, { waitUntil: 'load' }); await ready(page, () => window.vibeZero); const f = await read(page);
-  check('?track= geht an der Auswahl vorbei', !f.choosing && f.world === 'moondog');
-  await page.keyboard.press('Escape'); await ready(page); const seen = [];
-  for (const [key, world] of [['KeyA', 'nightpour'], ['KeyD', 'saltglass'], ['KeyD', 'mirage'], ['KeyD', 'nightpour']]) { await page.keyboard.press(key); await settled(page, world); seen.push((await read(page)).name); }
-  check('die Strecke im Bau steht nicht in der Auswahl', !seen.includes('Moondog Ridge'), seen.join(', '));
+  await page.goto(`${base}/?level=4&track=mirage`, { waitUntil: 'load' }); await ready(page, () => window.vibeZero); const f = await read(page);
+  check('?track= geht an der Auswahl vorbei', !f.choosing && f.world === 'mirage');
   await page.close();
 }
 
@@ -97,12 +93,12 @@ async function finger() {
     check(`${name}: Lenkung und Bremse sind weg`, (await box('.brake')).w === 0 && (await box('.steer')).w === 0);
     const apart = (p, q) => p.r < q.x || q.r < p.x || p.b < q.y || q.b < p.y;
     check(`${name}: Taste, Karte und Name liegen frei`, apart(go, plan) && apart(plan, title) && apart(plan, where) && apart(go, where) && title.x > turn.x && title.r < turn.r && turn.x >= 0 && turn.r <= W && plan.r <= W, `Name ${title.x.toFixed(0)}–${title.r.toFixed(0)}`);
-    await page.touchscreen.tap(W * 0.93, title.y + 10); await settled(page, 'mirage'); check(`${name}: rechts tippen blättert`, (await read(page)).name === 'Mirage Meridian');
+    await page.touchscreen.tap(W * 0.93, title.y + 10); await settled(page, 'moondog'); check(`${name}: rechts tippen blättert`, (await read(page)).name === 'Moondog Ridge');
     const one = (await read(page)).memory;
     await page.touchscreen.tap(W / 2, title.y - 30); await page.waitForTimeout(500); check(`${name}: in die Mitte tippen startet nichts`, (await read(page)).choosing);
     const cdp = await context.newCDPSession(page); const send = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: title.y + 20, id: 1 }] });
     await page.touchscreen.tap(W * 0.07, title.y + 10); await settled(page, 'saltglass'); check(`${name}: links tippen blättert zurück`, (await read(page)).name === 'Saltglass Barrage');
-    await send('touchStart', W * 0.65); await send('touchMove', W * 0.5); await send('touchMove', W * 0.4); await send('touchEnd'); await settled(page, 'mirage'); check(`${name}: wischen blättert`, (await read(page)).name === 'Mirage Meridian'); const two = (await read(page)).memory;
+    await send('touchStart', W * 0.65); await send('touchMove', W * 0.5); await send('touchMove', W * 0.4); await send('touchEnd'); await settled(page, 'moondog'); check(`${name}: wischen blättert`, (await read(page)).name === 'Moondog Ridge'); const two = (await read(page)).memory;
     check(`${name}: nur eine Strecke im Speicher`, two.geometries === one.geometries && two.textures === one.textures, `${two.geometries} Netze, ${two.textures} Bilder`);
     await tap('.go'); await inHangar(page); await page.waitForTimeout(300); await tap('.go'); await inGrid(page); await page.waitForTimeout(400);
     const b = await read(page); check(`${name}: „Race“ führt in die Aufstellung`, b.flags.stand === 'wait' && b.phase === 'grid' && (await page.textContent('.go b')) === 'Start');
@@ -132,7 +128,7 @@ async function bild() {
     const [x, y] = [await load(p), await load(q)]; let n = 0; for (let k = 0; k < x.length; k += 4) if (Math.abs(x[k] - y[k]) + Math.abs(x[k + 1] - y[k + 1]) + Math.abs(x[k + 2] - y[k + 2]) > 6) n++; return n;
   }, [a, b]);
   const go = [['Enter', 3.5], ['Enter', 4]];
-  const cases = [['mirage', [['Space', 2], ['KeyD', 3], ...go]], ['nightpour', [['Space', 2], ['KeyA', 3], ...go]], ['saltglass', [['Space', 2], ['KeyD', 2.5], ['KeyA', 3], ...go]]];
+  const cases = [['moondog', [['Space', 2], ['KeyD', 3], ...go]], ['nightpour', [['Space', 2], ['KeyA', 3], ...go]], ['saltglass', [['Space', 2], ['KeyD', 2.5], ['KeyA', 3], ...go]]];
   const compare = async ([world, moves]) => {
     const direct = await shot(`&track=${world}`, []); const changed = await shot('', moves);
     const n = []; for (let i = 0; i < direct.length; i++) n.push(await differ(direct[i], changed[i]));

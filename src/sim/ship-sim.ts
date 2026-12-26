@@ -43,8 +43,8 @@ const LIP_TURN = 10;
 const MAX_WIND = 0.9;
 const UNWIND = 5;
 
-/** Blankeis: mehr Tempo, viel weniger Haftung. Mit Seitenschub greift die Kante, dann hält er wieder fast wie sonst (`edge`). Mit Boost und Schubplatte vervielfacht es sich nicht, die höhere Spitze zählt. */
-export const ICE = { top: 1.14, hold: 0.5, edge: 0.8 } as const;
+/** Blankeis: etwas mehr Tempo, viel weniger Haftung. Mit Seitenschub greift die Kante, dann hält er wieder fast wie sonst (`edge`). Mit Boost und Schubplatte vervielfacht es sich nicht, die höhere Spitze zählt. */
+export const ICE = { top: 1.07, hold: 0.45, edge: 0.8 } as const;
 /** Hitze: Energie je Sekunde, ein Rest bleibt immer. Wer kaum noch welche hat, verliert dort Tempo, sonst wäre leer eine Freifahrt. */
 export const HEAT = { drain: 1.6, least: 1, low: 15, top: 0.9 } as const;
 

@@ -39,7 +39,7 @@ const dress = (from: number, to: number): void => {
   for (const [a, b] of plan.open ?? []) if (a < to && b > from) strand(piece(Math.max(a, from), Math.min(b, to)), '#ff4fc3');
   for (const z of track.zones) {
     const color = { recharge: '#a4f04a', dash: '#ffd866', gap: '#ff4fc3', ice: '#ffffff', heat: '#ff4a3d' }[z.kind as string]; if (!color || z.s0 < from || z.s1 > to || (z.stage ?? LAPS - 1) < LAPS - 1) continue; // so wie in der letzten Runde
-    if (z.kind === 'ice' || z.kind === 'heat') { parts.push(`<path d="${piece(z.s0, z.s1, (z.u0 + z.u1) * 2)}" fill="none" stroke="${color}" stroke-width="${(z.u1 - z.u0) * 4}"/>`); continue; } // liegt nur auf einer Hälfte
+    if (z.kind === 'ice' || z.kind === 'heat') { parts.push(`<path d="${piece(z.s0, z.s1, (z.u0 + z.u1) * 2)}" fill="none" stroke="${color}" stroke-width="${(z.u1 - z.u0) * 4}"/>`); continue; } // so breit, wie es liegt
     const pad = z.kind === 'dash' ? 16 : 0;
     parts.push(`<path d="${piece(z.s0 - pad, z.s1 + pad)}" fill="none" stroke="${color}" stroke-width="8"/>`);
   }

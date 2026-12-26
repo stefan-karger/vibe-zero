@@ -1,11 +1,11 @@
 // Vergleicht die Gleiter: Derselbe geübte Fahrer dreht mit jedem fünf Runden auf jeder Strecke. node scripts/bench-gliders.ts
 import './ts-resolve.mjs';
-const { trackOf, ALL_WORLDS } = await import('../src/worlds/index.ts');
+const { trackOf, WORLDS } = await import('../src/worlds/index.ts');
 const { ShipSim, NEUTRAL_INPUT, FIXED_DT } = await import('../src/sim/ship-sim.ts');
 const { createCourse, Driver } = await import('../src/sim/driver.ts');
 
 const names = ['limelight', 'parallax', 'undertow', 'longshot']; const LAPS = 5;
-for (const world of ALL_WORLDS) {
+for (const world of WORLDS) {
   const track = trackOf(world); let base = 0;
   for (const name of names) {
     const { HANDLING } = await import(`../src/vehicles/${name}/handling.ts`);

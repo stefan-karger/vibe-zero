@@ -13,7 +13,7 @@ import { createCourse, Driver } from '../src/sim/driver';
 import { CRUISE, LAPS, Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
 import type { Track } from '../src/track/track';
-import { ALL_WORLDS, trackOf, type World } from '../src/worlds';
+import { trackOf, WORLDS, type World } from '../src/worlds';
 import { garage } from '../src/game/drivers';
 import { HANDLING } from '../src/vehicles/limelight/handling';
 
@@ -34,18 +34,18 @@ function openAir(world: World): (at: Vector3) => boolean {
 
 describe('Auswahl der Strecke', () => {
   it('behält Kurznamen und Schlüssel der Bestzeiten, sonst verlieren alle ihre Zeiten', () => {
-    expect(Object.fromEntries(ALL_WORLDS.map((w) => [w.id, w.bestKey]))).toMatchObject({ saltglass: 'vibe-zero.best.saltglass-barrage.v1', mirage: 'vibe-zero.best.mirage-meridian.v1' });
+    expect(Object.fromEntries(WORLDS.map((w) => [w.id, w.bestKey]))).toEqual({ saltglass: 'vibe-zero.best.saltglass-barrage.v1', moondog: 'vibe-zero.best.moondog-ridge.v2', mirage: 'vibe-zero.best.mirage-meridian.v1', nightpour: 'vibe-zero.best.nightpour-foundry.v1' });
   });
 
   it('kennt jede Welt mit eigenem Namen, Ort und eigener Bestzeit', () => {
-    for (const pick of [(w: World) => w.id, (w: World) => w.layout.name, (w: World) => w.place, (w: World) => w.bestKey]) expect(new Set(ALL_WORLDS.map(pick)).size).toBe(ALL_WORLDS.length);
+    for (const pick of [(w: World) => w.id, (w: World) => w.layout.name, (w: World) => w.place, (w: World) => w.bestKey]) expect(new Set(WORLDS.map(pick)).size).toBe(WORLDS.length);
   });
 
   it('jede Strecke hat Musik, deren Schleife nach vorn läuft', () => {
-    for (const { songs } of ALL_WORLDS) for (const { title, from, to, volume } of songs) expect(title !== '' && from > 0 && to > from && volume > 0 && volume <= 1, title).toBe(true);
+    for (const { songs } of WORLDS) for (const { title, from, to, volume } of songs) expect(title !== '' && from > 0 && to > from && volume > 0 && volume <= 1, title).toBe(true);
   });
 
-  it.each(ALL_WORLDS.map((w) => [w.layout.name, w] as const))('%s: Die Kamera steht frei, neben der Strecke, und sieht sie', { timeout: 30000 }, (_, world) => {
+  it.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s: Die Kamera steht frei, neben der Strecke, und sieht sie', { timeout: 30000 }, (_, world) => {
     const free = openAir(world); const track = trackOf(world);
     const from = new Vector3(...world.view.from); const at = new Vector3(...world.view.at);
     // Sie schwebt bis zu 14 Meter hin und her
@@ -63,7 +63,7 @@ describe('Auswahl der Strecke', () => {
     expect(seen).toBeGreaterThan(300);
   });
 
-  it.each(ALL_WORLDS.map((w) => [w.layout.name, w] as const))('%s: Dahinter fahren die Gegner verteilt über die ganze Strecke', { timeout: 30000 }, (_, world) => {
+  it.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s: Dahinter fahren die Gegner verteilt über die ganze Strecke', { timeout: 30000 }, (_, world) => {
     const track = trackOf(world); const fleet = { object: { visible: true }, set() {}, commit() {} } as unknown as ShipFleet;
     const field = new Field(track, garage(19), fleet, seeded(4)); const race = new Race(track, [...field.ships, new ShipSim(track, HANDLING)]);
     field.join(race); field.parade(race, world.view.at);
@@ -82,7 +82,7 @@ describe('Auswahl der Strecke', () => {
   });
 });
 
-describe.each(ALL_WORLDS.map((w) => [w.layout.name, w] as const))('%s lässt sich fahren', (_, world) => {
+describe.each(WORLDS.map((w) => [w.layout.name, w] as const))('%s lässt sich fahren', (_, world) => {
   const track = trackOf(world); const course = createCourse(track, HANDLING);
   it.each([['mit vollem Einsatz', { boost: true }], ['im Ausrolltempo nach dem Ziel', { speedLimit: CRUISE }]] as const)('%s: zwei Runden ohne Sturz und ohne Berührung', (_, options) => {
     const sim = new ShipSim(track, HANDLING); const driver = new Driver(sim, course, { ...options }); const input = { ...NEUTRAL_INPUT };

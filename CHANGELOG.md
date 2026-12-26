@@ -2,6 +2,22 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.17.0] - 2026-12-26
+
+A fourth track: Moondog Ridge.
+
+### Added
+
+- **Moondog Ridge**, a 12.4 km circuit over a glacier in the polar night. It climbs 350 metres up to a ridge and comes back down through three hairpins.
+- **Clear ice** from wall to wall in three places on the way down. You are a little faster there, but the glider barely holds its line. Strafing into the bend gives you grip.
+- The northern lights unfold across the whole sky when the leader starts the last lap.
+- Its own sounds: wind over the snow, the glacier cracking far away, ice below the glider and a horn that greets you at the finish.
+- Its map in the game and a [large one](docs/polar-map.webp) on the project page.
+
+### Known
+
+- The surroundings are still bare. The research station that gives the place its name is not built yet.
+
 ## [0.16.0] - 2026-12-26
 
 A third track: Nightpour Foundry.

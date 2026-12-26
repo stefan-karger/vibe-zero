@@ -17,11 +17,9 @@ const RADIUS = 300;
 /** Wie viel ein Meter kürzerer Weg gegen Krümmung zählt. */
 const SHORTER = 0.4;
 const HOLD = { wall: 40, same: 8, dash: 0.5, open: 0.3, recharge: 0.25 } as const;
-/** Der zweite Weg hält so viel Luft zum Rand von Eis oder Hitze und trennt sich so weit davor von der Ideallinie, in Metern. */
+/** Der zweite Weg hält so viel Luft zum Rand der Hitze und trennt sich so weit davor von der Ideallinie, in Metern. */
 const BESIDE = 5;
 export const PART = 900;
-/** Auf dem Eis bleibt er so viel weiter von der Bande weg als sonst, und noch so lange danach: Was hinausträgt, trägt nach. In Metern. */
-const SLIDE = { room: 4, after: 300 } as const;
 /** Überhang an beiden Enden der Runde, in Stützpunkten. */
 const LAP_PAD = 60;
 
@@ -161,33 +159,27 @@ function solveBand(d: Float64Array, e: Float64Array, f: Float64Array, b: Float64
 export function racingLines(track: Track, params: ShipParams): { line: RacingLine; charge: RacingLine; ways: Way[] } {
   const road = survey(track, lineRoom(params));
   const line = findLine(track, road, false);
-  const ways = track.zones.filter((z) => z.kind === 'ice' || z.kind === 'heat').map((z) => ({ zone: z, line: findLine(track, fence(road, z), false, { zone: z, line }) }));
+  const ways = track.zones.filter((z) => z.kind === 'heat').map((z) => ({ zone: z, line: findLine(track, fence(road, z), false, { zone: z, line }) }));
   return { line, charge: findLine(track, road, true), ways };
 }
 
-/** Zweiter Weg durch einen Abschnitt: über das Eis, oder außen an der Hitze vorbei. */
+/** Zweiter Weg durch einen Abschnitt: außen an der Hitze vorbei. */
 export interface Way {
   zone: Zone;
   line: RacingLine;
 }
 
-/** Dieselbe Fahrbahn, aber neben dem Feld ist kein Platz für die Linie, bei Hitze auf ihm. */
+/** Dieselbe Fahrbahn, aber auf dem Feld ist kein Platz für die Linie. */
 function fence(road: Road, zone: Zone): Road {
   const low = road.low.slice();
   const high = road.high.slice();
   const left = zone.u0 + zone.u1 < 0;
-  const ice = zone.kind === 'ice';
-  if (ice) for (let i = Math.ceil(zone.s0 / road.h); i * road.h < zone.s1 + SLIDE.after; i++) {
-    const k = i % road.n;
-    if (left) low[k]! += SLIDE.room;
-    else high[k]! -= SLIDE.room;
-  }
   for (let i = Math.ceil(zone.s0 / road.h); i * road.h < zone.s1; i++) {
     const k = i % road.n;
     const half = road.half[k]!;
-    // Der Rand des Felds, der zur Mitte zeigt. Auf dem Eis bleibt die Linie auf seiner Seite, bei Hitze auf der anderen
-    if (ice === left) high[k] = Math.min(high[k]!, (left ? zone.u1 : zone.u0) * half - BESIDE);
-    else low[k] = Math.max(low[k]!, (left ? zone.u1 : zone.u0) * half + BESIDE);
+    // Der Rand des Felds, der zur Mitte zeigt. Die Linie bleibt auf seiner anderen Seite
+    if (left) low[k] = Math.max(low[k]!, zone.u1 * half + BESIDE);
+    else high[k] = Math.min(high[k]!, zone.u0 * half - BESIDE);
   }
   return { ...road, low, high };
 }

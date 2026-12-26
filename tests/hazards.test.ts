@@ -12,8 +12,11 @@ import { moondogRidge } from '../src/worlds/moondog/layout';
 import { nightpourFoundry } from '../src/worlds/nightpour/layout';
 
 const ridge = new Track(moondogRidge);
+const dry = new Track({ ...moondogRidge, zones: moondogRidge.zones!.filter((z) => z.kind !== 'ice') });
 const foundry = new Track(nightpourFoundry);
-const ice = ridge.zones.find((z) => z.kind === 'ice')!;
+const ices = ridge.zones.filter((z) => z.kind === 'ice');
+/** Das lange in der mittleren Kehre. */
+const ice = ices[1]!;
 const fleet = { object: { visible: true }, set() {}, commit() {} } as unknown as ShipFleet;
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const heats = foundry.zones.filter((z) => z.kind === 'heat');
@@ -47,62 +50,92 @@ function pass(track: Track, handling: typeof HANDLING, from: number, to: number,
     if (sim.hot) inHeat += FIXED_DT;
     top = Math.max(top, sim.speed);
   }
-  return { time: time - (sim.distance - start - to + from) / sim.speed, walls, onIce, inHeat, top, spent: energy - sim.energy, lost: sim.lost };
+  return { time: time - (sim.distance - start - to + from) / sim.speed, walls, onIce, inHeat, top, last: sim.speed, spent: energy - sim.energy, lost: sim.lost };
 }
 
 describe('Blankeis', () => {
-  it('liegt außen in der mittleren Kehre und beginnt schon auf der Geraden davor', () => {
-    expect(ridge.curvatureAt(ice.s0).lateral).toBeCloseTo(0, 3);
+  /** Vom Grat hinunter bis hinter die letzte Kehre, über alle drei Felder. */
+  const [top, home] = [6300, 12200];
+
+  it('liegt dreimal von Bande zu Bande und lässt Zeit, es zu sehen', () => {
+    expect(ices).toHaveLength(3);
+    for (const { u0, u1 } of ices) expect([u0, u1]).toEqual([-1, 1]);
+    expect(ridge.curvatureAt(ice.s0).lateral).toBeCloseTo(0, 3); // das lange beginnt auf der Geraden
     expect(ridge.curvatureAt((ice.s0 + ice.s1) / 2).lateral).toBeGreaterThan(1 / 400);
-    expect([ice.u0, ice.u1]).toEqual([-1, 0]);
+    ices.slice(1).forEach(({ s0 }, i) => expect(s0 - ices[i]!.s1).toBeGreaterThan(900)); // dazwischen über drei Sekunden Asphalt
+    for (const { s0, s1 } of ices) expect(s1 - s0).toBeLessThan(1100);
   });
 
-  it('macht mit jedem Gleiter schneller, wer den Seitenschub nutzt, ohne Bandenberührung', () => {
+  it('endet beim ersten und beim letzten Mal, bevor die Kehre ganz zu ist, beim langen Mal erst auf der Geraden', () => {
+    const bend = (s: number): number => Math.abs(ridge.curvatureAt(s).lateral);
+    for (const { s1 } of [ices[0]!, ices[2]!]) expect(bend(s1 + 100)).toBeGreaterThan(1.25 * bend(s1));
+    expect(bend(ice.s1)).toBeLessThan(1 / 3000);
+  });
+
+  it('macht ein wenig schneller, auch die Gegner, aber nie viel', () => {
     for (const { handling, name } of VEHICLES) {
-      const [inside, outside] = [false, true].map((other) => pass(ridge, handling, 7700, 11300, other));
-      expect(inside!.onIce, name).toBeLessThan(1); // auf der Geraden davor liegt auch die Ideallinie kurz auf dem Eis
-      expect(outside!.onIce, name).toBeGreaterThan(2.5);
-      expect(inside!.time - outside!.time, name).toBeGreaterThan(0.2);
-      expect(inside!.time - outside!.time, name).toBeLessThan(0.32);
-      expect(outside!.walls, name).toBe(0);
+      const [slick, asphalt] = [ridge, dry].map((track) => pass(track, handling, top, home, false));
+      const gain = asphalt!.time - slick!.time;
+      expect(gain, name).toBeGreaterThan(0.1);
+      expect(gain, name).toBeLessThan(0.6);
+      // Wer sein Tempo begrenzt, wie jeder Gegner, darf auf Eis im selben Maß darüber
+      const limit = handling.maxSpeed * 0.9;
+      const [onIce, onRoad] = [ridge, dry].map((track) => pass(track, handling, 8300, ice.s1 - 200, false, { limit }).last / limit);
+      expect(onIce, name).toBeGreaterThan(1.05);
+      expect(onRoad, name).toBeLessThan(1.01);
+    }
+  });
+
+  it('geht mit jedem Gleiter ohne Bandenberührung, wer den Seitenschub nutzt. Mit Boost kurz davor streift er höchstens einmal', () => {
+    for (const { handling, name } of VEHICLES) {
+      const p = pass(ridge, handling, top, home, false);
+      expect(p.onIce, name).toBeGreaterThan(5);
+      expect(p.walls, name).toBe(0);
+      for (const before of [600, 200]) expect(pass(ridge, handling, 7700, home, false, { boostAt: ice.s0 - before }).walls, name).toBeLessThanOrEqual(1);
     }
   });
 
   it('trägt jeden hinaus, der ohne Seitenschub mit vollem Tempo kommt', () => {
-    for (const { handling, name } of VEHICLES) expect(pass(ridge, handling, 7700, 11300, true, { lean: false }).walls, name).toBeGreaterThan(0);
+    for (const { handling, name } of VEHICLES) expect(pass(ridge, handling, 7700, 11300, false, { lean: false }).walls, name).toBeGreaterThan(0);
   });
 
-  it('lohnt sich ohne Seitenschub mit keinem Gleiter, auch wenn man rechtzeitig vom Gas geht', () => {
+  it('geht auch ohne Seitenschub sauber, kostet dann aber Zeit', () => {
     for (const { handling, name } of VEHICLES) {
       // Beste Fahrt ohne Bandenberührung, mit welchem Tempo auch immer
-      const [inside, outside] = [false, true].map((other) => Math.min(...[0.72, 0.76, 0.8, 0.84, 0.88, 0.92, 0.96, 1, 2].map((v) => {
-        const p = pass(ridge, handling, 7700, 11300, other, { lean: false, limit: handling.maxSpeed * v });
+      const [lifted, leaned] = [false, true].map((lean) => Math.min(...[0.56, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8, 0.84, 0.88, 0.92, 0.96, 1, 2].map((v) => {
+        const p = pass(ridge, handling, 7700, 11100, false, { lean, limit: handling.maxSpeed * v });
         return p.walls ? Infinity : p.time;
       })));
-      expect(inside, name).toBeLessThan(20);
-      expect(outside! - inside!, name).toBeGreaterThan(0.3);
+      expect(lifted, name).toBeLessThan(20);
+      expect(lifted! - leaned!, name).toBeGreaterThan(0.3);
     }
   });
 
-  it('bestraft nicht, wer kurz davor zündet', () => {
-    for (const { handling, name } of VEHICLES) for (const before of [600, 200]) {
-      const [inside, outside] = [false, true].map((other) => pass(ridge, handling, 7700, 11300, other, { boostAt: ice.s0 - before }));
-      expect(outside!.walls, name).toBe(0);
-      expect(inside!.time - outside!.time, name).toBeGreaterThan(0.05);
-    }
+  it('rutscht: Dieselbe Lenkung trägt viel weiter zur Seite als auf Asphalt, der Seitenschub hält dagegen', () => {
+    /** So viele Meter driftet er quer zur Nase, wenn er eine halbe Sekunde lang gleich einlenkt. */
+    const drift = (at: number, lean: boolean): number => {
+      const sim = new ShipSim(ridge, HANDLING);
+      sim.placeAt(at, 0, HANDLING.maxSpeed);
+      let way = 0;
+      for (let i = 0; i < 60; i++) { sim.step({ ...NEUTRAL_INPUT, throttle: 1, steer: 0.5, leanRight: lean }); way += Math.abs(sim.slip) * FIXED_DT; }
+      return way;
+    };
+    const [dry, slick, held] = [drift(8300, false), drift(ice.s0 + 5, false), drift(ice.s0 + 5, true)];
+    expect(slick / dry).toBeGreaterThan(1.4);
+    expect(held).toBeLessThan(slick);
   });
 
   it('hebt die Spitze, vervielfacht sich aber nicht mit Boost und Schubplatte', () => {
     const fastest = (setup: (sim: ShipSim) => void): number => {
       const sim = new ShipSim(ridge, HANDLING);
-      sim.placeAt(ice.s0 + 5, -0.6, HANDLING.maxSpeed);
+      sim.placeAt(ice.s0 + 5, 0, HANDLING.maxSpeed);
       let top = 0;
       for (let i = 0; i < 60; i++) { setup(sim); sim.step({ ...NEUTRAL_INPUT, throttle: 1 }); top = Math.max(top, sim.speed); }
       expect(sim.icy).toBe(true);
       return top / HANDLING.maxSpeed;
     };
     const [slide, boost] = [fastest(() => {}), fastest((sim) => { sim.boostLeft = 1; })];
-    expect(slide).toBeGreaterThan(1.02);
+    expect(slide).toBeGreaterThan(1.01);
     expect(slide).toBeLessThanOrEqual(ICE.top + 1e-6);
     expect(boost).toBeLessThanOrEqual(HANDLING.boostTopFactor + 1e-6);
   });
