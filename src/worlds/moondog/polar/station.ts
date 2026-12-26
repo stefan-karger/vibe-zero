@@ -58,9 +58,12 @@ function windows(b: Body, { at, ahead }: ReturnType<typeof site>, u: number, y: 
   const pitch = wide + 0.75; for (let i = 0; i < count; i++) { const x = u + (i - (count - 1) / 2) * pitch; b.beam(at(x, y - tall / 2, v), at(x, y + tall / 2, v), ahead, wide, 0.24, lit(i)); }
 }
 
-/** Publikum in der Halle: dunkle Umrisse hinter der Scheibe, von `y` an aufwärts sieht man Schultern und Kopf. */
-function crowd(b: Body, { at, ahead }: ReturnType<typeof site>, y: number, v: number, wide: number, count: number, rnd: () => number): void {
-  for (let i = 0; i < count; i++) { const u = ((i + 0.2 + 0.6 * rnd()) / count - 0.5) * wide; const tall = 1.0 + 0.35 * rnd(); b.beam(at(u, y, v), at(u, y + tall, v), ahead, 0.62, 0.1, DARK, 0.44); b.beam(at(u, y + tall + 0.02, v), at(u, y + tall + 0.36, v), ahead, 0.28, 0.1, DARK); }
+/** Publikum hinter einer Scheibe: dunkle Umrisse, von `y` an aufwärts sieht man Oberkörper, Schultern und Kopf. */
+function crowd(b: Body, { at, ahead }: ReturnType<typeof site>, mid: number, y: number, v: number, wide: number, count: number, rnd: () => number): void {
+  for (let i = 0; i < count; i++) {
+    const u = mid + ((i + 0.25 + 0.5 * rnd()) / count - 0.5) * wide; const tall = 0.95 + 0.3 * rnd(); const bulk = 0.58 + 0.14 * rnd(); const part = (from: number, to: number, w: number, w1 = w): Body => b.beam(at(u, y + from, v), at(u, y + to, v), ahead, w, 0.1, DARK, w1);
+    part(0, tall, bulk * 0.78, bulk); part(tall, tall + 0.09, bulk, 0.24); part(tall + 0.09, tall + 0.24, 0.18, 0.31); part(tall + 0.24, tall + 0.42, 0.31, 0.21);
+  }
 }
 
 /** Mast mit dem Horn, das man im Ziel hört: Fachwerk, oben zwei Trichter zur Bahn und ein rotes Licht. */
@@ -94,7 +97,7 @@ export function station(b: Body, track: Track, land: Ground): void {
   // Übergänge
   for (let i = 1; i < PODS.length; i++) { const [p, q] = [PODS[i - 1]!, PODS[i]!]; const a = p.u + p.long / 2 - 1; const c = q.u - q.long / 2 + 1; b.pipe([at(a, 5), at(c, 5)], () => 2.5, PALE, 8); for (const x of [0.3, 0.7]) b.pipe([at(a + (c - a) * x - 0.4, 5), at(a + (c - a) * x + 0.4, 5)], () => 2.85, DARK, 8); }
   // Die Halle: drei Ränge hinter Glas, unten steht das Publikum am dichtesten
-  const rnd = seeded(7); for (const [k, y] of [0.345, 0.505, 0.665].entries()) { windows(b, here, 0, h0 * y, v0 + 0.05, 8, 2.75, 2.75, (i) => ((i * 5 + k * 3) % 11 === 0 ? DIM : WARM)); crowd(b, here, h0 * y - 1.37, v0 + 0.24, 27, [30, 22, 13][k]!, rnd); }
+  const rnd = seeded(7); for (const [k, y] of [0.345, 0.505, 0.665].entries()) { windows(b, here, 0, h0 * y, v0 + 0.05, 8, 2.75, 2.75, (i) => ((i * 5 + k * 3) % 11 === 0 ? DIM : WARM)); for (let i = 0; i < 8; i++) crowd(b, here, (i - 3.5) * 3.5, h0 * y - 1.37, v0 + 0.24, 2.4, [4, 3, 2][k]! - (rnd() < 0.35 ? 1 : 0), rnd); }
   b.beam(at(-14.4, h0 * 0.255, v0 + 0.8), at(14.4, h0 * 0.255, v0 + 0.8), UP, 0.7, 2.2, PALE); b.beam(at(-14.4, h0 * 0.765, v0 + 0.5), at(14.4, h0 * 0.765, v0 + 0.5), UP, 0.6, 1.6, PALE);
   // Die Wohnteile: einzelne Fenster, nicht hinter jedem brennt Licht
   for (const [i, p] of PODS.entries()) if (p !== HALL) windows(b, here, p.u, p.high * 0.52, p.half + 0.05, Math.floor((p.long - 12) / 3.2), 2.2, 2.0, (j) => ((i * 7 + j * 3) % 5 < 2 ? DIM : WARM));
