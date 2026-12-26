@@ -10,8 +10,8 @@ import { SNOW } from './ground';
 export const STEEL: Look = { skin: Skin.Stone, color: [0.045, 0.060, 0.085], pane: 6, floor: 6 };
 /** Stützen: roher, bereifter Beton, heller als das Blech. */
 export const STONE: Look = { skin: Skin.Stone, color: [0.30, 0.335, 0.38], pane: 6, floor: 6 };
-const DARK: Look = { skin: Skin.Stone, color: [0.010, 0.013, 0.020], pane: 60, floor: 60 };
-const RED: Look = { skin: Skin.Stone, color: [0.42, 0.022, 0.038], pane: 60, floor: 60 };
+export const DARK: Look = { skin: Skin.Stone, color: [0.010, 0.013, 0.020], pane: 60, floor: 60 };
+export const RED: Look = { skin: Skin.Stone, color: [0.42, 0.022, 0.038], pane: 60, floor: 60 };
 const HEAP: Look = { skin: Skin.Stone, color: SNOW, pane: 60, floor: 60 };
 const ICY: Look = { skin: Skin.Light, color: [0.30, 0.86, 0.92] };
 const UP = new Vector3(0, 1, 0);
