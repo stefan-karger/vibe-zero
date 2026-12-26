@@ -1,5 +1,6 @@
 import type { Matrix4, Object3D, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import type { TrackLocal } from '../track/track';
+import type { Sun } from './shadows';
 import type { RoadLook } from './track-mesh';
 import type { RacePhase } from '../sim/race';
 
@@ -44,8 +45,8 @@ export interface ShipFleet {
   object: Object3D;
   /** Nimmt Bauarten auf, die inzwischen geladen sind. True, wenn eine dazukam: Das kostet beim ersten Bild danach Zeit, also nur hinter der Blende. */
   adopt(): boolean;
-  /** Weltlage und Triebwerksleistung (0..1, im Boost bis 2) eines Gleiters. `harm` = Helligkeit seiner roten Warnung, 0 = er hat noch genug Energie. */
-  set(index: number, matrix: Matrix4, power: number, harm: number): void;
+  /** Weltlage und Triebwerksleistung (0..1, im Boost bis 2) eines Gleiters. `harm` = Helligkeit seiner roten Warnung, 0 = er hat noch genug Energie. `spot` = wo sein Schatten liegt, null ohne. */
+  set(index: number, matrix: Matrix4, power: number, harm: number, spot: Float32Array | null, sun: Sun | null): void;
   /** Einmal pro Bild nach allen set()-Aufrufen: sortiert in Detailstufen und lädt die Puffer hoch. */
   commit(count: number, camera: PerspectiveCamera, time: number): void;
 }
@@ -66,6 +67,8 @@ export interface Environment {
   road: RoadLook;
   /** Nimmt einmal auf, was sich nie ändert, sobald alles steht: vor dem ersten Bild und wenn die Grafikkarte alles vergessen hat. */
   bake?(renderer: WebGLRenderer, road: Object3D): void;
+  /** Was am Himmel steht und Schatten wirft. */
+  readonly sun?: Sun;
   /** Führt das Licht am Gleiter nach. `at` = seine Lage auf der Strecke. */
   light(at: TrackLocal, dt: number): void;
   update(camera: PerspectiveCamera, dt: number, time: number, race: Progress): void;

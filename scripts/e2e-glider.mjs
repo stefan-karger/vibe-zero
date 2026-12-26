@@ -16,7 +16,7 @@ const until = (page, what, arg, timeout = 30000) => page.waitForFunction(what, a
 const parked = async (page, name) => { await until(page, (id) => window.vibeZero.glider === id, name.toLowerCase()); await page.waitForTimeout(900); };
 const read = (page) => page.evaluate(() => {
   const z = window.vibeZero; const seen = (q) => { const e = document.querySelector(q); return Boolean(e) && e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0; };
-  return { hangar: z.hangar, glider: z.glider, model: z.ship.children.map((c) => c.name).join(), shown: z.ship.visible, name: document.querySelector('.title .name').textContent, trait: document.querySelector('.title .where').textContent,
+  return { hangar: z.hangar, glider: z.glider, model: z.ship.children.map((c) => c.name).filter((n) => n !== 'schatten').join(), shown: z.ship.visible, name: document.querySelector('.title .name').textContent, trait: document.querySelector('.title .where').textContent,
     bars: document.querySelector('.rates .full').getAttribute('d') ?? '', rates: [...document.querySelectorAll('.rates text')].map((t) => t.textContent), keys: [...document.querySelectorAll('.pickkeys text')].map((t) => t.textContent).join(' '),
     pick: ['.title .name', '.rates .full', '.turn', '.plan .road'].filter(seen), race: ['.lap', '.time', '.speed', '.marker', '.dots', '.mirror', '.map .road', '.help .key'].filter(seen),
     top: z.sim.params.maxSpeed, me: document.querySelector('#game').style.getPropertyValue('--me'), kept: localStorage.getItem('vibe-zero.glider.v1'), phase: z.race.phase, v: z.sim.speed, memory: [z.renderer.info.memory.geometries, z.renderer.info.memory.textures] };

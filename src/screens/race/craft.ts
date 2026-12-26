@@ -6,9 +6,10 @@ import type { CameraTarget } from '../../render/chase-camera';
 import type { ShipModel, ShipVisualState } from '../../render/contracts';
 import type { Sparks } from '../../render/effects';
 import { BLAST } from '../../render/explosion';
+import { outline, Shadows } from '../../render/shadows';
 import type { ShipInput, ShipSim } from '../../sim/ship-sim';
 import { isTube } from '../../track/track';
-import { clearance } from '../../vehicles/shared/form';
+import { clearance, type Form } from '../../vehicles/shared/form';
 import { createPlayer } from '../../vehicles/shared/player';
 import type { Vehicle } from '../../vehicles/types';
 
@@ -31,6 +32,8 @@ export class Craft {
   /** Schrammt gerade an der Bande. */
   scraping = false;
   private model!: ShipModel;
+  private readonly shadow = new Shadows(1);
+  private form!: Form;
   private readonly models = new Map<Vehicle, ShipModel>();
   private readonly visual: ShipVisualState = { throttle: 0, boost: 0, brake: 0, steer: 0, lean: 0, speed: 0, airborne: false };
   /** Die großen Düsen, aus ihnen sprüht es abwechselnd. */
@@ -77,7 +80,8 @@ export class Craft {
     this.model = this.build(vehicle);
     this.jets = this.model.nozzles.slice(0, 2);
     this.target.room = vehicle.room;
-    this.object.clear().add(this.model.object);
+    this.form = vehicle.form;
+    this.object.clear().add(this.model.object, this.shadow.object);
     if (alone) this.keep(vehicle);
   }
 
@@ -122,8 +126,9 @@ export class Craft {
   }
 
   /** Ein Bild. `alpha` = Anteil des Wegs zwischen den letzten beiden Ticks, `brake` hebt die Bremsklappen auch ohne zu bremsen. */
-  update({ sim, wreck }: Venue, input: ShipInput, alarm: EnergyAlarm, brake: number, alpha: number, dt: number, time: number): void {
+  update(venue: Venue, input: ShipInput, alarm: EnergyAlarm, brake: number, alpha: number, dt: number, time: number): void {
     const { target, object, drawQuat } = this;
+    const { sim, wreck } = venue;
     const { blast } = wreck;
     target.pos.lerpVectors(this.prevPos, sim.pos, alpha);
     drawQuat.slerpQuaternions(this.prevQuat, this.currQuat, alpha);
@@ -166,6 +171,14 @@ export class Craft {
     visual.alarm = alarm.level;
     visual.pulse = alarm.pulse;
     this.model.update(visual, dt, time);
+    this.ground(venue);
+  }
+
+  /** Legt seinen Schatten auf die Fahrbahn. Wer ihn nach update() noch weit verschiebt, ruft das danach noch einmal. */
+  ground({ field: { footing }, sim }: Pick<Venue, 'field' | 'sim'>): void {
+    const { object, form, shadow } = this;
+    object.updateMatrix();
+    shadow.set(0, footing.under(object.matrix, sim.local.s), outline(form, form.mesh(3)), footing.sun);
   }
 
   /** Er schwebt auf der Stelle. `amount` 0 bis 1, nach update() aufrufen. */

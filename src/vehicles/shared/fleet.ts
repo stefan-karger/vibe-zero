@@ -3,6 +3,7 @@ import {
   type BufferGeometry, type InstancedBufferAttribute, type Matrix4, type PerspectiveCamera, type ShaderMaterial,
 } from 'three';
 import type { ShipFleet } from '../../render/contracts';
+import { outline, Shadows, type Sun } from '../../render/shadows';
 import type { Form } from './form';
 import { baked, hullMaterial, plain } from './hull';
 import { plumeGeometry, plumeMaterial } from './plume';
@@ -77,7 +78,8 @@ export function createFleet(members: readonly Form[], standIn: Form): ShipFleet 
   const plumes = layer(plumeGeometry(8), plumeMaterial({ value: new Vector4() }, time01, { value: new Vector4() }, kinds.flatMap((k) => k.form.jets)), jetStream, 0, 'plumes');
   plumes.mesh.renderOrder = 2;
   const smoke = new Smoke(time01);
-  object.add(smoke.mesh);
+  const shadows = new Shadows(capacity);
+  object.add(smoke.mesh, shadows.object);
 
   const put = ({ mesh, to, first }: Layer, i: number, jet = 0): void => {
     const o = (first + mesh.count++) * 16; const s = i * 16;
@@ -88,11 +90,13 @@ export function createFleet(members: readonly Form[], standIn: Form): ShipFleet 
   return {
     object,
     adopt,
-    set(index: number, matrix: Matrix4, power: number, harm: number): void {
+    set(index: number, matrix: Matrix4, power: number, harm: number, spot: Float32Array | null, sun: Sun | null): void {
       if (index < 0 || index >= capacity) return;
       matrix.toArray(matrices, index * 16);
       powers[index] = power;
       harms[index] = harm;
+      const kind = kinds[kindOf[index]!]!; const { form } = kind.hulls ? kind : kinds[0]!;
+      shadows.set(index, spot, spot ? outline(form, form.mesh(3)) : 0, sun);
     },
     commit(count: number, camera: PerspectiveCamera, time: number): void {
       time01.value = time % 1000;

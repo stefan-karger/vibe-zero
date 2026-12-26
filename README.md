@@ -1,6 +1,6 @@
 <h1><img src="docs/banner.jpg" alt="Vibe Zero" /></h1>
 
-![7th of 20: yellow Longshot number 47 enters the barrel roll in the slipstream of a red rival, with a green and a pink glider just ahead](docs/vibe-zero.jpg)
+![10th of 20: yellow Longshot number 47 enters the barrel roll right behind a black and yellow rival, its shadow on the wet road](docs/vibe-zero.jpg)
 
 ### ▶ [Play in your browser](https://stefan-karger.github.io/vibe-zero/)
 
@@ -246,6 +246,8 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 **Cup.** `src/game/cup.ts` holds the points, the four tracks and the rule for a tie, `src/app/session.ts` knows what is being played and saves the cup after every race as the plain order of arrival. Pause, results, standings and ceremony are HTML in one element, `src/game/panel.ts`, with one row of choices that works with keys, gamepad, mouse and thumbs. The race stands still behind it. The ceremony is no video either: it is Nightpour Foundry with the light arch over its start straight, and the three gliders roll in on the real road.
 
 **Light ribbons.** `src/render/ribbons.ts` gives each of the eight nearest rivals a ribbon. Its shape is a short list of points per glider that the graphics chip reads, so no geometry is uploaded during the race and all ribbons are one draw call.
+
+**Shadows.** `src/render/shadows.ts` lays a soft shadow below every glider. Its outline is drawn once from the real mesh and blurred, then a small patch bends along the road with it, in pipes and loops too. Where a sun or a moon stands in the sky, a second one falls to the side. All rivals together are one draw call.
 
 **One world at a time.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. `src/app/venues.ts` swaps the whole bundle while the picture is faded out. While you choose, a desktop keeps every world you have looked at ready; a phone and every race hold just one.
 
