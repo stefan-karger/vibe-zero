@@ -2,6 +2,7 @@ import { Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, type IUniform, typ
 import type { Environment } from '../../render/contracts';
 import { FOG_FRAGMENT, FOG_VERTEX, setAir, shared } from '../../render/shading';
 import type { Track } from '../../track/track';
+import { bladeMesh, type Blade } from '../shared/boards';
 import { Body } from '../shared/body';
 import { LightOnCraft } from '../shared/craft-light';
 import { pillars, type Post } from '../shared/pillars';
@@ -11,8 +12,9 @@ import { NIGHT, ON_CRAFT } from './works/air';
 import { cold, HEAT, kindle, type Heat } from './works/heat';
 import { hullMaterial } from './works/hull';
 import { clouds, skyDome, steam } from './works/sky';
-import { gate, mains, PORTAL, SIGN, STEEL, STONE, works } from './works/structures';
 import { nearby, RACK, STACKER } from './works/nearby';
+import { signals } from './works/signals';
+import { DARK, finished, FINISHED, gate, mains, PORTAL, SIGN, STONE, works } from './works/structures';
 import { groundMesh, Yard } from './works/yard';
 
 /** Bogenlänge des Portals vor dem Hitzefeld. */
@@ -35,8 +37,8 @@ function heatSign(track: Track, heat: IUniform<Heat>): Mesh {
 }
 
 /** Alles Gebaute neben und unter der Fahrbahn. */
-export function buildBodies(track: Track, yard: Yard): { arch: Body; under: Body; plant: Body; posts: Post[] } {
-  const arch = new Body(); gate(arch, track, yard); const under = new Body(); const posts = pillars(under, track, yard, STONE, STEEL); const plant = new Body(); works(plant, yard); mains(plant, track, yard); nearby(plant, track, yard); return { arch, under, plant, posts };
+export function buildBodies(track: Track, yard: Yard): { arch: Body; under: Body; plant: Body; signs: Blade[]; posts: Post[] } {
+  const arch = new Body(); gate(arch, track, yard); const under = new Body(); const posts = pillars(under, track, yard, STONE, DARK); const plant = new Body(); works(plant, yard); mains(plant, track, yard); nearby(plant, track, yard); finished(plant, track, yard); const signs = signals(plant, track, yard); return { arch, under, plant, signs, posts };
 }
 
 /** Steckt der Punkt im Boden oder in einem Pfeiler? */
@@ -45,10 +47,10 @@ export const solidAt = (at: Vector3, yard: Yard, posts: readonly Post[]): boolea
 /** Baut das Stahlwerk im Cinder Basin. */
 export function createFoundry(scene: Object3D, track: Track): Environment {
   let waited = false; const enter = (): void => { setAir(NIGHT); waited = false; }; enter();
-  const root = new Group(); root.name = 'umgebung'; const yard = new Yard(); const heat: IUniform<Heat> = { value: cold() }; const sheet = clouds(); const hull = hullMaterial(heat, yard);
-  const { arch, under, plant, posts } = buildBodies(track, yard);
+  const root = new Group(); root.name = 'umgebung'; const yard = new Yard(); const heat: IUniform<Heat> = { value: cold() }; const sheet = clouds(); const hull = hullMaterial(heat, sheet, yard);
+  const { arch, under, plant, signs, posts } = buildBodies(track, yard);
   for (const [name, body] of Object.entries({ tor: arch, stuetzen: under, werk: plant })) { const mesh = new Mesh(body.geometry(), hull); mesh.name = name; root.add(mesh); }
-  root.add(groundMesh(yard), gateSign(track, track.name, SIGN), heatSign(track, heat), skyDome(), steam(sheet, heat, yard));
+  root.add(groundMesh(yard, sheet), gateSign(track, track.name, SIGN), heatSign(track, heat), bladeMesh(signs), skyDome(), steam(sheet, heat, yard));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); scene.add(root); root.updateMatrixWorld(true);
   const craft = new LightOnCraft(track, ON_CRAFT);
   return {
@@ -56,6 +58,6 @@ export function createFoundry(scene: Object3D, track: Track): Environment {
     // Weich nur, wer in der Aufstellung zwischen Rennen und Zeitfahren wechselt. Nach einem Neustart steht das Werk sofort, wie es soll
     update(_camera, dt, _time, race) { const waits = race.phase !== 'green'; kindle(heat.value, race, waits && waited ? dt : Infinity); waited = waits; },
     solid(at) { return solidAt(at, yard, posts); },
-    arches: [0, portalAt(track), RACK, STACKER], stands: [], rear: 5000 /* sonst verschwände der Heizturm mitten auf der Geraden vor dem hellen Dampf */, dispose() {},
+    arches: [0, FINISHED, portalAt(track), RACK, STACKER], stands: [], rear: 5000 /* sonst verschwände der Heizturm mitten auf der Geraden vor dem hellen Dampf */, dispose() {},
   };
 }

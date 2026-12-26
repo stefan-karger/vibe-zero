@@ -1,6 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import type { Track } from '../../../track/track';
 import { outline, Skin, type Body, type Look } from '../../shared/body';
+import { seeded } from '../../shared/noise';
 import type { Ground } from '../../shared/sunmap';
 import { box, HOLDER, place, PLATE, STEEL, STONE, TAP, UP } from './structures';
 
@@ -9,7 +10,7 @@ const WARM: Look = { skin: Skin.Cast, color: [0.050, 0.0052, 0.0027], floor: 0 }
 /** Die Nasen der Pfannen, etwas heller als das Blech der Bauten, damit der Zug auch vor schwarzem Himmel ganz bleibt. */
 const SHELL: Look = { ...PLATE, color: [0.26, 0.215, 0.215] };
 const LAMP: Look = { skin: Skin.Light, color: [0.13, 0.148, 0.166] };
-const ORE: Look = { skin: Skin.Stone, color: [0.125, 0.074, 0.062], pane: 0, floor: 0 };
+const ORE: Look = { skin: Skin.Glass, color: [0.125, 0.074, 0.062], pane: 0, floor: 1 };
 
 /** Wo die Rohrbrücke und das Erzband die Fahrbahn queren, als Bogenlänge. */
 export const RACK = 5560;
@@ -92,5 +93,18 @@ function stacker(b: Body, track: Track, land: Ground): void {
   b.skin([0, 0.10, 0.28, 0.5, 0.72, 0.88, 0.96, 1].map((t, k) => outline(c.x, low + high * t, c.z, 28, 0, (a) => { const r = high * 1.42 * (1 - t + 0.015 * t) * (1 + (0.05 * Math.sin(3 * a + 0.8) + 0.035 * Math.sin(7 * a + k * 0.4) + 0.02 * Math.sin(13 * a + k)) * (1 - t)); return [Math.cos(a) * r, Math.sin(a) * r]; })), ORE);
 }
 
+/** Alte Schlacke: x, z, Kammhöhe, Kammlänge, Drehung. Drei Gruppen: neben der Startgeraden, neben dem Slalom und in der letzten Kehre. */
+const HEAPS = [[455, -262, 46, 150, 0.12], [640, -222, 34, 96, -0.22], [800, -284, 58, 170, 0.05], [205, 1168, 40, 110, 0.5], [330, 1232, 60, 180, 0.2], [488, 1190, 36, 90, -0.3], [-560, 402, 42, 120, 1.2], [-516, 520, 56, 160, 1.45], [-585, 640, 34, 90, 1.0]] as const;
+const SLAG: Look = { skin: Skin.Glass, color: [0.090, 0.077, 0.087], pane: 0, floor: 1 };
+/** Kantiger Rücken aus Schlacke, gekippt von Wagen, die oben entlangfuhren: gerade Flanken im Schüttwinkel, der Kamm steigt und fällt. */
+function heaps(b: Body, land: Ground): void {
+  for (const [x, z, high, long, spin] of HEAPS) {
+    const rnd = seeded(Math.round(x + z * 7)); const n = 13; const wob = Array.from({ length: n }, (_, i) => (i % 2 ? 0.80 : 1.02) + 0.20 * rnd()); const rise = Array.from({ length: n }, () => rnd()); const bend = Array.from({ length: n }, () => rnd() - 0.5);
+    const ring = (t: number): Vector3[] => { const c = Math.cos(spin); const s = Math.sin(spin); return Array.from({ length: n }, (_, j) => { const a = (j / n) * Math.PI * 2; /* in halber Höhe ausgebeult oder eingefallen */ const w = high * 1.38 * (1 - t) * wob[j]! * (1 + 0.8 * t * (1 - t) * bend[(j + Math.round(4 * t)) % n]!) + (t < 1 ? 1.5 : 0); const u = Math.cos(a) * w + Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.75 * (long / 2); const v = Math.sin(a) * w; const [p, q] = [x + u * c - v * s, z + u * s + v * c]; return new Vector3(p, t ? land.height(x, z) - 3 + high * (t - 0.24 * t * rise[Math.min(j, n - j)]!) : land.height(p, q) - 3, q); }); };
+    // Oben läuft sie ohne Deckel in einem Grat zusammen
+    b.skin([0, 0.25, 0.52, 0.78, 1].map(ring), SLAG, { smooth: false, caps: false });
+  }
+}
+
 /** Was dicht an der Bahn steht, wo sonst nur Bande und Nacht wären. Jeder Bau hat im Werk eine Aufgabe und kommt nur einmal vor. */
-export function nearby(b: Body, track: Track, land: Ground): void { pipeRack(b, track, land); ladleLine(b, land); stacker(b, track, land); }
+export function nearby(b: Body, track: Track, land: Ground): void { pipeRack(b, track, land); ladleLine(b, land); stacker(b, track, land); heaps(b, land); }
