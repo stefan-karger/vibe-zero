@@ -61,12 +61,13 @@ async function player() {
   check('die Anzeige nennt den Vordermann', front.on === 'true' && front.name.length > 2 && /\d\.\d s/.test(front.gap), `${front.name}${front.gap}`);
   check('Platz stimmt mit der Strecke überein', (await page.evaluate(() => { const { race } = window.vibeZero; return race.order.every((r, i) => r.place === i + 1 && (i === 0 || race.order[i - 1].sim.distance >= r.sim.distance)); })));
 
-  await page.evaluate(() => window.vibeZero.sim.lose('fall')); await page.waitForTimeout(500);
+  // am Start wird gerempelt, deshalb zählt nicht die Energie danach, sondern was der Sturz gekostet hat
+  const full = await page.evaluate(() => { const { sim } = window.vibeZero; const energy = sim.energy; sim.lose('fall'); return energy; }); await page.waitForTimeout(500);
   const shown = () => page.evaluate(() => { const { blast, ship, field } = window.vibeZero; return { bang: blast.active, ship: ship.visible, wrecks: field.wrecks.filter((w) => w.blast.active).length }; });
   const boom = await shown();
   check('ein Sturz endet mit einem Knall', boom.bang && !boom.ship);
   const back = await until(page, (x) => x.safe > 0, 3000);
-  check('nach einem Sturz geht es hinter der Lücke weiter', back.ok && back.v > 500 && back.energy > 70 && back.energy < 90 && back.phase === 'green', `${back.v.toFixed(0)} km/h, Energie ${back.energy.toFixed(0)}`);
+  check('nach einem Sturz geht es hinter der Lücke weiter', back.ok && back.v > 500 && Math.abs(full - back.energy - 20) < 3 && back.phase === 'green', `${back.v.toFixed(0)} km/h, Energie ${full.toFixed(0)}, danach ${back.energy.toFixed(0)}`);
   await until(page, (x) => x.hud.fade === 'false', 1000);
   const whole = await shown();
   check('danach ist der Gleiter wieder ganz', !whole.bang && whole.ship);
