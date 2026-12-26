@@ -7,6 +7,9 @@ import type { Run } from '../sim/ghost';
 const TRACK = 'vibe-zero.track.v1';
 const GLIDER = 'vibe-zero.glider.v1';
 const CHOICE = 'vibe-zero.choice.v1';
+const MODE = 'vibe-zero.mode.v1';
+const CUP = 'vibe-zero.cup.v1';
+const TROPHIES = 'vibe-zero.trophies.v1';
 const MUTED = 'vibe-zero.muted';
 const RELOADED = 'vibe-zero.reloaded';
 /** Bis 0.3.0 hieß das Spiel anders. Wer damals gefahren ist, behält seine Bestzeit. */
@@ -33,7 +36,29 @@ export const saveTrack = (id: string): void => write(TRACK, id);
 export const loadGlider = (): string | null => read(GLIDER);
 export const saveGlider = (id: string): void => write(GLIDER, id);
 
-/** Zuletzt gewählte Klasse oder das Zeitfahren. */
+/** Zuletzt gewählte Spielart. */
+export const loadMode = (): string | null => read(MODE);
+export const saveMode = (mode: string): void => write(MODE, mode);
+
+/** Der angefangene Cup, siehe readCup(). Leer, wenn keiner läuft. */
+export const loadCup = (): string | null => read(CUP);
+export const saveCup = (cup: object | null): void => write(CUP, cup ? JSON.stringify(cup) : '');
+
+/** Bester Platz im Cup je Klasse. */
+export function loadTrophies(): Record<string, number> {
+  try {
+    const kept = JSON.parse(read(TROPHIES) ?? '{}') as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(kept).filter((e): e is [string, number] => Number.isInteger(e[1]) && (e[1] as number) > 0));
+  } catch {
+    return {};
+  }
+}
+export function saveTrophy(level: string, place: number): void {
+  const kept = loadTrophies();
+  if (place < (kept[level] ?? Infinity)) write(TROPHIES, JSON.stringify({ ...kept, [level]: place }));
+}
+
+/** Zuletzt gewählte Klasse. Bis 0.21.1 stand hier auch das Zeitfahren, als `solo`. */
 export const loadChoice = (): string | null => read(CHOICE);
 export const saveChoice = (choice: string): void => write(CHOICE, choice);
 
