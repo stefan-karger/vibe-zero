@@ -1,6 +1,7 @@
 import { BatchedMesh, BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, ShaderMaterial, UnsignedByteType } from 'three';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
 import type { Track } from '../../../track/track';
+import { lattice, seeded } from '../../shared/noise';
 import { SHADE_EDGE, SUNMAP_FRAGMENT, type SunMap } from '../../shared/sunmap';
 import { BOUNCE, MOON, MOONLIGHT, SKYLIGHT } from './air';
 import { SEA, type Mountain } from './mountain';
@@ -36,13 +37,9 @@ export const MOONSHINE = /* glsl */ `
 
 /** Schnee und Eis in einer Textur: Neigung der Windgangeln längs und quer (rg), Risse im Eis (b), weiche Flecken (a). Nahtlos. */
 export function snowTexture(): DataTexture {
-  const n = 256; let seed = 31; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const lattice = (cx: number, cy: number): ((u: number, v: number) => number) => {
-    const t = Float32Array.from({ length: cx * cy }, rnd); const s = (x: number): number => x * x * (3 - 2 * x);
-    return (u, v) => { const x = u * cx; const y = v * cy; const i = Math.floor(x); const k = Math.floor(y); const p = s(x - i); const q = s(y - k); const g = (a: number, b: number): number => t[(b % cy) * cx + (a % cx)]!; return (g(i, k) * (1 - p) + g(i + 1, k) * p) * (1 - q) + (g(i, k + 1) * (1 - p) + g(i + 1, k + 1) * p) * q; };
-  };
+  const n = 256; const rnd = seeded(31);
   // Windgangeln: lange, flache Zungen in Windrichtung, vorn steil abgebrochen
-  const [a, b, c, e, m1, m2, m3] = [lattice(5, 22), lattice(11, 46), lattice(26, 90), lattice(4, 7), lattice(4, 4), lattice(9, 9), lattice(21, 21)];
+  const [a, b, c, e, m1, m2, m3] = [[5, 22], [11, 46], [26, 90], [4, 7], [4, 4], [9, 9], [21, 21]].map(([x, y]) => lattice(rnd, x!, y!));
   const h = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n; const v = y / n; h[y * n + x] = (0.55 * a!(u, v) + 0.30 * b!(u, v) + 0.15 * c!(u, v)) * (0.35 + 0.9 * e!(u, v)); }
   // Risse: Grenzen zwischen Schollen
   const spots = Array.from({ length: 26 }, () => [rnd(), rnd()] as const); const crack = (u: number, v: number): number => { let d1 = 9; let d2 = 9; for (const [p, q] of spots) { let dx = Math.abs(u - p); let dy = Math.abs(v - q); dx = Math.min(dx, 1 - dx); dy = Math.min(dy, 1 - dy); const d = Math.hypot(dx, dy); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return d2 - d1; };
