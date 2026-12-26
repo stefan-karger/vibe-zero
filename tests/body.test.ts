@@ -13,3 +13,14 @@ describe('Balken', () => {
     [2, 3, 20].forEach((want, i) => expect(size[i]).toBeCloseTo(want, 4));
   });
 });
+
+describe('Haut', () => {
+  // Zeigten die Flächen nach innen, suchte der Schattenwurf sie im Inneren des Bauwerks
+  it.each([['mit', 1], ['gegen', -1]] as const)('zeigt nach außen, wenn der Umriss %s dem Uhrzeigersinn läuft', (_, way) => {
+    const ring = (y: number, r: number): Vector3[] => Array.from({ length: 6 }, (_, j) => new Vector3(Math.cos((way * j * Math.PI) / 3) * r, y, Math.sin((way * j * Math.PI) / 3) * r));
+    for (const smooth of [true, false]) {
+      const g = new Body().skin([ring(0, 3), ring(4, 5), ring(9, 2)], LOOK, { smooth }).geometry(); const [pos, nrm] = [g.getAttribute('position'), g.getAttribute('normal')]; const p = new Vector3(); const n = new Vector3(); const middle = new Vector3(0, 4, 0);
+      for (let i = 0; i < pos.count; i++) expect(p.fromBufferAttribute(pos, i).sub(middle).dot(n.fromBufferAttribute(nrm, i)), `Punkt ${i}`).toBeGreaterThan(0);
+    }
+  });
+});

@@ -16,8 +16,8 @@ export function archive(b: Body, land: Ground): void {
   let low = Infinity; let high = -Infinity; for (let x = -34; x <= 34; x += 6) for (let z = -20; z <= 22; z += 6) { const p = flat(x, z); const y = land.height(p.x, p.z); low = Math.min(low, y); high = Math.max(high, y); }
   const base = 0.55 * low + 0.45 * high; // halb im Hang
   const at = (x: number, y: number, z: number): Vector3 => flat(x, z).setY(base + y);
-  // Von oben gesehen im Uhrzeigersinn, Ecken gefast
-  const ring = (x: number, z: number, w: number, d: number, y: number, cut = 2): Vector3[] => [[w, -d + cut], [w - cut, -d], [-w + cut, -d], [-w, -d + cut], [-w, d - cut], [-w + cut, d], [w - cut, d], [w, d - cut]].map(([p, q]) => at(x + p!, y, z + q!)).reverse();
+  // Ecken gefast
+  const ring = (x: number, z: number, w: number, d: number, y: number, cut = 2): Vector3[] => [[w, -d + cut], [w - cut, -d], [-w + cut, -d], [-w, -d + cut], [-w, d - cut], [-w + cut, d], [w - cut, d], [w, d - cut]].map(([p, q]) => at(x + p!, y, z + q!));
   b.skin([ring(0, 0, 34, 19, low - base - 4, 4), ring(0, 0, 34, 19, 5, 4), ring(0, 0, 31.5, 16.5, 7.5, 4)], STEEL, { smooth: false });
   for (const { x, z, w, d, top } of SLABS) {
     b.skin([ring(x, z, w, d, 5), ring(x, z, w, d, top - 4), ring(x, z, w - 1.6, d - 1.6, top)], PLATE, { smooth: false });

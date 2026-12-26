@@ -30,7 +30,7 @@ export function pillars(b: Body, track: Track, land: Ground, look: Look, cuff: L
     const w0 = Math.min(4 + 3.5 * tall, 0.55 * head); const d0 = 1.8 + 1.8 * tall; const flare = Math.max(0.45, 1 - 22 / Math.max(h, 10));
     const lip = Math.max((1 + flare) / 2, 1 - 1.6 / Math.max(h, 3)); const band = Math.min(0.04, 1.5 / Math.max(h, 10)); const w1 = w0 * 0.82; const d1 = d0 * 0.82;
     b.skin([ring(0, w0, d0), ring(flare, w1, d1), ring(lip, head, d0), ring(1, head, d0)], look, { smooth: false, caps: false });
-    b.skin([ring(flare - band, w1 * 1.13, d1 * 1.22), ring(flare + band, w1 * 1.13, d1 * 1.22)], cuff, { smooth: false });
+    b.skin([ring(flare - 2 * band, w1 * 1.13, d1 * 1.22), ring(flare, w1 * 1.13, d1 * 1.22)], cuff, { smooth: false });
     posts.push([f.pos.x, f.pos.z, w0, f.pos.y - 3]); s += next;
   }
   return posts;

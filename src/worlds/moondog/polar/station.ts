@@ -111,7 +111,7 @@ export function station(b: Body, track: Track, land: Ground): Blade {
   const sign = at(0, h0 + 2.3, v0 * 0.5); for (const x of [-12, -4, 4, 12]) b.beam(at(x, h0 - 0.4, v0 * 0.5 - 0.5), at(x, h0 + 3.4, v0 * 0.5 - 0.5), right, 0.5, 0.5, STEEL); b.beam(sign.clone().addScaledVector(here.ahead, -NAME.wide / 2 - 0.5).addScaledVector(right, -0.25), sign.clone().addScaledVector(here.ahead, NAME.wide / 2 + 0.5).addScaledVector(right, -0.25), UP, NAME.high + 0.7, 0.4, DARK);
   mast(b, here, 27, -13); radome(b, here, -118, -4); crawler(b, here, 34, 30);
   // Zeichentafel an der Ecke der Halle, dem Feld entgegen, von zwei Armen gehalten
-  const pos = at(-HALL.long / 2 - 0.6, 7.8, v0 + 4.4); b.beam(pos.clone().setY(pos.y - 10), pos.clone().setY(pos.y + 10), right, BLADE.wide + 0.9, 0.7, DARK); for (const y of [6, 14.5]) b.beam(at(-HALL.long / 2 + 0.2, y, v0 * 0.9), at(-HALL.long / 2 - 0.2, y, v0 + 3), UP, 0.8, 0.8, STEEL);
+  const pos = at(-HALL.long / 2 - 0.6, 7.8, v0 + 4.4); b.beam(pos.clone().setY(pos.y - 10), pos.clone().setY(pos.y + 10), right, BLADE.wide + 0.9, 0.7, DARK); for (const y of [6, 14.5]) b.beam(at(-HALL.long / 2 + 0.2, y, v0 * 0.5), at(-HALL.long / 2 - 0.2, y, v0 + 3), UP, 0.8, 0.8, STEEL);
   return { pos, out: here.ahead.clone().negate(), kind: 3, ink: INK.ice };
 }
 
