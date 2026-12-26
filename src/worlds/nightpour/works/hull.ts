@@ -18,10 +18,10 @@ export function hullMaterial(heat: IUniform<Heat>, sheet: DataTexture, yard: Yar
         if (vSkin > 3.5) col = vCol * 2.6 * (0.25 + 0.80 * max(dot(n, v), 0.0)) * (1.0 - 0.6 * seam(vUv.y / 3.2, 0.05));
         else if (vSkin > 2.5) col = vCol * 2.6;
         else {
-          float edge = 1.0 - max(dot(n, v), 0.0); edge *= edge; edge *= edge; float gap = max(seam(vUv.x, 0.03), seam(vUv.y, 0.03));
+          float edge = 1.0 - max(dot(n, v), 0.0); edge *= edge; edge *= edge; bool loose = vSkin > 0.5 && vSkin < 1.5; float gap = loose ? 0.0 : max(seam(vUv.x, 0.03), seam(vUv.y, 0.03));
           float warm = max(dot(n, GLOW), 0.0); col = vCol * (1.0 - 0.5 * gap) * (ambient(n) * 2.2 + EMBER * 0.36 * warm + vec3(0.110, 0.145, 0.260) * max(dot(n, COOL), 0.0)) + EMBER * 0.035 * edge * (0.15 + warm);
-          // Schlacke und Erz sind körnig und liegen fleckig, sonst stünden ihre Flanken da wie Papier
-          if (vSkin > 0.5 && vSkin < 1.5) { vec3 p = cameraPosition - vView; col *= 0.10 + 1.10 * texture2D(uClouds, p.xz / 360.0).r + 0.75 * texture2D(uClouds, (p.xz + p.y) / 74.0).g; }
+          // Schlacke und Erz sind körnig und liegen fleckig, sonst stünden ihre Flanken da wie Papier. Zum Fuß hin werden sie dunkler, dort liegt das Älteste
+          if (loose) { vec3 p = cameraPosition - vView; col *= (0.20 + 0.70 * texture2D(uClouds, p.xz / 180.0).r + 0.60 * texture2D(uClouds, p.xz / 52.0).g) * mix(0.60, 1.0, smoothstep(0.0, 26.0, vUv.y)); }
           // Leitung und Schacht glühen, solange der Turm heizt, an den Fugen dunkler
           if (vSkin > 1.5) { col += vec3(0.36, 0.019, 0.012) * glut(cameraPosition - vView) * (1.0 - 0.7 * gap) * (0.55 + 0.45 * max(dot(n, v), 0.0)) * (0.92 + 0.08 * sin(uTime * 1.7)); }
         }

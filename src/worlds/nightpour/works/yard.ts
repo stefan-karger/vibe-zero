@@ -25,7 +25,7 @@ export function groundMesh(yard: Yard, sheet: DataTexture): Mesh {
     fragmentShader: `${FOG_FRAGMENT} ${NIGHTSHIFT} uniform sampler2D uClouds; varying vec3 vN; varying vec3 vAt;
       void main() {
         float far = distance(vAt, cameraPosition); vec3 v = (cameraPosition - vAt) / far; vec3 n = normalize(vN); vec3 k = clamp((vec3(texture2D(uClouds, vAt.xz / 3040.0).r, texture2D(uClouds, vAt.xz / 370.0).g, texture2D(uClouds, vAt.xz / 53.0).r) - 0.5) * 1.7 + 0.5, 0.0, 1.0); float a = k.x; float b = k.y; float c = k.z;
-        vec3 body = vec3(0.30, 0.27, 0.28) * (0.45 + 0.75 * a) * (0.6 + 0.5 * b) * (0.7 + 0.6 * c);
+        vec3 body = vec3(0.40, 0.36, 0.40) * (0.45 + 0.75 * a) * (0.6 + 0.5 * b) * (0.7 + 0.6 * c);
         // Flach gegen das Licht glänzt die Schlacke matt rot
         float gleam = max(dot(reflect(-v, normalize(n + vec3(b - 0.5, 0.0, c - 0.5) * 0.25)), GLOW), 0.0); gleam *= gleam; gleam *= gleam;
         gl_FragColor = vec4(applyFog(body * (ambient(n) + EMBER * 0.10 * max(dot(n, GLOW), 0.0)) + EMBER * 0.035 * gleam * a, vFog), 1.0);

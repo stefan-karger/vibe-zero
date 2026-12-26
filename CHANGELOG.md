@@ -2,6 +2,22 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.20.0] - 2026-12-26
+
+Nightpour Foundry looks like it belongs to the same world as Saltglass City.
+
+### Added
+
+- **The works cast the light arches of Saltglass City.** The first finished one stands over the start straight, the glowing ones in the cooling row now have the same shape.
+- An assembly hall with lit windows at the last bend, and heaps of slag beside the start straight, the slalom and inside the last bend.
+- A magenta sign announces each of the three big bends, arrow boards stand on the outside of the two cold ones.
+- The road is damp from the cooling water and mirrors the barriers. It dries where the furnace heats it.
+
+### Changed
+
+- Barriers and lane lines glow in the same cyan as on every other track. The line that marks the edge of the heat stays white and is brighter.
+- The night is a deep violet blue instead of black, the buildings are slate with belts and window bands, and the steam is layered like the clouds over the city.
+
 ## [0.19.0] - 2026-12-26
 
 Moondog Ridge gets its station, and looks like it belongs next to Saltglass Barrage.
