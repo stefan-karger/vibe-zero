@@ -2,6 +2,15 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.18.0] - 2026-12-26
+
+You can see who is about to blow up, and you had better not be next to them.
+
+### Added
+
+- **Rivals show their damage.** Below a tenth of their energy their lights pulse red, the engines stutter and they trail sparks and smoke, visible from far behind.
+- **Shockwave.** When a glider runs out of energy, the explosion pushes everyone within 38 metres away from it and costs up to 18% energy. The same goes for your rivals. It never finishes anyone off, so there are no chain reactions.
+
 ## [0.17.0] - 2026-12-26
 
 A fourth track: Moondog Ridge.

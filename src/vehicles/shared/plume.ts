@@ -31,6 +31,8 @@ const PLUME_VERTEX = /* glsl */ `
       float phase = aShip.x * 1.7;
       mat4 world = modelMatrix * place;
       vTint = TINT[int(aShip.x + 0.5)];
+      // Kurz vor dem Ende: roter Mantel, und die Zündung setzt aus
+      if (aHarm > 0.0) { vTint = ALARM * 1.1 * aHarm; power *= 1.0 - 0.7 * smoothstep(0.15, 0.55, sin(uTime * 21.0 + phase * 5.0) * sin(uTime * 13.7 + phase * 3.0)); }
     #else
       vec2 power = uPower; float phase = 0.0;
       mat4 world = modelMatrix;

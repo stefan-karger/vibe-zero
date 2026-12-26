@@ -64,6 +64,8 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 
 **Bumping.** Gliders collide. It costs both of them some energy and a little speed. Strafe towards the other glider and you deal more and take less.
 
+**Wrecks.** Your rivals run on the same energy as you. Once one drops below a tenth, its lights pulse red, its engines stutter and it trails sparks and smoke: a few more hits and it blows up. Do not stay close for that. The shockwave reaches 38 metres, pushes everyone away and costs up to 18% energy, less the further away you are. It hits your rivals just as hard, but it never finishes anyone off.
+
 **Off the track.** Miss the jump or slide over an open edge and your glider shatters on whatever is in its way. A moment later you are back on the road with less speed and energy. Without any energy left you are out.
 
 **Fair play.** Rivals use the same physics and the same rules as you. They never wait for you and never get a hidden boost to catch up.
@@ -202,7 +204,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 `src/game/drivers.ts` describes driving styles and classes. They only change decisions such as distance, aggression and pauses between boosts, never the physics. They also say who drives which glider. Mistakes come from `src/sim/nerves.ts`: a jerk at the wheel, braking too early, boosting right before a corner.
 
-**Collisions.** `src/sim/contact.ts` treats all gliders as capsules in track coordinates, so it works on the wall and in the half-pipe just like on a straight. Impacts, energy loss and slipstream are the same for everyone; the player is simply one of 20.
+**Collisions.** `src/sim/contact.ts` treats all gliders as capsules in track coordinates, so it works on the wall and in the half-pipe just like on a straight. Impacts, energy loss, slipstream and the shockwave of a wreck are the same for everyone; the player is simply one of 20.
 
 **Music.** `src/audio/music.ts` loads the song in the background after your first key press or tap; the game never waits for it. After its intro, “Neon Velocity” loops over 50 bars; the seam is baked into the MP3 file and sits exactly on the beat. Every track lists its own songs in its `index.ts`: on a new track the music fades over to one of them, and on every visit it is the turn of the next one. Phones never hold two songs in memory, so there one ends before the other begins.
 

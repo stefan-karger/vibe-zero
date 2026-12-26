@@ -1,5 +1,6 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import type { ShipFleet } from '../render/contracts';
+import type { Sparks } from '../render/effects';
 import { courseOf, Driver, HEAT_COST, HEAT_NEED, type DriverOptions } from '../sim/driver';
 import { CRUISE, LAPS, type Race } from '../sim/race';
 import { Nerves } from '../sim/nerves';
@@ -8,11 +9,15 @@ import { Lookout } from '../sim/traffic';
 import { createFrame, type Track } from '../track/track';
 import { LIMELIGHT } from '../vehicles/limelight';
 import type { Vehicle } from '../vehicles/types';
+import { CRITICAL } from './alarm';
 import { DRIVERS, LEVELS, STYLES, type LevelName } from './drivers';
 import { Wreck } from './wreck';
 
 /** Fahren in den nächsten `reach` Metern schon so viele auf einem Weg, ist er voll. */
 const QUEUE = { reach: 130, full: 2 };
+
+/** Funken stieben nur so nah an der Kamera, in Metern, und so oft je Sekunde und Gleiter. */
+const SHOWER = { near: 140, rate: 16 } as const;
 
 /** So schnell beginnen sie beim Blick von außen, in m/s. */
 const PARADE_SPEED = 250;
@@ -30,6 +35,9 @@ interface Rival {
   roll: number;
   gone: boolean;
   power: number;
+  /** Ihm bleibt kaum noch Energie: Sekunden, seit man es ihm ansieht, sonst negativ. */
+  dying: number;
+  spark: number;
 }
 
 /** Die Gegner: volle Fahrphysik, eigene Steuerung, dieselben Regeln wie für den Spieler. */
@@ -63,7 +71,7 @@ export class Field {
       const sim = new ShipSim(track, handling);
       const course = courseOf(track, handling);
       const options: DriverOptions = {};
-      this.all.push({ sim, options, eyes: null, nerves: new Nerves(sim, course, dice), form: 0, pilot: new Driver(sim, course, options), input: { ...NEUTRAL_INPUT }, prev: new Vector3(), roll: 0, gone: false, power: 0 });
+      this.all.push({ sim, options, eyes: null, nerves: new Nerves(sim, course, dice), form: 0, pilot: new Driver(sim, course, options), input: { ...NEUTRAL_INPUT }, prev: new Vector3(), roll: 0, gone: false, power: 0, dying: -1, spark: 0 });
     }
     this.ships = this.all.map((r) => r.sim);
     this.kinds = garage.map(({ id }) => id);
@@ -106,7 +114,8 @@ export class Field {
       r.pilot.reset();
       Object.assign(r.input, NEUTRAL_INPUT);
       r.prev.copy(r.sim.pos);
-      r.power = r.roll = 0;
+      r.power = r.roll = r.spark = 0;
+      r.dying = -1;
       r.gone = false;
     });
     for (const w of this.wrecks) w.blast.stop();
@@ -162,18 +171,16 @@ export class Field {
         r.nerves.rate = 0;
         if (r.eyes) r.eyes.manners.ram = 0;
       }
+      for (const e of r.sim.events) {
+        if (e.type === 'hit') r.roll += e.side * Math.min(0.35, e.impact / 90);
+        if (e.type === 'wave') r.roll += e.side * 0.5 * e.near;
+      }
       r.sim.events.length = 0;
       r.eyes?.step(FIXED_DT);
       r.pilot.read(r.input);
       r.nerves.apply(r.input, FIXED_DT);
       r.sim.step(r.input);
     }
-  }
-
-  /** Ein Rempler lässt den Gegner sichtbar wanken. `side` = Seite des Stoßes. Der Spieler hat keine Nummer im Feld. */
-  jolt(id: number, side: number, impact: number): void {
-    const r = this.all[id];
-    if (r) r.roll += side * Math.min(0.35, impact / 90);
   }
 
   /** Rechnet die Lage zwischen zwei Physik-Ticks aus. `revs` = Gas im Stand, solange die Ampel läuft. Danach je Kamera einmal show(). */
@@ -202,10 +209,24 @@ export class Field {
       m[12] = prev.x + (sim.pos.x - prev.x) * t;
       m[13] = prev.y + (sim.pos.y - prev.y) * t - (r.gone ? 1e5 : 0);
       m[14] = prev.z + (sim.pos.z - prev.z) * t;
-      this.fleet.set(i, this.matrix, r.power);
+      const share = sim.energy / sim.params.maxEnergy;
+      // Dieselbe Schwelle wie die rote Warnung beim eigenen Gleiter, auch sie schweigt beim Laden
+      r.dying = sim.lost || sim.recharging || share > (r.dying < 0 ? CRITICAL.on : CRITICAL.off) ? -1 : r.dying < 0 ? 0 : r.dying + dt;
+      // Beginnt auf dem Gipfel, damit es sofort auffällt
+      this.fleet.set(i, this.matrix, r.power, r.dying < 0 ? 0 : 0.675 + 0.325 * Math.cos(r.dying * CRITICAL.rate * 2 * Math.PI));
     }
     // Danach, damit eine neue Explosion im selben Bild erscheint, in dem der Gleiter verschwindet
     for (const w of this.wrecks) w.update(dt);
+  }
+
+  /** Funken aus dem Heck derer, die gleich platzen. Nach place() aufrufen. */
+  spray(sparks: Sparks, from: Vector3, dt: number): void {
+    for (const r of this.all) {
+      if (r.dying < 0 || (r.spark -= dt) > 0) continue;
+      r.spark = (1 + 0.5 * Math.sin(r.dying * 47)) / SHOWER.rate;
+      const { pos, vel, normal, forward } = r.sim;
+      if (pos.distanceToSquared(from) < SHOWER.near ** 2) sparks.emit(this.up.copy(pos).addScaledVector(forward, -2), vel, normal, 0.9, -24);
+    }
   }
 
   /** Wählt aus, was diese Kamera sieht. */

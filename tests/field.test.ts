@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DRIVERS, garage, LEVELS, STYLES, type LevelName } from '../src/game/drivers';
 import { Field } from '../src/game/field';
 import type { ShipFleet } from '../src/render/contracts';
+import type { Sparks } from '../src/render/effects';
 import { createCourse } from '../src/sim/driver';
 import { Nerves } from '../src/sim/nerves';
 import { Race } from '../src/sim/race';
@@ -68,6 +69,62 @@ describe('Fahrer und Klassen', () => {
     expect(sum(hard!)).toBeGreaterThan(sum(medium!) * 1.3);
     expect(sum(medium!)).toBeGreaterThan(sum(easy!) * 1.3);
     expect(LEVELS.easy.top).toBeLessThan(LEVELS.hard.top);
+  });
+});
+
+describe('Warnung am Gegner', () => {
+  /** Ein Feld, das mitschreibt, wie hell die Warnung von Nummer 0 leuchtet. */
+  const watch = () => {
+    let glow = 0; let sparks = 0;
+    const seen = { object: { visible: true }, set: (i: number, _m: unknown, _p: number, harm: number) => { if (!i) glow = harm; }, commit() {} } as unknown as ShipFleet;
+    const field = new Field(track, garage(19), seen, seeded(7));
+    const race = new Race(track, [...field.ships, new ShipSim(track, HANDLING)]);
+    field.join(race); race.lineUp(field.grid); field.reset('medium'); race.start();
+    const shower = { emit: () => { sparks++; } } as unknown as Sparks;
+    const at = (energy: number, frames = 1, from = field.ships[0]!.pos) => {
+      field.ships[0]!.energy = energy; sparks = 0; const glows: number[] = [];
+      for (let i = 0; i < frames; i++) { field.place(race, 1, 1 / 60, 0); field.spray(shower, from, 1 / 60); glows.push(glow); }
+      return { glows, sparks };
+    };
+    return { field, at };
+  };
+
+  it('beginnt unter 10 Prozent, endet erst über 13 und flackert dazwischen nicht', () => {
+    const { at } = watch();
+    expect(at(100).glows).toEqual([0]);
+    expect(at(11).glows).toEqual([0]);
+    expect(at(9).glows).toEqual([1]); // sofort in voller Helligkeit
+    expect(at(11).glows[0]).toBeGreaterThan(0);
+    expect(at(14).glows).toEqual([0]);
+    expect(at(11).glows).toEqual([0]);
+  });
+
+  it('pulst, ohne ganz auszugehen, und sprüht dabei Funken', () => {
+    const { field, at } = watch();
+    const { glows, sparks } = at(9, 60);
+    expect(Math.min(...glows)).toBeGreaterThan(0.3);
+    expect(Math.max(...glows)).toBeGreaterThan(0.95);
+    expect(sparks).toBeGreaterThan(10);
+    expect(sparks).toBeLessThan(25);
+    expect(at(9, 60, field.ships[0]!.pos.clone().addScalar(200)).sparks).toBe(0);
+    expect(at(60, 60).sparks).toBe(0);
+  });
+
+  it('ist nach einem Neustart mitten in der Warnung wieder aus', () => {
+    const { field, at } = watch();
+    expect(at(9).glows).toEqual([1]);
+    field.reset('medium');
+    expect(at(11).glows).toEqual([0]); // unter der Schwelle fürs Ausgehen, aber er hat nie angefangen
+  });
+
+  it('erlischt, wenn er platzt oder gerade lädt', () => {
+    const { field, at } = watch();
+    field.ships[0]!.recharging = true;
+    expect(at(9).glows).toEqual([0]);
+    field.ships[0]!.recharging = false;
+    expect(at(9).glows[0]).toBeGreaterThan(0);
+    field.ships[0]!.lost = true;
+    expect(at(0).glows).toEqual([0]);
   });
 });
 

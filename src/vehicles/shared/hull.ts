@@ -95,10 +95,10 @@ export const TOW = 0.022;
 
 /** Strahlfarben der Flotte, passend zu SCHEMES. Der Spieler fliegt immer eisblau. */
 export const TINTS = [[0.05, 0.72, 1.25], [0.95, 0.10, 0.95], [0.08, 1.05, 0.32], [0.42, 0.16, 1.35], [0.05, 0.80, 1.10], [1.25, 0.42, 0.04], [1.10, 0.12, 0.62], [0.10, 0.60, 1.30]];
-export const TINT_GLSL = `const vec3 TINT[${TINTS.length}] = vec3[](${TINTS.map((c) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`).join(', ')});`;
+export const TINT_GLSL = `const vec3 ALARM = vec3(1.0, 0.045, 0.030); const vec3 TINT[${TINTS.length}] = vec3[](${TINTS.map((c) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`).join(', ')});`;
 
-/** Lackschema und Leistung stecken in der letzten Zeile der Matrix, die sonst immer 0, 0, 0, 1 wäre: spart einen Puffer. */
-export const INSTANCE_GLSL = 'vec2 aShip = vec2(instanceMatrix[0].w, instanceMatrix[1].w); mat4 place = mat4(vec4(instanceMatrix[0].xyz, 0.0), vec4(instanceMatrix[1].xyz, 0.0), vec4(instanceMatrix[2].xyz, 0.0), vec4(instanceMatrix[3].xyz, 1.0));';
+/** Lackschema, Leistung und Warnung stecken in der letzten Zeile der Matrix, die sonst immer 0, 0, 0, 1 wäre: spart einen Puffer. */
+export const INSTANCE_GLSL = 'vec2 aShip = vec2(instanceMatrix[0].w, instanceMatrix[1].w); float aHarm = instanceMatrix[3].w; mat4 place = mat4(vec4(instanceMatrix[0].xyz, 0.0), vec4(instanceMatrix[1].xyz, 0.0), vec4(instanceMatrix[2].xyz, 0.0), vec4(instanceMatrix[3].xyz, 1.0));';
 
 const HULL_VERTEX = /* glsl */ `
   attribute vec4 aColor; attribute vec4 aSurf; attribute vec4 aId; attribute vec2 aMap;
@@ -147,12 +147,14 @@ const HULL_VERTEX = /* glsl */ `
     vV = uFrame * (cameraPosition - w.xyz);
     int kind = int(aId.z + 0.5);
     #ifdef USE_INSTANCING
-      if (kind == 1 && base.r < 0.5) base = TINT[int(aShip.x + 0.5)] * base.b;
+      float heat = base.b; // vor dem Färben: Manche Strahlfarbe hat kaum Blau
+      if (kind == 1 && base.r < 0.5) base = TINT[int(aShip.x + 0.5)] * heat;
     #endif
     float e = kind == 0 ? 0.0 : kind == 1 ? glow.x : kind == 2 ? glow.y : kind == 3 ? glow.z : kind == 4 ? glow.w : 0.0;
     if (kind == 1 && aColor.g < 0.45) e *= 0.5 * e; // Schlundwand: ohne Gas dunkel
     #ifdef USE_INSTANCING
       if (kind == 6) { base = TINT[int(aShip.x + 0.5)] + 0.12; e = 0.9; }
+      if (aHarm > 0.0 && (kind == 1 || kind == 2 || kind == 4 || kind == 6)) base = ALARM * aHarm * (kind == 1 ? heat : 1.0);
     #endif
     if (kind == 2) e *= smoothstep(0.35, 0.70, dot(normalize(vN), normalize(vV))); // Streifend gesehen zerfiele der schmale Schlitz in Punkte
     vEmit = kind == 5 ? vec3(0.0) : kind == 3 ? vec3(1.0, 0.007, 0.004) * e : base * e * aColor.a;

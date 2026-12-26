@@ -155,6 +155,7 @@ export class Race {
   private fallen(r: Racer, dt: number): void {
     if (r.sim.energy <= 0) {
       r.out = true;
+      this.contacts.burst(r);
       return;
     }
     r.away += dt;

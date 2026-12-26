@@ -7,11 +7,14 @@ import type { Form } from './form';
 import { baked, hullMaterial, plain } from './hull';
 import { plumeGeometry, plumeMaterial } from './plume';
 import { SCHEMES } from './skins';
+import { Smoke } from './smoke';
 
 /** Höchstzahl je Detailstufe über alle Bauarten; der Rest rutscht eine Stufe tiefer. */
 const NEAR_MAX = 4;
 const MID_MAX = 9;
 const PLUME_REACH = 9;
+/** So weit ist eine Rauchfahne zu sehen, in Metern bei üblichem Blickwinkel. */
+const SMOKE_REACH = 260;
 
 /** Instanzen einer Stufe: ihr Netz und ihr fester Platz im gemeinsamen Puffer. */
 interface Layer { mesh: InstancedMesh<BufferGeometry, ShaderMaterial>; to: Float32Array; first: number }
@@ -32,6 +35,7 @@ export function createFleet(members: readonly Form[], standIn: Form): ShipFleet 
   const capacity = members.length;
   const matrices = new Float32Array(capacity * 16);
   const powers = new Float32Array(capacity);
+  const harms = new Float32Array(capacity);
   const depth = new Float32Array(capacity);
   const order = new Int32Array(capacity);
   const reaches = members.map((f) => f.reach);
@@ -72,20 +76,23 @@ export function createFleet(members: readonly Form[], standIn: Form): ShipFleet 
   adopt();
   const plumes = layer(plumeGeometry(8), plumeMaterial({ value: new Vector4() }, time01, { value: new Vector4() }, kinds.flatMap((k) => k.form.jets)), jetStream, 0, 'plumes');
   plumes.mesh.renderOrder = 2;
+  const smoke = new Smoke(time01);
+  object.add(smoke.mesh);
 
   const put = ({ mesh, to, first }: Layer, i: number, jet = 0): void => {
     const o = (first + mesh.count++) * 16; const s = i * 16;
     for (let k = 0; k < 16; k++) to[o + k] = matrices[s + k]!;
-    to[o + 3] = i % SCHEMES.length; to[o + 7] = powers[i]!; to[o + 11] = jet; // liest INSTANCE_GLSL
+    to[o + 3] = i % SCHEMES.length; to[o + 7] = powers[i]!; to[o + 11] = jet; to[o + 15] = harms[i]!; // liest INSTANCE_GLSL
   };
 
   return {
     object,
     adopt,
-    set(index: number, matrix: Matrix4, power: number): void {
+    set(index: number, matrix: Matrix4, power: number, harm: number): void {
       if (index < 0 || index >= capacity) return;
       matrix.toArray(matrices, index * 16);
       powers[index] = power;
+      harms[index] = harm;
     },
     commit(count: number, camera: PerspectiveCamera, time: number): void {
       time01.value = time % 1000;
@@ -114,11 +121,13 @@ export function createFleet(members: readonly Form[], standIn: Form): ShipFleet 
         depth[k] = d; order[k] = i;
       }
       let near = 0; let middle = 0;
+      smoke.clear();
       for (let k = 0; k < visible; k++) {
         const i = order[k]!; const d = depth[k]!; const kind = kinds[kindOf[i]!]!; const hull = kind.hulls ?? kinds[0]!.hulls!;
         if (d < 14 * 14 && near < NEAR_MAX) { near++; put(hull[0], i); }
         else if (d < 42 * 42 && middle < MID_MAX) { middle++; put(hull[1], i); }
         else put(hull[2], i);
+        if (harms[i]! > 0 && d < SMOKE_REACH * SMOKE_REACH) smoke.add(matrices, i * 16, i, harms[i]!);
         if (d < 220 * 220) { const { jet, form } = kind.hulls ? kind : kinds[0]!; for (let j = 0; j < form.jets.length; j++) put(plumes, i, jet + j); }
       }
       for (const m of layers) m.mesh.visible = m.mesh.count > 0;
