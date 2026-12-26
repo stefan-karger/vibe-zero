@@ -4,7 +4,7 @@ import type { Track } from '../track/track';
 import { trace, type Point, type Visor } from './visor';
 
 /** Höhe der Karte und ihr Abstand vom linken und unteren Rand, in rem. Quer am Handy hängt sie oben in der Mitte, unten sind die Daumen. */
-const PLACE = { wide: { size: 15.2, left: 5, bottom: 5.4 }, tall: { size: 13, left: 5.2, bottom: 5.2 }, flat: { size: 9.8, top: 4, middle: -11.4 } } as const;
+const PLACE = { wide: { size: 15.2, left: 5, bottom: 5.4 }, tall: { size: 13, left: 5.2, bottom: 5.2 }, flat: { size: 9.8, top: 4, middle: -10.9 } } as const;
 /** Farben der Gegner auf der Karte und in der Ergebnisliste, passend zu den Lackierungen. */
 export const PAINTS = ['#f5c02a', '#ff7a2a', '#6fdc4c', '#a56bff', '#2ec4cf', '#e0393f', '#ff6fa8', '#cdb27a'] as const;
 /** Der Geist im Zeitfahren, in der Farbe seines Lichts. */

@@ -76,6 +76,7 @@ export class HangarScreen implements Screen {
     this.along = this.speed = 0;
     this.input.throttle = 0.4;
     this.park();
+    void this.game.title.ready(); // im Cup führt Esc dorthin
   }
 
   leave(): void {
@@ -94,7 +95,7 @@ export class HangarScreen implements Screen {
     const { audio, curtain } = game;
     const turn = step || (tap ?? 0);
     const go = enter || tap === 0;
-    if ((leave || back) && !curtain.closing) curtain.close(() => game.show(game.choose));
+    if ((leave || back) && !curtain.closing) curtain.close(() => (game.session.mode === 'cup' ? game.title.back() : game.show(game.choose)));
     else if (turn && !curtain.closing) this.turn(turn);
     else if (go) this.wanted = true;
     if (turn || go) {
@@ -108,6 +109,7 @@ export class HangarScreen implements Screen {
   /** Mit diesem ins Rennen. */
   private confirm(): void {
     const { game } = this;
+    if (game.session.mode === 'cup') game.session.open(game.vehicle.id);
     game.show(game.race);
     game.race.begin();
   }

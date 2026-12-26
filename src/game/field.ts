@@ -1,6 +1,7 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import type { ShipFleet } from '../render/contracts';
 import type { Sparks } from '../render/effects';
+import type { Ribbons } from '../render/ribbons';
 import { courseOf, Driver, HEAT_COST, HEAT_NEED, type DriverOptions } from '../sim/driver';
 import { CRUISE, LAPS, type Race } from '../sim/race';
 import { Nerves } from '../sim/nerves';
@@ -19,6 +20,9 @@ const QUEUE = { reach: 130, full: 2 };
 /** Funken stieben nur so nah an der Kamera, in Metern, und so oft je Sekunde und Gleiter. */
 const SHOWER = { near: 140, rate: 16 } as const;
 
+/** So weit hinter der Mitte beginnt das Lichtband, in Metern. */
+const TAIL = 3.4;
+
 /** So schnell beginnen sie beim Blick von außen, in m/s. */
 const PARADE_SPEED = 250;
 
@@ -32,6 +36,8 @@ interface Rival {
   form: number;
   input: ShipInput;
   prev: Vector3;
+  /** Wo er im letzten Bild zu sehen war. */
+  seen: Vector3;
   roll: number;
   gone: boolean;
   power: number;
@@ -52,6 +58,7 @@ export class Field {
   /** Meldet jede Explosion eines Gegners. */
   onBang: (sim: ShipSim) => void = () => {};
   private latest = 0;
+  private race: Race | null = null;
   private readonly all: Rival[] = [];
   private readonly dice: () => number;
   private readonly track: Track;
@@ -71,7 +78,7 @@ export class Field {
       const sim = new ShipSim(track, handling);
       const course = courseOf(track, handling);
       const options: DriverOptions = {};
-      this.all.push({ sim, options, eyes: null, nerves: new Nerves(sim, course, dice), form: 0, pilot: new Driver(sim, course, options), input: { ...NEUTRAL_INPUT }, prev: new Vector3(), roll: 0, gone: false, power: 0, dying: -1, spark: 0 });
+      this.all.push({ sim, options, eyes: null, nerves: new Nerves(sim, course, dice), form: 0, pilot: new Driver(sim, course, options), input: { ...NEUTRAL_INPUT }, prev: new Vector3(), seen: new Vector3(), roll: 0, gone: false, power: 0, dying: -1, spark: 0 });
     }
     this.ships = this.all.map((r) => r.sim);
     this.kinds = garage.map(({ id }) => id);
@@ -80,6 +87,7 @@ export class Field {
 
   /** Ab jetzt achten die Gegner auf alle anderen im Rennen. */
   join(race: Race): void {
+    this.race = race;
     this.all.forEach((r, i) => { r.eyes = new Lookout(this.track, race, race.racers[i]!, r.pilot); });
   }
 
@@ -97,7 +105,7 @@ export class Field {
     const l = LEVELS[level];
     this.all.forEach((r, i) => {
       const { pace, style } = DRIVERS[i % DRIVERS.length]!;
-      const { berth, follow, tow, ram, slips, reserve, thrift } = STYLES[style];
+      const { berth, follow, tow, ram, slips, reserve, thrift, early } = STYLES[style];
       const slack = 1 - Math.max(0, Math.min(1.1, pace + r.form));
       r.options.takes = () => this.detour(r, thrift);
       r.options.offset = (((i * 5) % 7) / 6) * 5 - 2;
@@ -117,6 +125,8 @@ export class Field {
       r.power = r.roll = r.spark = 0;
       r.dying = -1;
       r.gone = false;
+      const luck = this.dice();
+      if (this.race) this.race.racers[i]!.launch = luck < early * l.slips ? 'early' : luck > 1 - l.rocket * pace ? 'rocket' : '';
     });
     for (const w of this.wrecks) w.blast.stop();
   }
@@ -193,7 +203,7 @@ export class Field {
         this.onBang(sim);
       }
       r.gone = sim.lost;
-      const want = sim.boosting ? 2 : race.phase === 'green' ? r.input.throttle : revs;
+      const want = sim.boosting ? 2 : sim.choked > 0 ? 0 : race.phase === 'green' ? r.input.throttle : revs;
       r.power += (want - r.power) * Math.min(1, dt * 8);
       // Dieselbe weiche Schräglage wie beim Spieler
       r.roll += (sim.bank - r.roll) * (1 - Math.exp(-9 * dt));
@@ -209,6 +219,7 @@ export class Field {
       m[12] = prev.x + (sim.pos.x - prev.x) * t;
       m[13] = prev.y + (sim.pos.y - prev.y) * t - (r.gone ? 1e5 : 0);
       m[14] = prev.z + (sim.pos.z - prev.z) * t;
+      r.seen.set(m[12]!, m[13]!, m[14]!);
       const share = sim.energy / sim.params.maxEnergy;
       // Dieselbe Schwelle wie die rote Warnung beim eigenen Gleiter, auch sie schweigt beim Laden
       r.dying = sim.lost || sim.recharging || share > (r.dying < 0 ? CRITICAL.on : CRITICAL.off) ? -1 : r.dying < 0 ? 0 : r.dying + dt;
@@ -227,6 +238,32 @@ export class Field {
       const { pos, vel, normal, forward } = r.sim;
       if (pos.distanceToSquared(from) < SHOWER.near ** 2) sparks.emit(this.up.copy(pos).addScaledVector(forward, -2), vel, normal, 0.9, -24);
     }
+  }
+
+  /** Lichtbänder hinter allen, die gerade boosten. Nach place() aufrufen. */
+  trail(ribbons: Ribbons, from: Vector3, dt: number): void {
+    this.all.forEach(({ sim, seen, gone }, i) => {
+      const { x, y, z } = this.up.copy(seen).addScaledVector(sim.forward, -TAIL);
+      ribbons.trace(i, x, y, z, sim.boosting && !gone, dt);
+    });
+    ribbons.show(from);
+  }
+
+  /** Alle weg, bis pose() einzelne hinstellt. */
+  clear(): void {
+    this.matrix.identity().elements[13] = -1e5;
+    for (let i = 0; i < this.all.length; i++) this.fleet.set(i, this.matrix, 0, 0);
+  }
+
+  /** Stellt einen an diese Stelle, er schwebt dort. `power` = Leistung der Triebwerke. */
+  pose(i: number, s: number, lane: number, power: number, time: number): void {
+    const sim = this.all[i]?.sim;
+    if (!sim) return;
+    sim.placeAt(s, lane, 0);
+    this.right.crossVectors(sim.forward, sim.normal);
+    this.back.copy(sim.forward).negate();
+    this.matrix.makeBasis(this.right, sim.normal, this.back).setPosition(sim.pos.x, sim.pos.y + 0.05 * Math.sin(time * 1.3 + i), sim.pos.z);
+    this.fleet.set(i, this.matrix, power, 0);
   }
 
   /** Wählt aus, was diese Kamera sieht. */

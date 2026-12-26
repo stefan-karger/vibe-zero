@@ -22,7 +22,7 @@ const CHERRY = [0.050, 0.0036, 0.0022] as const;
 /** Glüht nur, solange der Turm heizt: Diese Oberfläche liest `uHeat`, siehe hull.ts. */
 const HOT: Look = { skin: Skin.Gold, color: [0.120, 0.110, 0.125], pane: 11, floor: 5 };
 export const UP = new Vector3(0, 1, 0);
-export const SIGN = { wide: 34, high: 2.9, up: 27.4, out: 4.45, ground: [0.010, 0.009, 0.010], ink: [1.30, 2.10, 2.25] } as const satisfies Sign;
+export const SIGN = { wide: 34, high: 2.9, up: 27.4, out: 6.2 /* vor dem Balken, und hinter der Tafel des Startbildschirms */, ground: [0.010, 0.009, 0.010], ink: [1.30, 2.10, 2.25] } as const satisfies Sign;
 
 /** Ein Bau um (x, z), um `spin` gedreht: Punkt aus Metern längs, hoch und quer. */
 export const place = (land: Ground, x: number, z: number, spin: number, sink = 4): ((u: number, y: number, v: number) => Vector3) => { const y0 = land.height(x, z) - sink; const c = Math.cos(spin); const s = Math.sin(spin); return (u, y, v) => new Vector3(x + u * c - v * s, y0 + y, z + u * s + v * c); };
@@ -159,6 +159,6 @@ export const finished = (b: Body, track: Track, land: Ground): void => arch(b, t
 export function gate(b: Body, track: Track, land: Ground): void {
   const f = track.frameAt(0); const w = f.width / 2 + 9; const at = (x: number, y: number, z = 0): Vector3 => f.pos.clone().addScaledVector(f.right, x).addScaledVector(UP, y).addScaledVector(f.tangent, z - 1.6);
   for (const side of [-1, 1]) for (const k of [-1, 1]) { const foot = at(side * (w + 6), 0, k * 12); foot.y = land.height(foot.x, foot.z) - 3; b.beam(foot, at(side * w, 29, k * 3), f.tangent, 4.4, 4.4, PLATE, 3, 3); }
-  b.beam(at(-w - 5, 32.6), at(w + 5, 32.6), f.tangent, 8, 9, PLATE); b.beam(at(-SIGN.wide / 2 - 0.7, SIGN.up, -2.45), at(SIGN.wide / 2 + 0.7, SIGN.up, -2.45), f.tangent, 0.7, SIGN.high + 0.9, STEEL);
-  for (const x of [-15, 15]) b.beam(at(x, 28, -2.2), at(x, 30, -2.2), f.tangent, 1, 1, STEEL); b.beam(at(-w + 2, 28, 1.5), at(w - 2, 28, 1.5), f.tangent, 2.2, 0.4, WHITE);
+  b.beam(at(-w - 5, 32.6), at(w + 5, 32.6), f.tangent, 8, 9, PLATE); b.beam(at(-SIGN.wide / 2 - 0.7, SIGN.up, -4.2), at(SIGN.wide / 2 + 0.7, SIGN.up, -4.2), f.tangent, 0.7, SIGN.high + 0.9, STEEL);
+  b.beam(at(-w + 2, 28, 1.5), at(w - 2, 28, 1.5), f.tangent, 2.2, 0.4, WHITE);
 }

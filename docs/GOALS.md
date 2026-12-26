@@ -99,7 +99,7 @@ Frame rate is a knockout for all race topics: at most 3% less than the last vers
 | G2 | The rules are right | Positions, laps, finish and times to the thousandth, retired gliders last; proven by tests without a browser | 20 |
 | G3 | No tricks | Rivals drive with the same physics; a fall costs time, speed and energy, and the pause counts towards the lap time | 15 |
 | G4 | HUD | Position and lap readable at once, results easy to understand, rivals on the map, nothing cluttered | 20 |
-| G5 | No menu needed | Load, throttle, race, result, R; the time trial stays one key press away | 15 |
+| G5 | Quick to the grid | Any key, card, track, glider, throttle; at the finish one press races again, R does it at any time | 15 |
 | G6 | Clean restart | Nothing is left over from the last race, no errors (`node scripts/e2e-race.mjs`) | 10 |
 | Knockout | No rubber band | No rival adapts its speed to the player or is moved, except after its own fall | – |
 
@@ -132,7 +132,7 @@ Frame rate is a knockout for all race topics: at most 3% less than the last vers
 | J2 | Classes fit | Times of the best rival at least 5 s apart; a simulated beginner reaches the podium on Easy, a strong driver has to fight on Hard | 25 |
 | J3 | Exciting without tricks | Positions 1 to 10 within 10 s after three laps, no rubber band | 20 |
 | J4 | Recognisable | Names and colours in the results and subtly during the race, no real people or brands | 15 |
-| J5 | No menu needed | Selection by keyboard and gamepad, saved automatically, explained in the README | 15 |
+| J5 | Easy to choose | On the card before the race, by keyboard, gamepad, mouse and touch, saved automatically, explained in the README | 15 |
 
 ## K. Phone
 
@@ -144,7 +144,7 @@ Knockout: everything stays the same on desktop, no forced rotation, nothing is m
 | P1.2 | Landscape | The same from 640×300 to 932×400, camera cut-outs and home bar stay clear | 30 |
 | P1.3 | Readable | No text below 10 pixels, position and speed at least 22 | 20 |
 | P1.4 | Rotating while driving | Fits in less than 0.5 s, the race goes on | 15 |
-| P2.1 | Drivable | `e2e-touch.mjs`: one lap with fingers only, no fall, under 50 s; strafe, drift, brake, boost while steering, restart and class proven | 30 |
+| P2.1 | Drivable | `e2e-touch.mjs`: one lap with fingers only, no fall, under 50 s; strafe, drift, brake, boost while steering, pause and restart proven | 30 |
 | P2.2 | Detection | Phones show touch controls, desktops show keys; the last input used wins | 25 |
 | P2.3 | Thumb-friendly | Buttons at least 48 pixels, boost at least 72, at least 12 between them; glider and centre of the road stay clear | 20 |
 | P2.4 | The browser stays out of the way | No scrolling, zooming or selecting; nothing gets stuck after a call or a tab change | 15 |
@@ -220,3 +220,15 @@ Knockout: everything stays the same on desktop, no forced rotation, nothing is m
 | R4 | A real start and a real finish | Same lights and announcer as in a race, one lap from a standing start, only standing starts are compared with each other, R is a new attempt at once (`node scripts/e2e-ghost.mjs`) | 20 |
 | R5 | Costs nothing | Race with 19 rivals at most 3% fewer frames than the last version, no missed frame in the time trial, less than 100 KB in the browser for each track | 15 |
 | Knockout | Fair | Only a faster run replaces the ghost, only your own runs count, nothing about the ghost changes how you drive | – |
+
+## S. Cup, start and pause
+
+| No. | Criterion | Measurement | Points |
+| --- | --- | --- | --- |
+| S1 | Three cards, one glance | Time trial, cup and race can be told apart without reading the small line, nothing moves inside a card, everything works with keys, gamepad, mouse and touch | 20 |
+| S2 | Points that keep the cup open | Two second places are worth a first and a third, two third places a second and a fourth; a tie is explained on screen (`tests/session.test.ts`) | 15 |
+| S3 | Nothing is ever lost | A cup survives a reload after every race, a race can be repeated without limit, a new cup asks before it ends an old one (`node scripts/e2e-cup.mjs`) | 20 |
+| S4 | A ceremony worth driving for | First in front, second to the left, third to the right, whoever they are; the arch glows in the metal of the player; any key skips the way there | 15 |
+| S5 | Rocket start | Lamps and green in one steady beat; window from 0.2 s before to 0.3 s after green, too early costs 0.75 s; rivals follow the same rule; no more than a fifth more contacts in the first six seconds | 15 |
+| S6 | Pause | The race stands still to the thousandth, also after a call or a tab change, and counts down before it goes on (`node scripts/e2e-race.mjs`) | 15 |
+| Knockout | Performance | At most 3% fewer frames than the last version, light ribbons included | – |

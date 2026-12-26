@@ -6,9 +6,12 @@ import type { ShipSim } from './ship-sim';
 export const LAPS = 3;
 /** Energie, die beim Ausrollen immer bleibt. Mehr nimmt auch die Bande auf einmal nicht. */
 const COOL_DOWN = 30;
-/** Drei Lampenpaare im festen Takt, danach Grün. In Sekunden. */
+/** Drei Lampenpaare und Grün, alles im selben Takt: So lässt sich der Raketenstart hören. In Sekunden. */
 const LAMP_EVERY = 0.85;
-const LIGHTS_TIME = LAMP_EVERY * 3 + 0.4;
+const LIGHTS_TIME = LAMP_EVERY * 3;
+
+/** Raketenstart: So nah an Grün muss der Boost gedrückt sein, vorher und nachher. Wer früher drückt, dem säuft der Motor ab, für `choke` Sekunden nach Grün. */
+export const LAUNCH = { before: 0.2, after: 0.3, choke: 0.75 } as const;
 
 /** Aufstellung: versetzte Zweierreihen, Platz 1 steht so weit vor der Linie. */
 const POLE = 20;
@@ -43,6 +46,8 @@ export interface Racer {
   away: number;
   /** Restzeit nach dem Zurücksetzen, in der niemand ihn berührt. */
   safe: number;
+  /** Wie er vom Start wegkommt, siehe LAUNCH. Leer: wie immer. */
+  launch: '' | 'early' | 'rocket';
 }
 
 /**
@@ -71,7 +76,7 @@ export class Race {
   constructor(track: Track, ships: readonly ShipSim[], laps = LAPS) {
     this.track = track;
     this.laps = laps;
-    this.racers = ships.map((sim, id) => ({ id, sim, place: id + 1, finish: 0, out: false, away: 0, safe: 0 }));
+    this.racers = ships.map((sim, id) => ({ id, sim, place: id + 1, finish: 0, out: false, away: 0, safe: 0, launch: '' }));
     this.order = [...this.racers];
     this.grid = this.racers.map((r) => r.id);
     this.contacts = new Contacts(track, this.racers);
@@ -99,6 +104,7 @@ export class Race {
       r.place = i + 1;
       r.finish = r.away = r.safe = 0;
       r.out = false;
+      r.launch = '';
       this.order[i] = r;
     });
   }
@@ -108,6 +114,18 @@ export class Race {
     if (this.phase !== 'grid') return;
     this.phase = 'lights';
     this.clock = -LIGHTS_TIME;
+  }
+
+  /**
+   * Boost an der Ampel oder gleich nach Grün. Nur der erste Druck zählt: Dicht an Grün ist dieser Boost geschenkt, davor war es zu früh.
+   * Vor der dritten Lampe zählt noch nichts: Am Handy liegen „Start“ und „Boost“ auf derselben Taste.
+   * Leer, wenn es einfach ein Boost ist. Im Zeitfahren immer, dort zählt jede Runde gleich.
+   */
+  ignite(r: Racer): Racer['launch'] {
+    if (this.lamps < 3 || r.launch || this.clock > LAUNCH.after || this.order.length < 2) return '';
+    r.launch = this.clock < -LAUNCH.before ? 'early' : 'rocket';
+    if (this.phase === 'green') r.sim.rocket();
+    return r.launch;
   }
 
   /** Brennende Lampenpaare, 0 bis 3. Bei Grün sind es 4. */
@@ -124,6 +142,10 @@ export class Race {
       if (this.clock < 0) return;
       this.phase = 'green';
       this.clock = 0;
+      for (const { sim, launch } of this.order) {
+        if (launch === 'rocket') sim.rocket();
+        if (launch === 'early') sim.choked = LAUNCH.choke;
+      }
       return;
     }
     const goal = this.laps * this.track.length;

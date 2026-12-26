@@ -15,4 +15,6 @@ export interface Screen {
   readonly driving: boolean;
   /** Danach richtet sich die Bildqualität: `run` wird gemessen, in `idle` ist Zeit, eine feinere Stufe zu probieren, `off` zählt nicht. */
   readonly pace: 'run' | 'idle' | 'off';
+  /** Das Bild steht still, etwa in der Pause. Dann hält auch die Uhr des Spiels an. */
+  readonly still?: boolean;
 }

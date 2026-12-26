@@ -3,8 +3,12 @@ import type { Game } from '../../app/game';
 import type { Screen } from '../../app/screen';
 import { PARKED, type Drive } from '../../audio/soundscape';
 import { EnergyAlarm } from '../../game/alarm';
+import { Cards } from '../../game/cards';
+import { CUP } from '../../game/cup';
+import type { Device } from '../../game/stage';
 import type { Presses } from '../../game/input';
 import { FIXED_DT, NEUTRAL_INPUT, type ShipInput } from '../../sim/ship-sim';
+import { VEHICLES } from '../../vehicles';
 import { GateSign } from './sign';
 
 /** Kamera hinter dem wartenden Gleiter: Meter zurück, zur Seite und hoch, Ziel voraus und hoch, Öffnungswinkel in Grad. */
@@ -21,19 +25,33 @@ const PULL = { from: 0.06, over: 0.7 } as const;
 const LAUNCH = 1.05;
 /** Vorher ist die Blende noch nicht offen. Wer schon drückt, fährt danach los, in Sekunden. */
 const OPEN = 0.65;
+/** Hinter den Karten steht das Bild still und unscharf. So oft wird es trotzdem erneuert, in Sekunden: Der Browser könnte es verloren haben. */
+const REFRESH = 1;
 const STILL = new Vector3();
 
 const smooth = (x: number): number => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 
 /**
  * Startbildschirm: Der Gleiter steht allein vor dem Starttor, daran leuchtet der Name des Spiels. Der erste Druck gibt den Ton
- * frei, die Ampel springt auf Grün, und er schießt hindurch in die Auswahl der Strecke. Gezeigt wird die Strecke vom letzten Mal.
+ * frei und teilt die Karten für die Spielart aus. Ist sie gewählt, springt die Ampel auf Grün, und er schießt hindurch: zur
+ * Strecke, oder im Cup gleich zum Gleiter. Gezeigt wird die Strecke vom letzten Mal.
  */
 export class TitleScreen implements Screen {
   readonly driving = false;
   /** Ohne Gegner kostet das Bild weniger als die Fahrt, nach ihm richtet sich die Qualität nicht. */
   readonly pace = 'off';
   private readonly game: Game;
+  private readonly cards: Cards;
+  /** Die Karten liegen aus. */
+  private dealt = false;
+  /** Wer aus einer Auswahl zurückkommt, sieht gleich die Karten. */
+  private straight = false;
+  private device: Device | null = null;
+  /** Bis zur nächsten Erneuerung des Bildes hinter den Karten, und seit wann es stillsteht. */
+  private stillFor = 0;
+  private frozen = 0;
+  /** Der Gleiter eines angefangenen Cups lädt noch. */
+  private loading = false;
   /** Hängt erst, wenn es gebraucht wird: Wer gleich ins Rennen geht, lädt ihn nicht. */
   private sign?: GateSign;
   private readonly input: ShipInput = { ...NEUTRAL_INPUT };
@@ -60,6 +78,7 @@ export class TitleScreen implements Screen {
 
   constructor(game: Game) {
     this.game = game;
+    this.cards = new Cards(game.root, game.session);
   }
 
   /** Wartet auf den Schriftzug. */
@@ -67,9 +86,15 @@ export class TitleScreen implements Screen {
     return (this.sign ??= new GateSign()).ready;
   }
 
-  /** Los geht es, sobald die Blende offen ist. */
+  /** Weiter geht es, sobald die Blende offen ist. */
   press(): void {
     this.wanted = true;
+  }
+
+  /** Von einer Auswahl zurück zu den Karten. */
+  back(): void {
+    this.straight = true;
+    this.game.show(this);
   }
 
   enter(): void {
@@ -95,7 +120,10 @@ export class TitleScreen implements Screen {
     this.since = NaN;
     this.wanted = false;
     this.age = this.rest = 0;
+    this.dealt = false;
     Object.assign(this.input, NEUTRAL_INPUT);
+    if (this.straight) this.deal();
+    this.straight = false;
   }
 
   leave(): void {
@@ -119,19 +147,24 @@ export class TitleScreen implements Screen {
   /** Hier ist kein Platz dafür. */
   notice(): void {}
 
-  update(dt: number, { any, back, leave }: Presses): void {
+  update(dt: number, pressed: Presses): void {
+    const { any, back, leave } = pressed;
     const { game, input } = this;
     const { curtain, venue: { sim }, race: { craft } } = game;
     const before = this.since;
     this.age += dt;
     this.since += dt;
+    if (this.dealt) {
+      this.pick(pressed);
+      return;
+    }
     // Wer eben erst zurückging und noch einmal drückt, meint nicht los
     if (any && !((back || leave) && this.age < 2 * OPEN)) this.press();
     if (Number.isNaN(before)) {
-      if (this.wanted && this.age >= OPEN) this.go();
+      if (this.wanted && this.age >= OPEN) this.deal();
     }
     // Wer es eilig hat, drückt noch einmal
-    else if ((any || (before < LAUNCH && this.since >= LAUNCH)) && !curtain.closing) curtain.close(() => game.show(game.choose));
+    else if ((any || this.since >= LAUNCH) && !curtain.closing && !(this.loading && this.cards.resume)) curtain.close(() => this.depart());
     if (Number.isNaN(this.since)) return;
     for (this.rest += dt; this.rest >= FIXED_DT; this.rest -= FIXED_DT) {
       craft.before(sim);
@@ -142,13 +175,70 @@ export class TitleScreen implements Screen {
     }
   }
 
+  /** Teilt die Karten aus, dahinter hält die Szene an. */
+  private deal(): void {
+    const { audio, hud, pads, session, stage } = this.game;
+    this.wanted = false;
+    this.dealt = true;
+    this.stillFor = 0;
+    this.frozen = this.game.time;
+    this.game.openSound();
+    audio.startMusic();
+    if (!this.straight) audio.play('pick');
+    this.device = stage.device;
+    this.cards.layout(stage.device);
+    this.cards.deal();
+    hud.title('cards');
+    pads.stand = 'modes';
+    pads.update();
+    // Geht ein Cup weiter, dann im selben Gleiter. Er lädt schon jetzt
+    const vehicle = VEHICLES.find((v) => v.id === session.cup?.glider);
+    this.loading = vehicle !== undefined && vehicle !== this.game.vehicle;
+    if (this.loading) void this.game.race.craft.prepare(vehicle!, () => this.game.screen === this).catch(() => false).then(() => { this.loading = false; });
+  }
+
+  private pick(pressed: Presses): void {
+    const { game, cards } = this;
+    if (this.device !== game.stage.device) cards.layout(this.device = game.stage.device);
+    const verdict = cards.update(pressed);
+    if (!verdict) return;
+    game.audio.play('pick');
+    if (verdict === 'moved') return;
+    this.dealt = false;
+    this.age = OPEN;
+    if (verdict === 'go') this.go();
+    else {
+      game.hud.title('wait');
+      game.pads.stand = 'title';
+      game.pads.update();
+    }
+  }
+
+  /** Hinter der Blende, wohin die Karte führt. */
+  private depart(): void {
+    const { game } = this;
+    const { session, hangar, race, choose } = game;
+    if (session.mode !== 'cup') {
+      game.show(choose);
+      return;
+    }
+    if (!this.cards.resume) {
+      game.travel(CUP.tracks[0]!);
+      game.show(hangar);
+      return;
+    }
+    const vehicle = VEHICLES.find((v) => v.id === session.cup!.glider)!;
+    if (vehicle !== game.vehicle && vehicle.form.loaded !== false) game.board(vehicle);
+    game.travel(session.next);
+    game.show(race);
+    race.begin();
+  }
+
   private go(): void {
     const { audio, hud } = this.game;
     this.since = 0;
     this.input.throttle = 1;
     this.input.boost = true;
-    this.game.openSound();
-    audio.startMusic();
     audio.play('go');
     audio.play('boost');
     hud.title('go');
@@ -156,8 +246,11 @@ export class TitleScreen implements Screen {
 
   draw(dt: number): void {
     const { game, input, look, drive, since } = this;
-    const { audio, display: { chase, fx, sparks, streaks }, race: { craft }, time, venue } = game;
+    const { audio, display: { chase, fx, sparks, streaks }, race: { craft }, venue } = game;
+    const time = this.dealt ? this.frozen : game.time;
     const waiting = Number.isNaN(since);
+    if (this.dealt && (this.stillFor -= dt) > 0 && dt > 0) return;
+    this.stillFor = REFRESH;
     if (waiting) input.throttle = 0.42 + 0.06 * Math.sin(time * 1.9);
     craft.update(venue, input, this.alarm, 0, this.rest / FIXED_DT, dt, time);
     craft.hover(this.calm.matches ? 0 : waiting ? 1 : Math.max(0, 1 - since * 4), time);

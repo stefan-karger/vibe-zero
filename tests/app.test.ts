@@ -85,7 +85,7 @@ describe('Eingabe', () => {
     const reader = make(); const out = { ...NEUTRAL_INPUT };
     key('keydown', 'KeyW');
     key('keydown', 'KeyW', true);
-    expect(reader.poll()).toMatchObject({ enter: true, step: 0 });
+    expect(reader.poll()).toMatchObject({ enter: true, sure: false, step: 0, rise: -1 }); // hoch heißt nicht „diese soll es sein“
     expect(reader.poll().enter).toBe(false);
     reader.drive(out, true);
     expect(out.throttle).toBe(1);
@@ -125,5 +125,21 @@ describe('Eingabe', () => {
     expect(out).toMatchObject({ throttle: 1, boost: false });
     buttons = [1]; way = -0.9;
     expect(reader.poll()).toMatchObject({ back: true, step: -1, enter: false });
+  });
+
+  it('die Start-Taste hält an, neu beginnen kann nur R', () => {
+    const reader = make();
+    buttons = [9];
+    expect(reader.poll()).toMatchObject({ pause: true, reset: false });
+    expect(reader.poll().pause).toBe(false);
+    buttons = [];
+    key('keydown', 'KeyR');
+    expect(reader.poll()).toMatchObject({ pause: false, reset: true });
+    key('keydown', 'Escape');
+    expect(reader.poll()).toMatchObject({ leave: true, pause: false });
+    key('keydown', 'ArrowDown');
+    expect(reader.poll()).toMatchObject({ rise: 1, step: 0, sure: false });
+    key('keydown', 'Enter');
+    expect(reader.poll()).toMatchObject({ sure: true, enter: true });
   });
 });

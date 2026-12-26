@@ -1,5 +1,4 @@
 import type { ShipInput } from '../sim/ship-sim';
-import type { Choice } from './drivers';
 import type { Device } from './stage';
 import type { TouchPads } from './touch';
 
@@ -12,8 +11,9 @@ const KEYS: Record<string, string> = {
   ShiftLeft: 'drift', ShiftRight: 'drift',
   Space: 'boost', KeyR: 'reset', Escape: 'leave', Enter: 'enter', NumpadEnter: 'enter',
 };
-/** In der Auswahl der Strecke geht es auch mit diesen Tasten los. */
+/** In den Auswahlen geht es auch mit diesen Tasten los. Wo es ein Oben und Unten gibt, gehört W dorthin, dort gilt `sure`. */
 const ALSO_ENTER = ['throttle', 'boost', 'enter'];
+const SURE = ['boost', 'enter'];
 /** So weit muss ein Finger wischen, damit es kein Tippen mehr ist, in Pixeln. */
 const SWIPE = 40;
 
@@ -22,9 +22,9 @@ const SILENT = /^(Escape|KeyM|Tab|F\d+|Shift|Control|Alt|Meta|CapsLock|NumLock|S
 
 const DEADZONE = 0.12;
 /** Tasten am Gamepad, die beim Drücken zählen, als Bits ihrer Nummern. */
-const PAD = { a: 1 << 0, b: 1 << 1, x: 1 << 2, back: 1 << 8, start: 1 << 9, left: 1 << 14, right: 1 << 15 } as const;
+const PAD = { a: 1 << 0, b: 1 << 1, x: 1 << 2, back: 1 << 8, start: 1 << 9, up: 1 << 12, down: 1 << 13, left: 1 << 14, right: 1 << 15 } as const;
 
-const NOTHING: Presses & { boost: boolean } = { any: false, step: 0, tap: null, enter: false, leave: false, back: false, reset: false, choice: null, boost: false };
+const NOTHING: Presses & { boost: boolean } = { any: false, step: 0, rise: 0, tap: null, enter: false, sure: false, leave: false, back: false, pause: false, reset: false, boost: false };
 
 /** Was in diesem Bild neu gedrückt wurde. Jeder Druck zählt genau einmal, auch wenn die Taste liegen bleibt. */
 export interface Presses {
@@ -32,17 +32,22 @@ export interface Presses {
   any: boolean;
   /** Nach links oder rechts. */
   step: -1 | 0 | 1;
+  /** Nach oben (-1) oder unten (1). */
+  rise: -1 | 0 | 1;
   /** Wohin ins Bild getippt oder geklickt wurde: links, rechts oder mit der Maus in die Mitte. Wischen zählt wie Blättern. */
   tap: -1 | 0 | 1 | null;
   /** Diese soll es sein. */
   enter: boolean;
-  /** Zurück zur Auswahl der Strecke. */
+  /** Dasselbe, aber ohne W und Pfeil nach oben. */
+  sure: boolean;
+  /** Zurück, in der Fahrt die Pause. */
   leave: boolean;
   /** Die B-Taste am Gamepad: heißt „zurück“, wo sie nicht bremst. */
   back: boolean;
+  /** Die Start-Taste am Gamepad: hält das Rennen an. In den Auswahlen zählt sie wie A. */
+  pause: boolean;
+  /** Neustart, nur an der Tastatur. Sonst geht es über die Pause. */
   reset: boolean;
-  /** Am Touchscreen wird die Klasse direkt angetippt. */
-  choice: Choice | null;
 }
 
 /** Tastatur, Gamepad (Standardbelegung) und Touch: einmal je Bild poll(), wer fährt, holt sich danach mit drive() die Steuerung. */
@@ -60,6 +65,7 @@ export class InputReader {
   /** Was am Gamepad im letzten Bild gedrückt war: je Taste ein Bit, dazu die Richtung. */
   private padHeld = 0;
   private padStep: -1 | 0 | 1 = 0;
+  private padRise: -1 | 0 | 1 = 0;
 
   constructor(pads: TouchPads, view: HTMLElement, target: Window = window) {
     this.pads = pads;
@@ -87,6 +93,9 @@ export class InputReader {
       if (action === 'boost') this.next.boost = true;
       if (action === 'reset') this.next.reset = true;
       if (ALSO_ENTER.includes(action)) this.next.enter = true;
+      if (SURE.includes(action)) this.next.sure = true;
+      if (action === 'throttle') this.next.rise = -1;
+      if (action === 'brake') this.next.rise = 1;
       if (action === 'leave') this.next.leave = true;
       if (action === 'left') this.next.step = -1;
       if (action === 'right') this.next.step = 1;
@@ -120,16 +129,20 @@ export class InputReader {
     const fresh = held & ~this.padHeld;
     this.padHeld = held;
     if (fresh) next.any = true;
-    if (fresh & (PAD.a | PAD.start)) next.enter = true;
+    if (fresh & (PAD.a | PAD.start)) next.enter = next.sure = true;
     if (fresh & PAD.b) next.back = true;
     if (fresh & PAD.x) next.boost = true;
     if (fresh & PAD.back) next.leave = true;
-    if (fresh & PAD.start) next.reset = true;
+    if (fresh & PAD.start) next.pause = true;
     const way = axes[0] ?? 0;
     const step = way < -0.5 || held & PAD.left ? -1 : way > 0.5 || held & PAD.right ? 1 : Math.abs(way) < 0.3 ? 0 : this.padStep;
     if (step && step !== this.padStep) next.step = step;
     this.padStep = step;
-    if (Math.abs(way) > 0.3 || held) this.device = 'pad';
+    const tilt = axes[1] ?? 0;
+    const rise = tilt < -0.5 || held & PAD.up ? -1 : tilt > 0.5 || held & PAD.down ? 1 : Math.abs(tilt) < 0.3 ? 0 : this.padRise;
+    if (rise && rise !== this.padRise) next.rise = rise;
+    this.padRise = rise;
+    if (Math.abs(way) > 0.3 || Math.abs(tilt) > 0.5 || held) this.device = 'pad';
   }
 
   /** Füllt `out` für dieses Bild. Boost ist eine Flanke und gilt nur für den ersten Tick. */

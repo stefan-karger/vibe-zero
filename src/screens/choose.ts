@@ -49,7 +49,7 @@ export class ChooseScreen implements Screen {
     const { audio, config, curtain, title, venue: { field, race } } = this.game;
     const turn = step || (tap ?? 0);
     const go = enter || tap === 0;
-    if ((leave || back) && !curtain.closing) curtain.close(() => this.game.show(title));
+    if ((leave || back) && !curtain.closing) curtain.close(() => title.back());
     else if (turn) this.turn(turn);
     else if (go) curtain.add(() => this.confirm());
     if (turn || go) {
@@ -74,7 +74,7 @@ export class ChooseScreen implements Screen {
 
   /** Blättert zur nächsten oder vorigen Strecke. */
   private turn(by: number): void {
-    const { audio, curtain, hud, stage, tuning, venues } = this.game;
+    const { curtain, hud, venues } = this.game;
     const to = this.named = WORLDS[(WORLDS.indexOf(this.named) + by + WORLDS.length) % WORLDS.length]!;
     saveTrack(to.id);
     hud.choose(to);
@@ -83,12 +83,8 @@ export class ChooseScreen implements Screen {
       return;
     }
     curtain.close(() => {
-      // Zwei Welten zugleich sind für den Speicher eines Handys zu viel
-      venues.enter(to, stage.phone);
-      audio.visit(to);
-      hud.chart(venues.current.track);
+      this.game.travel(to);
       this.parade();
-      tuning.compile();
     });
   }
 

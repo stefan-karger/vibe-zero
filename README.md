@@ -4,18 +4,17 @@
 
 ### ▶ [Play in your browser](https://stefan-karger.github.io/vibe-zero/)
 
-Race at 1000 km/h through a neon megacity at blue hour, over a glacier under the northern lights, across the dunes of Neo Dubai or through a steelworks that wakes up as you race. Four gliders, 19 rivals, four tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang. Between races you can hunt the ghost of your own best run.
+Race at 1000 km/h through a neon megacity at blue hour, over a glacier under the northern lights, across the dunes of Neo Dubai or through a steelworks that wakes up as you race. Four gliders, 19 rivals, four tracks, a loop, a barrel roll, a pipe you circle on the outside and a long jump across a deep plaza. Win a cup across all of them, enter a single race, or hunt the ghost of your own best run. Boosting draws on the same energy that every scrape against the wall costs you. Run dry and your race ends with a bang.
 
-Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account: press any key, choose a track and a glider and go.
+Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to install, no account: press any key, choose cup, race or time trial and go.
 
 ## Racing in 30 seconds
 
-1. **Press any key**, or tap the screen on a phone. Your glider takes off and the music starts.
-2. **Choose a track:** left or right, then Enter. On a phone, tap the arrows, then Next.
-3. **Choose a glider:** the same again. The four bars show what it is good at.
-4. **Pick a class:** left or right once more, on a phone just tap it. Medium is the default, far left is the time trial.
-5. **Hit the throttle**, or tap Start on a phone. The lights at the gate come on, and green means go.
-6. **Overtake:** you start last of 20 and have three laps.
+1. **Press any key**, or tap the screen on a phone. Three cards appear and the music starts.
+2. **Choose a card:** Time Trial, Cup or Race, left or right, then Enter. Below the card you pick the class, Medium is the default. On a phone, tap what you want, then Next.
+3. **Choose a glider:** left or right again. The four bars show what it is good at. For a race or a time trial you choose the track first.
+4. **Hit the throttle**, or tap Start on a phone. The lights at the gate come on, and green means go. Boost right on green for a rocket start.
+5. **Overtake:** you start last of 20 and have three laps.
 
 ![Four moments from a race: the lights at the gate, the field just after the start, the barrel roll, victory with the results](docs/race.jpg)
 
@@ -31,9 +30,9 @@ Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to in
 | Strafe | Q/E | LB/RB |
 | Drift, dive in the air | Shift or Q+E | Y or LB+RB |
 | Boost | Space | X |
-| Restart | R | Start (Menu) |
-| Back to the tracks | Esc | Back (View) |
-| From the gliders to the tracks, from there to the start screen | Esc | B or Back (View) |
+| Pause | Esc | Start (Menu) or Back (View) |
+| Restart | R | pause, then Restart |
+| Back, in every menu | Esc | B or Back (View), at the finish only Back |
 | Sound on and off | M | |
 
 ### Phone and tablet
@@ -48,19 +47,37 @@ Runs on desktop with keyboard or gamepad and on phones with touch. Nothing to in
 | Boost | big button on the right |
 | Brake | small button, glides in the air |
 | Drift | small button while steering |
-| Restart | round arrow |
-| Back to the tracks | track icon, on the grid and after the finish |
+| Pause, restart, leave | pause icon |
+| Back, in every menu and on the grid | track icon |
 | Sound on and off | speaker |
 
-On Android a short buzz confirms boost and strafe. Landscape shows more of the track, portrait keeps the whole picture above your thumbs. Rotate whenever you like, even mid-race. The game notices what you are using: touch the screen and the controls appear, press a key and they are gone.
+On Android a short buzz confirms boost and strafe. Landscape shows more of the track, portrait keeps the whole picture above your thumbs. Rotate whenever you like, even mid-race. The game notices what you are using: touch the screen and the controls appear, press a key and they are gone. A call, another tab or another window pauses the race, and a short countdown brings you back in.
 
 **Without the browser bar:** on Android, tap the full-screen icon. On an iPhone, open the page in Safari, choose Share and then Add to Home Screen, and start the game from there like an app.
 
+## The Arclight Cup
+
+![The three cards for time trial, cup and race; the standings after two of four races; the ceremony under the golden light arch](docs/cup.jpg)
+
+Four races in one glider against the same 19 rivals: Saltglass Barrage, Moondog Ridge, Mirage Meridian, Nightpour Foundry. Every place scores, and the most points win.
+
+| Place | 1 | 2 | 3 | 4 | 5 | 6 | 7 | … | 20 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Points | 30 | 26 | 22 | 18 | 16 | 15 | 14 | one less each | 1 |
+
+Two second places are worth exactly as much as a win and a third, so one weak race does not end your cup. If two drivers are level, the better single race counts, then the last one.
+
+- **Race again as often as you like.** A result only counts once you move on to the standings.
+- **Stop whenever you want.** The cup is saved after every race. The card then says Continue and takes you straight to the next grid.
+- **The top three** roll out under the light arch, first in front, second to the left, third to the right. The arch glows in your metal, and your best place in each class stays on the card.
+
 ## The race
+
+**The start.** Hold the throttle, watch the lights and boost the moment they turn green: from 0.2 seconds before to 0.3 after, you get a rocket start that costs no energy. Press any earlier while the last lamp is on and the engine floods for three quarters of a second. Your rivals try it too, and the wild ones often press too early.
 
 **Energy is everything.** It is both shield and fuel. Boosts, walls, collisions and hot steel cost energy, green strips on both sides of the road recharge it. Below a quarter, the display and the glider warn you in amber, below a tenth in red. At zero it is over.
 
-**Slipstream.** Tuck in behind someone and you go up to 6% faster. The speed display changes colour and the word Slipstream appears. Stay close, pull out, pass. Your rivals know this trick too.
+**Slipstream.** Tuck in behind someone and you go up to 6% faster. The speed display changes colour and the word Slipstream appears. Stay close, pull out, pass. Your rivals know this trick too. When one of them boosts, a ribbon of light in the colour of the glider trails behind it.
 
 **Bumping.** Gliders collide. It costs both of them some energy and a little speed. Strafe towards the other glider and you deal more and take less.
 
@@ -72,9 +89,9 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 
 | Class | Best rival on Saltglass Barrage | on Moondog Ridge | on Mirage Meridian | on Nightpour Foundry | Good for |
 | --- | --- | --- | --- | --- | --- |
-| Easy | about 2:13 | about 2:24 | about 2:48 | about 2:22 | first races, you can afford to touch the wall |
+| Easy | about 2:14 | about 2:23 | about 2:48 | about 2:22 | first races, you can afford to touch the wall |
 | Medium | about 2:02 | about 2:10 | about 2:33 | about 2:09 | a clean line and a few boosts per lap |
-| Hard | about 1:53 | about 2:03 | about 2:25 | about 2:04 | drivers who keep their boost under control |
+| Hard | about 1:53 | about 2:03 | about 2:26 | about 2:04 | drivers who keep their boost under control |
 
 Times are for three laps.
 
@@ -84,7 +101,7 @@ Times are for three laps.
 
 One lap, alone, from a standing start. Your best run comes back as a ghost: it drives exactly as you did, in the glider you used, and you can fly right through it. The number at the top left tells you how far ahead (green) or behind (amber) you are, the violet dot on the map shows where the ghost is. Beat it and your new run takes its place. Fall off the track and the clock keeps running, run out of energy and you start over. R is always a new attempt.
 
-Your track, your glider, your class, the best lap and the ghost of each track are saved in the browser.
+Your track, your glider, your class, your cup, the best lap and the ghost of each track are saved in the browser.
 
 ### The field
 
@@ -96,7 +113,7 @@ Your track, your glider, your class, the best lap and the ghost of each track ar
 | Careful | Tamsin, Halma, Oriel, Tern | keep their distance and save energy | mixed, mostly Limelight |
 | Wild | Sable, Juno, Umber | fast, but prone to mistakes | Undertow |
 
-Form and grid positions are shuffled for every race. Below your position you see who is ahead and by how many seconds, in the colour of their dot on the map. If you lead, it shows who is chasing you.
+Form and grid positions are shuffled for every race. Below your position you see who is ahead, who is behind and by how many seconds, in the colour of their dots on the map.
 
 ### Getting faster
 
@@ -185,10 +202,10 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 | `src/track/` | What every track is built on: drawing tools, B-spline, queries such as "which surface is below this point" |
 | `src/sim/` | Physics, racing line, drivers, collisions, race rules. No rendering, deterministic, 120 ticks per second |
 | `src/render/` | Road, camera, effects, image pipeline, quality control |
-| `src/screens/` | One file or folder per screen: start screen, choosing a track, choosing a glider, the race |
-| `src/app/` | The frame around the screens: start, loop, image output, quality, fades, URL options, what the browser remembers |
+| `src/screens/` | One file or folder per screen: start screen with the three cards, choosing a track, choosing a glider, the race, the standings, the ceremony |
+| `src/app/` | The frame around the screens: start, loop, image output, quality, fades, URL options, what is being played and what the browser remembers |
 | `src/audio/` | Music with its songs, sounds with their packs, volume switch |
-| `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, the field of rivals, everything that comes with a built track |
+| `src/game/` | Keyboard, gamepad and touch input, layout and HUD, energy warning, the field of rivals, the points of the cup, everything that comes with a built track |
 | `scripts/` | Telemetry, performance, scoring of glider, city and phone layout, browser tests, pictures for this page |
 | `tools/blender/` | Builds Parallax, Undertow and Longshot and bakes the detail textures of all gliders, only needed if you change one |
 | `tools/audio/` | Packs single sounds into the files the game loads, only needed if you change one |
@@ -202,7 +219,7 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Rivals.** While loading, `src/sim/racing-line.ts` computes a racing line in about 40 ms: as little curvature as possible, a short path, across all boost pads, plus a second line over the recharge strips. `src/sim/driver.ts` follows it with the same inputs a human has: steering, strafe, throttle and boost. It fires the boost when the road is clear and the last one is used up, and picks up energy when a recharge strip is worth it. `src/sim/traffic.ts` is its pair of eyes: 20 times a second it chooses the clearest of 17 lanes beside the racing line, avoids, overtakes, or lifts off when there is no way through.
 
-`src/game/drivers.ts` describes driving styles and classes. They only change decisions such as distance, aggression and pauses between boosts, never the physics. They also say who drives which glider. Mistakes come from `src/sim/nerves.ts`: a jerk at the wheel, braking too early, boosting right before a corner.
+`src/game/drivers.ts` describes driving styles and classes. They only change decisions such as distance, aggression and pauses between boosts, never the physics. They also say who drives which glider. Mistakes come from `src/sim/nerves.ts`: a jerk at the wheel, braking too early, boosting right before a corner. At the start each of them draws whether to try a rocket start and whether it goes wrong.
 
 **Collisions.** `src/sim/contact.ts` treats all gliders as capsules in track coordinates, so it works on the wall and in the half-pipe just like on a straight. Impacts, energy loss, slipstream and the shockwave of a wreck are the same for everyone; the player is simply one of 20.
 
@@ -226,6 +243,10 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 
 **Steelworks.** `src/worlds/nightpour/works/` builds the plant from a few merged meshes. The steam is a texture on a handful of large sheets, and everything that heats up during the race reads the same small set of numbers from `heat.ts`: how far the fire has climbed, how far the light has travelled, how much of the road is hot. That keeps furnace, pipe, steam, sign and road in step, and the rules use the same hot lane you see.
 
+**Cup.** `src/game/cup.ts` holds the points, the four tracks and the rule for a tie, `src/app/session.ts` knows what is being played and saves the cup after every race as the plain order of arrival. Pause, results, standings and ceremony are HTML in one element, `src/game/panel.ts`, with one row of choices that works with keys, gamepad, mouse and thumbs. The race stands still behind it. The ceremony is no video either: it is Nightpour Foundry with the light arch over its start straight, and the three gliders roll in on the real road.
+
+**Light ribbons.** `src/render/ribbons.ts` gives each of the eight nearest rivals a ribbon. Its shape is a short list of points per glider that the graphics chip reads, so no geometry is uploaded during the race and all ribbons are one draw call.
+
 **One world at a time.** `src/game/venue.ts` bundles everything that belongs to one track: world, road, rivals, race. `src/app/venues.ts` swaps the whole bundle while the picture is faded out. While you choose, a desktop keeps every world you have looked at ready; a phone and every race hold just one.
 
 **Changing the track.** Each track draws its control points in `layout.ts` in its own folder below `src/worlds/`, with position, roll, width and curvature. There are two tools for that in `src/track/pen.ts`: one puts points on a map, the other drives and steers like a pen and can close the lap by itself. Zones (recharge strips, boost pads, gaps, open edges, clear ice, hot steel) refer to the index of a control point. `node scripts/plot-track.ts mirage` draws plan, elevation and curvature to `.shots/track.svg`, `node scripts/plot-map.ts mirage` the map in this README. What is special about each map is in `scripts/maps/`.
@@ -244,11 +265,12 @@ To test on your own phone, run `npm run dev -- --host` and open the address it p
 <summary><b>Testing and measuring</b></summary>
 
 ```sh
-npm test                      # physics, tracks, city, desert, polar night, steelworks, ice and heat, light, drivers, classes, collisions, race rules, ghost, input, quality control, energy warning, music, loading sounds, what you hear while driving
+npm test                      # physics, tracks, city, desert, polar night, steelworks, ice and heat, light, drivers, classes, collisions, race rules, ghost, cup, input, quality control, energy warning, music, loading sounds, what you hear while driving
 npm run build                 # type check and production build
 node scripts/telemetry.ts     # driving data without a browser
 node scripts/e2e.mjs          # driving, energy and crashes with real key presses in Chrome; like everything below it needs npm run dev to be running
 node scripts/e2e-race.mjs     # a race from the lights to the finish
+node scripts/e2e-cup.mjs      # a whole cup: cards, four races, standings, stopping and continuing, the ceremony
 node scripts/e2e-ghost.mjs    # time trial: setting a time, chasing the ghost, beating it, falling, running dry
 node scripts/e2e-sound.mjs    # music and sounds: loading, muting, the seam of the loop, every sound at the right moment
 node scripts/e2e-touch.mjs portrait   # a lap with fingers only, then every control. Also: landscape
@@ -263,7 +285,7 @@ node scripts/score-world.mjs  # city and track
 node scripts/pictures.mjs     # all pictures on this page, also needs ImageMagick
 ```
 
-A few URL parameters help with development. You need none of them to play: `?track=mirage` skips the start screen and the track selection (the browser tests take `TRACK=mirage`), `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, or `solo` for the time trial), `?glider=undertow` the glider, `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
+A few URL parameters help with development. You need none of them to play: `?track=mirage` skips the start screen and the menus (the browser tests take `TRACK=mirage`), `?auto` drives the racing line for you, `?auto=calm` just follows the centre and is meant for measuring, `?auto&skip=20&freeze` skips 20 seconds ahead and freezes the picture, `?class=hard` sets the class (`easy`, `medium`, `hard`, or `solo` for the time trial), `?glider=undertow` the glider, `?rivals=7` changes the number of rivals (none by default with `?auto`), `?mirror=0` turns the rear-view mirror off.
 
 </details>
 

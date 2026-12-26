@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Autopilot } from '../src/sim/autopilot';
-import { CRUISE, Race } from '../src/sim/race';
+import { CRUISE, LAUNCH, Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim } from '../src/sim/ship-sim';
 import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 import { Track } from '../src/track/track';
@@ -149,6 +149,57 @@ describe('Rennen', () => {
       expect(sim.lost).toBe(false);
       expect(sim.distance).toBeGreaterThan(track.length);
     }
+  });
+
+  describe('Raketenstart', () => {
+    /** Einer drückt `at` Sekunden vor oder nach Grün auf den Boost, der andere nicht. */
+    const start = (at: number, seconds = 2, count = 2) => {
+      const { race, cars, tick } = field(count, () => 278);
+      const [me, other] = race.racers as [typeof race.racers[0], typeof race.racers[0]];
+      race.start();
+      let said: string | null = null;
+      while (race.clock < seconds) {
+        if (said === null && race.clock >= at - 1e-9) said = race.ignite(me);
+        tick();
+      }
+      expect(cars.length).toBe(count);
+      return { said, me, other };
+    };
+
+    it('dicht an Grün ist der Boost geschenkt', () => {
+      for (const at of [-LAUNCH.before + 0.02, 0, LAUNCH.after - 0.02]) {
+        const { said, me, other } = start(at);
+        expect([said, me.launch]).toEqual(['rocket', 'rocket']);
+        expect(me.sim.distance).toBeGreaterThan(other.sim.distance + 60);
+        expect(me.sim.energy).toBeGreaterThan(95);
+      }
+    });
+
+    it('zu früh säuft der Motor ab: erst kein Schub und kein Boost, dann fährt er wie alle', () => {
+      const { said, me, other } = start(-0.7, 3);
+      expect(said).toBe('early');
+      expect(other.sim.speed - me.sim.speed).toBeGreaterThan(10);
+      expect(me.sim.speed).toBeGreaterThan(80);
+      const still = start(-0.7, LAUNCH.choke - 0.1).me.sim;
+      expect(still.speed).toBeLessThan(0.1);
+      still.step({ ...NEUTRAL_INPUT, throttle: 1, boost: true });
+      expect([still.boosting, still.energy]).toEqual([false, 100]);
+    });
+
+    it('nur der erste Druck zählt, zu spät ist es ein gewöhnlicher Boost, und im Zeitfahren gibt es das nicht', () => {
+      const { race, tick } = field(2, () => 278);
+      expect(race.ignite(race.racers[0]!)).toBe(''); // noch läuft die Ampel nicht
+      race.start(); tick();
+      expect(race.ignite(race.racers[0]!)).toBe(''); // zweimal auf „Start“ getippt
+      while (race.lamps < 3) tick();
+      expect([race.ignite(race.racers[0]!), race.ignite(race.racers[0]!)]).toEqual(['early', '']);
+      expect(start(LAUNCH.after + 0.05).said).toBe('');
+      const alone = field(1, () => 278).race;
+      alone.start(); alone.clock = 0;
+      expect(alone.ignite(alone.racers[0]!)).toBe('');
+      race.lineUp();
+      expect(race.racers[0]!.launch).toBe('');
+    });
   });
 
   it('beginnt nach dem Aufstellen wieder von vorn', () => {

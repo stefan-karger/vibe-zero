@@ -1,6 +1,6 @@
 {
   "name": "vibe-zero",
-  "version": "0.21.1",
+  "version": "0.22.0",
   "private": true,
   "type": "module",
   "description": "Anti-grav racing in your browser: 1000 km/h through a neon megacity, a glacier, a desert and a steelworks. Boosting burns the energy that keeps you alive.",

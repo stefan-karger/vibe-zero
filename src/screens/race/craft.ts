@@ -26,6 +26,8 @@ export class Craft {
   /** Glüht beim Boost auf und klingt danach weich aus, 0 bis 1. */
   glow = 0;
   boosting = false;
+  /** Was die Triebwerke gerade leisten, 0 bis 1. Meist das Gas, ein abgesoffener Motor stottert. */
+  throttle = 0;
   /** Schrammt gerade an der Bande. */
   scraping = false;
   private model!: ShipModel;
@@ -153,7 +155,8 @@ export class Craft {
     object.rotateZ(this.roll);
 
     const { visual } = this;
-    visual.throttle = input.throttle;
+    this.throttle = sim.choked > 0 ? Math.max(0, Math.sin(time * 34) * Math.sin(time * 13)) * 0.8 : input.throttle;
+    visual.throttle = this.throttle;
     visual.brake = Math.max(input.brake, brake);
     visual.boost = this.glow;
     visual.steer = sim.steer;

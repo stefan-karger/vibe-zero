@@ -1,6 +1,7 @@
 // Prüft den Ton in Chrome: Musik erst nach dem Start, M und das Symbol am Handy, Merken, verdeckter Tab, die Naht der Schleife
 // und ob jeder Klang im richtigen Augenblick kommt. Braucht laufendes npm run dev. node scripts/e2e-sound.mjs [keys|gamepad|effects|wake|passing|travel|recipes|packs|missing|silent|seam|change|early|touch|title]
 import { chromium } from 'playwright-core';
+import { inCards, inGrid, inHangar, last, next, toTracks } from './flow.mjs';
 
 const base = process.env.BASE_URL ?? 'http://localhost:5188';
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -81,8 +82,10 @@ async function keys() {
   const hide = (hidden) => page.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
   await hide(true);
   check('Tastatur: im verdeckten Tab ist Ruhe', await quiet(page));
-  await hide(false);
-  check('Tastatur: danach geht es weiter', await plays(page));
+  await hide(false); await page.waitForTimeout(600);
+  check('Tastatur: zurück im Tab wartet das Rennen, auch der Ton', (await level(page)) === null && (await page.evaluate(() => document.querySelector('#game').dataset.panel)) === 'pause');
+  await page.keyboard.press('Escape');
+  check('Tastatur: danach geht es weiter', await plays(page) && seen.songs === 1);
   await page.keyboard.press('KeyM');
   await page.keyboard.up('KeyW');
   await page.reload();
@@ -105,9 +108,13 @@ async function title(name, options, press) {
   await cooked(page);
   check(`${name}: vor dem ersten Druck ist Ruhe`, seen.songs === 0 && (await level(page)) === null);
   await press(page);
+  check(`${name}: der erste Druck ist zu hören`, ...(await heard(page, 'pick')));
+  await inCards(page);
+  check(`${name}: zu den Karten spielt schon die Musik`, await plays(page) && seen.songs === 1);
+  await next(page);
   const [loud, all] = await heard(page, 'go', 'boost');
-  check(`${name}: der erste Druck ist zu hören`, loud, all);
-  await page.waitForFunction(() => window.vibeZero.choosing);
+  check(`${name}: er schießt hörbar los`, loud, all);
+  await page.waitForFunction(() => window.vibeZero.choosing || window.vibeZero.hangar);
   check(`${name}: in der Auswahl spielt die Musik`, await plays(page) && seen.songs === 1);
   check(`${name}: keine Fehler`, seen.errors.length === 0, seen.errors.join(' | '));
   await page.context().close();
@@ -115,17 +122,23 @@ async function title(name, options, press) {
 
 /** Mit Gamepad ändert M nichts an der Anordnung, und ohne Tastendruck geht der Ton trotzdem an. */
 async function gamepad() {
-  const { page, seen } = await open({ viewport: { width: 960, height: 540 } }, () => {
+  const plug = () => {
     const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     window.pad = pad;
     navigator.getGamepads = () => [pad];
-  });
+  };
+  const press = async (page, button, pressed) => { await page.evaluate(([b, p]) => { window.pad.buttons[b] = { pressed: p, value: Number(p) }; }, [button, pressed]); await page.waitForTimeout(150); };
+  // Erst durch die Menüs: Ohne Taste und Klick öffnet der Browser den Ton trotzdem
+  const menu = await open({ viewport: { width: 960, height: 540 } }, plug, '?rivals=3');
+  await record(menu.page); await cooked(menu.page);
+  await press(menu.page, 0, true); await press(menu.page, 0, false); await inCards(menu.page); await menu.page.evaluate(() => { window.played.length = 0; });
+  let way = 15; const sounds = await until(menu.page, async () => { await press(menu.page, way, true); await press(menu.page, way, false); way = 29 - way; return (await menu.page.evaluate(() => window.started)) > 0; }, 6000);
+  const [picked, all] = await heard(menu.page, 'pick');
+  check('Gamepad: die Auswahl ist schon vor dem Start zu hören', picked && sounds, all);
+  await menu.page.context().close();
+  const { page, seen } = await open({ viewport: { width: 960, height: 540 } }, plug);
   await record(page);
   await cooked(page);
-  const press = async (button, pressed) => { await page.evaluate(([b, p]) => { window.pad.buttons[b] = { pressed: p, value: Number(p) }; }, [button, pressed]); await page.waitForTimeout(150); };
-  let way = 14; const sounds = await until(page, async () => { await press(way, true); await press(way, false); way = 29 - way; return (await page.evaluate(() => window.started)) > 0; }, 6000);
-  const [picked, all] = await heard(page, 'pick');
-  check('Gamepad: die Auswahl ist schon vor dem Start zu hören', picked && sounds, all);
   await page.evaluate(() => { window.pad.buttons[0] = { pressed: true, value: 1 }; });
   // Erst wenn „Go“ wieder weg ist, sonst löst es die Meldung zum Ton gleich ab
   await page.waitForFunction(() => window.vibeZero.race.phase === 'green' && window.vibeZero.race.clock > 1.2);
@@ -146,11 +159,9 @@ async function touch(name, viewport) {
   const { page, seen } = await open({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
   await record(page);
   await cooked(page);
-  const other = await page.evaluate(() => [...document.querySelectorAll('[data-pad]')].map((e) => e.dataset.pad).find((p) => p === 'easy' || p === 'hard'));
-  await page.touchscreen.tap(...(await middle(page, `[data-pad=${other}]`)));
-  const [picked, all] = await heard(page, 'pick');
-  check(`${name}: schon das erste Antippen ist zu hören`, picked && (await page.evaluate(() => window.started)) > 0, all);
   await page.touchscreen.tap(...(await middle(page, '.go')));
+  const [lit, all] = await heard(page, 'lamp');
+  check(`${name}: schon das erste Antippen ist zu hören`, lit && (await page.evaluate(() => window.started)) > 0, all);
   check(`${name}: nach „Start“ spielt sie`, await plays(page));
   const spot = await middle(page, '.sound');
   check(`${name}: das Symbol liegt frei`, await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-pad]')?.dataset.pad === 'sound', spot));
@@ -242,8 +253,6 @@ async function silent() {
 async function effects() {
   const { page, seen } = await open({ viewport: { width: 640, height: 360 } }, undefined, '?track=saltglass&rivals=3&class=medium');
   await record(page);
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft');
-  check('Klänge: Auswahl', ...(await heard(page, 'pick')));
   await page.keyboard.down('KeyW');
   const [lit, order] = await heard(page, 'lamp', 'go');
   check('Klänge: drei Lampen, dann Go', lit && order.endsWith('lamp,lamp,lamp,go'), order);
@@ -343,8 +352,7 @@ async function travel(name, [key, world, kind], options) {
   await page.waitForFunction(() => window.vibeZero.titled);
   await record(page);
   await cooked(page);
-  await page.keyboard.press('Space');
-  await page.waitForFunction(() => window.vibeZero.choosing && !window.vibeZero.dark);
+  await toTracks(page);
   await page.keyboard.press(key);
   await page.waitForFunction((w) => window.vibeZero.world === w && !window.vibeZero.dark, world, { timeout: 20000 });
   check(`${name}: die neue Strecke bringt ihre Klänge mit`, await until(page, () => page.evaluate((w) => { const { loops } = window.vibeZero.stock; return loops.has(`air-${w}`) && loops.has(`hazard-${w}`); }, world), 10000));
@@ -359,7 +367,7 @@ async function travel(name, [key, world, kind], options) {
   check(`${name}: der neue Gleiter rollt hörbar herein`, rolled && (await page.evaluate(() => window.started)) >= 2, all);
   await page.waitForTimeout(1500);
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => !window.vibeZero.hangar && window.vibeZero.glider === 'parallax' && !window.vibeZero.dark, null, { timeout: 15000 });
+  await inGrid(page);
   await page.waitForTimeout(400);
   await page.keyboard.down('KeyW');
   // Mitten im Herunterzählen von vorn: Die Ansagen des alten Starts sind weg, die des neuen kommen alle

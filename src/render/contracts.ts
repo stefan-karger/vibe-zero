@@ -53,6 +53,12 @@ export interface ShipFleet {
 /** Wie weit das Rennen ist, siehe `Race`: seine Stufe und seit wie vielen Sekunden sie gilt. */
 export interface Progress { readonly stage: number; readonly since: number; readonly phase: RacePhase }
 
+export interface Finale {
+  readonly at: number;
+  /** Seine Röhren leuchten in dieser Farbe (#rrggbb), erst `share` 0 dunkel, dann von den Füßen bis zum Scheitel. Null: wieder wie im Rennen. */
+  light(color: string | null, share?: number): void;
+}
+
 export interface Environment {
   /** Setzt, was sich alle Materialien teilen: Luft und Schein. Nach dem Bau und nach jedem Wechsel der Strecke oder des Bildschirms: Danach steht alles sofort so, wie es soll. */
   enter(): void;
@@ -71,6 +77,8 @@ export interface Environment {
   readonly arches: readonly number[];
   /** Hier stehen Zuschauer. */
   readonly stands: readonly Vector3[];
+  /** Bogen für die Siegerehrung: wo er steht, als Bogenlänge. Nur auf der letzten Strecke des Cups. */
+  readonly finale?: Finale;
   /** Gibt frei, was an keinem Netz hängt. Um Netze, Materialien und ihre Bilder kümmert sich der Aufrufer. */
   dispose(): void;
 }

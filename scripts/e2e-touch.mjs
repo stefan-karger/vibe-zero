@@ -19,8 +19,11 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const cdp = await context.newCDPSession(page);
-  await page.goto(`${base}/?level=4${track}`);
-  await page.waitForFunction(() => window.vibeZero?.renderer.info.render.frame > 3, null, { timeout: 30000 });
+  const enter = async (choice) => {
+    await page.goto(`${base}/?level=4&class=${choice}${track}`);
+    await page.waitForFunction(() => window.vibeZero?.renderer.info.render.frame > 3, null, { timeout: 30000 });
+  };
+  await enter('solo');
 
   // Finger: jeder hat eine Nummer, die Liste geht als Ganzes an den Browser
   const fingers = new Map();
@@ -39,8 +42,7 @@ try {
 
   const a = await read();
   check('Handy erkannt', a.flags.device === 'touch' && a.flags.deck === String(upright), `${a.flags.device}, ${a.flags.layout}, Bedienfeld ${a.flags.deck}`);
-  for (const [name, least] of [['go', 72], ['brake', 48], ['reset', 48], ['solo', 48], ['easy', 48], ['medium', 48], ['hard', 48]]) {
-    if (name === 'reset') continue; // erscheint erst in der Fahrt
+  for (const [name, least] of [['go', 72], ['brake', 48]]) {
     const p = await at(name);
     check(`${name} groß genug`, p.w >= least && p.h >= (name === 'go' ? 68 : 48), `${p.w.toFixed(0)} x ${p.h.toFixed(0)}`);
   }
@@ -51,8 +53,6 @@ try {
   });
   check('Abstand Boost und Bremse', gap >= 12, `${gap.toFixed(0)} px`);
 
-  await tap('solo');
-  check('Klasse antippen: Zeitfahren', (await read()).flags.choice === 'solo');
   await shot('start');
   const green = () => page.waitForFunction(() => window.vibeZero.race.phase === 'green', null, { timeout: 8000 });
   const launch = async () => { await tap('go'); await green(); };
@@ -128,9 +128,16 @@ try {
   await move(1, x0 + 200 - 1.5 * REACH); await page.waitForTimeout(80);
   const rail = await page.evaluate(() => { const r = document.querySelector('.knob').getBoundingClientRect(); return r.x + r.width / 2; });
   check('Schiene und Knopf bleiben unter dem Daumen', Math.abs(rail - (x0 + 200 - 1.5 * REACH)) < 3, `${rail.toFixed(0)} statt ${(x0 + 200 - 1.5 * REACH).toFixed(0)}`);
-  await tap('reset');
+  // Pause: erst die Taste, dann eins der Worte bei den Daumen
+  const word = async (name) => { const p = await page.evaluate((n) => { const e = [...document.querySelectorAll('#pads .choices button')].find((x) => x.textContent === n); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, name); await down(8, p.x, p.y); await page.waitForTimeout(60); await up(8); await page.waitForTimeout(150); };
+  await tap('pause'); await page.waitForTimeout(150);
+  const held = await read(); await page.waitForTimeout(300); const pauseKey = await at('go');
+  check('die Pausentaste hält an, die große Taste führt zurück', held.flags.stand === 'menu' && held.flags.panel === 'pause' && (await read()).clock === held.clock && pauseKey.w >= 72 && (await page.textContent('.go b')) === 'Resume', held.flags.stand);
+  await shot('pause');
+  await tap('go'); await page.waitForTimeout(1900); check('danach geht es weiter', (await read()).clock > held.clock);
+  await tap('pause'); await page.waitForTimeout(150); await word('Restart');
   const home = await read();
-  check('Pfeil bringt zum Start', home.v < 1 && home.flags.stand === 'wait', home.flags.stand);
+  check('„Restart“ bringt zum Start', home.v < 1 && home.flags.stand === 'wait', home.flags.stand);
   await up(1);
   await launch(); await page.waitForTimeout(2600);
   const brake = await at('brake');
@@ -159,20 +166,18 @@ try {
   check('Abheben im Drift: gleiten statt sinken', flight.ground.drift && !flight.air.drift && flight.air.brake === 1, JSON.stringify(flight.air));
   await move(1, x0); await up(3); await page.waitForTimeout(400); await down(3, brake.x, brake.y); await page.waitForTimeout(300);
   // Der Browser nimmt die Finger weg, etwa bei einem Anruf
-  const held = await read();
+  const prior = await read();
   await send('touchCancel', []); fingers.clear(); await page.waitForTimeout(400);
   const free = await read();
-  check('Anruf: keine Taste hängt', free.v > held.v * 1.05 && Math.abs(free.steer) < 0.05, `${held.v.toFixed(0)} -> ${free.v.toFixed(0)} km/h`);
+  check('Anruf: keine Taste hängt', free.v > prior.v * 1.05 && Math.abs(free.steer) < 0.05, `${prior.v.toFixed(0)} -> ${free.v.toFixed(0)} km/h`);
 
   await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await page.waitForTimeout(500);
   const gone = await read();
-  await down(1, x0, y0); await page.waitForTimeout(500);
+  await tap('go'); await page.waitForTimeout(2400);
   const again = await read();
-  check('Weggewischt: Gas aus, mit der nächsten Berührung wieder an', gone.v < free.v && again.v > gone.v, `${free.v.toFixed(0)} -> ${gone.v.toFixed(0)} -> ${again.v.toFixed(0)} km/h`);
-  await up(1);
+  check('Weggewischt: Das Rennen wartet, danach gibt er wieder Gas', gone.flags.panel === 'pause' && again.flags.panel === 'none' && again.v > gone.v * 0.98 && again.clock > gone.clock, `${gone.v.toFixed(0)} -> ${again.v.toFixed(0)} km/h`);
 
-  await tap('reset');
-  await tap('medium');
+  await enter('medium');
   await tap('go');
   const lamp = await read();
   check('Rennen: Start löst die Ampel aus', lamp.phase === 'lights' && lamp.flags.race === 'true', lamp.phase);
@@ -195,13 +200,13 @@ try {
   await shot('gedreht');
   // Ziel: kurz davor setzen, dann zurück in die Aufstellung
   await page.evaluate(() => { const { sim, race } = window.vibeZero; sim.odometer += race.laps * sim.track.length; });
-  await page.waitForFunction(() => document.querySelector('#game').dataset.stand === 'done', null, { timeout: 6000 }); await page.waitForTimeout(500);
+  await page.waitForFunction(() => document.querySelector('#game').dataset.stand === 'menu', null, { timeout: 6000 }); await page.waitForTimeout(1100);
   const idle = await page.evaluate(() => ['.steer', '.brake'].every((s) => getComputedStyle(document.querySelector(s)).visibility === 'hidden'));
   await shot('ziel');
   await tap('go'); await page.waitForTimeout(150);
   const next = await read();
   const words = await page.evaluate(() => [...document.querySelectorAll('.word')].every((w) => getComputedStyle(w).display !== 'none'));
-  check('Im Ziel bleibt nur „Nochmal“, es führt zur Aufstellung', idle && next.flags.stand === 'wait' && next.phase === 'grid' && words, next.phase);
+  check('Im Ziel führt die große Taste wieder zur Aufstellung', idle && next.flags.stand === 'wait' && next.phase === 'grid' && words, next.phase);
   await page.keyboard.press('KeyR'); await page.waitForTimeout(150);
   const keys = await read();
   const hidden = await page.evaluate(() => getComputedStyle(document.querySelector('#pads')).display === 'none');
@@ -213,9 +218,7 @@ try {
   const touch = await read();
   check('Berührt: wieder Touch', touch.flags.device === 'touch');
   // Mit der Tastatur losfahren und mitten in der Fahrt zum Finger greifen
-  await page.keyboard.press('KeyR');
-  for (let i = 0; i < 3; i++) { await page.waitForTimeout(80); await page.keyboard.press('KeyA'); }
-  await page.waitForTimeout(80);
+  await enter('solo'); await page.keyboard.press('KeyR'); await page.waitForTimeout(100);
   await page.keyboard.down('KeyW'); await green(); await page.waitForTimeout(900); await page.keyboard.up('KeyW');
   await down(5, 100, 100); await up(5); await page.waitForTimeout(80);
   const mid = await read(); await page.waitForTimeout(500);

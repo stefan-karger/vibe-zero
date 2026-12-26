@@ -1,6 +1,7 @@
 // Prüft die Auswahl des Gleiters mit echten Tasten und Fingern, das gemischte Feld, den Speicher und was ohne Netz geschieht.
 // node scripts/e2e-glider.mjs [tasten|finger]   (BASE_URL überschreibt die Adresse, ohne Angabe laufen beide)
 import { chromium } from 'playwright-core';
+import { inCards, inGrid, inHangar, inTitle, inTracks, last, toTracks } from './flow.mjs';
 
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:5188';
 const parts = process.argv[2] ? [process.argv[2]] : ['tasten', 'finger'];
@@ -11,17 +12,13 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok 
 const errors = [];
 const watch = (page) => { page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); };
 const until = (page, what, arg, timeout = 30000) => page.waitForFunction(what, arg, { timeout });
-const inTitle = (page) => until(page, () => window.vibeZero?.titled, null, 60000);
-const inTracks = (page) => until(page, () => window.vibeZero.choosing && !window.vibeZero.dark);
-const inHangar = (page) => until(page, () => window.vibeZero.hangar && !window.vibeZero.dark);
-const inGrid = (page) => until(page, () => !window.vibeZero.choosing && !window.vibeZero.hangar && !window.vibeZero.dark);
 /** Der genannte Gleiter ist da und an seinem Platz. */
 const parked = async (page, name) => { await until(page, (id) => window.vibeZero.glider === id, name.toLowerCase()); await page.waitForTimeout(900); };
 const read = (page) => page.evaluate(() => {
   const z = window.vibeZero; const seen = (q) => { const e = document.querySelector(q); return Boolean(e) && e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0; };
   return { hangar: z.hangar, glider: z.glider, model: z.ship.children.map((c) => c.name).join(), shown: z.ship.visible, name: document.querySelector('.title .name').textContent, trait: document.querySelector('.title .where').textContent,
     bars: document.querySelector('.rates .full').getAttribute('d') ?? '', rates: [...document.querySelectorAll('.rates text')].map((t) => t.textContent), keys: [...document.querySelectorAll('.pickkeys text')].map((t) => t.textContent).join(' '),
-    pick: ['.title .name', '.rates .full', '.turn', '.plan .road'].filter(seen), race: ['.lap', '.time', '.speed', '.marker', '.dots', '.mirror', '.map .road', '.choice text', '.help .key'].filter(seen),
+    pick: ['.title .name', '.rates .full', '.turn', '.plan .road'].filter(seen), race: ['.lap', '.time', '.speed', '.marker', '.dots', '.mirror', '.map .road', '.help .key'].filter(seen),
     top: z.sim.params.maxSpeed, me: document.querySelector('#game').style.getPropertyValue('--me'), kept: localStorage.getItem('vibe-zero.glider.v1'), phase: z.race.phase, v: z.sim.speed, memory: [z.renderer.info.memory.geometries, z.renderer.info.memory.textures] };
 });
 /** Längster Abstand zwischen zwei Bildern, während `act` läuft. */
@@ -31,8 +28,8 @@ async function worst(page, act) {
 }
 
 async function tasten() {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }); watch(page);
-  await page.goto(`${base}/?level=3`, { waitUntil: 'load' }); await inTitle(page); await page.keyboard.press('Space'); await inTracks(page); await page.keyboard.press('Enter'); await inHangar(page); await page.waitForTimeout(600);
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }); watch(page); await last(page, 'race');
+  await page.goto(`${base}/?level=3`, { waitUntil: 'load' }); await toTracks(page); await page.keyboard.press('Enter'); await inHangar(page); await page.waitForTimeout(600);
   const a = await read(page);
   check('nach der Strecke kommt der Gleiter', a.name === 'Limelight' && a.trait.length > 3 && a.glider === 'limelight' && a.shown, `${a.name}: ${a.trait}`);
   check('zeigt Name, Pfeile und Balken statt der Karte', a.pick.join() === '.title .name,.rates .full,.turn' && a.rates.length === 4 && a.bars.length > 200, a.pick.join(' '));
@@ -55,7 +52,7 @@ async function tasten() {
   await page.keyboard.press('KeyR'); await page.waitForTimeout(300); const d = await read(page); check('R stellt ihn wieder an den Start', d.phase === 'grid' && d.v === 0 && d.glider === 'longshot');
   await page.keyboard.press('Escape'); await inTracks(page); await page.keyboard.press('Enter'); await inHangar(page); await page.waitForTimeout(300); check('beim nächsten Mal steht er wieder da', (await read(page)).name === 'Longshot');
   await page.keyboard.press('Escape'); await inTracks(page); await page.waitForTimeout(300); const e = await read(page); check('Esc führt zur Strecke zurück', !e.hangar && !e.shown && e.pick.join() === '.title .name,.turn,.plan .road', e.pick.join(' '));
-  await page.keyboard.press('Escape'); await inTitle(page); await page.waitForTimeout(300); check('auch auf dem Startbildschirm steht der gewählte', (await read(page)).model === 'Longshot');
+  await page.keyboard.press('Escape'); await inCards(page); await page.waitForTimeout(300); check('auch hinter den Karten steht der gewählte', (await read(page)).model === 'Longshot');
   await page.reload({ waitUntil: 'load' }); await inTitle(page); check('und nach dem Neuladen', (await read(page)).model === 'Longshot');
   await page.goto(`${base}/?level=4&rivals=0&track=mirage`, { waitUntil: 'load' }); await until(page, () => window.vibeZero, null, 60000); check('ein direkter Aufruf fährt den Limelight', (await read(page)).model === 'Limelight');
   await page.goto(`${base}/?level=4&rivals=0&track=mirage&glider=undertow`, { waitUntil: 'load' }); await until(page, () => window.vibeZero, null, 60000); const f = await read(page); check('?glider= legt ihn fest', f.model === 'Undertow' && f.phase === 'grid');
@@ -63,9 +60,9 @@ async function tasten() {
 
   // Ohne Netz: Der gemerkte fehlt, und einer aus der Auswahl lässt sich nicht laden
   const lone = await browser.newPage({ viewport: { width: 1280, height: 720 } }); lone.on('pageerror', (x) => errors.push(x.message));
-  await lone.addInitScript(() => localStorage.setItem('vibe-zero.glider.v1', 'parallax')); await lone.route(/parallax\/.*\.bin/, (r) => r.abort());
+  await last(lone, 'race'); await lone.addInitScript(() => localStorage.setItem('vibe-zero.glider.v1', 'parallax')); await lone.route(/parallax\/.*\.bin/, (r) => r.abort());
   await lone.goto(`${base}/?level=4`, { waitUntil: 'load' }); await inTitle(lone); check('fehlt der gemerkte, steht der Limelight da', (await read(lone)).model === 'Limelight');
-  await lone.keyboard.press('Space'); await inTracks(lone); await lone.keyboard.press('Enter'); await inHangar(lone); await lone.keyboard.press('KeyD'); await lone.waitForTimeout(1500); const g = await read(lone);
+  await toTracks(lone); await lone.keyboard.press('Enter'); await inHangar(lone); await lone.keyboard.press('KeyD'); await lone.waitForTimeout(1500); const g = await read(lone);
   check('lässt sich einer nicht laden, bleibt der bisherige', g.name === 'Limelight' && g.glider === 'limelight' && g.shown, g.name);
   await lone.keyboard.press('KeyA'); await parked(lone, 'Longshot'); await lone.keyboard.press('Enter'); await inGrid(lone); check('und die anderen gehen trotzdem', (await read(lone)).model === 'Longshot'); await lone.close();
 }
@@ -73,10 +70,10 @@ async function tasten() {
 async function finger() {
   await Promise.all([['hochkant', 390, 750], ['quer', 844, 340]].map(async ([name, W, H]) => {
     const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: name === 'quer' ? 'reduce' : 'no-preference' });
-    const page = await context.newPage(); watch(page); await page.goto(`${base}/?level=4`, { waitUntil: 'load' }); await inTitle(page);
+    const page = await context.newPage(); watch(page); await last(page, 'race'); await page.goto(`${base}/?level=4`, { waitUntil: 'load' });
     const box = (q) => page.evaluate((n) => { const r = document.querySelector(n).getBoundingClientRect(); return { x: r.x, y: r.y, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, q);
     const tap = async (q) => { const r = await box(q); await page.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2); };
-    await page.touchscreen.tap(W / 2, H / 2); await inTracks(page); await tap('.go'); await inHangar(page); await page.waitForTimeout(500);
+    await toTracks(page); await page.waitForTimeout(200); await tap('.go'); await inHangar(page); await page.waitForTimeout(500);
     const a = await read(page); check(`${name}: Auswahl mit Taste „Race“`, a.pick.length === 3 && a.race.length === 0 && (await page.textContent('.go b')) === 'Race', a.pick.join(' '));
     const [go, rates, title, where, back] = [await box('.go'), await box('.rates g'), await box('.title .name'), await box('.title .where'), await box('.tracks')];
     const apart = (p, q) => p.r < q.x || q.r < p.x || p.b < q.y || q.b < p.y;

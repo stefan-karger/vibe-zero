@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Field } from '../src/game/field';
 import type { ShipFleet } from '../src/render/contracts';
 import { createCourse, Driver } from '../src/sim/driver';
+import { reach, wide } from '../src/sim/contact';
 import { Race } from '../src/sim/race';
 import { FIXED_DT, NEUTRAL_INPUT, ShipSim, type ShipInput } from '../src/sim/ship-sim';
 import { Lookout } from '../src/sim/traffic';
@@ -35,7 +36,8 @@ function pair(a: { s: number; u: number; v: number }, b: { s: number; u: number;
 /** Wie tief zwei Kapseln ineinander stecken. */
 function deep(a: ShipSim, b: ShipSim): number {
   if (Math.abs(a.local.h - b.local.h) > 2) return 0;
-  return 4.2 - Math.hypot(Math.max(0, Math.abs(track.delta(a.local.s, b.local.s)) - 3.1), a.local.u - b.local.u);
+  const near = wide(a.params, b.params); const long = reach(a.params, b.params) - near;
+  return near - Math.hypot(Math.max(0, Math.abs(track.delta(a.local.s, b.local.s)) - long), a.local.u - b.local.u);
 }
 
 const gas = { ...NEUTRAL_INPUT, throttle: 1 };

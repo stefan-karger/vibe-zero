@@ -16,10 +16,9 @@ try {
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => { try { localStorage.setItem('vibe-zero.choice.v1', 'solo'); } catch { /* gesperrt */ } });
   /** `share` = Tempo als Anteil der Spitze. */
-  const open = async (glider, share, track = world) => {
-    await page.goto(`${base}/?track=${track}&glider=${glider}&freeze&level=4`, { waitUntil: 'load' });
+  const open = async (glider, share, track = world, choice = 'solo') => {
+    await page.goto(`${base}/?track=${track}&class=${choice}&glider=${glider}&freeze&level=4`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.vibeZero?.run, null, { timeout: 60000 });
     await page.evaluate(async (share) => {
       const { InputReader } = await import('/src/game/input.ts');
@@ -43,7 +42,7 @@ try {
     return {
       phase: race.phase, clock: race.clock, laps: race.laps, racers: race.order.length, finish: me.finish, best: ghost.best?.time ?? 0, glider: ghost.best?.glider, target: ghost.target,
       seen: ghost.objects.map((o) => o.visible), form: ghost.hologram.form.name, apart: ghost.at ? ghost.at.distanceTo(ship.position) : -1, on: ghost.at !== null, way: sim.distance, v: sim.speed * 3.6, crowd: field.fleet.object.visible,
-      saved, mode: text('mode'), lap: text('lap'), gap: text('gap'), hint: text('choiceHint'), result: text('result'), detail: text('resultDetail'), time: text('time'), bestText: text('best'),
+      saved, mode: text('mode'), lap: text('lap'), gap: text('gap'), hint: text('eventHint'), result: text('result'), detail: `${text('resultGap')}, ${text('resultDetail')}`, time: text('time'), bestText: text('best'),
       versus: document.querySelector('#game').dataset.versus, done: shown('.results .call'), rows: [...document.querySelectorAll('.results g > g')].filter((r) => r.style.display !== 'none').length, place: shown('.rank'), gapShown: shown('.versus .rank'),
     };
   }, KEY);
@@ -107,10 +106,10 @@ try {
   await page.evaluate(() => window.vibeZero.sim.damage(1000)); await run(3);
   check('ohne Energie steht er wieder in der Aufstellung', ['grid', 'lights'].includes((await read()).phase));
 
-  await restart(); await page.keyboard.press('ArrowRight'); await run(0.2);
+  await open('undertow', 0.99, world, 'medium');
   const race = await read();
   check('im Rennen ist der Geist weg und das Feld da', race.racers === 20 && race.laps === 3 && race.crowd && race.target === 0 && race.mode === 'Lap' && race.lap === '1/3' && race.place && !race.gapShown);
-  await page.keyboard.press('ArrowLeft'); await run(0.2);
+  await open('undertow', 0.99);
   check('zurück im Zeitfahren ist er wieder da', (await read()).target === two.finish);
 
   await open('limelight', 1, other);
@@ -121,7 +120,6 @@ try {
   check('Unlesbares im Speicher zählt nicht', (await read()).best === 0);
   await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('gesperrt'); } }));
   await open('limelight', 1);
-  await page.evaluate(() => { window.idle = true; }); await page.keyboard.press('ArrowLeft'); await run(0.1); await page.keyboard.press('ArrowLeft'); await run(0.2);
   const four = await lap(); await restart();
   const kept = await read();
   check('ohne Speicher gilt die Bestzeit für diesen Besuch', four.result === 'New record' && kept.target === four.finish);
