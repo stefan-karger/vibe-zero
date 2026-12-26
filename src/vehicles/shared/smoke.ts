@@ -45,10 +45,12 @@ export class Smoke {
           float across = length(cross(back.xyz, normalize(p - cameraPosition))); float thin = mix(0.35, 1.0, smoothstep(0.04, 0.35, across));
           // Dicht vor der Kamera verschwindet er, sonst fährt man blind. Was man nicht sieht, wird auch nicht gezeichnet
           vPuff = vec4(t, dice, thin * smoothstep(0.0, 0.06, t) * (1.0 - t) * smoothstep(9.0, 36.0, -seen.z), soot); if (vPuff.z < 0.03) size = 0.0;
-          // Der Schein rückt auf die Kamera zu, sonst schneidet ihn die Fahrbahn unten gerade ab. Weit weg bleibt er im Bild gleich groß, auch im Rückspiegel, nah tritt er hinter den Gleiter zurück
+          // Der Schein rückt auf die Kamera zu und steigt mit der Entfernung, sonst schneidet ihn die Fahrbahn unten gerade ab. Weiter vor darf er nicht, sonst färbt er gesunde Gleiter davor.
+          // Weit weg bleibt er im Bild gleich groß, auch im Rückspiegel, nah tritt er hinter den Gleiter zurück
           if (n > ${PUFFS - 1.5}) {
-            p = from.xyz + uUp[which] * 0.4; vFog = fogAt(p); seen = viewMatrix * vec4(p, 1.0); float far = max(1.0, -seen.z);
-            seen.xyz *= 1.0 - min(0.4, 5.0 / far); size = max(1.8, 0.05 * far / projectionMatrix[1][1]); vPuff = vec4(-1.0, 0.0, from.w * mix(0.5, 1.0, smoothstep(10.0, 36.0, far)), 0.0);
+            p = from.xyz + uUp[which] * (0.4 + 0.012 * distance(from.xyz, cameraPosition)); vFog = fogAt(p); seen = viewMatrix * vec4(p, 1.0); float far = max(1.0, -seen.z);
+            float near = 1.0 - min(0.4, max(0.11, 5.0 / far));
+            seen.xyz *= near; size = max(1.8, 0.05 * far * near / projectionMatrix[1][1]); vPuff = vec4(-1.0, 0.0, from.w * mix(0.5, 1.0, smoothstep(10.0, 36.0, far)), 0.0);
           }
           seen.xy += m * position.xy * size; gl_Position = projectionMatrix * seen;
         }`,
