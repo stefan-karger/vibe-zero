@@ -64,6 +64,7 @@ export class Ears {
     drive.draft = drive.alive ? sim.draft : 0;
     drive.scraping = craft.scraping;
     drive.recharging = sim.recharging && drive.alive;
+    drive.hazard = sim.icy || sim.hot;
     drive.hall = sim.grounded ? Math.max(0, Math.min(1, sim.local.frame.curl / GUTTER)) : 0;
     if (drive.alive) this.arches(venue, time);
     if (rivals && drive.alive) this.rank(venue, time);

@@ -347,7 +347,7 @@ export class RaceScreen implements Screen {
     if (!pilot && best) saveBest(world.bestKey, time);
   }
 
-  /** Im Ziel: Die Menge jubelt, je weiter vorn, desto lauter, und der Ansager nennt den Platz. Allein zählt nur die Zeit. */
+  /** Im Ziel: Die Menge jubelt oder das Horn der Station grüßt, je weiter vorn, desto lauter, und der Ansager nennt den Platz. Allein zählt nur die Zeit. */
   private cheer(): void {
     const { audio, vehicle, venue: { sim, world, me: { finish, place } } } = this.game;
     audio.quiet('voice'); // was er noch sagen wollte, zählt nicht mehr

@@ -23,7 +23,7 @@ export type ShotName = SoundName | SampleName;
 export interface Drive {
   /** Der Gleiter ist ganz. Nach einer Explosion schweigt er. */
   alive: boolean;
-  /** Er ist im Ziel und rollt nur noch aus. Jetzt gehört der Ton der Menge. */
+  /** Er ist im Ziel und rollt nur noch aus. Jetzt gehört der Ton denen, die ihn dort begrüßen. */
   done: boolean;
   speed: number;
   throttle: number;
@@ -33,6 +33,8 @@ export interface Drive {
   draft: number;
   scraping: boolean;
   recharging: boolean;
+  /** Er fährt über das Hindernis dieser Strecke, etwa Eis. */
+  hazard: boolean;
   /** Der nächste Gegner: 0 = weit weg, 1 = direkt daneben. */
   rival: number;
   /** Seite, auf der er ist, -1 links bis 1 rechts. */
@@ -50,7 +52,7 @@ export interface Drive {
 
 /** Niemand fährt. */
 export const PARKED: Readonly<Drive> = {
-  alive: false, done: false, speed: 0, throttle: 0, boost: 0, airborne: false, draft: 0, scraping: false, recharging: false,
+  alive: false, done: false, speed: 0, throttle: 0, boost: 0, airborne: false, draft: 0, scraping: false, recharging: false, hazard: false,
   rival: 0, side: 0, doppler: 1, kind: '', hall: 0, stands: 0, standSide: 0,
 };
 
@@ -84,7 +86,7 @@ export class Soundscape {
   private readonly ride: GainNode;
   private readonly spoken: GainNode;
   private shots: GainNode;
-  /** Signale, Ansager und Jubel. */
+  /** Signale, Ansager und der Gruß im Ziel. */
   private calls: GainNode;
   private readonly hum: OscillatorNode[] = [];
   private readonly humTone: BiquadFilterNode;
@@ -103,6 +105,7 @@ export class Soundscape {
   private readonly hall: Bed;
   private readonly scrape: Bed;
   private readonly charge: Bed;
+  private readonly hazard: Bed;
   private readonly rival: Bed;
   private readonly rivalHum: OscillatorNode;
   private readonly rivalPan: StereoPannerNode;
@@ -189,6 +192,8 @@ export class Soundscape {
     pulse.frequency.value = 9;
     for (const [f, level] of [[329.63, 0.4], [493.88, 0.35], [659.26, 0.3], [1318.5, 0.12]] as const) this.osc('triangle', this.gain(level, shimmer)).frequency.value = f;
 
+    this.hazard = new Bed(context, bed);
+
     this.rivalPan = context.createStereoPanner();
     this.rivalPan.connect(bed);
     this.rival = new Bed(context, this.rivalPan);
@@ -227,6 +232,7 @@ export class Soundscape {
     this.charge.play(loops.get('charge'));
     this.air.play(loops.get(`air-${this.place}`) ?? null);
     this.stands.play(loops.get(`stands-${this.place}`) ?? null);
+    this.hazard.play(loops.get(`hazard-${this.place}`) ?? null);
   }
 
   /** `pan` -1 links bis 1 rechts, `rate` macht höher und kürzer. */
@@ -312,6 +318,7 @@ export class Soundscape {
     this.hall.set(on * 0.9 * d.hall * Math.min(1, speed), 0.2, 0.8 + 0.3 * speed);
     this.scrape.set(on && d.scraping ? 1.6 : 0, d.scraping ? 0.015 : 0.05, 0.85 + 0.25 * speed);
     this.charge.set(on && d.recharging ? 1 : 0, 0.06);
+    this.hazard.set(on && d.hazard ? Math.min(2.2, 2.3 * speed) : 0, d.hazard ? 0.05 : 0.12, 0.8 + 0.25 * speed);
     this.meet(d);
     this.air.set(0.62 * Math.max(0.16, 1 - 1.4 * speed), 0.4);
     this.stands.set(1.2 * d.stands, 0.12);
@@ -346,7 +353,7 @@ export class Soundscape {
     this.to(this.rivalPan.pan, d.side, 0.06);
   }
 
-  /** Ab und zu kommt etwas vorbei: in der Stadt ein Flugauto, in der Wüste eine Böe. Bei Tempo hörte es niemand. */
+  /** Ab und zu kommt etwas vorbei: in der Stadt ein Flugauto, in der Wüste eine Böe, in der Polarnacht reißt fern das Eis. Bei Tempo hörte es niemand. */
   private stray(speed: number): void {
     const now = this.context.currentTime;
     if (speed > 0.2 || !this.place) this.strayAt = Math.max(this.strayAt, now + STRAY[0]);

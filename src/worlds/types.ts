@@ -22,7 +22,7 @@ export interface World {
   gate: { high: number; out: number; wide: number; tall: number };
   /** Bei jedem Besuch ist das nächste an der Reihe. */
   songs: readonly [Song, ...Song[]];
-  /** Wie es hier klingt: `air-<id>` immer, `stray-<id>` ab und zu, `crowd-<id>` im Ziel, `stands-<id>` bei den Zuschauern. */
+  /** Wie es hier klingt: `air-<id>` immer, `stray-<id>` ab und zu, `crowd-<id>` im Ziel, `stands-<id>` bei den Zuschauern, `hazard-<id>` auf Eis und in der Hitze. */
   sound: Pack;
   build(scene: Object3D, track: Track): Environment;
 }

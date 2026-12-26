@@ -87,5 +87,16 @@
       "air-mirage": { "of": "mirage_wind_loop_b", "loud": -14 },
       "stands-mirage": { "of": "tribuene_loop", "loud": -14 }
     }
+  },
+  "moondog": {
+    "kbps": 96, "stereo": true,
+    "shots": {
+      "stray-moondog": { "of": ["moondog_eis_01", "moondog_schnee_01", "moondog_eis_02"], "loud": [-8, -17, -8], "fade": 2 },
+      "crowd-moondog": { "of": ["moondog_horn"], "loud": -18, "fade": 1.5 }
+    },
+    "loops": {
+      "air-moondog": { "of": "moondog_wind_loop", "loud": -14 },
+      "hazard-moondog": { "of": "moondog_eis_loop", "loud": -15 }
+    }
   }
 }

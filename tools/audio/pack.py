@@ -5,8 +5,9 @@
 Blender bringt Python, numpy und den MP3-Schreiber mit, mehr braucht es nicht. Die Quellen selbst (WAV, 48 kHz) liegen nicht im Repo.
 Was in welches Paket kommt, wie laut und welche Fassungen, steht in recipe.json daneben.
 
-`loud` ist die Lautheit der lautesten 400 ms in dB (K-gewichtet wie bei LUFS), auf die jeder Klang gebracht wird. So bleibt das
-Verhältnis untereinander gleich, egal wie laut eine Quelle war. Spitzen, die dabei über die Grenze kämen, werden weich gerundet.
+`loud` ist die Lautheit der lautesten 400 ms in dB (K-gewichtet wie bei LUFS), auf die jeder Klang gebracht wird, eine Zahl für
+alle Fassungen oder eine Liste mit einer je Fassung. So bleibt das Verhältnis untereinander gleich, egal wie laut eine Quelle war.
+Spitzen, die dabei über die Grenze kämen, werden weich gerundet.
 
 `tone` hebt oder senkt einzelne Bereiche, etwa damit ein tiefes Brummen auch aus einem Laptop zu hören ist.
 
@@ -74,7 +75,7 @@ def tame(x, loud):
     return x
 
 
-def prepare(source, spec, loop):
+def prepare(source, spec, loop, loud):
     x = load(os.path.join(SOURCES, source + '.wav'))
     if spec.get('mono') and x.shape[1] == 2:
         x = x.mean(1, keepdims=True)
@@ -93,7 +94,7 @@ def prepare(source, spec, loop):
         x = x.copy()
         x[:rise] *= np.linspace(0, 1, rise)[:, None]
         x[-fall:] *= np.linspace(1, 0, fall)[:, None] ** 2
-    return tame(x, spec['loud'])
+    return tame(x, loud)
 
 
 def number(v):
@@ -116,9 +117,11 @@ def pack(name, spec):
         return f'[{number(start)}, {number(start + len(x) / RATE)}]'
 
     for shot, s in spec.get('shots', {}).items():
-        tables['shots'].append(f"    '{shot}': [{', '.join(put(prepare(f, s, False)) for f in s['of'])}],")
+        louds = s['loud'] if isinstance(s['loud'], list) else [s['loud']] * len(s['of'])
+        takes = [put(prepare(source, s, False, loud)) for source, loud in zip(s['of'], louds, strict=True)]
+        tables['shots'].append(f"    '{shot}': [{', '.join(takes)}],")
     for loop, s in spec.get('loops', {}).items():
-        tables['loops'].append(f"    '{loop}': {put(prepare(s['of'], s, True), int(OVERLAP * RATE))},")
+        tables['loops'].append(f"    '{loop}': {put(prepare(s['of'], s, True, s['loud']), int(OVERLAP * RATE))},")
     data = np.concatenate(parts).astype(np.float32)
     # Vorlauf: Stille vorn hält den ersten Klang von dem Stück fern, das manche Browser am Anfang einer MP3 stehen lassen
     path = os.path.join(OUT, name + '.mp3')

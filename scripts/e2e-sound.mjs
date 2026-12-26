@@ -189,8 +189,9 @@ const record = (page) => page.evaluate(async () => {
   window.played = []; window.said = []; window.started = 0; window.stopped = 0;
   const { drive } = Soundscape.prototype;
   window.match = [0, 0];
-  // Klingt der nächste Gegner nach seinem eigenen Gleiter? Gezählt wird, solange er gut zu hören ist
-  Soundscape.prototype.drive = function (d) { drive.call(this, d); if (d.rival > 0.12) { window.match[1]++; if (this.rival.buffer === this.stock.loops.get(`engine-${d.kind}`)) window.match[0]++; } };
+  // Klingt der nächste Gegner nach seinem eigenen Gleiter? Gezählt wird, solange er gut zu hören ist.
+  // Dazu, wie laut das Hindernis klingt, etwa Eis. Ohne Aufnahme ist es still, auch wenn die Lautstärke stimmt
+  Soundscape.prototype.drive = function (d) { drive.call(this, d); window.hazard = this.hazard.recorded ? this.hazard.loud : 0; if (d.rival > 0.12) { window.match[1]++; if (this.rival.buffer === this.stock.loops.get(`engine-${d.kind}`)) window.match[0]++; } };
   Soundscape.prototype.perform = function (solo, name, ...rest) { window.said.push(name); return perform.call(this, solo, name, ...rest); };
   Soundscape.prototype.play = function (name, ...rest) { if (!name.startsWith('stray')) window.played.push(name); return play.call(this, name, ...rest); };
   AudioBufferSourceNode.prototype.start = function (...a) { if (!this.loop) window.started++; return start.apply(this, a); };
@@ -309,7 +310,7 @@ async function passing(world) {
   await page.context().close();
 }
 
-/** Ein Rennen in der Wüste, während in der Auswahl gerade noch die Stadt und ein anderer Gleiter zu hören waren. */
+/** Ein Rennen in der Polarnacht, während in der Auswahl gerade noch die Stadt und ein anderer Gleiter zu hören waren. */
 async function travel(name, options) {
   const { page, seen } = await open(options, undefined, '?rivals=19&class=medium');
   await page.waitForFunction(() => window.vibeZero.titled);
@@ -318,8 +319,8 @@ async function travel(name, options) {
   await page.keyboard.press('Space');
   await page.waitForFunction(() => window.vibeZero.choosing && !window.vibeZero.dark);
   await page.keyboard.press('ArrowRight');
-  await page.waitForFunction(() => window.vibeZero.world === 'mirage' && !window.vibeZero.dark, null, { timeout: 20000 });
-  check(`${name}: die neue Strecke bringt ihre Klänge mit`, await until(page, () => page.evaluate(() => { const { loops } = window.vibeZero.stock; return loops.has('air-mirage') && loops.has('stands-mirage'); }), 10000));
+  await page.waitForFunction(() => window.vibeZero.world === 'moondog' && !window.vibeZero.dark, null, { timeout: 20000 });
+  check(`${name}: die neue Strecke bringt ihre Klänge mit`, await until(page, () => page.evaluate(() => { const { loops } = window.vibeZero.stock; return loops.has('air-moondog') && loops.has('hazard-moondog'); }), 10000));
   if (options.isMobile) check(`${name}: die der alten sind aus dem Speicher`, await page.evaluate(() => !window.vibeZero.stock.loops.has('air-saltglass')));
   await page.waitForTimeout(400);
   await page.keyboard.press('Enter');
@@ -348,6 +349,9 @@ async function travel(name, options) {
   await page.waitForFunction(() => window.vibeZero.race.clock > 7, null, { timeout: 20000 });
   const [same, total] = await page.evaluate(() => window.match);
   check(`${name}: die Gegner klingen nach ihren eigenen Gleitern`, total > 60 && same / total > 0.7, `${same} von ${total}`);
+  // Das Eis liegt auf der linken Hälfte
+  const [ice, beside] = await page.evaluate(async () => { const out = []; const { sim } = window.vibeZero; const zone = sim.track.zones.find(({ kind }) => kind === 'ice'); for (const u of [-0.5, 0.5]) { sim.energy = 100; sim.placeAt(zone.s0 + 60, u, 200); await new Promise((r) => setTimeout(r, 250)); out.push(window.hazard); } return out; });
+  check(`${name}: auf dem Eis klingt es anders als daneben`, ice > 0.5 && beside === 0, `${ice}, ${beside}`);
   check(`${name}: keine Fehler`, seen.errors.length === 0, seen.errors.join(' | '));
   await page.context().close();
 }
@@ -386,7 +390,7 @@ async function packs() {
     if (new Set(names).size !== names.length) bad.push('ein Name kommt zweimal vor');
     const needed = [
       ...['bang', 'blast', 'hit', 'wall', 'boost', 'dash', 'land', 'pass', 'ring', 'up', 'down', 'three', 'two', 'one', 'start', 'final', 'low'], ...Array.from({ length: 8 }, (_, i) => `place-${i + 1}`),
-      ...['flame', 'wind', 'draft', 'hall', 'scrape', 'charge'], ...VEHICLES.flatMap(({ id }) => [`engine-${id}`, `roll-${id}`]), ...WORLDS.flatMap(({ id }) => [`air-${id}`, `stray-${id}`, `crowd-${id}`]),
+      ...['flame', 'wind', 'draft', 'hall', 'scrape', 'charge'], ...VEHICLES.flatMap(({ id }) => [`engine-${id}`, `roll-${id}`]), ...WORLDS.flatMap(({ id, layout }) => [`air-${id}`, `stray-${id}`, `crowd-${id}`, ...(layout.zones.some(({ kind }) => kind === 'ice' || kind === 'heat') ? [`hazard-${id}`] : [])]),
     ];
     for (const name of needed) if (!names.includes(name)) bad.push(`${name} fehlt`);
     for (const [rate, lean] of [[48000, false], [32000, true]]) {
