@@ -70,16 +70,16 @@ function roadMaterial(map: SunMap, { snow, beams, glow }: Prints, track: Track, 
             vec3 sheet = mix(mix(vec3(0.034, 0.120, 0.200), vec3(0.155, 0.300, 0.400), smoothstep(0.30, 0.70, wide.a * 0.45 + fine.a * 0.55)), vec3(0.62, 0.77, 0.85), crack);
             base = mix(mix(base, sheet, bare), vec3(0.78, 0.85, 0.92), dust); clear = bare * (1.0 - 0.8 * max(crack, dust)); bare = max(bare, dust); tilt = (grain.rg - 0.5) * 0.04 * clear;
           }
-          // Schein der Glasbanden und ihrer Lichtleisten auf dem Asphalt wie auf der ersten Strecke. Auf Schnee und Eis fast nichts, dort brennte er aus
+          // Schein der Glasbanden und ihrer Lichtleisten auf dem Asphalt wie auf der ersten Strecke. Auf Schnee fast nichts, dort brennte er aus, auf Eis schwächer
           vec2 q = vec2(vUv.x, 1.0 - vUv.x); q *= q; vec2 far = 1.0 / (1.0 + 60.0 * q); vec2 close = 1.0 / (1.0 + 420.0 * q);
-          vec3 spill = (vec3(0.03, 0.42, 0.48) * (far.x + far.y) * 0.42 + vec3(0.90, 0.28, 0.04) * (close.x + close.y) * (0.55 + 0.45 * cos((vUv.y * 4.0 - 0.35) * 6.2832))) * (1.0 - 0.85 * drift) * (1.0 - 0.6 * clear);
+          vec3 spill = (vec3(0.03, 0.42, 0.48) * (far.x + far.y) * 0.42 + vec3(0.90, 0.32, 0.025) * (close.x + close.y) * (0.55 + 0.45 * cos((vUv.y * 4.0 - 0.35) * 6.2832))) * (1.0 - 0.85 * drift) * (1.0 - 0.6 * clear);
           col = base * (light + spill * 2.2);
           // Flach gesehen glänzt die Fahrbahn matt, das Eis fast wie ein Spiegel
           float graze = 1.0 - abs(dot(v, n)); float edge = graze * graze; edge *= edge; vec3 r = reflect(-v, normalize(n + vec3(tilt.x, 0.0, tilt.y))); float gleam = max(dot(r, MOON), 0.0); gleam *= gleam; gleam *= gleam; gleam *= gleam;
           col += (spill * 0.5 + vSky * (0.30 + 0.9 * clear) + MOONLIGHT * lit * (0.10 * gleam + (0.5 + 0.5 * clear) * gleam * gleam * gleam)) * edge * (1.0 - 0.8 * max(drift, bare) * (1.0 - clear));
           if (clear > 0.01) col += aurora(r) * clear * (0.06 + 0.94 * edge);
           col += t.rgb * t.a * 3.0 * (1.0 - max(drift, bare * 0.75)); // die Leuchtlinien schimmern durchs Eis
-          if (clear > 0.01) col += texture2D(uMap, vUv, 5.0).a * vec3(0.05, 0.75, 0.85) * 1.6 * clear; // und streuen darin gut 3 m weit
+          if (clear > 0.01) { vec2 k = vUv.x - vec2(0.3, 0.7); k *= k; vec2 soft = 1.0 / (1.0 + 900.0 * k); col += (soft.x + soft.y) * vec3(0.05, 0.75, 0.85) * 0.34 * clear; } // und streuen darin gut 3 m weit
         } else {${shell({ light: 'MOONLIGHT', dir: 'MOON', slot: 0.008, lamp: [2.1, 0.60, 0.05], tile, more: ' + snowlight(n)' })}
         }
         gl_FragColor = vec4(applyFog(col, vFog), 1.0);
