@@ -6,7 +6,7 @@ import type { Ground } from '../../shared/sunmap';
 
 /** Schwarzstahl, etwas helleres Blech, Beton, Weißlicht und was der flüssige Stahl anstrahlt. */
 export const STEEL: Look = { skin: Skin.Stone, color: [0.060, 0.052, 0.056], pane: 7, floor: 7 };
-const PLATE: Look = { skin: Skin.Stone, color: [0.115, 0.098, 0.100], pane: 9, floor: 6 };
+export const PLATE: Look = { skin: Skin.Stone, color: [0.115, 0.098, 0.100], pane: 9, floor: 6 };
 export const STONE: Look = { skin: Skin.Stone, color: [0.150, 0.135, 0.135], pane: 6, floor: 6 };
 const WHITE: Look = { skin: Skin.Light, color: [0.36, 0.41, 0.46] };
 const light = (r: number, g: number, b: number): Look => ({ skin: Skin.Light, color: [r, g, b] });
@@ -16,13 +16,13 @@ const SCORCHED = light(0.030, 0.0072, 0.0040);
 const CHERRY = [0.050, 0.0036, 0.0022] as const;
 /** Glüht nur, solange der Turm heizt: Diese Oberfläche liest `uHeat`, siehe hull.ts. */
 const HOT: Look = { skin: Skin.Gold, color: [0.085, 0.072, 0.074], pane: 11, floor: 5 };
-const UP = new Vector3(0, 1, 0);
+export const UP = new Vector3(0, 1, 0);
 export const SIGN = { wide: 34, high: 2.9, up: 27.4, out: 4.45, ground: [0.010, 0.009, 0.010], ink: [1.5, 1.6, 1.7] } as const satisfies Sign;
 
 /** Ein Bau um (x, z), um `spin` gedreht: Punkt aus Metern längs, hoch und quer. */
-const place = (land: Ground, x: number, z: number, spin: number, sink = 4): ((u: number, y: number, v: number) => Vector3) => { const y0 = land.height(x, z) - sink; const c = Math.cos(spin); const s = Math.sin(spin); return (u, y, v) => new Vector3(x + u * c - v * s, y0 + y, z + u * s + v * c); };
+export const place = (land: Ground, x: number, z: number, spin: number, sink = 4): ((u: number, y: number, v: number) => Vector3) => { const y0 = land.height(x, z) - sink; const c = Math.cos(spin); const s = Math.sin(spin); return (u, y, v) => new Vector3(x + u * c - v * s, y0 + y, z + u * s + v * c); };
 type Spot = ReturnType<typeof place>;
-const box = (at: Spot, y: number, p: number, q: number): Vector3[] => [[p, q], [p, -q], [-p, -q], [-p, q]].map(([u, v]) => at(u!, y, v!));
+export const box = (at: Spot, y: number, p: number, q: number): Vector3[] => [[p, q], [p, -q], [-p, -q], [-p, q]].map(([u, v]) => at(u!, y, v!));
 const round = (at: Spot, y: number, r: number, n: number, u = 0, v = 0): Vector3[] => outline(0, 0, 0, n, 0, (a) => [Math.cos(a) * r, Math.sin(a) * r]).map((p) => at(u + p.x, y, v + p.z));
 
 /** Vier Beine mit Kreuzen, nach oben schmaler: das Gerüst eines Schachtturms. */
@@ -60,13 +60,15 @@ function furnace(b: Body, land: Ground): void {
 function stoves(b: Body, land: Ground, x: number, z: number, spin: number, high: number, r: number): void {
   const at = place(land, x, z, spin); const gap = r * 2.7;
   for (const k of [-1, 0, 1]) b.skin([[0, 1], [0.84, 1], [0.92, 0.86], [0.975, 0.55], [1, 0.12]].map(([t, q]) => round(at, high * t!, r * q!, 16, k * gap)), PLATE);
-  b.pipe([at(-gap, high * 0.985, 0), at(-gap, high * 1.09, 0), at(gap, high * 1.09, 0), at(gap, high * 0.985, 0)], () => r * 0.16, STEEL, 8); b.pipe([at(-gap * 1.5, high * 0.12, r * 1.25), at(gap * 1.5, high * 0.12, r * 1.25)], () => r * 0.24, STEEL, 8);
+  b.pipe([at(-gap, high * 0.985, 0), at(-gap, high * 1.09, 0), at(gap, high * 1.09, 0), at(gap, high * 0.985, 0)], () => r * 0.16, STEEL, 8); b.pipe([at(-gap * 1.5, high * 0.12, r * 1.2), at(gap * 1.5, high * 0.12, r * 1.2)], () => r * 0.24, STEEL, 8);
 }
 
+export const HOLDER = { x: 2390, z: -1010, r: 88, high: 118, posts: 14 } as const;
 /** Gasometer: flacher Zylinder in einem Kranz aus Führungssäulen. */
-function gasholder(b: Body, land: Ground, x: number, z: number, r: number, high: number): void {
+function gasholder(b: Body, land: Ground): void {
+  const { x, z, r, high, posts: n } = HOLDER;
   const at = place(land, x, z, 0, 6); b.skin([round(at, 0, r, 28), round(at, high * 0.62, r, 28), round(at, high * 0.70, r * 0.55, 28)], PLATE, { smooth: false });
-  const n = 14; const p = (i: number, y: number): Vector3 => { const a = (i / n) * Math.PI * 2; return at(Math.cos(a) * (r + 5), y, Math.sin(a) * (r + 5)); };
+  const p = (i: number, y: number): Vector3 => { const a = (i / n) * Math.PI * 2; return at(Math.cos(a) * (r + 5), y, Math.sin(a) * (r + 5)); };
   for (let i = 0; i < n; i++) { b.beam(p(i, 0), p(i, high), UP, 2.4, 2.4, STEEL); for (const y of [0.55, 1]) b.beam(p(i, high * y), p(i + 1, high * y), UP, 2.2, 1.6, STEEL); }
 }
 
@@ -74,7 +76,7 @@ function gasholder(b: Body, land: Ground, x: number, z: number, r: number, high:
 function hall(b: Body, land: Ground, x: number, z: number, long: number, wide: number, high: number, spin: number, slots = 0, look = STEEL): void {
   const at = place(land, x, z, spin, 5); b.skin([box(at, 0, long / 2, wide / 2), box(at, high, long / 2, wide / 2)], look, { smooth: false });
   const n = Math.round(long / 46); for (let i = 0; i < n; i++) { const u = -long / 2 + ((i + 0.5) * long) / n; b.beam(at(u - 9, high + 7, -wide / 2), at(u - 9, high + 7, wide / 2), UP, 16, 5, look); }
-  for (let i = 0; i < slots; i++) for (const side of [-1, 1]) { const u = (i - (slots - 1) / 2) * long * 0.27; b.beam(at(u, high * 0.22, side * (wide / 2 + 0.6)), at(u, high * 0.86, side * (wide / 2 + 0.6)), at(1, 0, 0).sub(at(0, 0, 0)), 5.5, 1, WHITE); }
+  for (let i = 0; i < slots; i++) for (const side of [-1, 1]) { const u = (i - (slots - 1) / 2) * long * 0.27; b.beam(at(u, high * 0.22, side * (wide / 2 + 0.4)), at(u, high * 0.86, side * (wide / 2 + 0.4)), at(1, 0, 0).sub(at(0, 0, 0)), 5.5, 1, WHITE); }
 }
 
 /** Ein Bogen, wie er in Saltglass über der Fahrbahn steht, auf zwei Sockeln, quer zur z-Achse. */
@@ -90,9 +92,11 @@ function coolingRow(b: Body, land: Ground): void {
   hall(b, land, 2440, 1520, 380, 170, 105, 0, 0, PLATE);
 }
 
+/** Das Abstichhaus am Ende der Gießrinne. Von hier gehen die Pfannen zur Halle. */
+export const TAP = { x: 3300, z: 420, spin: 0.1, deep: 40 } as const;
 /** Alle Bauten des Werks. */
 export function works(b: Body, land: Ground): void {
-  mainTower(b, land); furnace(b, land); stoves(b, land, 1650, -240, 0.95, 150, 24); stoves(b, land, -1120, 940, 1.45, 235, 40); gasholder(b, land, 2390, -1010, 88, 118);
+  mainTower(b, land); furnace(b, land); stoves(b, land, 1650, -240, 0.95, 150, 24); stoves(b, land, -1120, 940, 1.45, 235, 40); gasholder(b, land);
   hall(b, land, 1500, 330, 460, 120, 78, 0.10, 3, PLATE);
   // Hinter dieser dunklen Zeile steht die offene Gießhalle, von ihr sieht man nur den Schein im Dampf. Zwei schlanke Kamine überragen sie
   hall(b, land, 3790, -760, 760, 150, 120, Math.PI / 2 + 0.05); hall(b, land, 3860, 220, 900, 150, 96, Math.PI / 2 - 0.08); hall(b, land, 3960, -330, 420, 90, 150, Math.PI / 2);
@@ -100,10 +104,10 @@ export function works(b: Body, land: Ground): void {
   hall(b, land, 1500, 2350, 1300, 140, 92, 0.05); hall(b, land, -1900, 720, 900, 130, 88, Math.PI / 2 + 0.1); hall(b, land, 3050, -2850, 900, 140, 96, 0.5);
   coolingRow(b, land);
   // Gießrinne: aufgeständert, von einem Abstichhaus zum nächsten. Man sieht nur die Rückwand, oben hell, nach unten verrußt
-  { const [a, c] = [new Vector3(3440, 60, -1050), new Vector3(3300, 60, 420)]; const side = c.clone().sub(a).cross(UP).normalize().multiplyScalar(-1); const wall = (y: number, d: number, high: number, look: Look): void => { const o = side.clone().multiplyScalar(d).add(new Vector3(0, y, 0)); b.beam(a.clone().add(o), c.clone().add(o), UP, high, 1.4, look); };
+  { const [a, c] = [new Vector3(3440, 60, -1050), new Vector3(TAP.x, 60, TAP.z)]; const side = c.clone().sub(a).cross(UP).normalize().multiplyScalar(-1); const wall = (y: number, d: number, high: number, look: Look): void => { const o = side.clone().multiplyScalar(d).add(new Vector3(0, y, 0)); b.beam(a.clone().add(o), c.clone().add(o), UP, high, 1.4, look); };
     b.beam(a, c, UP, 7, 17, STEEL); wall(5, -7.5, 5, STEEL); wall(9, 7.6, 13, PLATE); wall(12.4, 6.6, 2.2, POUR); wall(8.6, 6.6, 5.2, SCORCHED); wall(16.6, 7.6, 2, STEEL);
     for (let i = 0; i <= 14; i++) { const p = a.clone().lerp(c, i / 14); b.beam(new Vector3(p.x, land.height(p.x, p.z) - 3, p.z), p, UP, 6, 9, STONE); }
-    for (const p of [a, c]) { const at = place(land, p.x, p.z, 0.1); b.skin([box(at, 0, 34, 40), box(at, 74, 34, 40), box(at, 88, 20, 40)], PLATE, { smooth: false }); } }
+    for (const p of [a, c]) { const at = place(land, p.x, p.z, TAP.spin); b.skin([box(at, 0, 34, TAP.deep), box(at, 74, 34, TAP.deep), box(at, 88, 20, TAP.deep)], PLATE, { smooth: false }); } }
   // Ein fertiger Bogen, noch dunkelrot, unter seinem Portalkran
   { const [x, z] = [760, 440]; const y = land.height(x, z); arch(b, land, x, z, CHERRY);
     for (const k of [-1, 1]) { b.beam(new Vector3(x + k * 22, y + 43, z), new Vector3(x + k * 22, y + 70, z), UP, 1, 1, STEEL); for (const v of [-10, 10]) b.beam(new Vector3(x + k * 62, y - 3, z + v), new Vector3(x + k * 58, y + 70, z + v * 0.4), UP, 4, 4, STEEL); }
@@ -134,7 +138,7 @@ export function mains(b: Body, track: Track, land: Ground): void {
 /** Starttor: ein schwerer Portalkran, an dem Ampel und Schild hängen. */
 export function gate(b: Body, track: Track, land: Ground): void {
   const f = track.frameAt(0); const w = f.width / 2 + 9; const at = (x: number, y: number, z = 0): Vector3 => f.pos.clone().addScaledVector(f.right, x).addScaledVector(UP, y).addScaledVector(f.tangent, z - 1.6);
-  for (const side of [-1, 1]) for (const k of [-1, 1]) { const foot = at(side * (w + 6), 0, k * 12); foot.y = land.height(foot.x, foot.z) - 3; b.beam(foot, at(side * w, 27, k * 3), f.tangent, 4.4, 4.4, PLATE, 3, 3); }
+  for (const side of [-1, 1]) for (const k of [-1, 1]) { const foot = at(side * (w + 6), 0, k * 12); foot.y = land.height(foot.x, foot.z) - 3; b.beam(foot, at(side * w, 29, k * 3), f.tangent, 4.4, 4.4, PLATE, 3, 3); }
   b.beam(at(-w - 5, 32.6), at(w + 5, 32.6), f.tangent, 8, 9, PLATE); b.beam(at(-SIGN.wide / 2 - 0.7, SIGN.up, -2.45), at(SIGN.wide / 2 + 0.7, SIGN.up, -2.45), f.tangent, 0.7, SIGN.high + 0.9, STEEL);
-  for (const x of [-15, 15]) b.beam(at(x, 28, -2.2), at(x, 30, -2.2), f.tangent, 1, 1, STEEL); b.beam(at(-w + 2, 27.6, 1.5), at(w - 2, 27.6, 1.5), f.tangent, 2.2, 0.4, WHITE);
+  for (const x of [-15, 15]) b.beam(at(x, 28, -2.2), at(x, 30, -2.2), f.tangent, 1, 1, STEEL); b.beam(at(-w + 2, 28, 1.5), at(w - 2, 28, 1.5), f.tangent, 2.2, 0.4, WHITE);
 }

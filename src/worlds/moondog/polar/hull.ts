@@ -19,7 +19,7 @@ export function hullMaterial(moon: SunMap, glow: Glow): ShaderMaterial {
       varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin;
       ${FOG_FRAGMENT} ${MOONSHINE} ${SUNMAP_FRAGMENT}
       /** Fuge der Breite w je Einheit. Wird sie schmaler als ein Bildpunkt, bleibt ihr Mittelwert. */
-      float seam(float x, float w) { float p = fwidth(x); float f = abs(fract(x) - 0.5) * 2.0; return mix(smoothstep(1.0 - w - p, 1.0 - w + p, f), w, smoothstep(0.35, 1.1, p)); }
+      float seam(float x, float w) { float p = fwidth(x) + 1e-5; float f = abs(fract(x) - 0.5) * 2.0; return mix(smoothstep(1.0 - w - p, 1.0 - w + p, f), w, smoothstep(0.35, 1.1, p)); }
       void main() {
         vec3 v = normalize(vView); vec3 n = normalize(vN); n *= sign(dot(n, v) + 1e-5); vec3 col;
         if (vSkin > 2.5) col = vCol * 2.6;

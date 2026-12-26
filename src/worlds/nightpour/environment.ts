@@ -12,11 +12,15 @@ import { cold, HEAT, kindle, type Heat } from './works/heat';
 import { hullMaterial } from './works/hull';
 import { clouds, skyDome, steam } from './works/sky';
 import { gate, mains, PORTAL, SIGN, STONE, works } from './works/structures';
+import { nearby, RACK, STACKER } from './works/nearby';
 import { groundMesh, Yard } from './works/yard';
+
+/** Bogenlänge des Portals vor dem Hitzefeld. */
+const portalAt = (track: Track): number => track.zones.find((z) => z.kind === 'heat')!.s0 - PORTAL.ahead;
 
 /** Tafel am Portal, so breit wie die Fahrbahn darunter: Schraffiert ist, was heiß ist, daneben bleibt sie dunkel. */
 function heatSign(track: Track, heat: IUniform<Heat>): Mesh {
-  const f = track.frameAt(track.zones.find((z) => z.kind === 'heat')!.s0 - PORTAL.ahead); const wide = f.width; const { low, high } = PORTAL;
+  const f = track.frameAt(portalAt(track)); const wide = f.width; const { low, high } = PORTAL;
   const mesh = new Mesh(new PlaneGeometry(wide, high), new ShaderMaterial({
     name: 'hitzetafel', uniforms: { uAir: shared.uAir, uHeat: heat },
     vertexShader: `${FOG_VERTEX} varying vec2 vAt; void main() { vAt = position.xy; vec4 w = modelMatrix * vec4(position, 1.0); vFog = fogAt(w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -32,7 +36,7 @@ function heatSign(track: Track, heat: IUniform<Heat>): Mesh {
 
 /** Alles Gebaute neben und unter der Fahrbahn. */
 export function buildBodies(track: Track, yard: Yard): { arch: Body; under: Body; plant: Body; posts: Post[] } {
-  const arch = new Body(); gate(arch, track, yard); const under = new Body(); const posts = pillars(under, track, yard, STONE); const plant = new Body(); works(plant, yard); mains(plant, track, yard); return { arch, under, plant, posts };
+  const arch = new Body(); gate(arch, track, yard); const under = new Body(); const posts = pillars(under, track, yard, STONE); const plant = new Body(); works(plant, yard); mains(plant, track, yard); nearby(plant, track, yard); return { arch, under, plant, posts };
 }
 
 /** Steckt der Punkt im Boden oder in einem Pfeiler? */
@@ -52,6 +56,6 @@ export function createFoundry(scene: Object3D, track: Track): Environment {
     // Weich nur, wer in der Aufstellung zwischen Rennen und Zeitfahren wechselt. Nach einem Neustart steht das Werk sofort, wie es soll
     update(_camera, dt, _time, race) { const waits = race.phase !== 'green'; kindle(heat.value, race, waits && waited ? dt : Infinity); waited = waits; },
     solid(at) { return solidAt(at, yard, posts); },
-    arches: [0], stands: [], rear: 5000 /* sonst verschwände der Heizturm mitten auf der Geraden vor dem hellen Dampf */, dispose() {},
+    arches: [0, portalAt(track), RACK, STACKER], stands: [], rear: 5000 /* sonst verschwände der Heizturm mitten auf der Geraden vor dem hellen Dampf */, dispose() {},
   };
 }

@@ -11,7 +11,7 @@ export function hullMaterial(heat: IUniform<Heat>, yard: Yard): ShaderMaterial {
     vertexShader: `attribute vec4 aCol; varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin; ${FOG_VERTEX}
       void main() { vN = normal; vView = cameraPosition - position; vUv = uv; vCol = aCol.rgb / 255.0; vCol *= vCol; vSkin = aCol.a; vFog = fogAt(position); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin; ${FOG_FRAGMENT} ${NIGHTSHIFT} ${HEAT} uniform float uTime; ${glut(yard.height(FURNACE.x, FURNACE.z))}
-      float seam(float x, float w) { float p = fwidth(x); float f = abs(fract(x) - 0.5) * 2.0; return mix(smoothstep(1.0 - w - p, 1.0 - w + p, f), w, smoothstep(0.35, 1.1, p)); }
+      float seam(float x, float w) { float p = fwidth(x) + 1e-5; float f = abs(fract(x) - 0.5) * 2.0; return mix(smoothstep(1.0 - w - p, 1.0 - w + p, f), w, smoothstep(0.35, 1.1, p)); }
       void main() {
         vec3 v = normalize(vView); vec3 n = normalize(vN); n *= sign(dot(n, v) + 1e-5); vec3 col;
         // Glühender Guss ist rund, zum Rand hin und an den Fugen seiner Segmente dunkler, Lampen und flüssiger Stahl leuchten gleichmäßig

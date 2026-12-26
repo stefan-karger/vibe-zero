@@ -4,11 +4,12 @@ import { nightpourFoundry } from '../src/worlds/nightpour/layout';
 import { AWAKE, cold, kindle } from '../src/worlds/nightpour/works/heat';
 import { Yard } from '../src/worlds/nightpour/works/yard';
 import { WAKE } from '../src/sim/race';
-import { FURNACE, works } from '../src/worlds/nightpour/works/structures';
+import { nearby } from '../src/worlds/nightpour/works/nearby';
+import { FURNACE, gate, mains, works } from '../src/worlds/nightpour/works/structures';
 import { Body } from '../src/worlds/shared/body';
 import type { Post } from '../src/worlds/shared/pillars';
 import { Track, type TrackFrame } from '../src/track/track';
-import { blocked, nearRoad, Triangles } from './geometry';
+import { blocked, nearRoad, Parts, Triangles } from './geometry';
 
 const track = new Track(nightpourFoundry); const yard = new Yard(); const STEP = 5;
 let frames: TrackFrame[]; let built: Triangles; let posts: Post[];
@@ -37,7 +38,12 @@ describe('Stahlwerk', () => {
         return super.skin(...args);
       }
     }
-    works(new Probe(), yard); expect(parts).toBeGreaterThan(300); expect(open).toEqual([]);
+    const probe = new Probe(); works(probe, yard); nearby(probe, track, yard); expect(parts).toBeGreaterThan(300); expect(open).toEqual([]);
+  });
+
+  it('lässt nichts schweben und kein Rohr weit frei hängen', () => {
+    const near = new Parts(yard); nearby(near, track, yard); expect(near.span()).toBeLessThan(80);
+    const all = new Parts(yard); gate(all, track, yard); works(all, yard); mains(all, track, yard); nearby(all, track, yard); expect(all.floating()).toEqual([]);
   });
 
   it('stützt sie überall, und jede Stütze steht in der Schlacke', () => {

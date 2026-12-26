@@ -1,5 +1,7 @@
 import { Vector3, type BufferGeometry } from 'three';
 import { isTube, type Track, type TrackFrame } from '../src/track/track';
+import { Body } from '../src/worlds/shared/body';
+import type { Ground } from '../src/worlds/shared/sunmap';
 
 /** Alle Dreiecke in der Nähe der Fahrbahn, nach Kacheln sortiert. Prüft die fertige Geometrie, nicht die Absicht der Bauteile. */
 export class Triangles {
@@ -47,4 +49,50 @@ export function blocked(track: Track, frames: readonly TrackFrame[], mesh: Trian
     }
   });
   return bad;
+}
+
+interface Part { name: string; min: Vector3; max: Vector3; dots: Vector3[]; hulls: { n: Vector3; d: number }[][]; grounded: boolean }
+
+const holds = (q: Part, p: Vector3, gap: number): boolean => p.x > q.min.x - gap && p.x < q.max.x + gap && p.y > q.min.y - gap && p.y < q.max.y + gap && p.z > q.min.z - gap && p.z < q.max.z + gap && q.hulls.some((h) => h.every(({ n, d }) => n.dot(p) < d + gap));
+
+/** Sammelt jeden Aufruf als eigenes Teil und findet, was nirgends anliegt. Zwei Teile hängen zusammen, wenn eine Kante des einen im anderen steckt oder höchstens `gap` davor endet. */
+export class Parts extends Body {
+  readonly parts: Part[] = [];
+  readonly pipes: { path: readonly Vector3[]; r: number }[] = [];
+  private readonly land: Ground;
+  constructor(land: Ground) { super(); this.land = land; }
+
+  override pipe(...args: Parameters<Body['pipe']>): this { this.pipes.push({ path: args[0], r: args[1](0) }); return super.pipe(...args); }
+
+  override skin(...args: Parameters<Body['skin']>): this {
+    const rings = args[0]; const all = rings.flat(); const min = all[0]!.clone(); const max = all[0]!.clone(); for (const p of all) { min.min(p); max.max(p); }
+    const dots: Vector3[] = []; const line = (a: Vector3, b: Vector3): void => { const n = Math.ceil(a.distanceTo(b) / 0.8); for (let i = 0; i <= n; i++) dots.push(a.clone().lerp(b, i / Math.max(1, n))); };
+    const hulls: Part['hulls'] = [];
+    for (const [i, r] of rings.entries()) {
+      for (const [k, p] of r.entries()) line(p, r[(k + 1) % r.length]!); const next = rings[i + 1]; if (!next) break; r.forEach((p, k) => line(p, next[k]!));
+      // Ein Abschnitt zwischen zwei Ringen, von Ebenen begrenzt, die nach außen zeigen
+      const mid = [...r, ...next].reduce((s, p) => s.add(p), new Vector3()).divideScalar(r.length * 2); const planes: { n: Vector3; d: number }[] = [];
+      const plane = (a: Vector3, b: Vector3, c: Vector3): void => { const n = b.clone().sub(a).cross(c.clone().sub(a)); if (n.lengthSq() < 1e-8) return; n.normalize(); let d = n.dot(a); if (n.dot(mid) > d) { n.negate(); d = -d; } planes.push({ n, d }); };
+      r.forEach((p, k) => { const q = (k + 1) % r.length; plane(p, r[q]!, next[k]!); plane(next[q]!, next[k]!, r[q]!); }); if (r.length > 2) { plane(r[0]!, r[1]!, r[2]!); plane(next[0]!, next[1]!, next[2]!); }
+      hulls.push(planes);
+    }
+    this.parts.push({ name: `${all[0]!.x.toFixed(0)},${all[0]!.y.toFixed(0)},${all[0]!.z.toFixed(0)}`, min, max, dots, hulls, grounded: all.some((p) => p.y < this.land.height(p.x, p.z)) });
+    return super.skin(...args);
+  }
+
+  /** Das längste Stück eines Rohrs, unter dem nichts liegt, was es trägt. */
+  span(): number {
+    let most = 0;
+    for (const { path, r } of this.pipes) { let free = 0; for (let i = 1; i < path.length; i++) { const long = path[i]!.distanceTo(path[i - 1]!); const n = Math.ceil(long); for (let k = 0; k < n; k++) {
+      const p = path[i - 1]!.clone().lerp(path[i]!, k / n); p.y -= r + 0.2; free = this.parts.some((q) => holds(q, p, 0)) ? 0 : free + long / n; most = Math.max(most, free); } } }
+    return most;
+  }
+
+  /** Teile, die über keine Berührung mit dem Boden verbunden sind. */
+  floating(gap = 0.05): string[] {
+    const { parts } = this; const held = new Set(parts.filter((p) => p.grounded)); const queue = [...held]; const near = (a: Part, b: Part): boolean => a.min.x < b.max.x + gap && b.min.x < a.max.x + gap && a.min.y < b.max.y + gap && b.min.y < a.max.y + gap && a.min.z < b.max.z + gap && b.min.z < a.max.z + gap;
+    const inside = (a: Part, b: Part): boolean => a.dots.some((p) => holds(b, p, gap));
+    while (queue.length) { const a = queue.pop()!; for (const b of parts) if (!held.has(b) && near(a, b) && (inside(a, b) || inside(b, a))) { held.add(b); queue.push(b); } }
+    return parts.filter((p) => !held.has(p)).map((p) => p.name);
+  }
 }
