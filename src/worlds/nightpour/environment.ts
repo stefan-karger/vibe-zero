@@ -47,10 +47,10 @@ export const solidAt = (at: Vector3, yard: Yard, posts: readonly Post[]): boolea
 /** Baut das Stahlwerk im Cinder Basin. */
 export function createFoundry(scene: Object3D, track: Track): Environment {
   let waited = false; const enter = (): void => { setAir(NIGHT); waited = false; }; enter();
-  const root = new Group(); root.name = 'umgebung'; const yard = new Yard(); const heat: IUniform<Heat> = { value: cold() }; const sheet = clouds(); const hull = hullMaterial(heat, yard);
+  const root = new Group(); root.name = 'umgebung'; const yard = new Yard(); const heat: IUniform<Heat> = { value: cold() }; const sheet = clouds(); const hull = hullMaterial(heat, sheet, yard);
   const { arch, under, plant, signs, posts } = buildBodies(track, yard);
   for (const [name, body] of Object.entries({ tor: arch, stuetzen: under, werk: plant })) { const mesh = new Mesh(body.geometry(), hull); mesh.name = name; root.add(mesh); }
-  root.add(groundMesh(yard), gateSign(track, track.name, SIGN), heatSign(track, heat), bladeMesh(signs), skyDome(), steam(sheet, heat, yard));
+  root.add(groundMesh(yard, sheet), gateSign(track, track.name, SIGN), heatSign(track, heat), bladeMesh(signs), skyDome(), steam(sheet, heat, yard));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); scene.add(root); root.updateMatrixWorld(true);
   const craft = new LightOnCraft(track, ON_CRAFT);
   return {

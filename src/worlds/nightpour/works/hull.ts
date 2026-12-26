@@ -1,16 +1,16 @@
-import { DoubleSide, ShaderMaterial, type IUniform } from 'three';
+import { DoubleSide, ShaderMaterial, type DataTexture, type IUniform } from 'three';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
 import { glut, HEAT, type Heat } from './heat';
 import { FURNACE } from './structures';
 import { NIGHTSHIFT, type Yard } from './yard';
 
 /** Stahl und Schiefer mit Fugen, Schüttgut (`Skin.Glass`, Glas gibt es hier nicht) mit Korn, dazu Flächen, die leuchten. Was zur Gießhalle zeigt, ist rostrot angehaucht, was von ihr weg zeigt, blau vom Nachthimmel. */
-export function hullMaterial(heat: IUniform<Heat>, yard: Yard): ShaderMaterial {
+export function hullMaterial(heat: IUniform<Heat>, sheet: DataTexture, yard: Yard): ShaderMaterial {
   return new ShaderMaterial({
-    name: 'bauwerk', side: DoubleSide, uniforms: { uAir: shared.uAir, uTime: shared.uTime, uHeat: heat },
+    name: 'bauwerk', side: DoubleSide, uniforms: { uAir: shared.uAir, uTime: shared.uTime, uHeat: heat, uClouds: { value: sheet } },
     vertexShader: `attribute vec4 aCol; varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin; ${FOG_VERTEX}
       void main() { vN = normal; vView = cameraPosition - position; vUv = uv; vCol = aCol.rgb / 255.0; vCol *= vCol; vSkin = aCol.a; vFog = fogAt(position); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin; ${FOG_FRAGMENT} ${NIGHTSHIFT} ${HEAT} uniform float uTime; const vec3 COOL = vec3(-0.80, 0.35, 0.49); ${glut(yard.height(FURNACE.x, FURNACE.z))}
+    fragmentShader: `varying vec3 vN; varying vec3 vView; varying vec2 vUv; varying vec3 vCol; flat varying float vSkin; ${FOG_FRAGMENT} ${NIGHTSHIFT} ${HEAT} uniform float uTime; uniform sampler2D uClouds; const vec3 COOL = vec3(-0.80, 0.35, 0.49); ${glut(yard.height(FURNACE.x, FURNACE.z))}
       float seam(float x, float w) { float p = fwidth(x) + 1e-5; float f = abs(fract(x) - 0.5) * 2.0; return mix(smoothstep(1.0 - w - p, 1.0 - w + p, f), w, smoothstep(0.35, 1.1, p)); }
       void main() {
         vec3 v = normalize(vView); vec3 n = normalize(vN); n *= sign(dot(n, v) + 1e-5); vec3 col;
@@ -21,7 +21,7 @@ export function hullMaterial(heat: IUniform<Heat>, yard: Yard): ShaderMaterial {
           float edge = 1.0 - max(dot(n, v), 0.0); edge *= edge; edge *= edge; float gap = max(seam(vUv.x, 0.03), seam(vUv.y, 0.03));
           float warm = max(dot(n, GLOW), 0.0); col = vCol * (1.0 - 0.5 * gap) * (ambient(n) * 2.2 + EMBER * 0.36 * warm + vec3(0.110, 0.145, 0.260) * max(dot(n, COOL), 0.0)) + EMBER * 0.035 * edge * (0.15 + warm);
           // Schlacke und Erz sind körnig und liegen fleckig, sonst stünden ihre Flanken da wie Papier
-          if (vSkin > 0.5 && vSkin < 1.5) { vec3 p = cameraPosition - vView; col *= 0.55 + 0.55 * grain(p.xz / 21.0) + 0.35 * grain((p.xz + p.y) / 4.3); }
+          if (vSkin > 0.5 && vSkin < 1.5) { vec3 p = cameraPosition - vView; col *= 0.10 + 1.10 * texture2D(uClouds, p.xz / 360.0).r + 0.75 * texture2D(uClouds, (p.xz + p.y) / 74.0).g; }
           // Leitung und Schacht glühen, solange der Turm heizt, an den Fugen dunkler
           if (vSkin > 1.5) { col += vec3(0.36, 0.019, 0.012) * glut(cameraPosition - vView) * (1.0 - 0.7 * gap) * (0.55 + 0.45 * max(dot(n, v), 0.0)) * (0.92 + 0.08 * sin(uTime * 1.7)); }
         }
