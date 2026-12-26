@@ -2,6 +2,19 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.23.0] - 2026-12-26
+
+Every glider casts a shadow on the road.
+
+### Added
+
+- **Shadows.** A soft shadow sits on the road below every glider, in the shape of that glider. It follows the road through pipes, loops and over crests, fades as the glider rises, and lies on boost pads and recharge strips too. On Mirage Meridian the sun adds a second one to the side, on Moondog Ridge the moon does. You see it in the race, on the grid, while choosing a glider and at the ceremony. It costs about one percent of the time for a picture.
+- A second [trailer](https://stefan-karger.github.io/vibe-zero/trailer-titles.mp4), with titles: four gliders, four tracks, three modes, one cup. It is 23 seconds long and loops.
+
+### Changed
+
+- The road has lost its faded slanted patches. On wet asphalt they looked like shadows with nothing above them.
+
 ## [0.22.1] - 2026-12-26
 
 A new trailer with the Arclight Cup.
