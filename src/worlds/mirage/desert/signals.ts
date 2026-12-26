@@ -7,7 +7,7 @@ import { AMBER, DARK } from './looks';
 
 const MAGENTA = [1.9, 0.10, 0.92] as const;
 /** Was als Nächstes kommt: eine Raute vor der Röhre, zwei vor der Brücke ohne Banden, drei vor dem Looping. Meter bis dorthin. */
-const AHEAD = [{ mark: 'tubeIn', m: 560, side: -1 }, { mark: 'bridge', m: 180, side: -1 }, { mark: 'loopIn', m: 330, side: -1 }] as const;
+const AHEAD = [{ mark: 'tubeIn', m: 560, side: -1 }, { mark: 'bridge', m: 180, side: -1 }, { mark: 'loopIn', m: 265, side: -1 }] as const;
 /** Die zwei engsten Kurven ohne Bau daneben. `mark` liegt am Ausgang, die Tafeln stehen so viele Meter davor, außen. */
 const BENDS = [{ mark: 'return', boards: [560, 500, 440, 380], out: -1 }, { mark: 'canyon', boards: [640, 580, 520, 460], out: 1 }] as const;
 

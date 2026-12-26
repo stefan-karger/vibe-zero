@@ -50,7 +50,8 @@ function roadMaterial(map: SunMap, tile: number): ShaderMaterial {
           // Flach gesehen glänzt der Asphalt: der Himmel überall, die Sonne auf der Seite, auf der sie steht
           float graze = 1.0 - abs(dot(v, n)); float edge = graze * graze; edge *= edge;
           float gleam = max(dot(reflect(-v, n), SUN), 0.0); gleam *= gleam; gleam *= gleam; gleam *= gleam;
-          col += (vSky * 0.20 * edge + SUNLIGHT * lit * edge * (0.03 * gleam + 0.20 * gleam * gleam * gleam)) * (1.0 - 0.7 * drift);
+          // Der Himmel am Horizont ist sandfarben, auf dem Asphalt bliebe davon nur Braun. Darum zählt seine Helligkeit, die Farbe bleibt kühl
+          col += (dot(vSky, vec3(0.3, 0.5, 0.2)) * vec3(0.62, 0.78, 1.10) * 0.20 * edge + SUNLIGHT * lit * edge * (0.03 * gleam + 0.08 * gleam * gleam * gleam)) * (1.0 - 0.7 * drift);
           col += t.rgb * t.a * 3.0 * (1.0 - drift);
         } else {${shell({ light: 'SUNLIGHT', dir: 'SUN', slot: 0.012, lamp: [2.3, 0.62, 0.05], tile })}
         }

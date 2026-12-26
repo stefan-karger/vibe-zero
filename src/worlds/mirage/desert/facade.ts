@@ -47,7 +47,7 @@ export function facadeMaterial(sun: SunMap): ShaderMaterial {
           float slab = stripe(vUv.y, 0.12); float post = stripe(vUv.x, 0.07); vec2 cell = floor(vec2(vUv.x + 0.5, vUv.y + 0.5)); vec2 fw = fwidth(vUv); float fine = 1.0 - smoothstep(0.25, 0.8, max(fw.x, fw.y));
           // Jalousien und Licht reichen immer über ein paar Fenster eines Stockwerks, einzelne helle Scheiben sähen aus wie Flecken
           float blind = 0.0; float lamp = 0.0; float bent = 0.0; float glitter = 0.22; // aus der Ferne ist davon nichts zu sehen
-          if (fine > 0.0) { vec2 suite = vec2(floor(cell.x / 5.0 + 0.37 * cell.y), cell.y); float dice = hash(suite); blind = step(0.84, dice) * fine; lamp = step(abs(dice - 0.4), 0.0225) * fine; float own = hash(cell + 3.0); bent = (own - 0.5) * 0.014 * fine; glitter = mix(0.22, 0.08 + 0.9 * step(0.82, own), fine); } // die Sonne blitzt nur in einzelnen Scheiben, nie auf dem ganzen Block
+          if (fine > 0.0) { vec2 suite = vec2(floor(cell.x / 5.0 + 0.37 * cell.y), cell.y); float dice = hash(suite); blind = step(0.84, dice) * fine; lamp = step(abs(dice - 0.4), 0.0225) * fine; float own = hash(cell + 3.0); bent = (own - 0.5) * 0.014 * fine; glitter = mix(0.22, 0.08 + 0.55 * step(0.82, own), fine); } // die Sonne blitzt nur in einzelnen Scheiben, nie auf dem ganzen Block
           vec3 inside = vCol * 0.10 + blind * vec3(0.040, 0.036, 0.032) + lamp * vec3(0.34, 0.20, 0.08) + (1.0 - fine) * vec3(0.05, 0.036, 0.022);
           float spot = glint * glint; spot *= spot; spot *= spot; spot *= spot; spot *= spot; spot *= spot;
           // Von weit unten gesehen spiegelt die Fassade vor allem den Himmel, nicht den Horizont
