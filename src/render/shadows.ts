@@ -19,6 +19,9 @@ export interface Sun {
 export const SPOT = 16;
 /** So weit vor und hinter dem Gleiter wird die Fahrbahn abgetastet, in Metern: etwa seine halbe Länge. */
 const REACH = 6;
+/** Die Fahrbahn besteht aus ebenen Stücken. So weit weichen sie von der gedachten Fläche ab: immer, und je nach Wölbung mal dem Quadrat ihrer Länge, längs 8 m. */
+export const FLAT = 0.05;
+export const FACET = 0.13;
 /** Je Meter, den der Schatten der Sonne zur Seite rückt, zählt er um so viel näher an der Kamera: Weiter außen weicht die Fahrbahn stärker von der gedachten Fläche ab. */
 export const SLANT = 0.06;
 /** Mehr nie, in Metern: Darüber schwebt schon der Rumpf, und den dunkelt er nicht ab. */
@@ -152,7 +155,7 @@ export class Shadows {
           vEdge = vec3(c.x + q.x, abs(c.y), c.y);
           vec4 at = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * at;
           // Die Fahrbahn besteht aus ebenen Stücken und ragt in Röhren über die gedachte Fläche. Darum zählt eine Tiefe, die um so viel vor ihr liegt
-          float cell = vEdge.y / 7.0; float lift = min(${LIFT}, 0.05 + 0.13 * cell * cell * abs(a.w) + ${(0.13 * 64).toFixed(2)} * abs(b.w) + ${SLANT} * length(off));
+          float cell = vEdge.y / 7.0; float lift = min(${LIFT}, ${FLAT} + ${FACET} * (cell * cell * abs(a.w) + 64.0 * abs(b.w)) + ${SLANT} * length(off));
           vec3 eye = cameraPosition - w; float far = length(eye); float near = 1.0 - min(0.5, lift / max(abs(dot(eye, n)), 0.05 * far));
           at.xyz *= near; vec4 front = projectionMatrix * at; gl_Position.z = front.z / front.w * gl_Position.w;
         }`,
@@ -173,6 +176,4 @@ export class Shadows {
     const { spots, light } = this; const o = slot * SPOT; if (!spot) { spots.fill(0, o, o + SPOT); return; }
     spots.set(spot, o); spots[o + 15] = form + spot[15]!; if (sun) light.set(sun.dir.x, sun.dir.y, sun.dir.z, sun.share); else light.set(0, 0, 0, 0);
   }
-
-  dispose(): void { this.object.geometry.dispose(); this.object.material.dispose(); }
 }

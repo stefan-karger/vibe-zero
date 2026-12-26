@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { ACROSS, ALONG, CELL, Footing, LIFT, silhouette, SLANT } from '../src/render/shadows';
+import { ACROSS, ALONG, CELL, FACET, FLAT, Footing, LIFT, silhouette, SLANT } from '../src/render/shadows';
 import { createFrame, createSurfacePoint, isTube, type Track, type TrackLocal } from '../src/track/track';
 import { VEHICLES } from '../src/vehicles';
 import { trackOf, WORLDS } from '../src/worlds';
@@ -44,16 +44,16 @@ describe.each(WORLDS.map((world) => ({ track: trackOf(world) })))('Schatten auf 
   const sky = { [DESERT_TRACK]: DESERT.dir, [POLAR_TRACK]: POLAR.dir }[track.name];
   it.runIf(sky)('der Sonne tauchen auch neben dem Gleiter nicht in die Fahrbahn', () => {
     let worst = -Infinity; let where = '';
-    for (let s = 5; s < track.length; s += 7) for (const lane of [-0.8, -0.3, 0, 0.5]) {
-      const f = track.frameAt(s); const u = (lane * f.width) / 2; const spot = footing.under(above(track, s, u), s); if (!spot) continue;
+    for (let s = 5; s < track.length; s += 7) for (const lane of [-0.8, -0.3, 0, 0.5]) for (const h of [HOVER, 3]) {
+      const f = track.frameAt(s); const u = (lane * f.width) / 2; const spot = footing.under(above(track, s, u, h), s); if (!spot) continue;
       p.fromArray(spot, 0); n.fromArray(spot, 4); t.fromArray(spot, 8); r.crossVectors(t, n).normalize(); const up = sky!.dot(n); if (up < 0.13) continue; // flacher fällt kaum noch Licht auf die Fahrbahn
-      const x = -sky!.dot(r) * HOVER / up; const y = -sky!.dot(t) * HOVER / up; const away = Math.hypot(x, y); if (away > 12) continue;
+      const x = -sky!.dot(r) * h / up; const y = -sky!.dot(t) * h / up; const away = Math.hypot(x, y); if (away > 12) continue;
       for (const [dx, dy] of [[0, 0], [-2.5, 0], [2.5, 0], [0, -4], [0, 4]] as const) {
         const [a, b] = [x + dx, y + dy]; const q = p.clone().addScaledVector(r, a).addScaledVector(t, b).addScaledVector(n, 0.5 * (spot[7]! * a * a + spot[11]! * b * b));
         const to = track.locate(q, s + b, local); if (!isTube(to.frame) && Math.abs(to.u) > to.frame.width / 2) continue;
         // Wie der Shader ihn nach vorn holt
-        const cell = Math.abs(spot[13]!) / 7; const lift = Math.min(LIFT, 0.05 + 0.13 * cell * cell * Math.abs(spot[7]!) + 8.32 * Math.abs(spot[11]!) + SLANT * away);
-        if (-to.h - lift > worst) { worst = -to.h - lift; where = `s=${s} u=${u.toFixed(1)} away=${away.toFixed(1)}`; }
+        const cell = Math.abs(spot[13]!) / 7; const lift = Math.min(LIFT, FLAT + FACET * (cell * cell * Math.abs(spot[7]!) + 64 * Math.abs(spot[11]!)) + SLANT * away);
+        if (-to.h - lift > worst) { worst = -to.h - lift; where = `s=${s} u=${u.toFixed(1)} h=${h} away=${away.toFixed(1)}`; }
       }
     }
     expect(worst, where).toBeLessThan(0);
