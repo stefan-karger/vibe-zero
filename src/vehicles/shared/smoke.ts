@@ -35,7 +35,7 @@ export class Smoke {
         uniform float uTime; uniform vec4 uFrom[${TRAILS}]; uniform vec4 uBack[${TRAILS}]; uniform vec3 uUp[${TRAILS}]; varying vec2 vUv; varying vec4 vPuff; ${FOG_VERTEX}
         void main() {
           int which = int(position.z) / ${PUFFS}; float n = mod(position.z, ${PUFFS}.0); vec4 from = uFrom[which]; vec4 back = uBack[which];
-          float run = uTime * 2.7 + n / ${PUFFS}.0 + back.w * 0.37; float t = fract(run); float dice = fract(sin(floor(run) * 12.9898 + n * 78.233 + back.w * 3.7) * 43758.5453);
+          float run = uTime * 2.7 + n / ${PUFFS - 1}.0 + back.w * 0.37; float t = fract(run); float dice = fract(sin(floor(run) * 12.9898 + n * 78.233 + back.w * 3.7) * 43758.5453);
           vec3 p = from.xyz + back.xyz * (0.4 + 34.0 * t) + (vec3(dice, fract(dice * 7.3), fract(dice * 13.7)) - 0.5) * 2.2 * t + uUp[which] * (0.3 + 4.6 * t);
           vec4 seen = viewMatrix * vec4(p, 1.0); float size = 0.55 + 2.3 * sqrt(t); float turn = 6.283 * dice; mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
           vUv = position.xy; vFog = fogAt(p);
@@ -48,7 +48,7 @@ export class Smoke {
           // Der Schein rückt auf die Kamera zu, sonst schneidet ihn die Fahrbahn unten gerade ab. Weit weg bleibt er im Bild gleich groß, auch im Rückspiegel, nah tritt er hinter den Gleiter zurück
           if (n > ${PUFFS - 1.5}) {
             p = from.xyz + uUp[which] * 0.4; vFog = fogAt(p); seen = viewMatrix * vec4(p, 1.0); float far = max(1.0, -seen.z);
-            seen.xyz *= 1.0 - min(0.3, 4.0 / far); size = max(1.8, 0.07 * far / projectionMatrix[1][1]); vPuff = vec4(-1.0, 0.0, from.w * mix(0.5, 1.0, smoothstep(10.0, 36.0, far)), 0.0);
+            seen.xyz *= 1.0 - min(0.4, 5.0 / far); size = max(1.8, 0.05 * far / projectionMatrix[1][1]); vPuff = vec4(-1.0, 0.0, from.w * mix(0.5, 1.0, smoothstep(10.0, 36.0, far)), 0.0);
           }
           seen.xy += m * position.xy * size; gl_Position = projectionMatrix * seen;
         }`,

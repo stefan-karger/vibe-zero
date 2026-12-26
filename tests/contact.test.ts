@@ -218,21 +218,26 @@ describe('Druckwelle', () => {
       const race = new Race(track, ships); race.phase = 'green';
       const half = a.local.frame.width / 2; a.placeAt(STRAIGHT, (side * (half - 7.5)) / half, 280); b.placeAt(STRAIGHT + 1, (side * (half - 3)) / half, 280);
       b.push(0, side * 12); b.energy = energy; a.hit(200, 0, side);
-      let walls = 0;
-      for (let t = 0; t < 0.35; t += FIXED_DT) { for (const s of ships) { s.events.length = 0; s.step(NEUTRAL_INPUT); } race.step(FIXED_DT); if (b.sideSpeed() * side < 0) walls++; }
+      let walls = 0; let heard = 0;
+      for (let t = 0; t < 0.35; t += FIXED_DT) { for (const s of ships) { s.events.length = 0; s.step(NEUTRAL_INPUT); } race.step(FIXED_DT); if (b.sideSpeed() * side < 0) walls++; if (b.events.some((e) => e.type === 'wall')) heard++; }
       expect(b.lost, `Energie ${energy}, Seite ${side}`).toBe(false);
       expect(b.energy).toBeGreaterThanOrEqual(5);
       expect(walls).toBeGreaterThan(0); // er ist wirklich an der Bande abgeprallt
+      expect(heard).toBeGreaterThan(0); // und man hört es
     }
   });
 
   it('wirkt überall vom Knall weg, auch auf der Hauswand und kopfüber', () => {
-    for (const s0 of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k) => (k * track.length) / 12)) for (const side of [-1, 1]) {
+    const ups: number[] = [];
+    for (let s0 = 0; s0 < track.length; s0 += 60) for (const side of [-1, 1]) {
+      ups.push(track.frameAt(s0).up.y);
       const ships = [0, 1].map(() => new ShipSim(track, HANDLING)); const [a, b] = ships as [ShipSim, ShipSim];
       const race = new Race(track, ships); a.placeAt(s0, 0, 250); b.placeAt(s0 + 3, side * 0.35, 250);
       const before = b.sideSpeed(); race.contacts.burst(race.racers[0]!);
-      expect((b.sideSpeed() - before) * side).toBeGreaterThan(5);
+      expect((b.sideSpeed() - before) * side, `s=${s0}`).toBeGreaterThan(5);
     }
+    expect(Math.min(...ups)).toBeLessThan(-0.95); // die Probe steht wirklich kopf
+    expect(ups.some((y) => Math.abs(y) < 0.1)).toBe(true); // und einmal auf der Wand
   });
 
   it('trifft niemanden, der weit darüber fliegt', () => {

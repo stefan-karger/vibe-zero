@@ -108,6 +108,8 @@ export class ShipSim {
   private started = false;
   private dashCooldown = 0;
   private damageCooldown = 0;
+  /** So lange kostet die Bande nach einer Druckwelle nichts. */
+  private spared = 0;
   private overRoad = true;
   private readonly right = new Vector3();
   private readonly tmp = new Vector3();
@@ -149,7 +151,7 @@ export class ShipSim {
     this.odometer = track.delta(0, f.s);
     this.nextLine = track.length;
     this.started = false;
-    this.dashCooldown = this.damageCooldown = 0;
+    this.dashCooldown = this.damageCooldown = this.spared = 0;
     this.overRoad = true;
     this.events.length = 0;
   }
@@ -235,7 +237,7 @@ export class ShipSim {
   shock(amount: number, least: number, near: number, side: number): void {
     this.events.push({ type: 'wave', near, side });
     this.damage(Math.min(amount, Math.max(0, this.energy - least)));
-    this.damageCooldown = Math.max(this.damageCooldown, 0.4);
+    this.spared = 0.4;
   }
 
   /** Weg seit der Ziellinie in Metern, über alle Runden. In der Aufstellung davor negativ. */
@@ -277,6 +279,7 @@ export class ShipSim {
     this.dashLeft = Math.max(0, this.dashLeft - dt);
     this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     this.damageCooldown = Math.max(0, this.damageCooldown - dt);
+    this.spared = Math.max(0, this.spared - dt);
 
     const bothLean = input.leanLeft && input.leanRight;
     const leanTarget = bothLean ? 0 : (input.leanRight ? 1 : 0) - (input.leanLeft ? 1 : 0);
@@ -495,7 +498,7 @@ export class ShipSim {
       this.vel.multiplyScalar(1 - Math.min(0.4, out * p.wallSpeedLoss));
       if (this.damageCooldown <= 0 && out > p.wallDamageMin) {
         this.damageCooldown = p.wallDamageCooldown;
-        this.damage(Math.min(p.wallDamageMax, out * p.wallDamage));
+        if (!this.spared) this.damage(Math.min(p.wallDamageMax, out * p.wallDamage));
         this.events.push({ type: 'wall', impact: out, side });
       }
       // Nase von der Wand wegdrehen, sonst bohrt man sich bei Vollgas fest.

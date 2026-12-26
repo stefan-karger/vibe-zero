@@ -157,7 +157,7 @@ export class Contacts {
       // Wer genau dahinter fährt, wird halb so weit zur Seite gedrückt wie einer daneben
       const across = Math.max(0.5, Math.abs(du) / Math.hypot(ds, du, 1));
       sim.push((WAVE.along * near * ds) / Math.hypot(ds, du, 1), WAVE.aside * near * across * side);
-      sim.turnAway(-side, WAVE.turn);
+      sim.turnAway(-side, WAVE.turn * near);
       sim.shock(racer.finish ? 0 : WAVE.most * near, WAVE.least, near, -side);
     }
   }
