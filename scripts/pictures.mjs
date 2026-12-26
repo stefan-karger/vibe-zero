@@ -163,4 +163,4 @@ try {
 } finally {
   await browser.close();
 }
-if (want('plan')) for (const track of ['saltglass', 'moondog', 'mirage']) execFileSync(process.execPath, ['scripts/plot-map.ts', track], { stdio: 'inherit' });
+if (want('plan')) for (const track of ['saltglass', 'moondog', 'mirage', 'nightpour']) execFileSync(process.execPath, ['scripts/plot-map.ts', track], { stdio: 'inherit' });

@@ -1,14 +1,15 @@
 // Zeichnet die Streckenpläne fürs README aus denselben Daten, aus denen das Spiel Strecke und Umgebung baut.
-// node scripts/plot-map.ts saltglass|moondog|mirage [ausgabe.webp]   braucht Chrome und ImageMagick (magick)
+// node scripts/plot-map.ts saltglass|moondog|mirage|nightpour [ausgabe.webp]   braucht Chrome und ImageMagick (magick)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Plan, Spot } from './maps/plan.ts';
 import './ts-resolve.mjs';
 const { isTube } = await import('../src/track/track.ts');
+const { LAPS } = await import('../src/sim/race.ts');
 
 const world = process.argv[2] ?? '';
-if (!['saltglass', 'moondog', 'mirage'].includes(world)) throw new Error('node scripts/plot-map.ts saltglass|moondog|mirage [ausgabe.webp]');
+if (!['saltglass', 'moondog', 'mirage', 'nightpour'].includes(world)) throw new Error('node scripts/plot-map.ts saltglass|moondog|mirage|nightpour [ausgabe.webp]');
 const plan = ((await import(`./maps/${world}.ts`)) as Record<string, Plan>)[world]!;
 const { track, sections: SECTIONS } = plan;
 const out = process.argv[3] ?? plan.file;
@@ -37,8 +38,8 @@ const strand = (d: string, color = '#7fefff', wide = 7, glow = true): void => { 
 const dress = (from: number, to: number): void => {
   for (const [a, b] of plan.open ?? []) if (a < to && b > from) strand(piece(Math.max(a, from), Math.min(b, to)), '#ff4fc3');
   for (const z of track.zones) {
-    const color = { recharge: '#a4f04a', dash: '#ffd866', gap: '#ff4fc3', ice: '#ffffff' }[z.kind as string]; if (!color || z.s0 < from || z.s1 > to) continue;
-    if (z.kind === 'ice') { parts.push(`<path d="${piece(z.s0, z.s1, (z.u0 + z.u1) * 2)}" fill="none" stroke="${color}" stroke-width="${(z.u1 - z.u0) * 4}"/>`); continue; } // liegt nur auf einer Hälfte
+    const color = { recharge: '#a4f04a', dash: '#ffd866', gap: '#ff4fc3', ice: '#ffffff', heat: '#ff4a3d' }[z.kind as string]; if (!color || z.s0 < from || z.s1 > to || (z.stage ?? LAPS - 1) < LAPS - 1) continue; // so wie in der letzten Runde
+    if (z.kind === 'ice' || z.kind === 'heat') { parts.push(`<path d="${piece(z.s0, z.s1, (z.u0 + z.u1) * 2)}" fill="none" stroke="${color}" stroke-width="${(z.u1 - z.u0) * 4}"/>`); continue; } // liegt nur auf einer Hälfte
     const pad = z.kind === 'dash' ? 16 : 0;
     parts.push(`<path d="${piece(z.s0 - pad, z.s1 + pad)}" fill="none" stroke="${color}" stroke-width="8"/>`);
   }

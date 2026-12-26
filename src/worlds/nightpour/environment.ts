@@ -38,7 +38,7 @@ export function buildBodies(track: Track, yard: Yard): { arch: Body; under: Body
 /** Steckt der Punkt im Boden oder in einem Pfeiler? */
 export const solidAt = (at: Vector3, yard: Yard, posts: readonly Post[]): boolean => at.y < yard.height(at.x, at.z) || posts.some(([x, z, r, top]) => at.y < top && Math.hypot(at.x - x, at.z - z) < r);
 
-/** Baut das Stahlwerk im Cinder Basin. ENTWURF für die Probe auf Verwechslung. */
+/** Baut das Stahlwerk im Cinder Basin. */
 export function createFoundry(scene: Object3D, track: Track): Environment {
   let waited = false; const enter = (): void => { setAir(NIGHT); waited = false; }; enter();
   const root = new Group(); root.name = 'umgebung'; const yard = new Yard(); const heat: IUniform<Heat> = { value: cold() }; const sheet = clouds(); const hull = hullMaterial(heat, yard);
