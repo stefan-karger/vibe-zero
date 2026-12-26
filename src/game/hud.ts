@@ -6,18 +6,17 @@ import type { Vehicle } from '../vehicles/types';
 import type { World } from '../worlds';
 import type { AlarmLevel } from './alarm';
 import { cap, Chooser } from './chooser';
-import { CHOICES, DRIVERS, LEVELS, type Choice } from './drivers';
+import { DRIVERS, LEVELS, type Choice } from './drivers';
 import { Minimap } from './minimap';
 import type { Stage } from './stage';
 import { trace, Visor, type Point } from './visor';
+import { formatTime, ordinal } from './words';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** Rückspiegel: Abstände vom rechten und oberen Bildrand in rem. Die Oberkante ist die Visierlinie. */
 const MIRROR = { left: 29, right: 5, top: 2.8, height: 7, cut: 1.3 } as const;
 const LINE = 2.8;
-/** Mitten der vier Wörter der Auswahl in rem, dazu die Pfeile. Auf kleinen Bühnen enger. */
-const WORDS = { wide: [-13.4, -2.6, 6.6, 16, -20.6, 20.4], small: [-12.9, -2.4, 6.4, 15.3, -19.9, 19.7] } as const;
 const SEGMENTS = 20;
 
 /** Tasten vor dem Losfahren, für Tastatur und Gamepad. Am Touchscreen stehen die Hinweise an den Feldern selbst. */
@@ -37,12 +36,6 @@ const SAY = {
   pad: { go: 'Hit the throttle', again: 'Start: race again', retry: 'Start: try again', lost: 'Press Start to restart' },
   touch: { go: 'Tap Start', again: '', retry: '', lost: 'Tap the arrow to restart' },
 } as const;
-
-/** 2 → 2nd, 11 → 11th. */
-function ordinal(n: number): string {
-  const teen = n % 100 > 10 && n % 100 < 14;
-  return `${n}${(!teen && ['th', 'st', 'nd', 'rd'][n % 10]) || 'th'}`;
-}
 
 export interface HudState {
   kmh: number;
@@ -78,8 +71,8 @@ export interface HudState {
   me: Racer;
   /** Schnellste Runde dieses Rennens. */
   fastest: number;
-  /** Auswahl für den nächsten Start, null = gerade nicht möglich. */
-  choice: Choice | null;
+  /** In der Aufstellung: was hier gefahren wird. Sonst leer. */
+  event: string;
   /** Was gerade läuft. */
   level: Choice;
 }
@@ -88,14 +81,6 @@ export interface HudState {
 const ROWS = 6;
 
 const millis = (t: number): number => Math.round(t * 1000);
-
-export function formatTime(t: number): string {
-  if (t <= 0) return '–:––.–––';
-  const ms = millis(t);
-  const m = Math.floor(ms / 60000);
-  const s = Math.floor(ms / 1000) % 60;
-  return `${m}:${String(s).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
-}
 
 /** −0.53 oder +0.53, gleichauf 0.00. */
 function signed(t: number): string {
@@ -220,7 +205,7 @@ export class Hud {
       if (svg.classList.contains('message')) this.message(svg, y0 - visor.height / 2);
       if (svg.classList.contains('lamps')) this.lampRow(svg, y0 - visor.height / 2);
       if (svg.classList.contains('results')) this.resultTable(svg, y0 - visor.height / 2);
-      if (svg.classList.contains('choice')) this.choiceRow(svg, y0 - visor.height / 2);
+      if (svg.classList.contains('event')) this.eventRow(svg, y0 - visor.height / 2);
     }
     this.map.layout();
     this.chooser.layout();
@@ -238,8 +223,8 @@ export class Hud {
     this.map.chart(track);
   }
 
-  /** Startbildschirm: `wait` zeigt nur die Aufforderung, `go` gar nichts. Null beendet ihn. */
-  title(state: 'wait' | 'go' | null): void {
+  /** Startbildschirm: `wait` zeigt nur die Aufforderung, `cards` die Karten, `go` gar nichts. Null beendet ihn. */
+  title(state: 'wait' | 'cards' | 'go' | null): void {
     this.flag('title', state ?? 'none');
     this.flag('opening', false);
   }
@@ -373,25 +358,13 @@ export class Hud {
     this.resultAt = -1;
   }
 
-  private choiceRow(svg: SVGSVGElement, y0: number): void {
+  /** In der Aufstellung: was gefahren wird und wie es losgeht. */
+  private eventRow(svg: SVGSVGElement, y0: number): void {
     const { rem } = this.visor;
     const place = (name: string, at: Record<string, number>): void => { for (const [k, v] of Object.entries(at)) svg.querySelector(name)!.setAttribute(k, v.toFixed(1)); };
-    const y = y0 + 2.6 * rem;
     place('ellipse', { rx: 30 * rem, ry: 3.4 * rem, cy: y0 + 2.8 * rem });
-    const at = WORDS[this.stage.layout === 'wide' ? 'wide' : 'small'];
-    CHOICES.forEach((name, i) => place(`.${name}`, { x: at[i]! * rem, y }));
-    place('.fine', { x: 0, y: y + 2 * rem });
-    const tip = (x: number, dir: number): string => `${trace([[x, y - 1.35 * rem], [x + dir * 0.9 * rem, y - 0.55 * rem], [x, y + 0.25 * rem]])}Z`;
-    svg.querySelector('.arrows')!.setAttribute('d', tip(at[4] * rem, -1) + tip(at[5] * rem, 1));
-  }
-
-  /** Tippflächen über den vier Wörtern der Auswahl, in Pixeln ab der Ecke der Bühne. Sie stoßen aneinander, keine ist flacher als ein Daumen. */
-  wordBoxes(): { x: number; y: number; width: number; height: number }[] {
-    const { width, rem } = this.visor;
-    const top = parseFloat(this.root.querySelector<SVGElement>('.choice')!.style.top);
-    const edges = [-19.6, -6, 1.4, 11.4, 19.6];
-    const height = Math.max(48, 5.4 * rem);
-    return CHOICES.map((_, i) => ({ x: width / 2 + edges[i]! * rem, y: top + 2.2 * rem - height / 2, width: (edges[i + 1]! - edges[i]!) * rem, height }));
+    place('.what', { x: 0, y: y0 + 2.6 * rem });
+    place('.fine', { x: 0, y: y0 + 4.6 * rem });
   }
 
   private help(svg: SVGSVGElement, y0: number): void {
@@ -428,7 +401,7 @@ export class Hud {
     this.slots.get(name)!.textContent = value;
   }
 
-  /** Platz, Runde, Ampel, Ergebnis und Auswahl. */
+  /** Platz, Runde, Ampel, Ergebnis und Aufstellung. */
   private raceInfo(s: HudState): void {
     const { race, me, trial } = s;
     this.flag('race', race !== null && !trial);
@@ -443,11 +416,12 @@ export class Hud {
     // Die Ampel bleibt nach Grün kurz stehen, dann ist sie weg
     const lamps = !race ? 0 : race.phase !== 'green' ? race.lamps : race.clock < 0.9 ? 4 : 0;
     this.flag('lamps', lamps);
-    this.flag('choice', s.choice ?? 'none');
+    this.flag('event', s.event !== '');
+    this.text('event', s.event);
     const done = race !== null && me.finish > 0;
     const say = SAY[this.stage.device];
     const rivals = (race?.racers.length ?? 20) - 1;
-    this.text('choiceHint', done ? ((s.choice ?? s.level) === 'solo' ? say.retry : say.again) : `${say.go} to ${!trial ? `race ${rivals} rival${rivals === 1 ? '' : 's'}` : trial.target ? 'race your ghost' : 'set a time'}`);
+    if (!done) this.text('eventHint', `${say.go} to ${!trial ? `race ${rivals} rival${rivals === 1 ? '' : 's'}` : trial.target ? 'race your ghost' : 'set a time'}`);
     this.flag('done', done);
     if (!done) this.resultAt = -1;
     else if (trial) this.verdict(me.finish, trial);

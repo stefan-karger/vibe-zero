@@ -1,11 +1,13 @@
 import { Vector3, type Object3D } from 'three';
 import type { Game } from '../../app/game';
 import type { Screen } from '../../app/screen';
-import { loadChoice, saveBest, saveChoice } from '../../app/storage';
+import { saveBest } from '../../app/storage';
 import { EnergyAlarm } from '../../game/alarm';
-import { CHOICES, type Choice } from '../../game/drivers';
-import { formatTime, type HudState } from '../../game/hud';
+import { CUP } from '../../game/cup';
+import { LEVELS, type Choice } from '../../game/drivers';
+import type { HudState } from '../../game/hud';
 import type { Presses } from '../../game/input';
+import { formatTime } from '../../game/words';
 import type { FrameLook } from '../../render/pipeline';
 import { Driver } from '../../sim/driver';
 import { LAPS, type Race } from '../../sim/race';
@@ -45,8 +47,6 @@ export class RaceScreen implements Screen {
   private readonly panel: HudState;
   /** Was gerade läuft: das Zeitfahren oder eine der drei Klassen. */
   private choice: Choice;
-  /** Gewählt mit links und rechts in der Aufstellung und im Ziel, gilt ab dem nächsten Start. */
-  private nextChoice: Choice;
   /** Steht noch in der Aufstellung und wartet auf Gas. */
   private waiting = true;
   /** Seit dem letzten Bildschirm war das Gas schon einmal los. Sonst begänne das Rennen mit demselben Tastendruck. */
@@ -80,15 +80,14 @@ export class RaceScreen implements Screen {
   constructor(game: Game, craft: Craft) {
     this.game = game;
     this.craft = craft;
-    const { config, audio, display } = game;
+    const { audio, display } = game;
     display.scene.add(...this.ghost.objects);
     this.ears = new Ears(audio, craft, display.chase);
-    this.choice = config.rivals === 0 ? 'solo' : config.choice ?? (config.auto === 'none' ? CHOICES.find((c) => c === loadChoice()) : undefined) ?? 'medium';
-    this.nextChoice = this.choice;
+    this.choice = game.session.choice;
     this.panel = {
       kmh: 0, energy: 0, maxEnergy: 100, boosting: false, draft: false, boostReady: true, recharging: false, lap: 1,
       lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', detail: '', record: false, showHelp: false, x: 0, z: 0,
-      alarm: 0, pulse: 0, race: null, trial: null, me: game.venue.me, fastest: 0, choice: null, level: this.choice,
+      alarm: 0, pulse: 0, race: null, trial: null, me: game.venue.me, fastest: 0, event: '', level: this.choice,
     };
     // Am Touchscreen startet der Finger beim Aufsetzen, der Ton öffnet erst beim Loslassen. Die erste Lampe kommt dann nach
     audio.opened = () => { if (this.lamps === 1 && game.time - this.litAt < LATE) this.callLamp(); };
@@ -165,7 +164,7 @@ export class RaceScreen implements Screen {
   restart(fresh = true): void {
     const { pads, venues, venue: { field, sim, pilot, cruise, cruiseEyes } } = this.game;
     pads.go = false; // am Touchscreen gibt es kein Gas zum Festhalten, dort wartet „Start“
-    this.choice = this.nextChoice;
+    this.choice = this.game.session.choice;
     this.waiting = true;
     if (fresh) {
       venues.dice.rewind();
@@ -241,7 +240,6 @@ export class RaceScreen implements Screen {
       audio.hush();
       this.restart();
     }
-    this.pick(pressed);
     this.launch(pilot ? 1 : input.throttle);
     pads.stand = this.waiting ? 'wait' : this.racing && this.finished ? 'done' : 'run';
     this.rest += dt;
@@ -259,20 +257,6 @@ export class RaceScreen implements Screen {
     const against = sim.speed > 20 && sim.vel.dot(sim.local.frame.tangent) < 0;
     this.wrongWayFor = against ? this.wrongWayFor + dt : 0;
     if (this.lostFor > 0) this.mourn(dt);
-  }
-
-  /** Klasse wählen, in der Aufstellung und am Rechner auch im Ziel. */
-  private pick({ step, choice }: Presses): void {
-    const { config, stage, audio } = this.game;
-    if ((!step && !choice) || config.rivals === 0 || !(this.waiting || (this.finished && stage.layout === 'wide'))) return;
-    const before = this.nextChoice;
-    this.nextChoice = choice ?? CHOICES[Math.max(0, Math.min(CHOICES.length - 1, CHOICES.indexOf(before) + step))]!;
-    if (this.nextChoice !== before) {
-      this.game.openSound();
-      audio.play('pick');
-    }
-    saveChoice(this.nextChoice);
-    if (this.waiting && this.nextChoice !== this.choice) this.restart(false);
   }
 
   /** Kein Menü: Gas geben, und die Ampel beginnt. */
@@ -453,9 +437,17 @@ export class RaceScreen implements Screen {
     contacts.touched = 0;
   }
 
+  /** Was hier gefahren wird, für die Aufstellung. */
+  private get event(): string {
+    const { session } = this.game;
+    if (this.choice === 'solo') return 'Time trial';
+    const { name } = LEVELS[this.choice];
+    return session.mode === 'cup' ? `${CUP.name}, race ${session.raced + 1} of ${CUP.tracks.length}` : `Race, ${name}`;
+  }
+
   /** Gibt Anzeige und Ton den neuesten Stand. */
   private report(): void {
-    const { config, audio, stage, pads, hud, venue } = this.game;
+    const { audio, pads, hud, venue } = this.game;
     const { panel, craft, alarm, waiting, racing, input, ghost } = this;
     const { sim, race, pilot, wreck } = venue;
     if (audio.ready) this.ears.update(venue, input.throttle, !this.alone, this.game.time);
@@ -480,7 +472,7 @@ export class RaceScreen implements Screen {
     panel.showHelp = !pilot && waiting && (!this.driven || this.idleFor > 4);
     panel.race = racing ? race : null;
     panel.fastest = this.fastest;
-    panel.choice = !pilot && config.rivals > 0 && (waiting || (racing && this.finished && stage.layout === 'wide')) ? this.nextChoice : null;
+    panel.event = !pilot && waiting ? this.event : '';
     panel.level = this.choice;
     hud.update(panel);
     pads.update();

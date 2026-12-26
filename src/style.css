@@ -126,11 +126,10 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .results rect { fill: var(--me); }
 [data-paint='0'] rect, [data-chase-paint='0'] .who { fill: #f5c02a; } [data-paint='1'] rect, [data-chase-paint='1'] .who { fill: #ff7a2a; } [data-paint='2'] rect, [data-chase-paint='2'] .who { fill: #6fdc4c; } [data-paint='3'] rect, [data-chase-paint='3'] .who { fill: #a56bff; }
 [data-paint='4'] rect, [data-chase-paint='4'] .who { fill: #2ec4cf; } [data-paint='5'] rect, [data-chase-paint='5'] .who { fill: #e0393f; } [data-paint='6'] rect, [data-chase-paint='6'] .who { fill: #ff6fa8; } [data-paint='7'] rect, [data-chase-paint='7'] .who { fill: #cdb27a; }
-[data-choice]:not([data-choice='none']) .choice { visibility: visible; }
-.choice text { font-size: 1.9rem; fill: var(--idle, #8fa9b6); letter-spacing: 0.04em; text-transform: uppercase; }
-.choice .fine { font-size: 1.3rem; fill: #c4e6ee; text-transform: none; letter-spacing: 0; }
-.arrows { fill: var(--cyan); }
-:is([data-choice='solo'] .solo, [data-choice='easy'] .easy, [data-choice='medium'] .medium, [data-choice='hard'] .hard) { fill: #fff; font-weight: 700; }
+/* In der Aufstellung: was gefahren wird und wie es losgeht */
+[data-event='true'] .event { visibility: visible; }
+.event .what { font-size: 1.9rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.event .fine { font-size: 1.3rem; fill: #c4e6ee; }
 .key { fill: rgb(var(--night) / 0.55); stroke: var(--cyan); stroke-width: max(1px, 0.1rem); }
 .help text { font-size: 1.35rem; }
 .help .fine { font-size: 1.1rem; fill: #c4e6ee; }
@@ -138,7 +137,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 /* Auswahl der Strecke und des Gleiters: Nur Name, Ort oder Eigenart und die Karte oder die Balken stehen auf der Scheibe, dazu die Linien in den Ecken */
 .pick { visibility: hidden; z-index: 1; }
 [data-choosing='true'] .pick { visibility: visible; }
-[data-choosing='true'] #hud > svg:not(.pick) > :not(.visor, linearGradient), [data-choosing='true'] :is(.marker, .dots) { display: none; }
+:is([data-choosing='true'], [data-title='cards']) #hud > svg:not(.pick) > :not(.visor, linearGradient), :is([data-choosing='true'], [data-title='cards']) :is(.marker, .dots) { display: none; }
 [data-choosing='true'] .curtain { transition: opacity 0.25s, visibility 0s 0.25s; }
 [data-choosing='true'][data-fade='true'] .curtain { transition: opacity 0.25s; }
 .title .name { font-size: 6.6rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; stroke-width: 0.7rem; }
@@ -160,7 +159,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-layout='flat'] .brand { top: calc(3.7rem + env(safe-area-inset-top, 0px)); }
 [data-layout='tall'] .brand { left: calc(3.4rem + env(safe-area-inset-left, 0px)); top: calc(3.9rem + env(safe-area-inset-top, 0px)); }
 /* Quer am Handy hängt die Anzeige für die Energie in halber Höhe, ihre Linie allein ergäbe keinen Rahmen. Die Karte steht unten rechts, die Taste in der Mitte */
-[data-choosing='true'][data-layout='flat'] .gauge { display: none !important; }
+:is([data-choosing='true'], [data-title='cards'])[data-layout='flat'] .gauge { display: none !important; }
 [data-layout='flat'] .title .name { font-size: 6rem; }
 [data-layout='tall'] .title .name { font-size: 3.4rem; letter-spacing: 0; }
 [data-layout='tall'][data-stand='hangar'] .title .name { font-size: 5rem; letter-spacing: 0.03em; }
@@ -202,7 +201,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 :is(.again, .whole, .sound, .tracks) { width: 48px; height: 48px; right: 12px; top: calc(100% - var(--deck) + 10px); }
 .sound { right: 72px; }
 #pads .tracks { display: none; right: 132px; }
-#game:is([data-stand='hangar'], [data-stand='wait'], [data-stand='done']) .tracks { display: block; }
+#game:is([data-stand='modes'], [data-stand='pick'], [data-stand='hangar'], [data-stand='wait'], [data-stand='done']) .tracks { display: block; }
 [data-muted='true'] .loud, #game:not([data-muted='true']) .mute { display: none; }
 :is(.again, .whole, .sound, .tracks) svg { width: 24px; height: 24px; margin: 12px; display: block; overflow: visible; }
 /* Leer: grau, Boost läuft: weiß. Dieselben Farben wie im Energiefeld */
@@ -210,12 +209,12 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-stand='run'][data-empty='true'] .go { color: #9fb6c4 !important; }
 [data-boosting='true'] .go path { stroke: #fff !important; }
 [data-draft='true'] .go path { stroke: var(--cyan) !important; }
-:is([data-stand='pick'], [data-stand='hangar'], [data-stand='wait'], [data-stand='done']) :is(.again, .up) { display: none; }
-:is([data-stand='pick'], [data-stand='hangar'], [data-stand='wait'], [data-stand='done']) .go { padding-top: 0 !important; }
+:is([data-stand='modes'], [data-stand='pick'], [data-stand='hangar'], [data-stand='wait'], [data-stand='done']) :is(.again, .up) { display: none; }
+:is([data-stand='modes'], [data-stand='pick'], [data-stand='hangar'], [data-stand='wait'], [data-stand='done']) .go { padding-top: 0 !important; }
 /* Im Ziel fährt der Autopilot, zu lenken gibt es nichts mehr */
 [data-stand='done'] :is(.steer, .brake) { visibility: hidden; }
-:is([data-stand='pick'], [data-stand='hangar']) #pads :is(.steer, .brake) { display: none; }
-#game:not([data-stand='wait']) .word, #game:not([data-help='true']) .grip p { display: none; }
+:is([data-stand='modes'], [data-stand='pick'], [data-stand='hangar']) #pads :is(.steer, .brake) { display: none; }
+#game:not([data-help='true']) .grip p { display: none; }
 /* Quer liegen die Felder auf dem Bild: Lenken in der ganzen linken Hälfte, rechts unten die Tasten */
 [data-layout='flat'] #pads { --big: clamp(76px, 24dvh, 96px); }
 [data-layout='flat'] .steer { top: 0; width: 46%; }
@@ -226,11 +225,11 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 
 /* Vollbild teilt sich den Platz mit dem Pfeil: im Stand das eine, in der Fahrt der andere. Nur, wo der Browser es kann */
 .whole { display: none; }
-[data-full='true']:is([data-stand='pick'], [data-stand='hangar'], [data-stand='wait'], [data-stand='done']) .whole { display: block; }
+[data-full='true']:is([data-stand='modes'], [data-stand='pick'], [data-stand='hangar'], [data-stand='wait'], [data-stand='done']) .whole { display: block; }
 [data-layout='flat'] :is(.again, .whole, .sound, .tracks) { right: auto; left: calc(50% + 3.4rem); top: calc(env(safe-area-inset-top, 0px) + 10px); }
 [data-layout='flat'] .sound { left: calc(50% + 3.4rem - 60px); }
 [data-layout='flat'] #pads .tracks { right: auto; left: calc(50% + 3.4rem + 60px); }
-[data-device='touch'] :is(.help, .arrows) { visibility: hidden !important; }
+[data-device='touch'] .help { visibility: hidden !important; }
 
 /* Kleine Bühnen: Das Grundmaß ist kleiner, die kleinen Zeilen wachsen dagegen. Unter 10 Pixeln steht nichts */
 :is([data-layout='flat'], [data-layout='tall']) :is(.label, .detail, .fine) { font-size: 1.5rem; }
@@ -238,8 +237,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 :is([data-layout='flat'], [data-layout='tall']) .boost { font-size: 1.6rem; }
 :is([data-layout='flat'], [data-layout='tall']) .results g text { font-size: 1.7rem; }
 [data-layout='flat'] .call { font-size: 2rem; }
-:is([data-layout='flat'], [data-layout='tall']) .choice { --idle: #b4cad4; }
-:is([data-layout='flat'], [data-layout='tall']) .choice text { stroke: rgb(var(--night) / 0.86); stroke-width: 0.5rem; }
+:is([data-layout='flat'], [data-layout='tall']) .event text { stroke: rgb(var(--night) / 0.86); stroke-width: 0.5rem; }
 [data-layout='flat'] .map .visor { visibility: hidden; }
 /* Im Ziel steht die beste Runde in der Überschrift, dort ist hochkant sonst kein Platz */
 [data-layout='tall'][data-done='true'] :is(.best, .last) { visibility: hidden; }
@@ -259,13 +257,13 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-loading='false']:is([data-title='wait'], [data-title='go']) .brand { visibility: hidden; opacity: 0; }
 
 /* Nach dem Laden geht erst der Schriftzug, dann die Blende auf. Wer aus der Auswahl zurückkommt, sieht nur die Blende */
-[data-title='wait'] .curtain { transition: opacity 0.5s, visibility 0s 0.5s; }
+:is([data-title='wait'], [data-title='cards']) .curtain { transition: opacity 0.5s, visibility 0s 0.5s; }
 [data-opening='true'] .brand { transition: opacity 0.2s, visibility 0.2s; }
 [data-opening='true'] .curtain { transition-delay: 0.15s, 0.65s; }
 [data-title='go'] .curtain { transition-duration: 0.25s; }
 
 /* Startbildschirm: Der Name des Spiels hängt als Schild in der Szene, auf dem Bild steht nur die Aufforderung */
-:is([data-title='wait'], [data-title='go']) #hud > :not(.brand, .prompt, .curtain) { display: none; }
+:is([data-title='wait'], [data-title='go']) #hud > :not(.brand, .prompt, .curtain, #modes) { display: none; }
 .prompt { visibility: hidden; opacity: 0; position: absolute; inset: auto 0 0; padding: 12rem 0 calc(4rem + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, rgb(var(--night) / 0.72)); text-align: center; pointer-events: none; }
 .prompt span { font-size: 2.1rem; font-weight: 600; letter-spacing: 0.2em; margin-right: -0.2em; text-transform: uppercase; text-shadow: 0 0 0.5rem rgb(var(--night) / 0.95), 0 0 0.2rem rgb(var(--night) / 0.9); animation: breathe 2.6s ease-in-out infinite; }
 [data-loading='false'][data-title='wait'] .prompt { visibility: visible; opacity: 1; transition: opacity 0.4s 0.6s; }
@@ -285,6 +283,84 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-choosing='true'] #pads { transition: opacity 0.25s; }
 [data-stand='title'] #pads :is(.steer, .brake, .go, .again, .tracks) { display: none !important; }
 [data-full='true'][data-stand='title'] .whole { display: block; }
-[data-stand='title'][data-layout='tall'] #pads :is(.whole, .sound) { top: calc(env(safe-area-inset-top, 0px) + 10px); }
-[data-stand='title'][data-layout='flat'] #pads :is(.whole, .sound) { left: auto; right: calc(env(safe-area-inset-right, 0px) + 12px); }
+:is([data-stand='title'], [data-stand='modes'])[data-layout='tall'] #pads :is(.whole, .sound, .tracks) { top: calc(env(safe-area-inset-top, 0px) + 10px); }
+:is([data-stand='title'], [data-stand='modes'])[data-layout='flat'] #pads :is(.whole, .sound) { left: auto; right: calc(env(safe-area-inset-right, 0px) + 12px); }
 [data-stand='title'][data-layout='flat'] #pads .sound { right: calc(env(safe-area-inset-right, 0px) + 72px); }
+/* Quer reichen die Karten bis unter die Ecke, dort liegen die drei Tasten übereinander */
+[data-stand='modes'][data-layout='flat'] #pads .sound { top: calc(env(safe-area-inset-top, 0px) + 66px); }
+[data-stand='modes'][data-layout='flat'] #pads .tracks { left: calc(env(safe-area-inset-left, 0px) + 12px); }
+
+/* Spielart: drei schräge Karten über der Titelszene, die dahinter stillsteht. Alle Bilder zeigen denselben Ort, nur Farbe und Besetzung wechseln */
+#view { transition: filter 0.25s; }
+[data-title='cards'] #view { filter: blur(0.6rem) brightness(0.34) saturate(0.8); }
+#modes { position: absolute; inset: 0; visibility: hidden; opacity: 0; font-size: min(1rem, 0.9vw, 1.52vh); }
+[data-title='cards'] #modes { visibility: visible; opacity: 1; transition: opacity 0.2s; }
+[data-title='go'] #modes { transition: opacity 0.15s, visibility 0.15s; }
+.hand { position: absolute; inset: 10.4em 0 auto; display: flex; justify-content: center; align-items: flex-start; gap: 2.2em; }
+[data-title='cards'] .hand { animation: deal 0.28s ease-out; }
+@keyframes deal { from { transform: translateY(1.6em); } }
+.slot { --c: var(--cyan); position: relative; margin-top: 3.2em; }
+.slot[data-mode='time'] { --c: #b78bff; }
+.slot[data-mode='cup'] { --c: #ffcf4a; }
+.slot.on { margin-top: 0; }
+#modes button { pointer-events: auto; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.card { position: relative; display: block; width: 28em; height: 30.5em; overflow: hidden; transform: skewX(-9deg); background: #0a0f22; border: 0.12em solid rgb(150 200 225 / 0.35); }
+.on > .card { width: 35em; height: 37em; border: 0.24em solid var(--c); box-shadow: 0 0 2.4em color-mix(in srgb, var(--c) 33%, transparent); }
+.scene { position: absolute; left: -8.5%; top: 0; width: 117%; aspect-ratio: 1300 / 1170; transform: skewX(9deg); filter: brightness(0.72) saturate(0.85); }
+.on .scene { filter: none; }
+.scene img { display: block; width: 100%; height: 100%; }
+.sign { position: absolute; left: 50%; top: 20.5%; width: 28%; transform: translateX(-50%); }
+.emblem { display: block; width: 100%; font-weight: 700; }
+.emblem text { fill: revert-layer; stroke: #050a18; stroke-width: 7px; }
+.words { position: absolute; inset: auto 0 0; padding: 7em 0 1.6em; transform: skewX(9deg); text-align: center; background: linear-gradient(transparent, rgb(6 9 22 / 0.9) 42%, rgb(6 9 22 / 0.97)); margin: 0 -4em; }
+.words b { display: block; font-size: 3.3em; line-height: 1.05; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: #c9dbe4; }
+.line { display: block; margin-top: 0.35em; font-size: 1.25em; font-weight: 600; color: #9db7c4; }
+.on .words { padding-bottom: 1.9em; }
+.on .words b { font-size: 4.6em; color: #fff; }
+.on .line { font-size: 1.66em; color: var(--c); }
+.options { position: absolute; left: 50%; top: calc(100% + 1.9em); transform: translateX(-50%); display: flex; gap: 0.7em; }
+.options button { height: 3.6em; background: rgb(var(--night) / 0.66); border: 0.14em solid color-mix(in srgb, var(--c) 40%, transparent); transform: skewX(-9deg); }
+.options span { display: flex; align-items: center; gap: 0.45em; height: 100%; padding: 0 0.85em; transform: skewX(9deg); font-size: 1.7em; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; text-transform: uppercase; color: #c3d6de; }
+.options .on { border-color: var(--c); background: color-mix(in srgb, var(--c) 24%, rgb(var(--night) / 0.66)); }
+.options .on span { color: #fff; }
+:is([data-hot='row'], [data-device='touch'] #modes) .options .on { background: var(--c); }
+:is([data-hot='row'], [data-device='touch'] #modes) .options .on span { color: #07101f; }
+.medal { flex: none; width: 1.25em; height: 1.25em; }
+.medal path { stroke: #07101f; stroke-width: 20px; paint-order: stroke; stroke-linejoin: round; }
+.medal text { fill: #0b1226; stroke: none; font-size: 150px; font-weight: 700; letter-spacing: 0; }
+.caps { position: absolute; inset: auto 0 3.4em; display: flex; justify-content: center; gap: 3.4em; }
+.cap { display: grid; justify-items: center; gap: 0.5em; font-size: 1.35em; font-weight: 600; text-shadow: 0 0 0.3em rgb(var(--night)), 0 0 0.3em rgb(var(--night)); }
+.cap b { display: flex; gap: 0.35em; }
+.cap i { min-width: 1.85em; padding: 0.4em 0.5em; border: max(1px, 0.075em) solid var(--cyan); border-radius: 0.26em; background: rgb(var(--night) / 0.6); font-style: normal; line-height: 1; text-align: center; }
+/* Quer am Handy: dieselben drei, etwas flacher */
+[data-layout='flat'] #modes { font-size: 1rem; }
+[data-layout='flat'] .hand { top: calc(2.8em + env(safe-area-inset-top, 0px)); gap: 2em; }
+[data-layout='flat'] .slot { margin-top: 2.8em; }
+[data-layout='flat'] .slot.on { margin-top: 0; }
+[data-layout='flat'] .card { width: 23em; height: 23.6em; }
+[data-layout='flat'] .on > .card { width: 28.4em; height: 29.4em; }
+[data-layout='flat'] .words { padding-bottom: 1em; }
+[data-layout='flat'] .words b { font-size: 2.8em; }
+[data-layout='flat'] .line { font-size: 1.4em; }
+[data-layout='flat'] .on .words b { font-size: 3.8em; }
+[data-layout='flat'] .on .line { font-size: 1.5em; }
+[data-layout='flat'] .options { top: calc(100% + 1.3em); }
+[data-layout='flat'] .options button { height: max(44px, 5.2em); }
+/* Rechts unten liegt „Next“ */
+[data-layout='flat'][data-device='touch'] [data-mode='race'] .options { left: calc(50% - 10em); }
+/* Hochkant: untereinander, Name links, Bild rechts */
+[data-layout='tall'] #modes { font-size: 1rem; }
+[data-layout='tall'] .hand { inset: calc(max(66px, 9em) + env(safe-area-inset-top, 0px)) 3.6em calc(126px + env(safe-area-inset-bottom, 0px)); flex-direction: column; align-items: stretch; gap: 1.8em; }
+[data-layout='tall'] .slot { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; max-height: 18.6em; margin: 0; }
+[data-layout='tall'] .slot.on { flex-grow: 2; max-height: 37em; }
+[data-layout='tall'] .card { flex: 1; min-height: 0; width: 100%; height: auto; transform: skewX(-5deg); }
+[data-layout='tall'] .scene { left: auto; right: -3.5%; width: 58%; transform: skewX(5deg); -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
+[data-layout='tall'] .on .scene { width: 80%; }
+[data-layout='tall'] .words { margin: 0; padding: 6em 0 1.5em 2.6em; transform: skewX(5deg); text-align: left; background: linear-gradient(transparent, rgb(6 9 22 / 0.72)); }
+[data-layout='tall'] .words b { font-size: 3.9em; }
+[data-layout='tall'] .line { font-size: 1.8em; }
+[data-layout='tall'] .on .words b { font-size: 5.9em; }
+[data-layout='tall'] .on .line { font-size: 2.1em; }
+[data-layout='tall'] .options { position: static; transform: none; justify-content: center; padding-top: 1.6em; gap: 1em; }
+[data-layout='tall'] .options button { height: max(46px, 5.8em); }
+[data-layout='tall'] .options span { font-size: 2em; }

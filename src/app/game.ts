@@ -11,12 +11,14 @@ import type { Craft } from '../screens/race/craft';
 import { TitleScreen } from '../screens/title';
 import { reloadTextures, texturesReady } from '../vehicles/shared/hull';
 import { VEHICLES, type Vehicle } from '../vehicles';
+import type { World } from '../worlds';
 import type { Config } from './config';
 import { Curtain } from './curtain';
 import type { Display } from './display';
 import { Recovery } from './recovery';
 import { createReport } from './report';
 import type { Screen } from './screen';
+import { Session } from './session';
 import { Tuning } from './tuning';
 import type { Venues } from './venues';
 
@@ -41,6 +43,8 @@ interface Parts {
 /** Hält alles zusammen, was über einen Bildschirm hinaus lebt, und zeigt immer genau einen davon. */
 export class Game {
   readonly config: Config;
+  /** Spielart, Klasse und Cup. */
+  readonly session: Session;
   /** Der Gleiter des Spielers. */
   vehicle: Vehicle;
   readonly display: Display;
@@ -62,13 +66,15 @@ export class Game {
   time = 0;
   /** Bis zur nächsten Aktualisierung der Anzeige. */
   private hudIn = 0;
-  private readonly root: HTMLElement;
+  /** Das Element um Bühne, Anzeigen und Tasten. */
+  readonly root: HTMLElement;
   private readonly recovery: Recovery;
   /** Die Bühne hat sich verändert, im nächsten Bild wird neu gelegt. */
   private shifted = false;
 
   constructor({ config, vehicle, display, venues, stage, reader, pads, hud, audio, craft }: Parts, root: HTMLElement) {
     this.config = config;
+    this.session = new Session(config);
     this.vehicle = vehicle;
     this.display = display;
     this.venues = venues;
@@ -142,6 +148,17 @@ export class Game {
     this.audio.board(vehicle);
   }
 
+  /** Zu einer anderen Strecke. Das dauert, darum nur hinter der Blende. */
+  travel(to: World): void {
+    const { audio, hud, stage, tuning, venues } = this;
+    if (to === venues.current.world) return;
+    // Zwei Welten zugleich sind für den Speicher eines Handys zu viel
+    venues.enter(to, stage.phone);
+    audio.visit(to);
+    hud.chart(venues.current.track);
+    tuning.compile();
+  }
+
   /** Holt die Gleiter der Gegner dazu, sobald sie geladen sind. Das ruckelt kurz, also nur hinter der Blende aufrufen. */
   gather(): void {
     if (this.venues.adopt()) this.tuning.compile();
@@ -203,7 +220,7 @@ export class Game {
     const { stage, hud, pads } = this;
     stage.measure();
     hud.layout();
-    pads.layout(hud.wordBoxes(), `${stage.device} ${stage.layout} ${stage.width}`);
+    pads.layout(`${stage.device} ${stage.layout} ${stage.width}`);
     this.tuning.resize();
     this.refreshHud();
   }

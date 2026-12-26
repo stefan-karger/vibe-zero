@@ -14,6 +14,8 @@ export interface World {
   layout: TrackLayout;
   /** Ort, wie er unter dem Namen der Strecke steht. */
   place: string;
+  /** Farbe, die für diese Strecke steht: im Zeichen des Cups und im Zwischenstand. */
+  tint: string;
   /** Hier liegt die Bestzeit. */
   bestKey: string;
   /** Blick für die Auswahl: von einer Stelle neben der Strecke auf eine auf ihr, dazu der Öffnungswinkel in Grad. */

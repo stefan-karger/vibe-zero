@@ -1,5 +1,4 @@
 import type { ShipInput } from '../sim/ship-sim';
-import { CHOICES, type Choice } from './drivers';
 
 /** So viele Pixel zieht der Daumen vom Aufsetzpunkt bis zum vollen Einschlag. */
 const REACH = 48;
@@ -17,13 +16,13 @@ export function steerFrom(u: number): number {
   return Math.sign(u) * m ** 1.3;
 }
 
-/** Was gerade zu tun ist: Strecke wählen, Gleiter wählen, warten in der Aufstellung, fahren, im Ziel. Danach richtet sich die große Taste. */
-export type Stand = 'title' | 'pick' | 'hangar' | 'wait' | 'run' | 'done';
-const WORD: Record<Stand, string> = { title: 'Start', pick: 'Next', hangar: 'Race', wait: 'Start', run: 'Boost', done: 'Again' };
+/** Was gerade zu tun ist: Spielart, Strecke oder Gleiter wählen, warten in der Aufstellung, fahren, im Ziel. Danach richtet sich die große Taste. */
+export type Stand = 'title' | 'modes' | 'pick' | 'hangar' | 'wait' | 'run' | 'done';
+const WORD: Record<Stand, string> = { title: 'Start', modes: 'Next', pick: 'Next', hangar: 'Race', wait: 'Start', run: 'Boost', done: 'Again' };
 
 /** Was angetippt wurde. */
-export interface Taps { boost: boolean; reset: boolean; enter: boolean; leave: boolean; choice: Choice | null }
-const NOTHING: Taps = { boost: false, reset: false, enter: false, leave: false, choice: null };
+export interface Taps { boost: boolean; reset: boolean; enter: boolean; sure: boolean; leave: boolean }
+const NOTHING: Taps = { boost: false, reset: false, enter: false, sure: false, leave: false };
 
 /**
  * Steuerung mit den Daumen. Gas gibt der Gleiter selbst. Links lenkt ein Schieber, der dort entsteht, wo der Daumen aufsetzt.
@@ -40,7 +39,6 @@ export class TouchPads {
   private readonly grip: HTMLElement;
   private readonly knob: HTMLElement;
   private readonly word: HTMLElement;
-  private readonly words: HTMLElement[];
   private readonly fingers = new Map<number, string>();
   /** Aufsetzpunkt, linker Rand des Lenkfelds und Höhe der Schiene darin. */
   private origin = 0;
@@ -61,7 +59,6 @@ export class TouchPads {
     this.grip = find('.grip');
     this.knob = find('.knob');
     this.word = find('.go b');
-    this.words = CHOICES.map((c) => find(`[data-pad='${c}']`));
     root.addEventListener('pointerdown', (e) => this.down(e));
     root.addEventListener('pointermove', (e) => { if (this.fingers.get(e.pointerId) === 'steer') this.drag(e.clientX); });
     // Am Fenster, falls der Browser den Finger nicht festhält und er außerhalb loslässt
@@ -103,7 +100,7 @@ export class TouchPads {
       this.drag(e.clientX);
     } else if (pad === 'go') {
       if (this.stand === 'wait') this.go = true;
-      else if (this.stand === 'pick' || this.stand === 'hangar') this.taps.enter = true;
+      else if (this.stand === 'modes' || this.stand === 'pick' || this.stand === 'hangar') this.taps.enter = this.taps.sure = true;
       else if (this.stand === 'done') this.taps.reset = true;
       else this.taps.boost = true;
       navigator.vibrate?.(12);
@@ -143,7 +140,6 @@ export class TouchPads {
     if (pad === 'brake') this.held = this.drifting = false;
     // Gewählt wird beim Loslassen, erst dann gibt der Browser den Ton dazu frei
     if (lifted && pad === 'tracks') this.taps.leave = true;
-    if (lifted && CHOICES.includes(pad as Choice)) this.taps.choice = pad as Choice;
     if (pad !== 'steer') return;
     this.steer = this.lean = 0;
     this.zone.dataset.lean = '0';
@@ -154,14 +150,10 @@ export class TouchPads {
     for (const id of [...this.fingers.keys()]) this.up(id);
   }
 
-  /**
-   * Legt die Tippflächen über die vier Wörter der Auswahl. Rechtecke in Pixeln ab der Ecke der Bühne. `place` nennt Anordnung
-   * und Breite: Erst wenn sich daran etwas ändert, liegen die Felder woanders und die Finger verlieren den Halt.
-   */
-  layout(boxes: readonly { x: number; y: number; width: number; height: number }[], place: string): void {
+  /** `place` nennt Anordnung und Breite: Erst wenn sich daran etwas ändert, liegen die Felder woanders und die Finger verlieren den Halt. */
+  layout(place: string): void {
     if (place !== this.place) this.release();
     this.place = place;
-    boxes.forEach((b, i) => Object.assign(this.words[i]!.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.width}px`, height: `${b.height}px` }));
   }
 
   /** Ergänzt die Steuerung für dieses Bild. */
@@ -183,8 +175,8 @@ export class TouchPads {
     into.boost ||= taps.boost;
     into.reset ||= taps.reset;
     into.enter ||= taps.enter;
+    into.sure ||= taps.sure;
     into.leave ||= taps.leave;
-    into.choice = taps.choice;
     Object.assign(taps, NOTHING);
   }
 
