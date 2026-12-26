@@ -9,16 +9,13 @@ import { Lookout } from '../sim/traffic';
 import { createFrame, type Track } from '../track/track';
 import { LIMELIGHT } from '../vehicles/limelight';
 import type { Vehicle } from '../vehicles/types';
+import { CRITICAL } from './alarm';
 import { DRIVERS, LEVELS, STYLES, type LevelName } from './drivers';
 import { Wreck } from './wreck';
 
 /** Fahren in den nächsten `reach` Metern schon so viele auf einem Weg, ist er voll. */
 const QUEUE = { reach: 130, full: 2 };
 
-/** Ab diesem Anteil der Energie sieht man einem Gegner an, dass er gleich platzt, und ab diesem ist es wieder gut. Dann fehlen ihm noch ein, zwei Rempler. */
-const DYING = { on: 0.15, off: 0.18 } as const;
-/** Pulse der Warnung je Sekunde, wie beim eigenen Gleiter im roten Bereich. */
-const PULSE = 2.1;
 /** Funken stieben nur so nah an der Kamera, in Metern, und so oft je Sekunde und Gleiter. */
 const SHOWER = { near: 140, rate: 16 } as const;
 
@@ -38,7 +35,7 @@ interface Rival {
   roll: number;
   gone: boolean;
   power: number;
-  /** Er hat kaum noch Energie: Sekunden, seit man es sieht, sonst negativ. */
+  /** Ihm bleibt kaum noch Energie: Sekunden, seit man es ihm ansieht, sonst negativ. */
   dying: number;
   spark: number;
 }
@@ -213,9 +210,10 @@ export class Field {
       m[13] = prev.y + (sim.pos.y - prev.y) * t - (r.gone ? 1e5 : 0);
       m[14] = prev.z + (sim.pos.z - prev.z) * t;
       const share = sim.energy / sim.params.maxEnergy;
-      r.dying = sim.lost || share > (r.dying < 0 ? DYING.on : DYING.off) ? -1 : r.dying < 0 ? 0 : r.dying + dt;
+      // Dieselbe Schwelle wie die rote Warnung beim eigenen Gleiter, auch sie schweigt beim Laden
+      r.dying = sim.lost || sim.recharging || share > (r.dying < 0 ? CRITICAL.on : CRITICAL.off) ? -1 : r.dying < 0 ? 0 : r.dying + dt;
       // Beginnt auf dem Gipfel, damit es sofort auffällt
-      this.fleet.set(i, this.matrix, r.power, r.dying < 0 ? 0 : 0.675 + 0.325 * Math.cos(r.dying * PULSE * 2 * Math.PI));
+      this.fleet.set(i, this.matrix, r.power, r.dying < 0 ? 0 : 0.675 + 0.325 * Math.cos(r.dying * CRITICAL.rate * 2 * Math.PI));
     }
     // Danach, damit eine neue Explosion im selben Bild erscheint, in dem der Gleiter verschwindet
     for (const w of this.wrecks) w.update(dt);

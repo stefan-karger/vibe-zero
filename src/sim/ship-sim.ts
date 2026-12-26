@@ -231,10 +231,11 @@ export class ShipSim {
     this.damage(amount);
   }
 
-  /** Neben ihm ist jemand explodiert. `near`: 0 am Rand der Druckwelle bis 1 mittendrin. `least` Energie bleibt ihm immer, allein daran scheidet er nicht aus. */
+  /** Neben ihm ist jemand explodiert. `near`: 0 am Rand der Druckwelle bis 1 mittendrin. `least` Energie bleibt ihm immer. Auch die Bande, an die ihn der Stoß drückt, kostet kurz nichts: Daran scheidet niemand aus. */
   shock(amount: number, least: number, near: number, side: number): void {
     this.events.push({ type: 'wave', near, side });
     this.damage(Math.min(amount, Math.max(0, this.energy - least)));
+    this.damageCooldown = Math.max(this.damageCooldown, 0.4);
   }
 
   /** Weg seit der Ziellinie in Metern, über alle Runden. In der Aufstellung davor negativ. */

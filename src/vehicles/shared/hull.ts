@@ -147,13 +147,14 @@ const HULL_VERTEX = /* glsl */ `
     vV = uFrame * (cameraPosition - w.xyz);
     int kind = int(aId.z + 0.5);
     #ifdef USE_INSTANCING
-      if (kind == 1 && base.r < 0.5) base = TINT[int(aShip.x + 0.5)] * base.b;
+      float heat = base.b; // vor dem Färben: Manche Strahlfarbe hat kaum Blau
+      if (kind == 1 && base.r < 0.5) base = TINT[int(aShip.x + 0.5)] * heat;
     #endif
     float e = kind == 0 ? 0.0 : kind == 1 ? glow.x : kind == 2 ? glow.y : kind == 3 ? glow.z : kind == 4 ? glow.w : 0.0;
     if (kind == 1 && aColor.g < 0.45) e *= 0.5 * e; // Schlundwand: ohne Gas dunkel
     #ifdef USE_INSTANCING
       if (kind == 6) { base = TINT[int(aShip.x + 0.5)] + 0.12; e = 0.9; }
-      if (aHarm > 0.0 && (kind == 1 || kind == 2 || kind == 4 || kind == 6)) base = ALARM * aHarm * (kind == 1 ? base.b : 1.0);
+      if (aHarm > 0.0 && (kind == 1 || kind == 2 || kind == 4 || kind == 6)) base = ALARM * aHarm * (kind == 1 ? heat : 1.0);
     #endif
     if (kind == 2) e *= smoothstep(0.35, 0.70, dot(normalize(vN), normalize(vV))); // Streifend gesehen zerfiele der schmale Schlitz in Punkte
     vEmit = kind == 5 ? vec3(0.0) : kind == 3 ? vec3(1.0, 0.007, 0.004) * e : base * e * aColor.a;

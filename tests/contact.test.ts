@@ -9,6 +9,7 @@ import { saltglassBarrage } from '../src/worlds/saltglass/layout';
 import { Track } from '../src/track/track';
 import { garage } from '../src/game/drivers';
 import { HANDLING } from '../src/vehicles/limelight/handling';
+import { HANDLING as LONGSHOT } from '../src/vehicles/longshot/handling';
 
 const track = new Track(saltglassBarrage);
 const course = createCourse(track, HANDLING);
@@ -209,6 +210,39 @@ describe('Druckwelle', () => {
       expect(b.energy).toBeGreaterThanOrEqual(Math.min(energy, 5));
       expect(b.energy).toBeLessThanOrEqual(energy);
     }
+  });
+
+  it('schickt auch an der Bande niemanden in den Tod', () => {
+    for (const energy of [6, 9, 14]) for (const side of [-1, 1]) {
+      const ships = [HANDLING, LONGSHOT].map((h) => new ShipSim(track, h)); const [a, b] = ships as [ShipSim, ShipSim];
+      const race = new Race(track, ships); race.phase = 'green';
+      const half = a.local.frame.width / 2; a.placeAt(STRAIGHT, (side * (half - 7.5)) / half, 280); b.placeAt(STRAIGHT + 1, (side * (half - 3)) / half, 280);
+      b.push(0, side * 12); b.energy = energy; a.hit(200, 0, side);
+      let walls = 0;
+      for (let t = 0; t < 0.35; t += FIXED_DT) { for (const s of ships) { s.events.length = 0; s.step(NEUTRAL_INPUT); } race.step(FIXED_DT); if (b.sideSpeed() * side < 0) walls++; }
+      expect(b.lost, `Energie ${energy}, Seite ${side}`).toBe(false);
+      expect(b.energy).toBeGreaterThanOrEqual(5);
+      expect(walls).toBeGreaterThan(0); // er ist wirklich an der Bande abgeprallt
+    }
+  });
+
+  it('wirkt überall vom Knall weg, auch auf der Hauswand und kopfüber', () => {
+    for (const s0 of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k) => (k * track.length) / 12)) for (const side of [-1, 1]) {
+      const ships = [0, 1].map(() => new ShipSim(track, HANDLING)); const [a, b] = ships as [ShipSim, ShipSim];
+      const race = new Race(track, ships); a.placeAt(s0, 0, 250); b.placeAt(s0 + 3, side * 0.35, 250);
+      const before = b.sideSpeed(); race.contacts.burst(race.racers[0]!);
+      expect((b.sideSpeed() - before) * side).toBeGreaterThan(5);
+    }
+  });
+
+  it('trifft niemanden, der weit darüber fliegt', () => {
+    const ships = [0, 1].map(() => new ShipSim(track, HANDLING)); const [a, b] = ships as [ShipSim, ShipSim]; const race = new Race(track, ships);
+    a.placeAt(STRAIGHT, 0, 250); b.placeAt(STRAIGHT + 3, 0.2, 250); b.local.h = a.local.h + 9;
+    race.contacts.burst(race.racers[0]!);
+    expect(b.events).toEqual([]);
+    b.local.h = a.local.h + 4;
+    race.contacts.burst(race.racers[0]!);
+    expect(b.events.map((e) => e.type)).toEqual(['wave']);
   });
 
   it('kostet im Ziel nichts und verschont, wer gerade erst wieder eingesetzt ist', () => {

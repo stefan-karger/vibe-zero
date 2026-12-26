@@ -89,14 +89,14 @@ describe('Warnung am Gegner', () => {
     return { field, at };
   };
 
-  it('beginnt unter 15 Prozent, endet erst über 18 und flackert dazwischen nicht', () => {
+  it('beginnt unter 10 Prozent, endet erst über 13 und flackert dazwischen nicht', () => {
     const { at } = watch();
     expect(at(100).glows).toEqual([0]);
-    expect(at(16).glows).toEqual([0]);
-    expect(at(14).glows).toEqual([1]); // sofort in voller Helligkeit
-    expect(at(16).glows[0]).toBeGreaterThan(0);
-    expect(at(19).glows).toEqual([0]);
-    expect(at(16).glows).toEqual([0]);
+    expect(at(11).glows).toEqual([0]);
+    expect(at(9).glows).toEqual([1]); // sofort in voller Helligkeit
+    expect(at(11).glows[0]).toBeGreaterThan(0);
+    expect(at(14).glows).toEqual([0]);
+    expect(at(11).glows).toEqual([0]);
   });
 
   it('pulst, ohne ganz auszugehen, und sprüht dabei Funken', () => {
@@ -110,8 +110,18 @@ describe('Warnung am Gegner', () => {
     expect(at(60, 60).sparks).toBe(0);
   });
 
-  it('erlischt, wenn er platzt', () => {
+  it('ist nach einem Neustart mitten in der Warnung wieder aus', () => {
     const { field, at } = watch();
+    expect(at(9).glows).toEqual([1]);
+    field.reset('medium');
+    expect(at(11).glows).toEqual([0]); // unter der Schwelle fürs Ausgehen, aber er hat nie angefangen
+  });
+
+  it('erlischt, wenn er platzt oder gerade lädt', () => {
+    const { field, at } = watch();
+    field.ships[0]!.recharging = true;
+    expect(at(9).glows).toEqual([0]);
+    field.ships[0]!.recharging = false;
     expect(at(9).glows[0]).toBeGreaterThan(0);
     field.ships[0]!.lost = true;
     expect(at(0).glows).toEqual([0]);

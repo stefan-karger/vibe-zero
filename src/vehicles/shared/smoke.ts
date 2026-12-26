@@ -7,7 +7,7 @@ const PUFFS = 13;
 
 /**
  * Rauchfahnen der Gegner, die gleich platzen: gedrehte Flächen, die im Vertex-Shader nach hinten ziehen, wachsen und sich auflösen.
- * Die erste Fläche jeder Fahne ist ein roter Schein am Heck, der mit der Warnung pulst und auch weit vorn groß genug bleibt.
+ * Die letzte Fläche jeder Fahne ist ein roter Schein am Heck, der mit der Warnung pulst und auch weit vorn groß genug bleibt. Er liegt über dem Rauch.
  */
 export class Smoke {
   readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
@@ -36,15 +36,20 @@ export class Smoke {
         void main() {
           int which = int(position.z) / ${PUFFS}; float n = mod(position.z, ${PUFFS}.0); vec4 from = uFrom[which]; vec4 back = uBack[which];
           float run = uTime * 2.7 + n / ${PUFFS}.0 + back.w * 0.37; float t = fract(run); float dice = fract(sin(floor(run) * 12.9898 + n * 78.233 + back.w * 3.7) * 43758.5453);
-          vec3 p = from.xyz + back.xyz * (0.4 + 34.0 * t) + (vec3(dice, fract(dice * 7.3), fract(dice * 13.7)) - 0.5) * 2.2 * t + uUp[which] * (0.3 + 2.6 * t);
+          vec3 p = from.xyz + back.xyz * (0.4 + 34.0 * t) + (vec3(dice, fract(dice * 7.3), fract(dice * 13.7)) - 0.5) * 2.2 * t + uUp[which] * (0.3 + 4.6 * t);
           vec4 seen = viewMatrix * vec4(p, 1.0); float size = 0.55 + 2.3 * sqrt(t); float turn = 6.283 * dice; mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
           vUv = position.xy; vFog = fogAt(p);
           // Vor dunkler Luft heller Rauch, vor heller dunkler: So hebt er sich auf jeder Strecke ab
-          float soot = mix(0.30, 0.035, smoothstep(0.04, 0.40, dot(fogColor(p), vec3(0.3, 0.6, 0.1))));
+          float soot = mix(0.30, 0.035, smoothstep(0.07, 0.16, dot(fogColor(p), vec3(0.3, 0.6, 0.1))));
+          // Genau von hinten liegen alle Wolken übereinander. Dann sind sie dünner, sonst sähe man den Gleiter nicht mehr
+          float across = length(cross(back.xyz, normalize(p - cameraPosition))); float thin = mix(0.35, 1.0, smoothstep(0.04, 0.35, across));
           // Dicht vor der Kamera verschwindet er, sonst fährt man blind. Was man nicht sieht, wird auch nicht gezeichnet
-          vPuff = vec4(t, dice, smoothstep(0.0, 0.06, t) * (1.0 - t) * smoothstep(9.0, 36.0, -seen.z), soot); if (vPuff.z < 0.03) size = 0.0;
-          // Der Schein rückt auf die Kamera zu, sonst schneidet ihn die Fahrbahn unten gerade ab
-          if (n < 0.5) { seen = viewMatrix * vec4(from.xyz + uUp[which] * 0.4, 1.0); seen.xyz *= 1.0 - min(0.4, 5.0 / max(1.0, -seen.z)); size = max(1.8, -0.05 * seen.z); vPuff = vec4(-1.0, 0.0, from.w, 0.0); }
+          vPuff = vec4(t, dice, thin * smoothstep(0.0, 0.06, t) * (1.0 - t) * smoothstep(9.0, 36.0, -seen.z), soot); if (vPuff.z < 0.03) size = 0.0;
+          // Der Schein rückt auf die Kamera zu, sonst schneidet ihn die Fahrbahn unten gerade ab. Weit weg bleibt er im Bild gleich groß, auch im Rückspiegel, nah tritt er hinter den Gleiter zurück
+          if (n > ${PUFFS - 1.5}) {
+            p = from.xyz + uUp[which] * 0.4; vFog = fogAt(p); seen = viewMatrix * vec4(p, 1.0); float far = max(1.0, -seen.z);
+            seen.xyz *= 1.0 - min(0.3, 4.0 / far); size = max(1.8, 0.07 * far / projectionMatrix[1][1]); vPuff = vec4(-1.0, 0.0, from.w * mix(0.5, 1.0, smoothstep(10.0, 36.0, far)), 0.0);
+          }
           seen.xy += m * position.xy * size; gl_Position = projectionMatrix * seen;
         }`,
       fragmentShader: /* glsl */ `
@@ -66,7 +71,7 @@ export class Smoke {
     this.mesh.renderOrder = 2;
   }
 
-  /** Vor jedem Bild, danach je Gleiter `add`. */
+  /** Vor jedem Bild, danach je Gleiter `add`, der nächste zuerst. */
   clear(): void {
     this.count = 0;
     this.mesh.visible = false;
@@ -75,11 +80,12 @@ export class Smoke {
   /** `m` = Weltlagen aller Gleiter, ab `at` steht die von Nummer `id`. `glow` = Helligkeit der Warnung. */
   add(m: Float32Array, at: number, id: number, glow: number): void {
     if (this.count === TRAILS) return;
-    const o = this.count++ * 4;
+    // Der Nächste kommt zuerst und wird zuletzt gezeichnet, sonst läge der Rauch der Fernen über seinem Schein
+    const o = (TRAILS - ++this.count) * 4;
     this.from.set([m[at + 12]! + m[at + 8]! * 2.6, m[at + 13]! + m[at + 9]! * 2.6, m[at + 14]! + m[at + 10]! * 2.6, glow], o);
     this.back.set([m[at + 8]!, m[at + 9]!, m[at + 10]!, id], o);
     this.up.set([m[at + 4]!, m[at + 5]!, m[at + 6]!], (o / 4) * 3);
-    this.mesh.geometry.setDrawRange(0, this.count * PUFFS * 6);
+    this.mesh.geometry.setDrawRange((TRAILS - this.count) * PUFFS * 6, this.count * PUFFS * 6);
     this.mesh.visible = true;
   }
 }

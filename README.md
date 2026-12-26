@@ -64,7 +64,7 @@ On Android a short buzz confirms boost and strafe. Landscape shows more of the t
 
 **Bumping.** Gliders collide. It costs both of them some energy and a little speed. Strafe towards the other glider and you deal more and take less.
 
-**Wrecks.** Your rivals run on the same energy as you. Once one has less than 15% left, its lights pulse red, its engines stutter and it trails sparks and smoke: one or two more hits and it blows up. Do not stay close for that. The shockwave reaches 38 metres, pushes everyone away and costs up to 18% energy, less the further away you are. It hits your rivals just as hard, but it never finishes anyone off.
+**Wrecks.** Your rivals run on the same energy as you. Once one drops below a tenth, its lights pulse red, its engines stutter and it trails sparks and smoke: a few more hits and it blows up. Do not stay close for that. The shockwave reaches 38 metres, pushes everyone away and costs up to 18% energy, less the further away you are. It hits your rivals just as hard, but it never finishes anyone off.
 
 **Off the track.** Miss the jump or slide over an open edge and your glider shatters on whatever is in its way. A moment later you are back on the road with less speed and energy. Without any energy left you are out.
 

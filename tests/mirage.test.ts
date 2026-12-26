@@ -163,6 +163,18 @@ describe('Außenröhre', () => {
     new Contacts(track, race.racers).step(FIXED_DT);
     expect(ships.some((o) => o.events.some((e) => e.type === 'hit')) || ships[0]!.local.u !== half - 1).toBe(true);
   });
+
+  it('drückt über die Naht hinweg vom Knall weg, nicht außen herum auf ihn zu', () => {
+    const pipe = track.zones.find((z) => z.kind === 'open' && isTube(track.frameAt(z.s0)))!; const s = (pipe.s0 + pipe.s1) / 2; const half = track.frameAt(s).width / 2;
+    for (const side of [-1, 1]) {
+      const ships = [0, 1].map(() => new ShipSim(track, HANDLING)); const race = new Race(track, ships);
+      ships[0]!.placeAt(s, side * (1 - 2 / half), 200);
+      ships[1]!.placeAt(s, side * (-1 + 3 / half), 200); // 5 m weiter, jenseits der Naht
+      const before = ships[1]!.sideSpeed(); race.contacts.burst(race.racers[0]!);
+      expect((ships[1]!.sideSpeed() - before) * side).toBeGreaterThan(15);
+      expect(ships[1]!.events.some((e) => e.type === 'wave' && e.side === -side)).toBe(true);
+    }
+  });
 });
 
 describe('Brücke ohne Banden', () => {
