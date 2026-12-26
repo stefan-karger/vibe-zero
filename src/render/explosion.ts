@@ -141,7 +141,7 @@ function glow(uniforms: Uniforms): Mesh {
     name: 'explosion', uniforms, side: DoubleSide, transparent: true, depthWrite: false,
     blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
     vertexShader: /* glsl */ `
-      uniform float uAge; uniform float uFloor; varying vec2 vUv; varying float vKind; varying float vLow;
+      uniform float uAge; uniform float uFloor; varying vec2 vUv; varying float vKind; varying float vLow; varying float vDeep;
       void main() {
         vUv = position.xy; vKind = position.z; vLow = 9.0; vec4 p;
         if (vKind < 1.5) {
@@ -153,10 +153,10 @@ function glow(uniforms: Uniforms): Mesh {
           float r = vKind < 2.5 ? 2.2 + 3.6 * (1.0 - exp(-8.0 * uAge)) : 9.0; float up = vKind < 2.5 ? 0.9 + 2.6 * uAge : 0.4;
           p = modelViewMatrix * vec4(0.0, up, 0.0, 1.0); p.xy += vUv * r; p.z += vKind < 2.5 ? 2.0 : 4.6; vLow = up + vUv.y * r - uFloor; // Höhe über der Fahrbahn
         }
-        gl_Position = projectionMatrix * p;
+        vDeep = -p.z; gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uAge; uniform float uSeed; varying vec2 vUv; varying float vKind; varying float vLow;
+      uniform float uAge; uniform float uSeed; varying vec2 vUv; varying float vKind; varying float vLow; varying float vDeep;
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y); }
       void main() {
@@ -166,6 +166,7 @@ function glow(uniforms: Uniforms): Mesh {
           c = fall * (vec3(0.40, 0.68, 0.92) * exp(-20.0 * uAge) + vec3(0.85, 0.25, 0.07) * exp(-4.2 * uAge));
         } else if (vKind < 1.5) {
           float band = smoothstep(0.70, 0.95, d) * (1.0 - smoothstep(0.95, 1.0, d)); float on = 1.0 - smoothstep(0.30, 0.68, uAge);
+          on *= smoothstep(6.0, 34.0, vDeep); // dicht vor der Kamera wäre sie nur noch eine Fläche mit harter Kante
           c = mix(vec3(0.25, 1.5, 2.1), vec3(1.7, 0.25, 1.2), smoothstep(0.1, 0.5, uAge)) * (band * 0.9 + 0.05 * d * d) * on;
         } else if (vKind < 2.5) {
           // Der Ball reißt von außen nach innen auf und kühlt von Gelb über Orange nach Magenta ab

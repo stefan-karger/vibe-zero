@@ -2,6 +2,18 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.22.1] - 2026-12-26
+
+A new trailer with the Arclight Cup.
+
+### Changed
+
+- The [trailer](https://stefan-karger.github.io/vibe-zero/trailer.mp4) has a new scene: the winners glide under the light arch and it fills with gold. It also shows the rocket starts, the ribbons of light and the new display. It is 17 seconds long.
+
+### Fixed
+
+- The shock wave of an explosion fades as it reaches the camera instead of covering the road with a hard edge.
+
 ## [0.22.0] - 2026-12-26
 
 The first cup: four races, one glider, 19 rivals, and a ceremony under the light arch.
@@ -35,7 +47,7 @@ A new trailer with all four tracks.
 
 ### Changed
 
-- The [trailer](https://stefan-karger.github.io/vibe-zero/trailer.mp4) shows the ice hairpin of Moondog Ridge under the northern lights for the first time, and Mirage Meridian and Nightpour Foundry in their new look. It is still 16 seconds long.
+- The trailer shows the ice hairpin of Moondog Ridge under the northern lights for the first time, and Mirage Meridian and Nightpour Foundry in their new look. It is still 16 seconds long.
 
 ## [0.21.0] - 2026-12-26
 
@@ -135,7 +147,7 @@ A third track: Nightpour Foundry.
 
 ### Changed
 
-- The [trailer](https://stefan-karger.github.io/vibe-zero/trailer.mp4) now shows the furnace bend on the last lap.
+- The trailer now shows the furnace bend on the last lap.
 
 ## [0.15.0] - 2026-12-25
 
