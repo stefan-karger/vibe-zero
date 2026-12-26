@@ -21,6 +21,11 @@ export class Pause {
     this.game = game;
   }
 
+  /** Es wird heruntergezählt, das Bild ist wieder klar zu sehen. */
+  get counting(): boolean {
+    return this.left > 0;
+  }
+
   open(where: string, leaving: string, rolling: boolean): void {
     Object.assign(this, { where, leaving, rolling });
     this.show();

@@ -325,7 +325,9 @@ export class RaceScreen implements Screen {
   private halted(dt: number, pressed: Presses): void {
     const { curtain, pads } = this.game;
     if (curtain.closing) return;
+    const { counting } = this.pause;
     const choice = this.pause.update(dt, pressed);
+    if (this.pause.counting !== counting) this.stillFor = 0; // der Spiegel geht an oder aus
     if (!this.pause.on) pads.stand = 'run';
     if (choice === 'restart') this.again();
     else if (choice === 'leave') curtain.close(() => this.quit());
@@ -346,6 +348,7 @@ export class RaceScreen implements Screen {
     const { race } = this.game.venue;
     this.halting = this.lostFor > 0;
     if (this.halting) return;
+    this.stillFor = 0;
     this.pause.open(this.event, this.leaving, race.clock > -1);
   }
 
@@ -576,7 +579,7 @@ export class RaceScreen implements Screen {
     look.flash *= Math.exp(-5 * dt);
     fx.render(look);
     // Hinter Pause und Tabelle bliebe vom Spiegel nur ein heller Fleck
-    if (!this.flight.on && !this.still && game.screen === this) rear.draw(renderer);
+    if (!this.flight.on && (!this.still || this.pause.counting) && game.screen === this) rear.draw(renderer);
   }
 
   /** Funken, wo sich seit dem letzten Bild zwei Gleiter berührt haben. */

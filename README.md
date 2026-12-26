@@ -89,9 +89,9 @@ Two second places are worth exactly as much as a win and a third, so one weak ra
 
 | Class | Best rival on Saltglass Barrage | on Moondog Ridge | on Mirage Meridian | on Nightpour Foundry | Good for |
 | --- | --- | --- | --- | --- | --- |
-| Easy | about 2:13 | about 2:24 | about 2:48 | about 2:22 | first races, you can afford to touch the wall |
+| Easy | about 2:14 | about 2:23 | about 2:48 | about 2:22 | first races, you can afford to touch the wall |
 | Medium | about 2:02 | about 2:10 | about 2:33 | about 2:09 | a clean line and a few boosts per lap |
-| Hard | about 1:53 | about 2:03 | about 2:25 | about 2:04 | drivers who keep their boost under control |
+| Hard | about 1:53 | about 2:03 | about 2:26 | about 2:04 | drivers who keep their boost under control |
 
 Times are for three laps.
 

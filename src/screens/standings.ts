@@ -22,7 +22,7 @@ export class StandingsScreen implements Screen {
 
   enter(): void {
     const { audio, panel, session, title } = this.game;
-    this.stillFor = REFRESH;
+    this.stillFor = 0; // gleich einmal neu, ohne Spiegel
     this.going = false;
     audio.hush();
     audio.idle();

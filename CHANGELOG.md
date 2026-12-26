@@ -22,6 +22,12 @@ The first cup: four races, one glider, 19 rivals, and a ceremony under the light
 - The results show the gap to your neighbours and what you can do next: race again, change the glider or choose another track. In the time trial they show how far you were from your ghost.
 - Start on the gamepad and the icon on the phone now pause the race. Restarting is in that menu, on the keyboard R still does it at once.
 - At the finish small screens hide the map and the speed display to make room for the results.
+- The three lamps and green follow one steady beat, so you can hear the start coming.
+
+### Fixed
+
+- The name above the start line of Nightpour Foundry was half hidden in its beam.
+- After turning the phone or resizing the window, the game redraws at once even when the picture stands still.
 
 ## [0.21.1] - 2026-12-26
 
