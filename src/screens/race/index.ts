@@ -613,7 +613,8 @@ export class RaceScreen implements Screen {
     const { audio, pads, hud, venue } = this.game;
     const { panel, craft, alarm, waiting, racing, ghost } = this;
     const { sim, race, pilot, wreck, world } = venue;
-    if (audio.ready) this.ears.update(venue, craft.throttle, !this.alone, this.game.time);
+    // Unter dem Zwischenstand liegt nur noch das Bild, dort schweigt das Triebwerk
+    if (audio.ready && this.game.screen === this) this.ears.update(venue, craft.throttle, !this.alone, this.game.time);
     panel.kmh = craft.target.vel.length() * 3.6;
     panel.energy = sim.energy;
     panel.boosting = craft.boosting;

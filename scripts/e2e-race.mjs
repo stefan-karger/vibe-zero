@@ -102,6 +102,7 @@ async function player() {
   check('im Ziel bleibt die Uhr stehen und der Autopilot fährt weiter', roll.time === done.time && roll.v > 100, roll.time);
   check('darunter steht, wie es weitergeht', roll.offers === 'Race again,Change glider,Tracks' && roll.on === 'Race again' && roll.phase === 'green', roll.offers);
   await shot(page, 'ziel');
+  await page.waitForFunction(() => window.vibeZero.game.panel.ready, null, { timeout: 5000 }); // so lange zählt noch kein Druck, auf einem langsamen Rechner dauert das länger
   await page.keyboard.press('ArrowRight'); await page.waitForTimeout(120);
   const pick = await read(page);
   check('rechts wählt das nächste Wort, sonst ändert sich nichts', pick.on === 'Change glider' && pick.hud.done === 'true');

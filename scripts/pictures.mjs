@@ -20,14 +20,14 @@ const TRACK = [12, 18.4, 31.2, 34.4];
 const DUNES = [3.2, 33, 41.6];
 const PIPE = { s: 3700, after: 1.3 };
 /** Jede Stelle mit dem Gleiter, der dort dicht hinter anderen fährt. Polarnacht: Start, Anstieg, Eis, Himmel in der letzten Runde. Stahlwerk: Start, Engstelle, glühende Kurve in der letzten Runde, Kühlbögen. */
-const POLAR = [['medium', 'undertow', 3.9], ['medium', 'parallax', 14.6], ['hard', 'longshot', 37.75], ['medium', 'limelight', 114]];
+const POLAR = [['medium', 'undertow', 3.9], ['medium', 'parallax', 14.6], ['medium', 'longshot', 39.25], ['medium', 'limelight', 114]];
 const FOUNDRY = [['medium', 'limelight', 3.9], ['easy', 'limelight', 10.75], ['medium', 'undertow', 106.75], ['medium', 'parallax', 33.5]];
 /** Zeitfahren: Sekunden seit Grün. Der zweite Versuch gibt etwas später Gas und zieht vor dem Bild zur Seite, so ist der Geist zu sehen. */
 const TRIAL = { at: 12.6, late: 0.045, aside: 0.45 };
 /** Ein halber Cup auf Medium: wer in den ersten beiden Rennen in welcher Reihenfolge ankam. -1 ist der Spieler. */
 const CUP = [[0, 3, 2, 10, -1, 1, 5, 4, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18], [-1, 0, 1, 3, 9, 5, 4, 6, 2, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18]];
-/** So endet er: Sieg und zweiter Platz. */
-const END = [[-1, 3, 0, 1, 9, 5, 4, 6, 2, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18], [0, -1, 3, 1, 9, 5, 4, 6, 2, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18]];
+/** So endet er: noch zwei Siege. */
+const END = [[-1, 3, 0, 1, 9, 5, 4, 6, 2, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18], [-1, 3, 0, 1, 9, 5, 4, 6, 2, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18]];
 const PHONES = { hoch: { at: 28, width: 390, height: 844, show: 352 }, quer: { at: 18.4, width: 844, height: 390, show: 1120 } };
 const GLIDERS = ['limelight', 'parallax', 'undertow', 'longshot'];
 /** Winkel um den Gleiter (0 = von vorn), Neigung, Abstand. */

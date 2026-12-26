@@ -68,6 +68,11 @@ async function run(name, options) {
   await drive(page, touch, 3); await next(page); await panel(page, 'table'); await page.waitForTimeout(500); const e = await read(page);
   check('der Zwischenstand zählt den dritten Platz', e.races === 1 && e.points === 22 && e.kept?.races.length === 1 && e.head === 'Standings' && e.sub.includes('After race 1 of 4'), `${e.points} Punkte, ${e.sub.slice(0, 60)}`);
 
+  const size = page.viewportSize(); const heard = await page.evaluate(() => { const { ears } = window.vibeZero.game.race; const update = ears.update; window.heard = 0; ears.update = function (...a) { window.heard++; return update.apply(this, a); }; return window.vibeZero.game.audio.ready; });
+  if (!touch) { await page.keyboard.press('KeyM'); await page.keyboard.press('KeyM'); }
+  await page.setViewportSize({ width: size.width, height: size.height - 60 }); await page.waitForTimeout(200); await page.setViewportSize(size); await page.waitForTimeout(200);
+  check('unter dem Zwischenstand bleibt das Triebwerk still', heard && await page.evaluate(() => window.heard === 0));
+
   await next(page); await inGrid(page); await page.waitForTimeout(300); const f = await read(page);
   check('weiter auf der zweiten Strecke', f.world === 'moondog' && f.event === 'Arclight Cup, race 2 of 4', `${f.world}, ${f.event}`);
   if (touch) await next(page); else await page.keyboard.press('KeyW', { delay: 150 });
