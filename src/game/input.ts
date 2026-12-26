@@ -24,7 +24,7 @@ const DEADZONE = 0.12;
 /** Tasten am Gamepad, die beim Drücken zählen, als Bits ihrer Nummern. */
 const PAD = { a: 1 << 0, b: 1 << 1, x: 1 << 2, back: 1 << 8, start: 1 << 9, up: 1 << 12, down: 1 << 13, left: 1 << 14, right: 1 << 15 } as const;
 
-const NOTHING: Presses & { boost: boolean } = { any: false, step: 0, rise: 0, tap: null, enter: false, sure: false, leave: false, back: false, reset: false, boost: false };
+const NOTHING: Presses & { boost: boolean } = { any: false, step: 0, rise: 0, tap: null, enter: false, sure: false, leave: false, back: false, pause: false, reset: false, boost: false };
 
 /** Was in diesem Bild neu gedrückt wurde. Jeder Druck zählt genau einmal, auch wenn die Taste liegen bleibt. */
 export interface Presses {
@@ -40,10 +40,13 @@ export interface Presses {
   enter: boolean;
   /** Dasselbe, aber ohne W und Pfeil nach oben. */
   sure: boolean;
-  /** Zurück zur Auswahl der Strecke. */
+  /** Zurück, in der Fahrt die Pause. */
   leave: boolean;
   /** Die B-Taste am Gamepad: heißt „zurück“, wo sie nicht bremst. */
   back: boolean;
+  /** Die Start-Taste am Gamepad: hält das Rennen an. In den Auswahlen zählt sie wie A. */
+  pause: boolean;
+  /** Neustart, nur an der Tastatur. Sonst geht es über die Pause. */
   reset: boolean;
 }
 
@@ -130,7 +133,7 @@ export class InputReader {
     if (fresh & PAD.b) next.back = true;
     if (fresh & PAD.x) next.boost = true;
     if (fresh & PAD.back) next.leave = true;
-    if (fresh & PAD.start) next.reset = true;
+    if (fresh & PAD.start) next.pause = true;
     const way = axes[0] ?? 0;
     const step = way < -0.5 || held & PAD.left ? -1 : way > 0.5 || held & PAD.right ? 1 : Math.abs(way) < 0.3 ? 0 : this.padStep;
     if (step && step !== this.padStep) next.step = step;

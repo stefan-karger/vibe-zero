@@ -10,6 +10,8 @@ export class Speaker {
   /** Was zuletzt verlangt wurde, an oder aus, und seit wann sie an sein soll. */
   private asked: boolean | null = null;
   private wokenAt = 0;
+  /** Das Spiel macht Pause. */
+  private held = false;
   private readonly sampleRate: number | undefined;
   private readonly listeners: ((context: AudioContext) => void)[] = [];
 
@@ -38,7 +40,14 @@ export class Speaker {
   }
 
   private get on(): boolean {
-    return !this.muted && !document.hidden;
+    return !this.muted && !this.held && !document.hidden;
+  }
+
+  /** Hält alles an, Musik und Klänge gehen danach an derselben Stelle weiter. */
+  hold(on: boolean): void {
+    if (this.held === on) return;
+    this.held = on;
+    this.settle();
   }
 
   /** Direkt aus der Eingabe aufrufen, nicht erst im nächsten Bild: siehe Konstruktor. */

@@ -72,6 +72,8 @@ export class Body {
   }
 
   get empty(): boolean { return this.idx.length === 0; }
+  /** Zahl der Punkte. */
+  get size(): number { return this.pos.length / 3; }
 
   geometry(): BufferGeometry {
     const g = new BufferGeometry(); const n = this.pos.length / 3;

@@ -46,7 +46,8 @@
         <text class="lap" data-at="8.6 7.4" data-at-flat="9.2 7.4" data-at-tall="9.2 7.4" data-hud="lap">1</text>
         <g class="place"><text class="label" data-at="20.4 7.4" data-at-tall="5 16.2">Pos</text><text class="rank" data-at="20.2 11.6" data-at-tall="9.4 16.4"><tspan data-hud="place"></tspan><tspan class="of" data-hud="starters"></tspan></text></g>
         <g class="versus"><text class="label" data-at="20.4 7.4" data-at-tall="5 16.2">Ghost</text><text class="rank" data-at="20.2 11.6" data-at-tall="11 16.4" data-hud="gap"></text></g>
-        <g class="chase"><text class="label" data-at="20.4 14.1" data-at-tall="5 19.6" data-hud="chaseLabel"></text><text class="small" data-at="20.4 16.2" data-at-tall="5 21.9"><tspan class="who" data-hud="chaseName"></tspan><tspan data-hud="chaseGap"></tspan></text></g>
+        <text class="small fore" data-at="20.4 14.1" data-at-tall="5 19.6" aria-label="Ahead"><tspan class="way">▲ </tspan><tspan data-hud="foreName"></tspan><tspan data-hud="foreGap"></tspan></text>
+        <text class="small aft" data-at="20.4 16.2" data-at-tall="5 21.9" aria-label="Behind"><tspan class="way">▼ </tspan><tspan data-hud="aftName"></tspan><tspan data-hud="aftGap"></tspan></text>
         <text class="time" data-at="4.8 11.3" data-hud="time"></text>
         <g class="best"><text class="label" data-at="5 14.1" data-at-tall="31.6 13.2">Best</text><text class="small" data-at="9.2 14.1" data-at-flat="9.8 14.1" data-at-tall="37.6 13.2" data-hud="best"></text></g>
         <g class="last"><text class="label" data-at="5 16.2" data-at-tall="31.6 15.4">Last</text><text class="small" data-at="9.2 16.2" data-at-flat="9.8 16.2" data-at-tall="37.6 15.4" data-hud="last"></text></g>
@@ -86,7 +87,8 @@
       <svg class="center results" data-corner="mm 64 27 -19" data-corner-flat="mm 64 30 -10" data-corner-tall="mm 52 27 -16" role="status" aria-label="Result">
         <ellipse fill="url(#soft)" />
         <text class="call" data-hud="result"></text>
-        <text class="detail" data-hud="resultDetail"></text>
+        <text class="detail" data-hud="resultGap"></text>
+        <text class="fine" data-hud="resultDetail"></text>
         <g></g>
       </svg>
       <svg class="center event" data-corner="mt 60 7 1" data-corner-flat="mt 60 7 23.6" data-corner-tall="mt 52 7 18" role="note" aria-label="On the grid">
@@ -99,6 +101,8 @@
       </svg>
       <!-- Spielart: drei Karten über dem Startbildschirm, siehe src/game/cards.ts -->
       <div id="modes" role="group" aria-label="Mode"></div>
+      <!-- Pause, Ergebnis, Zwischenstand und Siegerehrung, siehe src/game/panel.ts -->
+      <div id="panel"></div>
       <div class="curtain"></div>
       <!-- Auswahl der Strecke und des Gleiters, siehe src/game/chooser.ts. Steht über der Abblende, damit der Name schon da ist, während die Welt entsteht -->
       <svg class="center pick title" data-corner="mm 100 26 -26" data-corner-flat="mm 94 22 -20" data-corner-tall="mm 52 24 -26" role="status" aria-label="Track">
@@ -130,7 +134,7 @@
       </div>
       <button class="hex brake" data-pad="brake" aria-label="Brake, drift while steering"><svg viewBox="0 0 100 92" aria-hidden="true"><path d="M27 3H73L97 46L73 89H27L3 46Z" /></svg><b>Brake</b><small><em>+ steer:<br /></em>Drift</small></button>
       <button class="hex go" data-pad="go"><svg viewBox="0 0 100 92" aria-hidden="true"><path d="M27 3H73L97 46L73 89H27L3 46Z" /><path class="up" d="M40 26L50 16L60 26M40 34L50 24L60 34" /></svg><b>Start</b></button>
-      <button class="again" data-pad="reset" aria-label="Restart"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path class="under" d="M-7.4 -2.6A7.8 7.8 0 1 1 -6.2 4.8M-8.6 -8.4L-7.6 -2.4L-1.6 -3.6" /><path d="M-7.4 -2.6A7.8 7.8 0 1 1 -6.2 4.8M-8.6 -8.4L-7.6 -2.4L-1.6 -3.6" /></svg></button>
+      <button class="hold" data-pad="pause" aria-label="Pause"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path class="under" d="M-4.5 -8V8M4.5 -8V8" /><path d="M-4.5 -8V8M4.5 -8V8" /></svg></button>
       <button class="tracks" data-pad="tracks" aria-label="Back"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path class="under" d="M-4 -9H3A6 6 0 0 1 4.5 2.8L2 4A3 3 0 0 0 0.6 6.8A2.6 2.6 0 0 1 -2 9H-4A5 5 0 0 1 -9 4V-4A5 5 0 0 1 -4 -9ZM-12 -1H-6" /><path d="M-4 -9H3A6 6 0 0 1 4.5 2.8L2 4A3 3 0 0 0 0.6 6.8A2.6 2.6 0 0 1 -2 9H-4A5 5 0 0 1 -9 4V-4A5 5 0 0 1 -4 -9ZM-12 -1H-6" /></svg></button>
       <button class="sound" data-pad="sound" aria-label="Sound"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path class="under" d="M-9 -3.4V3.4H-5L0.5 8V-8L-5 -3.4Z" /><path class="under loud" d="M4 -3.4A5 5 0 0 1 4 3.4M6.6 -6.4A9.4 9.4 0 0 1 6.6 6.4" /><path class="under mute" d="M4.2 -2.8L9.8 2.8M9.8 -2.8L4.2 2.8" /><path d="M-9 -3.4V3.4H-5L0.5 8V-8L-5 -3.4Z" /><path class="loud" d="M4 -3.4A5 5 0 0 1 4 3.4M6.6 -6.4A9.4 9.4 0 0 1 6.6 6.4" /><path class="mute" d="M4.2 -2.8L9.8 2.8M9.8 -2.8L4.2 2.8" /></svg></button>
       <button class="whole" data-pad="full" aria-label="Full screen"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path class="under" d="M-9 -4V-9H-4M4 -9H9V-4M9 4V9H4M-4 9H-9V4" /><path d="M-9 -4V-9H-4M4 -9H9V-4M9 4V9H4M-4 9H-9V4" /></svg></button>

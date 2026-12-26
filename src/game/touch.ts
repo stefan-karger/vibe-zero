@@ -16,13 +16,13 @@ export function steerFrom(u: number): number {
   return Math.sign(u) * m ** 1.3;
 }
 
-/** Was gerade zu tun ist: Spielart, Strecke oder Gleiter wählen, warten in der Aufstellung, fahren, im Ziel. Danach richtet sich die große Taste. */
-export type Stand = 'title' | 'modes' | 'pick' | 'hangar' | 'wait' | 'run' | 'done';
-const WORD: Record<Stand, string> = { title: 'Start', modes: 'Next', pick: 'Next', hangar: 'Race', wait: 'Start', run: 'Boost', done: 'Again' };
+/** Was gerade zu tun ist: Spielart, Strecke oder Gleiter wählen, warten in der Aufstellung, fahren, oder es liegt eine Auswahl über dem Bild, siehe Panel. Danach richtet sich die große Taste. */
+export type Stand = 'title' | 'modes' | 'pick' | 'hangar' | 'wait' | 'run' | 'menu';
+const WORD: Record<Exclude<Stand, 'menu'>, string> = { title: 'Start', modes: 'Next', pick: 'Next', hangar: 'Race', wait: 'Start', run: 'Boost' };
 
 /** Was angetippt wurde. */
-export interface Taps { boost: boolean; reset: boolean; enter: boolean; sure: boolean; leave: boolean }
-const NOTHING: Taps = { boost: false, reset: false, enter: false, sure: false, leave: false };
+export interface Taps { boost: boolean; enter: boolean; sure: boolean; leave: boolean }
+const NOTHING: Taps = { boost: false, enter: false, sure: false, leave: false };
 
 /**
  * Steuerung mit den Daumen. Gas gibt der Gleiter selbst. Links lenkt ein Schieber, der dort entsteht, wo der Daumen aufsetzt.
@@ -50,7 +50,9 @@ export class TouchPads {
   private place = '';
   private drifting = false;
   private readonly taps: Taps = { ...NOTHING };
-  private shown: Stand | null = null;
+  /** Was im `menu` auf der großen Taste steht. */
+  private first = '';
+  private shown = '';
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -100,12 +102,10 @@ export class TouchPads {
       this.drag(e.clientX);
     } else if (pad === 'go') {
       if (this.stand === 'wait') this.go = true;
-      else if (this.stand === 'modes' || this.stand === 'pick' || this.stand === 'hangar') this.taps.enter = this.taps.sure = true;
-      else if (this.stand === 'done') this.taps.reset = true;
-      else this.taps.boost = true;
+      else if (this.stand === 'run') this.taps.boost = true;
+      else this.taps.enter = this.taps.sure = true;
       navigator.vibrate?.(12);
     } else if (pad === 'brake') this.held = true;
-    else if (pad === 'reset') this.taps.reset = true;
   }
 
   /** Legt die Schiene unter den Daumen. */
@@ -139,7 +139,7 @@ export class TouchPads {
     this.root.querySelector(`[data-pad='${pad}']`)!.classList.remove('held');
     if (pad === 'brake') this.held = this.drifting = false;
     // Gewählt wird beim Loslassen, erst dann gibt der Browser den Ton dazu frei
-    if (lifted && pad === 'tracks') this.taps.leave = true;
+    if (lifted && (pad === 'tracks' || pad === 'pause')) this.taps.leave = true;
     if (pad !== 'steer') return;
     this.steer = this.lean = 0;
     this.zone.dataset.lean = '0';
@@ -173,19 +173,27 @@ export class TouchPads {
   collect(into: Taps): void {
     const { taps } = this;
     into.boost ||= taps.boost;
-    into.reset ||= taps.reset;
     into.enter ||= taps.enter;
     into.sure ||= taps.sure;
     into.leave ||= taps.leave;
     Object.assign(taps, NOTHING);
   }
 
+  /** Über dem Bild liegt eine Auswahl, auf der großen Taste steht ihr erstes Wort. */
+  menu(word: string): void {
+    this.stand = 'menu';
+    this.first = word;
+    this.update();
+  }
+
   /** Beschriftet die große Taste. Schreibt nur bei Änderung ins DOM. */
   update(): void {
-    if (this.shown === this.stand) return;
-    this.shown = this.stand;
-    this.root.dataset.stand = this.stand;
-    this.word.textContent = WORD[this.stand];
-    this.word.parentElement!.ariaLabel = WORD[this.stand];
+    const { stand } = this;
+    const word = stand === 'menu' ? this.first : WORD[stand];
+    if (this.shown === stand + word) return;
+    this.shown = stand + word;
+    this.root.dataset.stand = stand;
+    this.word.textContent = word;
+    this.word.parentElement!.ariaLabel = word;
   }
 }

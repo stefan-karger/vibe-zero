@@ -229,6 +229,23 @@ export class Field {
     }
   }
 
+  /** Alle weg, bis pose() einzelne hinstellt. */
+  clear(): void {
+    this.matrix.identity().elements[13] = -1e5;
+    for (let i = 0; i < this.all.length; i++) this.fleet.set(i, this.matrix, 0, 0);
+  }
+
+  /** Stellt einen an diese Stelle, er schwebt dort. `power` = Leistung der Triebwerke. */
+  pose(i: number, s: number, lane: number, power: number, time: number): void {
+    const sim = this.all[i]?.sim;
+    if (!sim) return;
+    sim.placeAt(s, lane, 0);
+    this.right.crossVectors(sim.forward, sim.normal);
+    this.back.copy(sim.forward).negate();
+    this.matrix.makeBasis(this.right, sim.normal, this.back).setPosition(sim.pos.x, sim.pos.y + 0.05 * Math.sin(time * 1.3 + i), sim.pos.z);
+    this.fleet.set(i, this.matrix, power, 0);
+  }
+
   /** Wählt aus, was diese Kamera sieht. */
   show(camera: PerspectiveCamera, time: number): void {
     this.fleet.commit(this.all.length, camera, time);

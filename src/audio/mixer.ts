@@ -55,6 +55,11 @@ export class Mixer {
     if (this.muted) this.quiet('wake'); // das Rennen läuft stumm weiter, später passte es nicht mehr zum Bild
   }
 
+  /** Pause: Alles hält an und geht danach an derselben Stelle weiter. */
+  hold(on: boolean): void {
+    this.speaker.hold(on);
+  }
+
   /** Öffnet die Tonausgabe. Geht nur, solange der Browser eine Eingabe gelten lässt. */
   open(): void {
     this.speaker.free();

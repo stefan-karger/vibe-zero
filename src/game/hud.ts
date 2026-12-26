@@ -6,8 +6,9 @@ import type { Vehicle } from '../vehicles/types';
 import type { World } from '../worlds';
 import type { AlarmLevel } from './alarm';
 import { cap, Chooser } from './chooser';
+import { POINTS } from './cup';
 import { DRIVERS, LEVELS, type Choice } from './drivers';
-import { Minimap } from './minimap';
+import { Minimap, PAINTS } from './minimap';
 import type { Stage } from './stage';
 import { trace, Visor, type Point } from './visor';
 import { formatTime, ordinal } from './words';
@@ -23,18 +24,18 @@ const SEGMENTS = 20;
 const KEYS: Record<'keys' | 'pad', readonly (readonly [string, string, string?])[]> = {
   keys: [
     ['W', 'Throttle'], ['S', 'Brake', 'Air: glide'], ['A D', 'Steer'], ['Q E', 'Strafe'], ['Shift', 'Drift', 'Air: dive'],
-    ['Space', 'Boost', 'burns energy'], ['M', 'Sound', 'on/off'], ['R', 'Restart', 'Esc: tracks'],
+    ['Space', 'Boost', 'burns energy'], ['M', 'Sound', 'on/off'], ['R', 'Restart', 'Esc: pause'],
   ],
   pad: [
     ['A', 'Throttle'], ['B', 'Brake', 'Air: glide'], ['Stick', 'Steer'], ['LB RB', 'Strafe'], ['Y', 'Drift', 'Air: dive'],
-    ['X', 'Boost', 'burns energy'], ['M', 'Sound', 'on/off'], ['Start', 'Restart', 'Back: tracks'],
+    ['X', 'Boost', 'burns energy'], ['M', 'Sound', 'on/off'], ['Start', 'Pause', 'or restart'],
   ],
 };
 /** Hinweise in Worten, je nach Eingabe. */
 const SAY = {
-  keys: { go: 'Hit the throttle', again: 'R: race again', retry: 'R: try again', lost: 'Press R to restart' },
-  pad: { go: 'Hit the throttle', again: 'Start: race again', retry: 'Start: try again', lost: 'Press Start to restart' },
-  touch: { go: 'Tap Start', again: '', retry: '', lost: 'Tap the arrow to restart' },
+  keys: { go: 'Hit the throttle', lost: 'Press R to restart' },
+  pad: { go: 'Hit the throttle', lost: 'Pause to restart' },
+  touch: { go: 'Tap Start', lost: 'Pause to restart' },
 } as const;
 
 export interface HudState {
@@ -73,9 +74,13 @@ export interface HudState {
   fastest: number;
   /** In der Aufstellung: was hier gefahren wird. Sonst leer. */
   event: string;
-  /** Was gerade läuft. */
+  /** Was gerade läuft, und ob es für den Cup zählt. */
   level: Choice;
+  cup: boolean;
 }
+
+/** Beim Überholen springt die Platzzahl kurz. In den ersten Sekunden wechselt sie dauernd, da bleibt sie ruhig. */
+const LEAP = { ms: 340, size: 1.28, quiet: 5 } as const;
 
 /** Zeilen der Ergebnisliste: die ersten fünf, dazu bei Bedarf der Spieler. */
 const ROWS = 6;
@@ -105,7 +110,10 @@ export class Hud {
   private rows: SVGGElement[] = [];
   /** Stand der Ergebnisliste, damit sie nur bei neuen Zieleinläufen neu geschrieben wird. */
   private resultAt = -1;
-  private chaseAt = NaN;
+  private nextAt = NaN;
+  private place = 0;
+  private readonly rank: SVGElement;
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private gapAt = -1;
   private warming = true;
 
@@ -132,6 +140,7 @@ export class Hud {
     for (const e of root.querySelectorAll<HTMLElement | SVGElement>('[data-hud]')) this.slots.set(e.dataset.hud!, e);
     this.bar = root.querySelector<SVGPathElement>('.bar .full')!;
     this.gaugeBox = root.querySelector<SVGSVGElement>('.gauge')!;
+    this.rank = root.querySelector<SVGElement>('.place .rank')!;
     this.map = new Minimap(root.querySelector<SVGElement>('.map')!, root.querySelector<HTMLElement>('.marker')!, root.querySelector<HTMLCanvasElement>('.dots')!, this.visor, track);
     this.chooser = new Chooser(root, this.visor);
     this.layout();
@@ -335,11 +344,12 @@ export class Hud {
     const set = (e: Element, at: Record<string, number | string>): void => { for (const [k, v] of Object.entries(at)) e.setAttribute(k, typeof v === 'number' ? v.toFixed(1) : v); };
     set(svg.querySelector('ellipse')!, { rx: 31 * rem, ry: 13.5 * rem, cy: y0 + 13.5 * rem });
     set(svg.querySelector('.call')!, { x: 0, y: y0 + 4.4 * rem });
-    set(svg.querySelector('.detail')!, { x: 0, y: y0 + 7.4 * rem });
+    set(svg.querySelector('.detail')!, { x: 0, y: y0 + 7.2 * rem });
+    set(svg.querySelector('.fine')!, { x: 0, y: y0 + 9.2 * rem });
     const g = svg.querySelector('g')!;
     g.replaceChildren(...Array.from({ length: ROWS }, (_, i) => {
       const row = document.createElementNS(SVG, 'g');
-      const y = y0 + (11 + i * 2.6 + (i === ROWS - 1 ? 0.7 : 0)) * rem;
+      const y = y0 + (12.2 + i * 2.5 + (i === ROWS - 1 ? 0.6 : 0)) * rem;
       const chip = document.createElementNS(SVG, 'rect');
       set(chip, { x: -13.4 * rem, y: y - 1.15 * rem, width: 0.5 * rem, height: 1.3 * rem });
       row.append(chip);
@@ -408,10 +418,10 @@ export class Hud {
     this.text('mode', trial ? 'Time trial' : 'Lap');
     this.text('lap', trial ? '' : race ? `${Math.min(s.lap, race.laps)}/${race.laps}` : String(s.lap));
     if (race && !trial) {
-      this.text('place', String(me.place));
+      this.rankTo(race, me);
       this.text('starters', `/${race.racers.length}`);
     }
-    this.chase(race, me);
+    this.neighbours(race, me);
     this.versus(race, me, trial);
     // Die Ampel bleibt nach Grün kurz stehen, dann ist sie weg
     const lamps = !race ? 0 : race.phase !== 'green' ? race.lamps : race.clock < 0.9 ? 4 : 0;
@@ -450,33 +460,43 @@ export class Hud {
     const record = !target || time < target;
     this.flag('won', record);
     this.text('result', record ? 'New record' : 'Finished');
-    const { layout, device } = this.stage;
-    const again = layout !== 'wide' && device !== 'touch' ? `\u2003${SAY[device].retry}` : '';
-    this.text('resultDetail', `Time ${formatTime(time)}\u2003${target ? `${(Math.abs(millis(time) - millis(target)) / 1000).toFixed(3)} s ${record ? 'faster' : 'slower'} than your ghost` : 'Now beat your ghost'}${again}`);
+    this.text('resultGap', target ? `${(Math.abs(millis(time) - millis(target)) / 1000).toFixed(3)} s ${record ? 'faster' : 'slower'} than your ghost` : 'Now beat your ghost');
+    this.text('resultDetail', `Time ${formatTime(time)}`);
     for (const row of this.rows) row.style.display = 'none';
   }
 
-  /** Wer vor dem Spieler fährt und wie weit in Sekunden. Führt er, der Verfolger. */
-  private chase(race: Race | null, me: Racer): void {
-    const other = race?.order[me.place === 1 ? 1 : me.place - 2];
-    if (race?.phase !== 'green' || !other || other.out || me.out || me.finish) {
-      this.flag('chase', false);
-      this.chaseAt = NaN;
-      return;
-    }
-    this.flag('chase', true);
-    // Viermal je Sekunde, sonst flackern die Zehntel
-    const beat = Math.floor(race.clock * 4);
-    if (beat === this.chaseAt) return;
-    this.chaseAt = beat;
-    this.text('chaseLabel', me.place === 1 ? 'Behind' : 'Ahead');
-    this.text('chaseName', DRIVERS[other.id % DRIVERS.length]!.name);
-    this.flag('chasePaint', other.id % 8);
-    const gap = other.finish ? 0 : Math.abs(other.sim.distance - me.sim.distance) / Math.max(60, me.place === 1 ? other.sim.speed : me.sim.speed);
-    this.text('chaseGap', other.finish ? '\u2002finished' : `\u2002${Math.min(99, gap).toFixed(1)} s`);
+  /** Der eigene Platz. Beim Überholen springt die Zahl kurz, grün nach vorn, bernsteinfarben nach hinten. */
+  private rankTo(race: Race, me: Racer): void {
+    const { place: before, rank } = this;
+    if (me.place === before) return;
+    this.place = me.place;
+    this.text('place', String(me.place));
+    if (race.phase !== 'green' || race.clock < LEAP.quiet || me.finish || me.out) return;
+    const fill = `var(--${me.place < before ? 'green' : 'amber'})`;
+    const size = this.calm.matches ? 1 : LEAP.size;
+    rank.animate([{ transform: `scale(${size})`, fill }, { transform: 'scale(1)', fill, offset: 0.6 }, { transform: 'scale(1)' }], { duration: LEAP.ms, easing: 'ease-out' });
   }
 
-  private results(race: Race, me: Racer, { fastest, level }: HudState): void {
+  /** Wer vor dem Spieler und wer hinter ihm fährt, und wie weit in Sekunden. */
+  private neighbours(race: Race | null, me: Racer): void {
+    const on = race?.phase === 'green' && !me.out && !me.finish;
+    // Viermal je Sekunde, sonst flackern die Zehntel
+    const beat = on ? Math.floor(race.clock * 4) : -1;
+    if (beat === this.nextAt) return;
+    this.nextAt = beat;
+    for (const [name, by] of [['fore', -1], ['aft', 1]] as const) {
+      const other = on ? race.order[me.place - 1 + by] : undefined;
+      const shown = other !== undefined && !other.out;
+      this.flag(name, shown);
+      if (!shown) continue;
+      this.text(`${name}Name`, DRIVERS[other.id % DRIVERS.length]!.name);
+      (this.slots.get(`${name}Name`) as SVGElement).style.fill = PAINTS[other.id % PAINTS.length]!;
+      const gap = Math.abs(other.sim.distance - me.sim.distance) / Math.max(60, (by < 0 ? me : other).sim.speed);
+      this.text(`${name}Gap`, other.finish ? '\u2002finished' : `\u2002${Math.min(99, gap).toFixed(1)} s`);
+    }
+  }
+
+  private results(race: Race, me: Racer, { fastest, level, cup }: HudState): void {
     // Neu schreiben, wenn jemand ankommt oder ausscheidet
     let state = me.place;
     for (let i = 0; i < race.order.length; i++) state += race.order[i]!.finish ? 100 : race.order[i]!.out ? 10000 : 0;
@@ -485,10 +505,10 @@ export class Hud {
     const lead = race.order[0]!.finish;
     this.flag('won', me.place === 1);
     this.text('result', me.place === 1 ? 'Victory' : `${ordinal(me.place)} place`);
-    // Auf kleinen Bühnen ist für die Auswahl kein Platz neben dem Ergebnis, sie erscheint wieder in der Aufstellung
-    const { layout, device } = this.stage;
-    const small = layout !== 'wide' && device !== 'touch';
-    this.text('resultDetail', `${level === 'solo' || small ? '' : `${LEVELS[level].name}\u2003`}Time ${formatTime(me.finish)}\u2003Best lap ${formatTime(fastest)}${small ? `\u2003${SAY[device].again}` : ''}`);
+    const beside = (r: Racer | undefined, word: string): string => (r?.finish ? `${Math.abs(r.finish - me.finish).toFixed(3)} s ${word} ${DRIVERS[r.id % DRIVERS.length]!.name}` : '');
+    this.text('resultGap', [beside(race.order[me.place - 2], 'behind'), beside(race.order[me.place], 'ahead of')].filter(Boolean).join(', ') || 'First across the line');
+    const points = POINTS[me.place - 1] ?? 0;
+    this.text('resultDetail', [cup ? `${points} point${points === 1 ? '' : 's'}` : level === 'solo' ? '' : LEVELS[level].name, `Time ${formatTime(me.finish)}`, `Best lap ${formatTime(fastest)}`].filter(Boolean).join('\u2003'));
     this.rows.forEach((row, i) => {
       const last = i === ROWS - 1;
       const r = last ? me : race.order[i];

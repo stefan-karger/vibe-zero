@@ -1,5 +1,6 @@
 import type { Hud } from '../game/hud';
 import type { InputReader, Presses } from '../game/input';
+import { Panel } from '../game/panel';
 import type { Mixer } from '../audio/mixer';
 import type { Stage } from '../game/stage';
 import type { TouchPads } from '../game/touch';
@@ -7,6 +8,8 @@ import type { Venue } from '../game/venue';
 import { ChooseScreen } from '../screens/choose';
 import { HangarScreen } from '../screens/hangar';
 import { RaceScreen } from '../screens/race';
+import { CeremonyScreen } from '../screens/ceremony';
+import { StandingsScreen } from '../screens/standings';
 import type { Craft } from '../screens/race/craft';
 import { TitleScreen } from '../screens/title';
 import { reloadTextures, texturesReady } from '../vehicles/shared/hull';
@@ -60,6 +63,10 @@ export class Game {
   readonly hangar: HangarScreen;
   readonly race: RaceScreen;
   readonly title: TitleScreen;
+  readonly standings: StandingsScreen;
+  readonly ceremony: CeremonyScreen;
+  /** Pause, Ergebnis, Zwischenstand und Siegerehrung. */
+  readonly panel: Panel;
   /** Was gerade zu sehen ist. */
   screen: Screen;
   /** Seit dem Laden, in Sekunden. Steht still, wenn das Spiel stillsteht. */
@@ -85,11 +92,14 @@ export class Game {
     this.audio = audio;
     this.root = root;
     this.curtain = new Curtain((on) => hud.fade(on));
+    this.panel = new Panel(root, pads, () => audio.play('pick'));
     this.tuning = new Tuning({ config, display, stage, hud, draw: () => this.draw(0) });
     this.choose = new ChooseScreen(this);
     this.hangar = new HangarScreen(this);
     this.race = new RaceScreen(this, craft);
     this.title = new TitleScreen(this);
+    this.standings = new StandingsScreen(this);
+    this.ceremony = new CeremonyScreen(this);
     this.screen = this.race;
     const { domElement: canvas } = display.renderer;
     this.recovery = new Recovery(canvas, () => { venues.bake(); reloadTextures(); this.shifted = true; });
@@ -176,7 +186,7 @@ export class Game {
 
   /** Rechnet ein Bild weiter, ohne es zu zeichnen. */
   advance(dt: number): void {
-    this.time += dt;
+    if (!this.screen.still) this.time += dt;
     this.follow();
     if (this.curtain.update(dt)) return;
     const pressed = this.poll();
@@ -217,10 +227,11 @@ export class Game {
 
   /** Neue Größe, gedreht oder andere Eingabe: Bühne messen, Anzeigen neu legen, Leinwand anpassen. */
   arrange(): void {
-    const { stage, hud, pads } = this;
+    const { stage, hud, pads, panel } = this;
     stage.measure();
     hud.layout();
     pads.layout(`${stage.device} ${stage.layout} ${stage.width}`);
+    panel.layout(stage.device);
     this.tuning.resize();
     this.refreshHud();
   }
