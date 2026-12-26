@@ -6,6 +6,8 @@ import { buildBodies, solidAt } from '../src/worlds/mirage/environment';
 import { Dunes } from '../src/worlds/mirage/desert/dunes';
 import { buildBodies as buildStation, solidAt as solidAtStation } from '../src/worlds/moondog/environment';
 import { Mountain } from '../src/worlds/moondog/polar/mountain';
+import { buildBodies as buildWorks, solidAt as solidAtWorks } from '../src/worlds/nightpour/environment';
+import { Yard } from '../src/worlds/nightpour/works/yard';
 import { buildCity } from '../src/worlds/saltglass/city/build';
 import { createCourse, Driver } from '../src/sim/driver';
 import { CRUISE, LAPS, Race } from '../src/sim/race';
@@ -22,6 +24,7 @@ const SOLID: Record<string, (track: Track) => (at: Vector3) => boolean> = {
   saltglass: (track) => { const { solids } = buildCity(track); return (at) => solids.inside(at.x, at.y, at.z); },
   mirage: (track) => { const dunes = new Dunes(track); const { posts } = buildBodies(track, dunes); return (at) => solidAt(at, dunes, posts); },
   moondog: (track) => { const mountain = new Mountain(track); const { posts } = buildStation(track, mountain); return (at) => solidAtStation(at, mountain, posts); },
+  nightpour: (track) => { const yard = new Yard(); const { posts } = buildWorks(track, yard); return (at) => solidAtWorks(at, yard, posts); },
 };
 function openAir(world: World): (at: Vector3) => boolean {
   const make = SOLID[world.id]; if (!make) throw new Error(`In SOLID fehlt ein Eintrag für ${world.id}`);

@@ -52,7 +52,7 @@ describe('Aufzeichnung', () => {
       playback.at(clock, pose);
       off = Math.max(off, pose.pos.distanceTo(pos));
       bent = Math.max(bent, Math.abs(pose.forward.dot(pose.normal)), Math.abs(pose.forward.length() - 1));
-      if (clock > 0.5) late = Math.max(late, Math.abs(playback.timeAt(way) - clock));
+      if (clock > 0.5) late = Math.max(late, Math.abs(playback.timeAt(way) - Math.min(clock, run.time))); // der letzte Tick liegt schon hinter der Linie
       expect(pose.gone).toBe(false);
     }
     expect(run.time).toBeGreaterThan(30);

@@ -50,9 +50,9 @@ export class Body {
 
   private quad(a: number, b: number, c: number, d: number): void { this.idx.push(a, d, b, b, d, c); }
 
-  /** Balken von a nach b mit rechteckigem Querschnitt, `w` längs `side`, `t` quer dazu. Am Ende optional andere Maße. */
+  /** Balken von a nach b mit rechteckigem Querschnitt, `w` längs `side`, `t` quer dazu. Am Ende optional andere Maße. Läuft er selbst längs `side`, zählt x, ersatzweise z. */
   beam(a: Vector3, b: Vector3, side: Vector3, w: number, t: number, look: Look, w1 = w, t1 = t): this {
-    const d = b.clone().sub(a).normalize(); const s = side.clone().addScaledVector(d, -side.dot(d)).normalize(); const q = d.clone().cross(s);
+    const d = b.clone().sub(a).normalize(); const s = side.clone().addScaledVector(d, -side.dot(d)); if (s.lengthSq() < 1e-6 * side.lengthSq()) { s.set(Math.abs(d.x) < 0.9 ? 1 : 0, 0, Math.abs(d.x) < 0.9 ? 0 : 1); s.addScaledVector(d, -s.dot(d)); } s.normalize(); const q = d.clone().cross(s);
     const ring = (p: Vector3, x: number, y: number): Vector3[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => p.clone().addScaledVector(s, (i! * x) / 2).addScaledVector(q, (k! * y) / 2));
     return this.skin([ring(a, w, t), ring(b, w1, t1)], look, { smooth: false });
   }
