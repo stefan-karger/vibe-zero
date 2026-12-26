@@ -27,7 +27,7 @@ export function hullMaterial(moon: SunMap): ShaderMaterial {
           float snow = smoothstep(0.70, 0.86, n.y); float moon = max(dot(n, MOON), 0.0); moon = mix(moon, moon / (0.55 + 0.45 * moon), snow); // Schnee ist hier so hell wie am Boden
           vec3 light = MOONLIGHT * moon * lit + ambient(n) * mix(1.2, 1.0, snow) + snowlight(n);
           float gap = max(seam(vUv.x, 0.03), seam(vUv.y, 0.03));
-          col = mix(vCol * (1.0 - 0.6 * gap), vec3(0.80, 0.86, 0.93), snow) * light + (SKYLIGHT * 0.8 * edge + MOONLIGHT * glint * lit * 0.20) * (1.0 - snow);
+          col = mix(vCol * (1.0 - 0.6 * gap), vec3(0.80, 0.86, 0.93), snow) * light + (SKYLIGHT * 0.8 * edge + MOONLIGHT * glint * lit * 0.07) * (1.0 - snow);
         }
         gl_FragColor = vec4(applyFog(col, vFog), 1.0);
       }`,

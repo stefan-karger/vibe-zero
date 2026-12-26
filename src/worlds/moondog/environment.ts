@@ -1,4 +1,4 @@
-import { Group, Mesh, type Object3D } from 'three';
+import { DoubleSide, Group, Mesh, type Object3D } from 'three';
 import type { Environment } from '../../render/contracts';
 import { setAir } from '../../render/shading';
 import type { Track } from '../../track/track';
@@ -16,8 +16,8 @@ import { banks, gate, SIGN, STONE } from './polar/structures';
 import { polarRoad } from './road';
 
 /** Alle Bauwerke als Netze, dazu die Stützen für die Kollision. */
-export function buildBodies(track: Track, mountain: Mountain): { arch: Body; under: Body; posts: Post[] } {
-  const arch = new Body(); gate(arch, track, mountain); const under = new Body(); const posts = pillars(under, track, mountain, STONE); banks(under, posts, mountain); return { arch, under, posts };
+export function buildBodies(track: Track, mountain: Mountain): { arch: Body; under: Body; drifts: Body; posts: Post[] } {
+  const arch = new Body(); gate(arch, track, mountain); const under = new Body(); const posts = pillars(under, track, mountain, STONE); const drifts = new Body(); banks(drifts, posts, mountain); return { arch, under, drifts, posts };
 }
 
 /** Baut die Polarnacht an der Station Whiteline. */
@@ -27,10 +27,11 @@ export function createPolarNight(scene: Object3D, track: Track): Environment {
   const root = new Group(); root.name = 'umgebung';
   const mountain = new Mountain(track); const moon = new SunMap(mountain, NIGHT); const prints = { snow: snowTexture(), beams: rays(), glow: { value: 1 } };
   const hull = hullMaterial(moon); const built = new Group(); built.name = 'bauwerke';
-  const { arch, under, posts } = buildBodies(track, mountain);
+  const { arch, under, drifts, posts } = buildBodies(track, mountain);
   for (const [name, body] of Object.entries({ tor: arch, stuetzen: under })) { const mesh = new Mesh(body.geometry(), hull); mesh.name = name; built.add(mesh); }
-  built.getObjectByName('stuetzen')!.renderOrder = 1; // nach der Fahrbahn, unter der sie meist verschwinden
-  root.add(groundMesh(groundTiles(track, mountain), groundMaterial(moon, prints.snow)), built, gateSign(track, track.name, SIGN), skyDome(prints.beams, prints.glow));
+  // Die Wehen haben den Stoff des Bodens, so bleibt keine Naht. `Body` dreht seine Dreiecke anders herum als der Boden
+  const snow = new Mesh(drifts.geometry(), groundMaterial(moon, prints.snow)); snow.name = 'wehen'; snow.material.side = DoubleSide; for (const o of [built.getObjectByName('stuetzen')!, snow]) o.renderOrder = 1; // nach der Fahrbahn, unter der sie meist verschwinden
+  root.add(groundMesh(groundTiles(track, mountain), groundMaterial(moon, prints.snow)), built, snow, gateSign(track, track.name, SIGN), skyDome(prints.beams, prints.glow));
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   scene.add(root); root.updateMatrixWorld(true);
   const craft = new LightOnCraft(track, ON_CRAFT);

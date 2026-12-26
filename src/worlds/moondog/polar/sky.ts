@@ -29,12 +29,12 @@ function domeMaterial(): ShaderMaterial {
       varying vec3 vCol; varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir); float s = max(dot(d, vec3(${[MOON.x, MOON.y, MOON.z].map(num).join(', ')})), 0.0); float a = acos(min(s, 1.0));
-        float off = a - 0.384; float q0 = off * (off < 0.0 ? 48.0 : 19.0); float ring = exp(-q0 * q0); vec3 halo = mix(vec3(0.022, 0.021, 0.023), vec3(0.013, 0.019, 0.027), smoothstep(-0.014, 0.010, off)); // bei 22 Grad, innen schärfer als außen
+        float off = a - 0.384; float q0 = off * (off < 0.0 ? 30.0 : 24.0); float ring = exp(-q0 * q0); vec3 halo = mix(vec3(0.0250, 0.0245, 0.0275), vec3(0.0170, 0.0225, 0.0300), smoothstep(-0.035, 0.020, off)); // bei 22 Grad, zu beiden Seiten weich
         // Der Hof um den Mond ist innen heller als außen, sonst sähe der Ring aus wie der Rand einer dunklen Blase
-        // Nebenmonde: links und rechts auf der Höhe des Monds, zu ihm hin rötlich, nach außen mit kurzem Schweif. Sie sitzen im Ring, sie überstrahlen ihn nicht
-        float level = (d.y - ${num(MOON.y)}) * 26.0; float away = off - 0.012; float dogs = exp(-level * level); ring *= 1.0 + 1.6 * exp(-level * level * 0.12); dogs *= (away < 0.0 ? exp(-away * away * 1900.0) : exp(-away * away * 160.0 - away * 19.0)); vec3 dog = mix(vec3(0.235, 0.175, 0.150), vec3(0.150, 0.195, 0.250), smoothstep(-0.020, 0.024, away));
+        // Nebenmonde: links und rechts auf der Höhe des Monds, zu ihm hin rötlich, nach außen mit kurzem Schweif. Sie sitzen als sanfte Verdickungen im Ring
+        float level = (d.y - ${num(MOON.y)}) * 19.0; float away = off - 0.012; float dogs = exp(-level * level); ring *= 1.0 + 0.6 * exp(-level * level * 0.12); dogs *= (away < 0.0 ? exp(-away * away * 800.0) : exp(-away * away * 420.0 - away * 9.0)); vec3 dog = mix(vec3(0.112, 0.096, 0.092), vec3(0.082, 0.098, 0.120), smoothstep(-0.040, 0.030, away));
         float s2 = s * s; float s4 = s2 * s2; float s8 = s4 * s4; float s32 = s8 * s8; s32 *= s32;
-        vec3 c = vCol + vec3(0.10, 0.13, 0.18) * s32 * s8 + vec3(0.016, 0.023, 0.034) * s4 * s2 + halo * ring + dog * dogs + vec3(3.2, 3.5, 3.9) * smoothstep(0.99955, 0.99972, s);
+        vec3 c = vCol + vec3(0.10, 0.13, 0.18) * s32 * s8 + vec3(0.024, 0.034, 0.050) * s8 * s2 + halo * ring + dog * dogs + vec3(3.2, 3.5, 3.9) * smoothstep(0.99955, 0.99972, s);
         // Sterne: je Feld höchstens einer, zum Horizont hin verschluckt sie die Luft
         vec3 q = d * 90.0; vec3 cell = floor(q); vec3 h = fract(sin(vec3(dot(cell, vec3(127.1, 311.7, 74.7)), dot(cell, vec3(269.5, 183.3, 246.1)), dot(cell, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
         vec3 o = q - cell - 0.25 - 0.5 * h; float star = step(0.90, h.x) * smoothstep(0.012, 0.0, dot(o, o)) * (0.25 + h.y * h.y); c += vec3(0.62, 0.72, 0.85) * star * smoothstep(0.10, 0.45, d.y);
@@ -74,14 +74,15 @@ function auroraMaterial(beams: DataTexture, glow: Glow): ShaderMaterial {
         float x = position.x; float t = uTime * 0.05 + aLook.z;
         // Der untere Saum liegt überall gleich hoch, wie in Wirklichkeit
         vec3 d = vec3(x, 62.0 + position.y * aLook.w, place(x, t)); float far = length(d.xz); vec2 here = d.xz / far;
-        // Wie weit ist es am Himmel bis zur nächsten Falte oder zum Ende? Von hier aus nach beiden Seiten am Vorhang entlang, bis er umkehrt oder aufhört.
+        // Wie weit ist es am Himmel bis zur nächsten Falte oder zum Ende? Dafür zählt der größte Winkel, den der Vorhang nach links und nach rechts noch erreicht.
         // Dorthin läuft er aus, gemessen im Winkel: Wo er schräg wegläuft, wären auch viele Meter nur ein paar Bildpunkte
         float turn = place(x + 1.0, t) - place(x - 1.0, t); float way = sign(here.x * turn - here.y * 2.0); vec2 open = vec2(0.0);
         for (float k = 20.0; k < 340.0; k = k * 1.5 + 18.0) {
           vec2 a = look(x - k, t); vec2 b = look(x + k, t);
           open = max(open, way * vec2(a.x * here.y - a.y * here.x, here.x * b.y - here.y * b.x));
         }
-        vFold = smoothstep(0.0, 0.32, min(open.x, open.y));
+        // Kleine Falten überspringt das. An ihnen steht der Vorhang längs zum Blick, dort wird er zusätzlich dunkel
+        float skew = abs(here.x * turn - here.y * 2.0) / length(vec2(2.0, turn)); vFold = smoothstep(0.0, 0.32, min(open.x, open.y)) * smoothstep(0.0, 0.60, skew);
         vAt = vec3(x * 0.0016 + aLook.z, position.y, x * 0.0007 - uTime * 0.006 + aLook.z);
         vBright = aLook.y * step(abs(x), aEnd) * (1.0 - smoothstep(560.0, 820.0, far));
         ${AT_SKY}

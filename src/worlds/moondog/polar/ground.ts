@@ -65,7 +65,7 @@ export function groundMaterial(moon: SunMap, snow: DataTexture): ShaderMaterial 
         float steep = 1.0 - up.y + (wide.a - 0.5) * 0.16 + (fine.a - 0.5) * 0.07;
         float ice = smoothstep(0.17, 0.24, steep); float stone = smoothstep(0.29, 0.36, steep);
         vec3 body = mix(vec3(0.80, 0.86, 0.93) * (0.90 + 0.16 * wide.a), vec3(0.20, 0.42, 0.56), ice * 0.8);
-        body = mix(body, vec3(0.092, 0.104, 0.128) * (0.6 + 0.9 * fine.a), stone);
+        body = mix(body, vec3(0.125, 0.140, 0.168) * (0.55 + 0.9 * fine.a), stone);
         // Meereis: dünn überweht, dazwischen dunkle Flächen und Risse
         float sea = smoothstep(${(SEA + 5).toFixed(1)}, ${(SEA + 1).toFixed(1)}, vAt.y); vec4 floe2 = texture2D(uSnow, vec2(vAt.x * 0.8 - vAt.z * 0.6, vAt.x * 0.6 + vAt.z * 0.8) / 1370.0); float bare = sea * smoothstep(0.47, 0.58, 0.55 * wide.a + 0.45 * floe2.a); vec4 floe = texture2D(uSnow, vAt.xz / 520.0);
         body = mix(body, vec3(0.075, 0.150, 0.205), bare); body *= 1.0 - 0.55 * sea * max(floe.b * smoothstep(0.38, 0.56, floe2.a), floe2.b);
