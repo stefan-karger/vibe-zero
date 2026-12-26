@@ -24,6 +24,7 @@ export const NEUTRAL_INPUT: Readonly<ShipInput> = {
 export type SimEvent =
   | { type: 'wall'; impact: number; side: number }
   | { type: 'hit'; impact: number; side: number }
+  | { type: 'wave'; near: number; side: number }
   | { type: 'takeoff' }
   | { type: 'land'; impact: number; airTime: number }
   | { type: 'boost' }
@@ -228,6 +229,12 @@ export class ShipSim {
   hit(amount: number, impact: number, side: number): void {
     this.events.push({ type: 'hit', impact, side });
     this.damage(amount);
+  }
+
+  /** Neben ihm ist jemand explodiert. `near`: 0 am Rand der Druckwelle bis 1 mittendrin. `least` Energie bleibt ihm immer, allein daran scheidet er nicht aus. */
+  shock(amount: number, least: number, near: number, side: number): void {
+    this.events.push({ type: 'wave', near, side });
+    this.damage(Math.min(amount, Math.max(0, this.energy - least)));
   }
 
   /** Weg seit der Ziellinie in Metern, über alle Runden. In der Aufstellung davor negativ. */

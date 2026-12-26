@@ -44,8 +44,8 @@ export interface ShipFleet {
   object: Object3D;
   /** Nimmt Bauarten auf, die inzwischen geladen sind. True, wenn eine dazukam: Das kostet beim ersten Bild danach Zeit, also nur hinter der Blende. */
   adopt(): boolean;
-  /** Weltlage und Triebwerksleistung (0..1, im Boost bis 2) eines Gleiters. */
-  set(index: number, matrix: Matrix4, power: number): void;
+  /** Weltlage und Triebwerksleistung (0..1, im Boost bis 2) eines Gleiters. `harm` = Helligkeit seiner roten Warnung, 0 = er hat noch genug Energie. */
+  set(index: number, matrix: Matrix4, power: number, harm: number): void;
   /** Einmal pro Bild nach allen set()-Aufrufen: sortiert in Detailstufen und lädt die Puffer hoch. */
   commit(count: number, camera: PerspectiveCamera, time: number): void;
 }

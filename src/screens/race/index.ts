@@ -426,6 +426,7 @@ export class RaceScreen implements Screen {
     streaks.update(chase.camera.position, target.vel, target.speed + draft * 0.35, Math.max(craft.glow, draft * 0.7));
     venue.draw(chase.camera, dt, time, racing ? race.lamps : 0, !racing ? 99 : race.phase === 'green' ? race.clock : -1);
     if (!alone) field.place(race, alpha, dt, race.phase === 'lights' ? 0.55 + 0.45 * Math.sin(time * 9) ** 2 : 0.2);
+    if (!alone) field.spray(sparks, chase.camera.position, dt);
     if (rear.tick(dt)) {
       rear.aim(target.pos, chase.fwd, chase.up, venue.environment.rear);
       if (!alone) field.show(rear.camera, time);
@@ -440,13 +441,11 @@ export class RaceScreen implements Screen {
     rear.draw(renderer);
   }
 
-  /** Funken und ein Ruck, wo sich seit dem letzten Bild zwei Gleiter berührt haben. */
+  /** Funken, wo sich seit dem letzten Bild zwei Gleiter berührt haben. */
   private clashes(): void {
-    const { display: { sparks }, venue: { race: { contacts }, field } } = this.game;
+    const { display: { sparks }, venue: { race: { contacts } } } = this.game;
     for (let i = 0; i < contacts.touched; i++) {
-      const { a, b, impact, side } = contacts.touches[i]!;
-      field.jolt(a.id, side, impact);
-      field.jolt(b.id, -side, impact);
+      const { a, b, impact } = contacts.touches[i]!;
       this.spot.addVectors(a.sim.pos, b.sim.pos).multiplyScalar(0.5);
       if (this.spot.distanceToSquared(this.craft.target.pos) > SIGHT ** 2) continue;
       sparks.clash(this.spot, a.sim.vel, a.sim.normal, impact);

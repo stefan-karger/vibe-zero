@@ -163,3 +163,67 @@ describe('Verkehr', () => {
     expect(past.length).toBeGreaterThanOrEqual(18);
   });
 });
+
+describe('Druckwelle', () => {
+  /** Der Erste platzt, danach laufen noch `seconds`. Gibt den Zweiten zurück, seine Druckwellen und wie weit er dadurch nach rechts kam. */
+  const blast = (ds: number, u: number, energy = 100, seconds = 0.5, prepare: (race: Race) => void = () => {}) => {
+    const calm = pair({ s: STRAIGHT - 500, u: 0, v: 250 }, { s: STRAIGHT + ds, u, v: 250 });
+    calm.step(seconds, [NEUTRAL_INPUT, NEUTRAL_INPUT]);
+    const { race, ships: [a, b], step } = pair({ s: STRAIGHT, u: 0, v: 250 }, { s: STRAIGHT + ds, u, v: 250 });
+    b.energy = energy; prepare(race);
+    const waves: { near: number; side: number }[] = [];
+    a.hit(200, 0, 1);
+    step(seconds, [NEUTRAL_INPUT, NEUTRAL_INPUT], () => { for (const e of b.events) if (e.type === 'wave') waves.push(e); });
+    return { race, b, waves, moved: b.local.u - calm.ships[1].local.u };
+  };
+
+  it('drückt jeden von der Explosion weg und kostet Energie, aber nur einmal', () => {
+    const right = blast(4, 6); const left = blast(4, -6);
+    expect(right.race.racers[0]!.out).toBe(true);
+    expect(right.moved).toBeGreaterThan(1.5);
+    expect(right.moved).toBeLessThan(4);
+    expect(left.moved).toBeCloseTo(-right.moved, 0);
+    expect(right.waves.length).toBe(1);
+    expect(right.waves[0]!.side).toBe(-1); // der Stoß kam von links
+    expect(right.b.energy).toBeGreaterThan(100 - 18);
+    expect(right.b.energy).toBeLessThan(100 - 8);
+    expect(left.b.energy).toBeCloseTo(right.b.energy, 1);
+  });
+
+  it('wird nach außen schwächer und hat dann ein Ende', () => {
+    const cost = [8, 16, 24, 32].map((ds) => 100 - blast(ds, 4).b.energy);
+    expect(cost).toEqual([...cost].sort((a, b) => b - a));
+    expect(cost[3]!).toBeGreaterThan(0);
+    for (const ds of [40, -40]) {
+      const { b, waves, moved } = blast(ds, 4);
+      expect(waves).toEqual([]);
+      expect(b.energy).toBe(100);
+      expect(moved).toBeCloseTo(0, 5);
+    }
+  });
+
+  it('lässt auch dem Schwächsten etwas übrig, es gibt keine Kettenreaktion', () => {
+    for (const energy of [30, 12, 5, 2]) {
+      const { race, b } = blast(3, 5, energy);
+      expect(race.racers[1]!.out).toBe(false);
+      expect(b.energy).toBeGreaterThanOrEqual(Math.min(energy, 5));
+      expect(b.energy).toBeLessThanOrEqual(energy);
+    }
+  });
+
+  it('kostet im Ziel nichts und verschont, wer gerade erst wieder eingesetzt ist', () => {
+    const done = blast(4, 6, 100, 0.2, (race) => { race.racers[1]!.finish = 90; });
+    expect(done.waves.length).toBe(1);
+    expect(done.b.energy).toBe(100);
+    expect(blast(4, 6, 100, 0.2, (race) => { race.racers[1]!.safe = 2; }).waves).toEqual([]);
+  });
+
+  it('entsteht nur, wenn die Energie ausgeht, nicht beim Sturz', () => {
+    const { race, ships: [a, b], step } = pair({ s: STRAIGHT, u: 0, v: 250 }, { s: STRAIGHT + 4, u: 6, v: 250 });
+    a.lost = true;
+    let waves = 0;
+    step(0.3, [NEUTRAL_INPUT, NEUTRAL_INPUT], () => { waves += b.events.filter((e) => e.type === 'wave').length; });
+    expect(race.racers[0]!.out).toBe(false);
+    expect(waves).toBe(0);
+  });
+});

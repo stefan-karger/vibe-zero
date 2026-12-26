@@ -88,8 +88,19 @@ async function player() {
   const grid = await until(page, (x) => x.phase === 'grid', 3000);
   check('danach neue Aufstellung', grid.ok && !grid.out && grid.energy === 100 && grid.rank === '20' && grid.moved === 0);
 
-  // Ziel: kurz davor setzen, den Rest fährt der Gleiter selbst
+  // Neues Rennen: Ein Gegner platzt nebenan. Danach kurz vor das Ziel setzen, den Rest fährt der Gleiter selbst
   await page.keyboard.down('KeyW'); await until(page, (x) => x.v > 100, 6000);
+  const near = await page.evaluate(() => {
+    const { sim, field } = window.vibeZero; const r = field.ships[5]; const s = sim.local.s + 10;
+    r.placeAt(sim.track.wrap(s), sim.local.u / (sim.local.frame.width / 2) + (sim.local.u > 0 ? -0.3 : 0.3), sim.speed); r.energy = 9; sim.energy = 80;
+    return { smoke: field.fleet.object.getObjectByName('smoke').visible };
+  });
+  await page.waitForTimeout(120);
+  const smoke = await page.evaluate(() => window.vibeZero.field.fleet.object.getObjectByName('smoke').visible);
+  check('ein Gegner mit wenig Energie zieht Rauch hinter sich her', smoke && !near.smoke);
+  await page.evaluate(() => { const { sim, field } = window.vibeZero; sim.energy = 80; field.ships[5].damage(1000); }); await page.waitForTimeout(200);
+  const wave = await read(page);
+  check('platzt er, trifft die Druckwelle auch den Spieler', wave.energy > 60 && wave.energy < 78 && !wave.out, `Energie ${wave.energy.toFixed(0)}`);
   await page.evaluate(() => { const { sim, race } = window.vibeZero; sim.odometer += race.laps * sim.track.length; });
   const done = await until(page, (x) => x.finish > 0 && x.hud.done === 'true', 6000);
   await page.keyboard.up('KeyW');

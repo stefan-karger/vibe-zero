@@ -20,6 +20,12 @@ export function feel(e: SimEvent, { chase, audio, craft, look }: Senses): void {
       look.flash = Math.min(0.4, look.flash + e.impact / 220);
       craft.roll += e.side * Math.min(0.35, e.impact / 90);
       break;
+    case 'wave':
+      chase.bump(0.2 + 0.8 * e.near);
+      audio.play('hit', 0.3 + 0.9 * e.near, e.side * 0.6, 0.7);
+      look.flash = Math.min(0.45, look.flash + 0.5 * e.near);
+      craft.roll += e.side * 0.5 * e.near;
+      break;
     case 'boost':
       chase.kick(1);
       audio.play('boost');

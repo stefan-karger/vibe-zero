@@ -27,15 +27,20 @@ const RAM = { push: 1.35, hurt: 1.6, own: 0.4 } as const;
 const SEEN = 4;
 const DAMAGE = { from: 9, base: 0.5, per: 0.08, most: 6, pause: 0.4, light: 0.12 } as const;
 
+/**
+ * Druckwelle, wenn jemandem die Energie ausgeht. `reach` in Metern von Mitte zu Mitte, nach außen nimmt sie gleichmäßig ab. Mittendrin
+ * schiebt sie so viele m/s zur Seite und in Fahrtrichtung vom Ort des Knalls weg und kostet `most` Energie, `least` bleibt jedem.
+ */
+export const WAVE = { reach: 38, high: 8, aside: 32, along: 8, turn: 0.15, most: 18, least: 5 } as const;
+
 /** Windschatten: von so dicht bis so weit hinter dem Vordermann, seitlich fast in seiner Spur. */
 const DRAFT = { near: 9, far: 55, aside: 3.4, speed: 120, rise: 2.5, fall: 3 } as const;
 
-/** Berührung für die Darstellung: zwischen wem, wie heftig, und auf welcher Seite von `a` (1 = rechts). */
+/** Berührung für die Darstellung: zwischen wem und wie heftig. */
 export interface Touch {
   a: Racer;
   b: Racer;
   impact: number;
-  side: number;
 }
 
 interface Body {
@@ -71,7 +76,7 @@ export class Contacts {
   constructor(track: Track, racers: readonly Racer[]) {
     this.track = track;
     this.ring = racers.map((racer) => ({ racer, vs: 0, vu: 0, fresh: false, pause: 0, lost: 0, gained: 0, calm: 0, draft: 0 }));
-    for (let i = 0; i < 12; i++) this.touches.push({ a: racers[0]!, b: racers[0]!, impact: 0, side: 1 });
+    for (let i = 0; i < 12; i++) this.touches.push({ a: racers[0]!, b: racers[0]!, impact: 0 });
   }
 
   reset(): void {
@@ -135,6 +140,25 @@ export class Contacts {
         const d = b.draft - sim.draft;
         sim.draft = Math.abs(d) < 1e-3 ? b.draft : sim.draft + d * Math.min(1, dt * (d > 0 ? DRAFT.rise : DRAFT.fall));
       }
+    }
+  }
+
+  /** `r` platzt: Die Druckwelle trifft alle in seiner Nähe, auch die, die gerade in der Luft sind. */
+  burst(r: Racer): void {
+    const { local: { s, u, h, frame } } = r.sim;
+    for (const { racer } of this.ring) {
+      const { sim } = racer;
+      const ds = this.track.delta(s, sim.local.s);
+      if (racer === r || !Contacts.solid(racer) || Math.abs(ds) > WAVE.reach || Math.abs(sim.local.h - h) > WAVE.high) continue;
+      const du = aside(frame, u, sim.local.u);
+      const near = 1 - Math.hypot(ds, du) / WAVE.reach;
+      if (near <= 0) continue;
+      const side = Contacts.side(r, racer);
+      // Wer genau dahinter fährt, wird halb so weit zur Seite gedrückt wie einer daneben
+      const across = Math.max(0.5, Math.abs(du) / Math.hypot(ds, du, 1));
+      sim.push((WAVE.along * near * ds) / Math.hypot(ds, du, 1), WAVE.aside * near * across * side);
+      sim.turnAway(-side, WAVE.turn);
+      sim.shock(racer.finish ? 0 : WAVE.most * near, WAVE.least, near, -side);
     }
   }
 
@@ -248,7 +272,6 @@ export class Contacts {
     t.a = a.racer;
     t.b = b.racer;
     t.impact = closing;
-    t.side = side;
     this.touched = Math.min(this.touched + 1, this.touches.length);
   }
 
