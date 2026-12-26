@@ -2,6 +2,27 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.22.0] - 2026-12-26
+
+The first cup: four races, one glider, 19 rivals, and a ceremony under the light arch.
+
+### Added
+
+- **Arclight Cup.** Saltglass Barrage, Moondog Ridge, Mirage Meridian and Nightpour Foundry in one go. Every place scores from 30 points down to 1, and two second places are worth as much as a win and a third. The cup is saved after every race, and you can repeat a race as often as you like before it counts.
+- **Three cards** after the start screen: time trial, cup and race. The class is chosen there too, and your best cup result in each class stays on the card.
+- **Standings and a ceremony.** After each race you see the points, who moved up and how far it is to the next place. After the last one the top three roll out under the arch, which glows in gold, silver or bronze for you.
+- **Rocket start.** Boost right as the lights turn green and you shoot off without spending energy. Too early and the engine floods for a moment. Your rivals try it too.
+- **Pause** with Esc, the Start button or the pause icon. The race also stops when a call comes in or you switch to another window, and it counts down before it goes on.
+- **A short flight over the grid** before each race. Any key skips it, the throttle goes straight to the lights.
+- **Ribbons of light** behind rivals who are boosting, in the colour of their glider.
+
+### Changed
+
+- The display shows the rival ahead and the one behind at the same time, with the gap to each.
+- The results show the gap to your neighbours and what you can do next: race again, change the glider or choose another track. In the time trial they show how far you were from your ghost.
+- Start on the gamepad and the icon on the phone now pause the race. Restarting is in that menu, on the keyboard R still does it at once.
+- At the finish small screens hide the map and the speed display to make room for the results.
+
 ## [0.21.1] - 2026-12-26
 
 A new trailer with all four tracks.

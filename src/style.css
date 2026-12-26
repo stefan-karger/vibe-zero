@@ -146,9 +146,11 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-fly='true'] #hud > svg:not(.event) > :not(.visor, linearGradient), [data-fly='true'] :is(.marker, .dots) { display: none; }
 [data-fly='true'][data-layout='flat'] .gauge { display: none !important; }
 /* Oben links ist dabei Platz, in der Mitte zieht das Tor vorbei */
-[data-fly='true'][data-layout='wide'] .event { transform: translate(calc(6rem - 50vw), 3rem); }
-[data-fly='true'][data-layout='wide'] .event text { text-anchor: start; }
-[data-fly='true'][data-layout='wide'] .event ellipse { visibility: hidden; }
+[data-fly='true'] .event { transform: translate(calc(var(--in, 6rem) + env(safe-area-inset-left, 0px) - 50vw), var(--off, 3rem)); }
+[data-fly='true'][data-layout='flat'] .event { --off: -19.4rem; }
+[data-fly='true'][data-layout='tall'] .event { --in: 4rem; --off: -14rem; }
+[data-fly='true'] .event text { text-anchor: start; }
+[data-fly='true'] .event ellipse { visibility: hidden; }
 /* Solange die Lampen zu sehen sind, sagt der Abstand noch nichts */
 [data-lamps='4'] :is(.fore, .aft) { visibility: hidden !important; }
 /* Hochkant sind die Lampen fast so breit wie das Bild, Worte stehen darunter */
@@ -252,6 +254,9 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 :is([data-layout='flat'], [data-layout='tall']) .results g text { font-size: 1.7rem; }
 [data-layout='flat'] .call { font-size: 2rem; }
 [data-layout='flat'] :is(.fore, .aft) { font-size: 1.4rem; }
+/* Auf kleinen Bildern gehört der Platz im Ziel dem Ergebnis */
+#game:is([data-layout='flat'], [data-layout='tall'])[data-panel='result'] :is(.map, .marker, .dots, .gauge) { display: none; }
+[data-layout='flat'][data-panel='result'] .results { transform: translateY(-3rem); }
 :is([data-layout='flat'], [data-layout='tall']) .event text { stroke: rgb(var(--night) / 0.86); stroke-width: 0.5rem; }
 [data-layout='flat'] .map .visor { visibility: hidden; }
 /* Im Ziel steht die beste Runde in der Überschrift, dort ist hochkant sonst kein Platz */
@@ -302,7 +307,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 :is([data-stand='title'], [data-stand='modes'])[data-layout='flat'] #pads :is(.whole, .sound) { left: auto; right: calc(env(safe-area-inset-right, 0px) + 12px); }
 [data-stand='title'][data-layout='flat'] #pads .sound { right: calc(env(safe-area-inset-right, 0px) + 72px); }
 /* Quer reichen die Karten bis unter die Ecke, dort liegen die drei Tasten übereinander */
-[data-stand='modes'][data-layout='flat'] #pads .sound { top: calc(env(safe-area-inset-top, 0px) + 66px); }
+[data-stand='modes'][data-layout='flat'] #pads .sound { top: calc(env(safe-area-inset-top, 0px) + 70px); }
 [data-stand='modes'][data-layout='flat'] #pads .tracks { left: calc(env(safe-area-inset-left, 0px) + 12px); }
 
 /* Spielart: drei schräge Karten über der Titelszene, die dahinter stillsteht. Alle Bilder zeigen denselben Ort, nur Farbe und Besetzung wechseln */
@@ -434,7 +439,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-layout='flat'] #pads .choices { flex-direction: row; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 /* Quer liegen Ton und Vollbild dann in der Ecke, die Mitte gehört dem Ergebnis */
 [data-layout='flat']:is([data-panel='pause'], [data-panel='table'], [data-panel='honor']) #pads :is(.whole, .sound) { left: auto; right: calc(env(safe-area-inset-right, 0px) + 12px); }
-[data-layout='flat']:is([data-panel='pause'], [data-panel='table'], [data-panel='honor']) #pads .sound { top: calc(env(safe-area-inset-top, 0px) + 66px); }
+[data-layout='flat']:is([data-panel='pause'], [data-panel='table'], [data-panel='honor']) #pads .sound { top: calc(env(safe-area-inset-top, 0px) + 70px); }
 #game[data-stand='menu'] .go { font-size: 15px !important; letter-spacing: 0 !important; }
 /* Quer am Handy */
 :is([data-layout='flat'], [data-layout='tall']) #panel { font-size: 1rem; }
@@ -470,6 +475,7 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .honor .emblem { width: 13.4em; }
 .honor p { margin-top: 0.4em !important; font-size: 2.1em; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
 #panel .honor h2 { font-size: 6em; }
+[data-panel='honor'] #panel .choices button:not(.on) { background: rgb(var(--night) / 0.86); }
 .honor .facts { font-size: 2em; letter-spacing: 0.02em; text-transform: none; }
 @keyframes rise { from { opacity: 0; transform: translateY(1.2em); } }
 .tag { position: absolute; left: 0; top: 0; }

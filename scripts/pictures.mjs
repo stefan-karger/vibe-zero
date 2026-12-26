@@ -1,8 +1,9 @@
-// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, das Zeitfahren gegen den Geist, die Auswahl der Strecke und des Gleiters, je vier Stellen aller Strecken, Handys, alle Gleiter im Studio, die Pläne aller Strecken.
-// node scripts/pictures.mjs [titel] [rennen] [zeitfahren] [auswahl] [umsteigen] [strecke] [polar] [wueste] [stahlwerk] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
+// Erzeugt die Bilder fürs README: Titelbild, vier Augenblicke eines Rennens, die Karten, den Zwischenstand und die Siegerehrung des Cups, das Zeitfahren gegen den Geist, die Auswahl der Strecke und des Gleiters, je vier Stellen aller Strecken, Handys, alle Gleiter im Studio, die Pläne aller Strecken.
+// node scripts/pictures.mjs [titel] [rennen] [cup] [zeitfahren] [auswahl] [umsteigen] [strecke] [polar] [wueste] [stahlwerk] [handy] [gleiter] [plan]   ohne Angabe alle. Braucht laufendes npm run dev, Chrome und ImageMagick (magick)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { inHangar, last, next, toCards, toTracks } from './flow.mjs';
 
 const base = process.env.BASE_URL ?? 'http://localhost:5188';
 const wanted = process.argv.slice(2);
@@ -23,6 +24,10 @@ const POLAR = [['medium', 'undertow', 3.9], ['medium', 'parallax', 14.6], ['hard
 const FOUNDRY = [['medium', 'limelight', 3.9], ['easy', 'limelight', 10.75], ['medium', 'undertow', 106.75], ['medium', 'parallax', 33.5]];
 /** Zeitfahren: Sekunden seit Grün. Der zweite Versuch gibt etwas später Gas und zieht vor dem Bild zur Seite, so ist der Geist zu sehen. */
 const TRIAL = { at: 12.6, late: 0.045, aside: 0.45 };
+/** Ein halber Cup auf Medium: wer in den ersten beiden Rennen in welcher Reihenfolge ankam. -1 ist der Spieler. */
+const CUP = [[0, 3, 2, 10, -1, 1, 5, 4, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18], [-1, 0, 1, 3, 9, 5, 4, 6, 2, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18]];
+/** So endet er: Sieg und zweiter Platz. */
+const END = [[-1, 3, 0, 1, 9, 5, 4, 6, 2, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18], [0, -1, 3, 1, 9, 5, 4, 6, 2, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18]];
 const PHONES = { hoch: { at: 28, width: 390, height: 844, show: 352 }, quer: { at: 18.4, width: 844, height: 390, show: 1120 } };
 const GLIDERS = ['limelight', 'parallax', 'undertow', 'longshot'];
 /** Winkel um den Gleiter (0 = von vorn), Neigung, Abstand. */
@@ -54,13 +59,32 @@ try {
   await page.setViewportSize({ width: 1600, height: 900 });
   if (want('titel')) magick(...(await stops(page, `${FIELD}&glider=longshot`, [TITLE], 'titel')), '-quality', '88', 'docs/vibe-zero.jpg');
   if (want('rennen')) four([...(await stops(page, FIELD, RACE, 'rennen')), ...(await stops(page, FAST, [WIN], 'ziel'))], 'docs/race.jpg');
+  if (want('cup')) {
+    const own = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    const on = await own.newPage();
+    const files = [];
+    const shot = async (name, wait) => { await on.waitForTimeout(wait); files.push(`${dir}/cup-${name}.png`); await on.screenshot({ path: files.at(-1) }); };
+    await on.addInitScript((trophies) => localStorage.setItem('vibe-zero.trophies.v1', trophies), '{"easy":1}');
+    await on.goto(new URL('?level=0', base).href, { waitUntil: 'load', timeout: 60000 });
+    await toCards(on);
+    await shot('karten', 900);
+    await on.goto(new URL('?track=nightpour&class=medium&glider=limelight&level=0', base).href, { waitUntil: 'load', timeout: 60000 });
+    await on.waitForFunction(() => document.querySelector('#game').dataset.loading === 'false', null, { timeout: 60000 });
+    await on.waitForTimeout(1500);
+    const play = (races, screen) => on.evaluate(([races, screen]) => { const { game } = window.vibeZero; const { session } = game; session.mode = 'cup'; session.cup = { level: 'medium', glider: 'limelight', races }; game.show(game.race); if (screen === 'ceremony') game.race.tidy(); game.show(game[screen]); }, [races, screen]);
+    await play(CUP, 'standings');
+    await shot('stand', 900);
+    await play([...CUP, ...END], 'ceremony');
+    await shot('ehrung', 5200);
+    await own.close();
+    magick('montage', ...files, '-tile', '3x', '-geometry', '800x450+3+3', '-background', '#0a1020', '-quality', '84', 'docs/cup.jpg');
+  }
   if (want('zeitfahren')) {
     const own = await browser.newContext({ viewport: { width: 1600, height: 900 } });
     const on = await own.newPage();
-    await on.addInitScript(() => localStorage.setItem('vibe-zero.choice.v1', 'solo'));
     const files = [];
     for (const chase of [false, true]) {
-      await on.goto(new URL('?track=saltglass&glider=limelight&freeze&level=0', base).href, { waitUntil: 'load', timeout: 60000 });
+      await on.goto(new URL('?track=saltglass&class=solo&glider=limelight&freeze&level=0', base).href, { waitUntil: 'load', timeout: 60000 });
       await on.waitForFunction(() => window.vibeZero?.step, null, { timeout: 60000 });
       await on.evaluate(async ({ chase, at, late, aside }) => {
         const { InputReader } = await import('/src/game/input.ts');
@@ -94,9 +118,9 @@ try {
   if (want('strecke')) four(await stops(page, FAST, TRACK, 'strecke'), 'docs/track.jpg');
   if (want('auswahl')) {
     const files = [];
+    await last(page, 'race');
     await page.goto(new URL('?level=0', base).href, { waitUntil: 'load', timeout: 60000 });
-    await page.waitForFunction(() => window.vibeZero?.titled, null, { timeout: 60000 });
-    await page.keyboard.press('Space');
+    await toTracks(page);
     for (const world of ['saltglass', 'moondog', 'mirage', 'nightpour']) {
       await page.waitForFunction((w) => window.vibeZero.choosing && window.vibeZero.world === w && !window.vibeZero.dark, world, { timeout: 60000 });
       await page.waitForTimeout(1500);
@@ -111,12 +135,11 @@ try {
       const own = await browser.newContext({ viewport: { width: 1600, height: 900 } });
       const on = await own.newPage();
       await on.addInitScript(([track, id]) => { localStorage.setItem('vibe-zero.track.v1', track); localStorage.setItem('vibe-zero.glider.v1', id); }, [i % 2 ? 'mirage' : 'saltglass', glider]);
+      await last(on, 'race');
       await on.goto(new URL('?level=0', base).href, { waitUntil: 'load', timeout: 60000 });
-      await on.waitForFunction(() => window.vibeZero?.titled, null, { timeout: 60000 });
-      await on.keyboard.press('Space');
-      await on.waitForFunction(() => window.vibeZero.choosing && !window.vibeZero.dark, null, { timeout: 60000 });
-      await on.keyboard.press('Enter');
-      await on.waitForFunction(() => window.vibeZero.hangar && !window.vibeZero.dark, null, { timeout: 60000 });
+      await toTracks(on);
+      await next(on);
+      await inHangar(on);
       await on.waitForTimeout(1500);
       const file = `${dir}/umsteigen-${glider}.png`;
       await on.screenshot({ path: file });

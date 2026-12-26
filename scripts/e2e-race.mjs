@@ -27,34 +27,26 @@ const read = (page) => page.evaluate(() => {
   return {
     phase: race.phase, racers: race.order.length, mode: text('mode'), clock: race.clock, lamps: race.lamps, place: me.place, finish: me.finish, out: me.out, safe: me.safe, energy: sim.energy, v: sim.speed * 3.6, s: sim.local.s,
     ahead: race.order.filter((r) => r !== me && r.sim.distance > sim.distance).length, moved: field.ships.filter((x) => x.speed > 1).length, fleet: scene.children.some((o) => o.visible && o === field.fleet?.object),
-    hud: { ...hud.dataset }, rank: text('place'), of: text('starters'), lap: text('lap'), time: text('time'), message: text('message'), result: text('result'), length: sim.track.length,
+    hud: { ...hud.dataset }, choice: window.vibeZero.game.session.choice, offers: [...document.querySelectorAll('#panel .choices span')].map((e) => e.textContent).join(), on: document.querySelector('#panel .choices .on')?.textContent, launch: me.launch, still: Boolean(window.vibeZero.game.screen.still), rank: text('place'), of: text('starters'), lap: text('lap'), time: text('time'), message: text('message'), result: text('result'), length: sim.track.length,
   };
 });
 const until = async (page, test, ms) => { const from = Date.now(); let now = await read(page); while (!test(now) && Date.now() - from < ms) { await page.waitForTimeout(12); now = await read(page); } return { ...now, after: Date.now() - from, ok: test(now) }; };
 
-/** Drückt links oder rechts und wartet, bis die Auswahl darauf steht. Zwei Drücke im selben Bild zählten nur einmal. */
-const choose = async (page, key, choice) => { await page.keyboard.press(key); await until(page, (x) => x.hud.choice === choice, 2000); return read(page); };
+/** Kurz vor das Ziel setzen, den Rest fährt der Gleiter selbst. */
+const finish = async (page, more = 0) => { await page.evaluate((m) => { const { sim, race } = window.vibeZero; sim.odometer += race.laps * sim.track.length + m; }, more); return until(page, (x) => x.finish > 0 && x.hud.done === 'true', 6000); };
 
 /** Von Hand: alles bis zum Unfall, dann das Ziel. */
 async function player() {
   const page = await open('');
   const a = await read(page);
-  check('beginnt in der Aufstellung als Letzter von 20', a.phase === 'grid' && a.rank === '20' && a.of === '/20' && a.lap === '1/3' && a.hud.choice === 'medium' && a.moved === 0, `${a.rank}${a.of}`);
-  const h = await choose(page, 'ArrowRight', 'hard');
-  check('rechts wählt Schwer, weiter rechts bleibt es dabei', h.hud.choice === 'hard' && h.hud.race === 'true' && h.rank === '20');
-  await shot(page, 'klassen');
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
-  await choose(page, 'ArrowLeft', 'medium');
-  await choose(page, 'ArrowLeft', 'easy');
-  await page.reload(); await page.waitForFunction(() => window.vibeZero?.run, null, { timeout: 60000 }); await page.waitForTimeout(600);
-  const kept = await read(page);
-  check('die Wahl bleibt nach dem Neuladen', kept.hud.choice === 'easy' && kept.phase === 'grid', kept.hud.choice);
-  const b = await choose(page, 'ArrowLeft', 'solo');
-  check('links wählt das Zeitfahren: allein in der Aufstellung', b.hud.race === 'false' && b.hud.choice === 'solo' && !b.fleet && b.phase === 'grid' && b.racers === 1 && b.mode === 'Time trial' && Math.abs(b.s - b.length + 20) < 1);
+  check('beginnt in der Aufstellung als Letzter von 20', a.phase === 'grid' && a.rank === '20' && a.of === '/20' && a.lap === '1/3' && a.choice === 'medium' && a.moved === 0, `${a.rank}${a.of}`);
+  await page.goto(`${base}/?class=solo${track}`); await page.waitForFunction(() => window.vibeZero?.run, null, { timeout: 60000 }); await page.waitForTimeout(300);
+  const b = await read(page);
+  check('im Zeitfahren steht er allein in der Aufstellung', b.hud.race === 'false' && b.choice === 'solo' && !b.fleet && b.phase === 'grid' && b.racers === 1 && b.mode === 'Time trial' && Math.abs(b.s - b.length + 20) < 1);
   await shot(page, 'frei');
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150);
+  await page.goto(`${base}/?class=easy${track}`); await page.waitForFunction(() => window.vibeZero?.run, null, { timeout: 60000 }); await page.waitForTimeout(300);
   const c = await read(page);
-  check('rechts wählt wieder das Rennen', c.hud.race === 'true' && c.fleet && c.rank === '20');
+  check('im Rennen sind wieder alle da', c.hud.race === 'true' && c.fleet && c.rank === '20' && c.choice === 'easy');
   await page.keyboard.down('KeyW');
   const lit = await until(page, (x) => x.phase === 'lights', 500);
   const seen = new Set();
@@ -64,7 +56,7 @@ async function player() {
   const go = await until(page, (x) => x.v > 200 && x.moved === 19, 3000);
   check('bei Grün fahren alle los', go.ok && go.moved === 19 && go.message === 'Go', `${go.v.toFixed(0)} km/h, ${go.moved} Gegner`);
   await page.waitForTimeout(700);
-  const front = await page.evaluate(() => ({ on: document.querySelector('#game').dataset.chase, name: document.querySelector("[data-hud='chaseName']").textContent, gap: document.querySelector("[data-hud='chaseGap']").textContent }));
+  const front = await page.evaluate(() => ({ on: document.querySelector('#game').dataset.fore, name: document.querySelector("[data-hud='foreName']").textContent, gap: document.querySelector("[data-hud='foreGap']").textContent }));
   check('die Anzeige nennt den Vordermann', front.on === 'true' && front.name.length > 2 && /\d\.\d s/.test(front.gap), `${front.name}${front.gap}`);
   check('Platz stimmt mit der Strecke überein', (await page.evaluate(() => { const { race } = window.vibeZero; return race.order.every((r, i) => r.place === i + 1 && (i === 0 || race.order[i - 1].sim.distance >= r.sim.distance)); })));
 
@@ -101,30 +93,48 @@ async function player() {
   await page.evaluate(() => { const { sim, field } = window.vibeZero; sim.energy = 80; field.ships[5].damage(1000); }); await page.waitForTimeout(200);
   const wave = await read(page);
   check('platzt er, trifft die Druckwelle auch den Spieler', wave.energy > 60 && wave.energy < 78 && !wave.out, `Energie ${wave.energy.toFixed(0)}`);
-  await page.evaluate(() => { const { sim, race } = window.vibeZero; sim.odometer += race.laps * sim.track.length; });
-  const done = await until(page, (x) => x.finish > 0 && x.hud.done === 'true', 6000);
+  const done = await finish(page);
   await page.keyboard.up('KeyW');
   check('Ziel nach drei Runden', done.ok && done.hud.done === 'true' && done.result === 'Victory', `Zeit ${done.finish.toFixed(3)}`);
   await page.waitForTimeout(900);
   const roll = await read(page);
-  check('im Ziel bleibt die Uhr stehen und der Autopilot fährt weiter', roll.time === done.time && roll.v > 100 && roll.hud.choice === 'easy', roll.time);
+  check('im Ziel bleibt die Uhr stehen und der Autopilot fährt weiter', roll.time === done.time && roll.v > 100, roll.time);
+  check('darunter steht, wie es weitergeht', roll.offers === 'Race again,Change glider,Tracks' && roll.on === 'Race again' && roll.phase === 'green', roll.offers);
   await shot(page, 'ziel');
-  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(120);
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(120);
   const pick = await read(page);
-  check('im Ziel ändert links nur die Auswahl', pick.hud.choice === 'solo' && pick.hud.done === 'true');
+  check('rechts wählt das nächste Wort, sonst ändert sich nichts', pick.on === 'Change glider' && pick.hud.done === 'true');
   // Zweiter Sieg in Folge mit anderer Zeit: Die Liste muss neu sein
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100);
-  await page.keyboard.down('KeyW'); await page.keyboard.press('KeyR'); await until(page, (x) => x.phase === 'lights', 1000); await until(page, (x) => x.v > 300, 7000);
-  await page.evaluate(() => { const { sim, race } = window.vibeZero; sim.odometer += race.laps * sim.track.length + 40; });
-  const twice = await until(page, (x) => x.finish > 0 && x.hud.done === 'true', 6000); await page.keyboard.up('KeyW'); await page.waitForTimeout(150);
+  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(100); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+  const again = await read(page);
+  check('„Race again“ stellt neu auf', again.phase === 'grid' && again.offers === '' && again.hud.done === 'false');
+
+  // Raketenstart: ganz kurz vor Grün drücken. Und vorher einmal zu früh
+  await page.keyboard.down('KeyW'); await until(page, (x) => x.lamps === 2, 3000); await page.keyboard.press('Space'); await page.waitForTimeout(80);
+  const early = await read(page); await until(page, (x) => x.clock > 0.5, 4000); const flooded = await read(page);
+  check('Boost an der Ampel ist zu früh, der Motor säuft ab', early.launch === 'early' && early.message === 'Too early' && flooded.v < 1 && flooded.moved > 10 && flooded.energy === 100, `${early.message}, ${flooded.v.toFixed(0)} km/h`);
+  await page.keyboard.press('KeyR'); await until(page, (x) => x.phase === 'lights', 2000);
+  await page.evaluate(() => new Promise((done) => { const { race } = window.vibeZero; const look = () => (race.clock > -0.1 ? done() : requestAnimationFrame(look)); look(); })); await page.keyboard.press('Space');
+  const rocket = await until(page, (x) => x.v > 300, 3000);
+  check('dicht an Grün ist es ein Raketenstart, geschenkt', rocket.ok && rocket.launch === 'rocket' && rocket.message === 'Rocket start' && rocket.energy > 90 && rocket.clock < 1.2, `${rocket.v.toFixed(0)} km/h nach ${rocket.clock.toFixed(2)} s, Energie ${rocket.energy.toFixed(0)}`);
+
+  // Pause mitten in der Fahrt, mit Esc und wenn das Fenster den Blick verliert
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150); const held = await read(page); await page.waitForTimeout(400); const later = await read(page);
+  check('Esc hält alles an', held.still && held.offers === 'Resume,Restart,Leave race' && later.clock === held.clock && later.v === held.v, held.offers);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(500); const counting = await read(page); const resumed = await until(page, (x) => !x.still, 3000); await page.waitForTimeout(200); const rolling = await read(page);
+  check('vor dem Weiterfahren zählt es herunter', counting.hud.panel === 'count' && counting.clock === held.clock && resumed.ok && resumed.after > 500 && rolling.clock > held.clock, `${resumed.after} ms`);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await page.waitForTimeout(150); const away = await read(page);
+  check('ein anderes Fenster hält auch an', away.still && away.hud.panel === 'pause'); await page.keyboard.press('Escape'); await until(page, (x) => !x.still, 3000); await page.keyboard.up('KeyW'); await page.keyboard.down('KeyW');
+
+  const twice = await finish(page, 40); await page.keyboard.up('KeyW'); await page.waitForTimeout(150);
   const list = await page.evaluate(() => [...document.querySelectorAll('.results g > g .gap')].map((t) => t.textContent));
   const mine = await page.evaluate(() => document.querySelector("[data-hud='time']").textContent);
   check('zweites Ergebnis ist neu', twice.ok && twice.place === done.place && mine !== done.time && list[0] === mine, `${list[0]} statt ${done.time}`);
-  await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(100);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+  check('wer noch auf den Tasten ist, überspringt das Ergebnis nicht', (await read(page)).hud.done === 'true');
   await page.keyboard.press('KeyR'); await page.waitForTimeout(150);
-  const solo = await read(page);
-  check('R beginnt mit der Auswahl', solo.hud.race === 'false' && solo.hud.done === 'false' && solo.v < 1 && !solo.fleet);
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100);
+  const fresh = await read(page);
+  check('R geht auch im Ziel', fresh.phase === 'grid' && fresh.hud.done === 'false' && fresh.v < 1);
   await page.keyboard.down('KeyW'); await until(page, (x) => x.lamps === 2, 3000);
   await page.keyboard.press('KeyR'); await page.keyboard.up('KeyW'); await page.waitForTimeout(150);
   const abort = await read(page);

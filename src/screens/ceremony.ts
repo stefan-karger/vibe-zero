@@ -11,10 +11,10 @@ import { honorPage, standingsPage } from '../game/table';
 import { PLAIN } from '../render/pipeline';
 import { NEUTRAL_INPUT, type ShipInput } from '../sim/ship-sim';
 
-/** Ein Platz unter dem Bogen: Meter vor oder hinter dem Sieger, Spur (-1 bis 1, von der Kamera aus ist +1 links) und wann er losfährt, in Sekunden. */
+/** Ein Platz unter dem Bogen: Meter vor oder hinter der Marke, auf die die Kamera zielt, Spur (-1 bis 1, von der Kamera aus ist +1 links) und wann er losfährt, in Sekunden. */
 interface Spot { ahead: number; lane: number; from: number }
 /** Die Plätze stehen fest, egal wer der Spieler ist: der Erste vorn in der Mitte, der Zweite links, der Dritte rechts. Vorn steht, wer zuletzt kommt. */
-const PODIUM: readonly Spot[] = [{ ahead: 0, lane: 0, from: 1.1 }, { ahead: -5.5, lane: 0.32, from: 0.65 }, { ahead: -8.5, lane: -0.34, from: 0.2 }];
+const PODIUM: readonly Spot[] = [{ ahead: -1.5, lane: 0, from: 1.1 }, { ahead: -5.5, lane: 0.32, from: 0.65 }, { ahead: -8.5, lane: -0.34, from: 0.2 }];
 /** Wer nicht unter die ersten drei kam, fährt allein vor. */
 const ALONE: Spot = { ahead: -2, lane: 0.2, from: 0.2 };
 /** So weit hinter dem Bogen hält der Sieger, von so weit her kommen sie, und so lange rollen sie aus. Meter und Sekunden. */
