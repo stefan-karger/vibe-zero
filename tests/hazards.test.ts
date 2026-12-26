@@ -50,7 +50,7 @@ function pass(track: Track, handling: typeof HANDLING, from: number, to: number,
     if (sim.hot) inHeat += FIXED_DT;
     top = Math.max(top, sim.speed);
   }
-  return { time: time - (sim.distance - start - to + from) / sim.speed, walls, onIce, inHeat, top, spent: energy - sim.energy, lost: sim.lost };
+  return { time: time - (sim.distance - start - to + from) / sim.speed, walls, onIce, inHeat, top, last: sim.speed, spent: energy - sim.energy, lost: sim.lost };
 }
 
 describe('Blankeis', () => {
@@ -80,7 +80,9 @@ describe('Blankeis', () => {
       expect(gain, name).toBeLessThan(0.6);
       // Wer sein Tempo begrenzt, wie jeder Gegner, darf auf Eis im selben Maß darüber
       const limit = handling.maxSpeed * 0.9;
-      expect(pass(ridge, handling, 8300, ice.s1 - 200, false, { limit }).top, name).toBeGreaterThan(limit * 1.03);
+      const [onIce, onRoad] = [ridge, dry].map((track) => pass(track, handling, 8300, ice.s1 - 200, false, { limit }).last / limit);
+      expect(onIce, name).toBeGreaterThan(1.05);
+      expect(onRoad, name).toBeLessThan(1.01);
     }
   });
 
