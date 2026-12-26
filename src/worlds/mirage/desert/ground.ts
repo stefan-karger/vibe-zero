@@ -2,7 +2,7 @@ import { BatchedMesh, BufferAttribute, BufferGeometry, DataTexture, LinearFilter
 import type { Track } from '../../../track/track';
 import { FOG_FRAGMENT, FOG_VERTEX, shared } from '../../../render/shading';
 import { BOUNCE, DAY, SKYLIGHT, SUN, SUNLIGHT } from './air';
-import { Dunes } from './dunes';
+import { CITY, Dunes } from './dunes';
 import { onShade, SHADE_EDGE, SUNMAP_FRAGMENT, type SunMap } from '../../shared/sunmap';
 
 /**
@@ -45,30 +45,39 @@ function rippleTexture(): Texture {
 export function sandMaterial(sun: SunMap): ShaderMaterial {
   return new ShaderMaterial({
     name: 'sand',
-    uniforms: { uAir: shared.uAir, uRipple: { value: rippleTexture() }, ...sun.uniforms },
+    uniforms: { uAir: shared.uAir, uTime: shared.uTime, uRipple: { value: rippleTexture() }, ...sun.uniforms },
     vertexShader: /* glsl */ `
+      uniform sampler2D uRipple; uniform float uTime;
       attribute vec4 aLook; // Normale und Sonne
-      varying vec3 vN; varying vec4 vAt; varying vec3 vView; // vAt: längs und quer zum Wind, Farbton, Sonne
+      varying vec3 vN; varying vec4 vAt; varying vec4 vView; // vAt: längs und quer zum Wind, Farbton, Sonne. vView: Blick und Luftspiegelung
       ${FOG_VERTEX} ${sun.vertex}
       void main() {
         vN = aLook.xyz; vSun = sunAt(position, vN);
         vec2 at = vec2(dot(position.xz, ${`vec2(${Dunes.wind.map((x) => x.toFixed(6)).join(', ')})`}), dot(position.xz, ${`vec2(${(-Dunes.wind[1]).toFixed(6)}, ${Dunes.wind[0].toFixed(6)})`}));
         float patch_ = sin(at.x / 83.0 + 1.7 * sin(at.y / 141.0)) * sin(at.y / 117.0 + 1.3 * sin(at.x / 190.0));
-        vAt = vec4(at, clamp(0.35 + 0.22 * patch_ + position.y * 0.008, 0.0, 1.0), aLook.w); vView = cameraPosition - position; vFog = fogAt(position);
+        vAt = vec4(at, clamp(0.35 + 0.22 * patch_ + position.y * 0.008, 0.0, 1.0), aLook.w); vView = vec4(cameraPosition - position, 0.0); vFog = fogAt(position);
+        // Luftspiegelung: Wer von weitem flach über den Sand vor der Stadt schaut, sieht dort den Himmel wie einen See, sein Ufer zerfällt in Streifen. Kommt man näher, weicht er zurück.
+        // Je Netzpunkt gerechnet: Im Bildpunkt kostet es überall Zeit, auch wo kein See ist
+        float shore = distance(at, ${`vec2(${turn(CITY.x, CITY.z).map((x) => x.toFixed(1)).join(', ')})`});
+        if (shore < 900.0) {
+          float far = length(vView.xyz); float drift = 6.0 * uTime;
+          float w = textureLod(uRipple, vec2(at.x + drift, at.y) / 1500.0, 2.0).r + textureLod(uRipple, vec2(at.y, at.x - drift) / 2300.0, 2.0).g - 1.0;
+          vView.w = 0.75 * smoothstep(0.095, 0.050, vView.y / far) * smoothstep(300.0, 700.0, far) * smoothstep(720.0, 640.0, shore + 640.0 * w);
+        }
         gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uRipple;
-      varying vec3 vN; varying vec4 vAt; varying vec3 vView;
+      varying vec3 vN; varying vec4 vAt; varying vec4 vView;
       ${FOG_FRAGMENT} ${DAYLIGHT} ${SUNMAP_FRAGMENT}
       void main() {
-        float far = length(vView); vec3 v = vView / far;
+        float far = length(vView.xyz); vec3 v = vView.xyz / far; float close = exp(-far / 235.0);
         // Rippeln: nahe zu sehen, in der Ferne mittelt die Textur sie weg. An steilen Hängen rutscht der Sand und bleibt glatt
         vec3 up = normalize(vN); float flank = dot(up, SUN);
         // Mal stärker, mal schwächer, damit sich das Muster nirgends sichtbar wiederholt
         vec2 grain = (texture2D(uRipple, vAt.xy / 34.0).rg * 2.0 - 1.0) * smoothstep(0.80, 0.96, up.y) * (0.25 + 0.65 * vAt.z);
         // Im Streiflicht flacher, sonst würden aus den Rippeln schwarze Streifen
-        vec2 lean = grain * exp(-far / 220.0) * mix(0.06, 0.21, smoothstep(0.10, 0.55, flank));
+        vec2 lean = grain * close * mix(0.06, 0.21, smoothstep(0.10, 0.55, flank));
         vec3 n = normalize(up - vec3(${Dunes.wind[0].toFixed(4)}, 0.0, ${Dunes.wind[1].toFixed(4)}) * lean.x - vec3(${(-Dunes.wind[1]).toFixed(4)}, 0.0, ${Dunes.wind[0].toFixed(4)}) * lean.y);
         // Weit draußen, wo die Karte der Dünenschatten endet, gilt der Wert je Netzpunkt
         vec2 q = abs(vDune.xy - 0.5); float out_ = smoothstep(${SHADE_EDGE.toFixed(2)}, 0.49, max(q.x, q.y)); float above = duneAbove() * (1.0 - out_); float lit = mix(duneLit(above), vAt.w, out_);
@@ -79,8 +88,9 @@ export function sandMaterial(sun: SunMap): ShaderMaterial {
         // Gegen die Sonne glimmt der Sand, weil jedes Korn nach vorn streut
         float toward = max(dot(-v, SUN), 0.0); toward *= toward; toward *= toward;
         // Im Schatten leuchtet nur der Himmel: kühler, am Kamm noch heller, nach unten hin dunkler
-        vec3 shade = ambient(n) * mix(vec3(0.88, 1.00, 1.42) * mix(1.12, 0.66, smoothstep(0.0, 46.0, -above)) * (1.0 + 0.09 * grain.x * exp(-far / 260.0)), vec3(1.0), lit);
+        vec3 shade = ambient(n) * mix(vec3(0.88, 1.00, 1.42) * mix(1.12, 0.66, smoothstep(0.0, 46.0, -above)) * (1.0 + 0.09 * grain.x * close), vec3(1.0), lit);
         vec3 col = sand * (SUNLIGHT * sun * lit + shade) + SUNLIGHT * sand * toward * lit * 0.35 * (1.0 - max(dot(n, v), 0.0));
+        col = mix(col, vec3(0.24, 0.36, 0.48), vView.w); // der See der Luftspiegelung
         gl_FragColor = vec4(applyFog(col, vFog), 1.0);
       }`,
   });

@@ -4,22 +4,25 @@ import type { Environment } from '../../render/contracts';
 import { setAir } from '../../render/shading';
 import { AFTERNOON, DAY, ON_CRAFT } from './desert/air';
 import { Dunes } from './desert/dunes';
-import { facadeMaterial } from './desert/facade';
+import { depthMaterial, facadeMaterial } from './desert/facade';
 import { sandMaterial, sandMesh, sandTiles } from './desert/ground';
+import { bladeMesh, type Blade } from '../shared/boards';
 import { Body } from '../shared/body';
 import { LightOnCraft } from '../shared/craft-light';
 import { pillars, type Post } from '../shared/pillars';
 import { gateSign } from '../shared/sign';
 import { desertRoad } from './road';
 import { skyDome } from './desert/sky';
-import { BRONZE, cradle, gate, hoops, hoopSpots, PALE, SIGN } from './desert/structures';
+import { BRONZE, PALE } from './desert/looks';
+import { signals } from './desert/signals';
+import { cradle, gate, hoops, hoopSpots, SIGN } from './desert/structures';
 import { SunMap } from '../shared/sunmap';
 import { buildTowers, inTower, TOWERS } from './desert/towers';
 
 /** Alle Bauwerke als Netze, dazu die Stützen für die Kollision. */
-export function buildBodies(track: Track, dunes: Dunes): { city: Body; rings: Body; under: Body; posts: Post[] } {
-  const city = new Body(); buildTowers(city, dunes); cradle(city, track, dunes); gate(city, track, dunes);
-  const rings = new Body(); hoops(rings, track); const under = new Body(); return { city, rings, under, posts: pillars(under, track, dunes, PALE, BRONZE) };
+export function buildBodies(track: Track, dunes: Dunes): { city: Body; rings: Body; under: Body; signs: Blade[]; posts: Post[] } {
+  const city = new Body(); buildTowers(city, dunes); cradle(city, track, dunes); gate(city, track, dunes); const signs = signals(city, track, dunes);
+  const rings = new Body(); hoops(rings, track); const under = new Body(); return { city, rings, under, signs, posts: pillars(under, track, dunes, PALE, BRONZE) };
 }
 
 /** Baut die Wüste vor Neo Dubai. */
@@ -29,10 +32,10 @@ export function createDesert(scene: Object3D, track: Track): Environment {
   const root = new Group(); root.name = 'umgebung';
   const dunes = new Dunes(track); const sun = new SunMap(dunes, DAY);
   const sand = sandMesh(sandTiles(track, dunes), sandMaterial(sun));
-  const facade = facadeMaterial(sun); const built = new Group(); built.name = 'bauwerke';
-  const { city, rings, under, posts } = buildBodies(track, dunes);
-  for (const [name, body] of Object.entries({ stadt: city, ringe: rings, stuetzen: under })) { const mesh = new Mesh(body.geometry(), facade); mesh.name = name; built.add(mesh); }
-  root.add(sand, built, gateSign(track, track.name, SIGN), skyDome());
+  const facade = facadeMaterial(sun); const depth = depthMaterial(); const front = new Group(); front.name = 'tiefe'; const built = new Group(); built.name = 'bauwerke';
+  const { city, rings, under, signs, posts } = buildBodies(track, dunes);
+  for (const [name, body] of Object.entries({ stadt: city, ringe: rings, stuetzen: under })) { const mesh = new Mesh(body.geometry(), facade); mesh.name = name; built.add(mesh); const ahead = new Mesh(mesh.geometry, depth); ahead.renderOrder = -1; front.add(ahead); }
+  root.add(front, sand, built, gateSign(track, track.name, SIGN), bladeMesh(signs), skyDome());
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   scene.add(root); root.updateMatrixWorld(true);
   const craft = new LightOnCraft(track, ON_CRAFT);
