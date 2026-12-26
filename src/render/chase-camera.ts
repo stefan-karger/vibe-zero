@@ -19,7 +19,8 @@ const approach = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** Verfolgerkamera: folgt starr der Position, aber träge der Richtung. Das macht Kurven spürbar. */
 export class ChaseCamera {
-  readonly camera = new PerspectiveCamera(68, 1, 0.3, 9000);
+  /** Was näher als 0,8 m ist, gibt es im Bild nicht. Je näher die Grenze, desto gröber wird die Tiefe in der Ferne: Bei 0,3 m verschwanden Lichter aus 1400 m in ihrer Wand. */
+  readonly camera = new PerspectiveCamera(68, 1, 0.8, 9000);
   /** Geglättete Blickrichtung und Hochachse, auch für den Rückspiegel. */
   readonly fwd = new Vector3(0, 0, 1);
   readonly up = new Vector3(0, 1, 0);
