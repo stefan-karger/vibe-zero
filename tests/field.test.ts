@@ -72,6 +72,39 @@ describe('Fahrer und Klassen', () => {
   });
 });
 
+describe('Start der Gegner', () => {
+  /** Wie oft in vielen Rennen wer den Raketenstart schafft und wer zu früh drückt. */
+  const starts = (level: LevelName) => {
+    const field = new Field(track, garage(19), fleet, seeded(21));
+    const race = new Race(track, [...field.ships, new ShipSim(track, HANDLING)]);
+    field.join(race);
+    const count = { rocket: DRIVERS.map(() => 0), early: DRIVERS.map(() => 0) };
+    for (let i = 0; i < 200; i++) {
+      race.lineUp(field.grid);
+      field.reset(level);
+      DRIVERS.forEach((_, d) => { const { launch } = race.racers[d]!; if (launch) count[launch][d]!++; });
+      expect(race.racers[19]!.launch).toBe('');
+    }
+    return count;
+  };
+  const sum = (list: number[]): number => list.reduce((a, b) => a + b, 0) / 200;
+
+  it('je schwerer die Klasse und je schneller der Fahrer, desto öfter gelingt der Raketenstart', () => {
+    const [easy, medium, hard] = (['easy', 'medium', 'hard'] as const).map(starts);
+    expect(sum(easy!.rocket)).toBeLessThan(2.5);
+    expect(sum(medium!.rocket)).toBeGreaterThan(sum(easy!.rocket) * 2);
+    expect(sum(hard!.rocket)).toBeGreaterThan(sum(medium!.rocket) * 1.6);
+    const by = (name: string): number => hard!.rocket[DRIVERS.findIndex((d) => d.name === name)]!;
+    expect(by('Vesper')).toBeGreaterThan(by('Wren'));
+    expect(by('Wren')).toBeGreaterThan(by('Bodo'));
+  });
+
+  it('nur wer wild fährt oder drängelt, drückt manchmal zu früh', () => {
+    const { early } = starts('medium');
+    DRIVERS.forEach(({ style }, i) => { if (STYLES[style].early) expect(early[i]).toBeGreaterThan(2); else expect(early[i]).toBe(0); });
+  });
+});
+
 describe('Warnung am Gegner', () => {
   /** Ein Feld, das mitschreibt, wie hell die Warnung von Nummer 0 leuchtet. */
   const watch = () => {

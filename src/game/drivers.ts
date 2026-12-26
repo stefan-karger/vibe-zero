@@ -16,19 +16,21 @@ export interface Style {
   reserve: number;
   /** So viel will er nach der Hitze noch haben. Reicht es dafür nicht, fährt er außen herum. */
   thrift: number;
+  /** Drückt er am Start zu früh auf den Boost? Wahrscheinlichkeit. */
+  early: number;
 }
 
 export const STYLES = {
   /** Saubere Linie, kaum Fehler. */
-  clean: { berth: 1.4, follow: 13, tow: 0, ram: 0, slips: 0.15, reserve: 14, thrift: 30 },
+  clean: { berth: 1.4, follow: 13, tow: 0, ram: 0, slips: 0.15, reserve: 14, thrift: 30, early: 0 },
   /** Hängt sich an andere und schert aus dem Windschatten aus. */
-  tow: { berth: 1, follow: 12, tow: 1, ram: 0.15, slips: 0.3, reserve: 18, thrift: 30 },
+  tow: { berth: 1, follow: 12, tow: 1, ram: 0.15, slips: 0.3, reserve: 18, thrift: 30, early: 0 },
   /** Drängelt, rempelt und fährt den Akku leer. */
-  push: { berth: 0.6, follow: 9, tow: 0.3, ram: 1, slips: 0.45, reserve: 12, thrift: 15 },
+  push: { berth: 0.6, follow: 9, tow: 0.3, ram: 1, slips: 0.45, reserve: 12, thrift: 15, early: 0.06 },
   /** Hält Abstand und spart Energie. */
-  calm: { berth: 1.8, follow: 24, tow: 0, ram: 0, slips: 0.1, reserve: 42, thrift: 50 },
+  calm: { berth: 1.8, follow: 24, tow: 0, ram: 0, slips: 0.1, reserve: 42, thrift: 50, early: 0 },
   /** Schnell, aber mit vielen Fehlern. */
-  wild: { berth: 0.8, follow: 11, tow: 0.2, ram: 0.35, slips: 1.5, reserve: 8, thrift: 15 },
+  wild: { berth: 0.8, follow: 11, tow: 0.2, ram: 0.35, slips: 1.5, reserve: 8, thrift: 15, early: 0.25 },
 } as const satisfies Record<string, Style>;
 
 export interface Pilot {
@@ -81,12 +83,14 @@ export interface Level {
   /** Faktoren für Fehler und Angriffslust. */
   slips: number;
   ram: number;
+  /** So oft gelingt dem Schnellsten der Raketenstart, dem Langsamsten nie. */
+  rocket: number;
 }
 
 export const LEVELS = {
-  easy: { name: 'Easy', top: 0.885, spread: 0.05, rest: 20, restSpread: 14, slips: 1.6, ram: 0.35 },
-  medium: { name: 'Medium', top: 0.955, spread: 0.05, rest: 8, restSpread: 9, slips: 1, ram: 0.8 },
-  hard: { name: 'Hard', top: 1, spread: 0.04, rest: 0, restSpread: 6, slips: 0.6, ram: 1 },
+  easy: { name: 'Easy', top: 0.885, spread: 0.05, rest: 20, restSpread: 14, slips: 1.6, ram: 0.35, rocket: 0.1 },
+  medium: { name: 'Medium', top: 0.955, spread: 0.05, rest: 8, restSpread: 9, slips: 1, ram: 0.8, rocket: 0.3 },
+  hard: { name: 'Hard', top: 1, spread: 0.04, rest: 0, restSpread: 6, slips: 0.6, ram: 1, rocket: 0.65 },
 } as const satisfies Record<string, Level>;
 
 export type LevelName = keyof typeof LEVELS;

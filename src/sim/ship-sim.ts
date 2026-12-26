@@ -85,6 +85,8 @@ export class ShipSim {
   hoverVel = 0;
   boostLeft = 0;
   dashLeft = 0;
+  /** So lange kommt kein Schub: Der Motor ist abgesoffen, siehe LAUNCH im Rennen. */
+  choked = 0;
   airTime = 0;
   /** Sekunden seit der letzten Bandenberührung. */
   sinceWall = 99;
@@ -140,7 +142,7 @@ export class ShipSim {
     this.grounded = true;
     this.hover = params.hoverHeight;
     this.steer = this.lean = this.drift = this.yawRate = this.hoverVel = 0;
-    this.boostLeft = this.dashLeft = this.airTime = this.draft = 0;
+    this.boostLeft = this.dashLeft = this.choked = this.airTime = this.draft = 0;
     this.sinceWall = 99;
     this.recharging = this.icy = this.hot = false;
     this.lost = false;
@@ -182,6 +184,12 @@ export class ShipSim {
     this.steer = this.lean = this.drift = this.yawRate = this.hoverVel = 0;
     this.boostLeft = this.dashLeft = this.airTime = 0;
     this.icy = this.hot = this.lost = false;
+  }
+
+  /** Ein geschenkter Boost. */
+  rocket(): void {
+    this.boostLeft = this.params.boostTime;
+    this.events.push({ type: 'boost' });
   }
 
   /** Tempo quer zur Strecke, positiv nach rechts. */
@@ -277,6 +285,7 @@ export class ShipSim {
     this.sinceWall += dt;
     this.boostLeft = Math.max(0, this.boostLeft - dt);
     this.dashLeft = Math.max(0, this.dashLeft - dt);
+    this.choked = Math.max(0, this.choked - dt);
     this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     this.damageCooldown = Math.max(0, this.damageCooldown - dt);
     this.spared = Math.max(0, this.spared - dt);
@@ -291,7 +300,7 @@ export class ShipSim {
     const driftTarget = (input.drift || bothLean) && this.grounded ? 1 : 0;
     this.drift += (driftTarget - this.drift) * approach(driftTarget ? p.driftBlendIn : p.driftBlendOut, dt);
 
-    if (input.boost && this.boostLeft <= 0 && this.energy > p.boostCost) {
+    if (input.boost && this.boostLeft <= 0 && this.choked <= 0 && this.energy > p.boostCost) {
       this.boostLeft = p.boostTime;
       this.energy -= p.boostCost;
       this.events.push({ type: 'boost' });
@@ -354,7 +363,7 @@ export class ShipSim {
   private engine(vf: number, input: ShipInput, dt: number): number {
     const p = this.params;
     const top = this.topSpeed();
-    let thrust = (p.thrust + p.draftThrust * this.draft) * input.throttle;
+    let thrust = (p.thrust + p.draftThrust * this.draft) * (this.choked > 0 ? 0 : input.throttle);
     if (this.boostLeft > 0) thrust = p.boostThrust;
     else if (this.dashLeft > 0) thrust = Math.max(thrust, p.dashThrust);
     if (vf < top) {

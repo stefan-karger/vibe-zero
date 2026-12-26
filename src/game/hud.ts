@@ -74,6 +74,8 @@ export interface HudState {
   fastest: number;
   /** In der Aufstellung: was hier gefahren wird. Sonst leer. */
   event: string;
+  /** An der Ampel: ein Tipp zum Start. Sonst leer. */
+  tip: string;
   /** Was gerade läuft, und ob es für den Cup zählt. */
   level: Choice;
   cup: boolean;
@@ -427,11 +429,12 @@ export class Hud {
     const lamps = !race ? 0 : race.phase !== 'green' ? race.lamps : race.clock < 0.9 ? 4 : 0;
     this.flag('lamps', lamps);
     this.flag('event', s.event !== '');
+    this.flag('tip', s.tip !== '');
     this.text('event', s.event);
     const done = race !== null && me.finish > 0;
     const say = SAY[this.stage.device];
     const rivals = (race?.racers.length ?? 20) - 1;
-    if (!done) this.text('eventHint', `${say.go} to ${!trial ? `race ${rivals} rival${rivals === 1 ? '' : 's'}` : trial.target ? 'race your ghost' : 'set a time'}`);
+    if (!done) this.text('eventHint', s.tip || `${say.go} to ${!trial ? `race ${rivals} rival${rivals === 1 ? '' : 's'}` : trial.target ? 'race your ghost' : 'set a time'}`);
     this.flag('done', done);
     if (!done) this.resultAt = -1;
     else if (trial) this.verdict(me.finish, trial);

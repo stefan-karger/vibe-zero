@@ -130,9 +130,10 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 [data-paint='0'] rect { fill: #f5c02a; } [data-paint='1'] rect { fill: #ff7a2a; } [data-paint='2'] rect { fill: #6fdc4c; } [data-paint='3'] rect { fill: #a56bff; }
 [data-paint='4'] rect { fill: #2ec4cf; } [data-paint='5'] rect { fill: #e0393f; } [data-paint='6'] rect { fill: #ff6fa8; } [data-paint='7'] rect { fill: #cdb27a; }
 /* In der Aufstellung: was gefahren wird und wie es losgeht */
-[data-event='true'] .event { visibility: visible; }
+:is([data-event='true'], [data-tip='true']) .event { visibility: visible; }
 .event .what { font-size: 1.9rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .event .fine { font-size: 1.3rem; fill: #c4e6ee; }
+[data-tip='true'] .event .fine { font-size: 1.7rem; font-weight: 600; fill: #f2fbff; }
 .key { fill: rgb(var(--night) / 0.55); stroke: var(--cyan); stroke-width: max(1px, 0.1rem); }
 .help text { font-size: 1.35rem; }
 .help .fine { font-size: 1.1rem; fill: #c4e6ee; }
@@ -141,6 +142,17 @@ radialGradient stop { stop-color: rgb(var(--night)); }
 .pick { visibility: hidden; z-index: 1; }
 [data-choosing='true'] .pick { visibility: visible; }
 :is([data-choosing='true'], [data-title='cards'], [data-panel='pause'], [data-panel='table'], [data-panel='honor']) #hud > svg:not(.pick) > :not(.visor, linearGradient), :is([data-choosing='true'], [data-title='cards'], [data-panel='pause'], [data-panel='table'], [data-panel='honor']) :is(.marker, .dots) { display: none; }
+/* Flug über die Aufstellung: nur, was gleich gefahren wird */
+[data-fly='true'] #hud > svg:not(.event) > :not(.visor, linearGradient), [data-fly='true'] :is(.marker, .dots) { display: none; }
+[data-fly='true'][data-layout='flat'] .gauge { display: none !important; }
+/* Oben links ist dabei Platz, in der Mitte zieht das Tor vorbei */
+[data-fly='true'][data-layout='wide'] .event { transform: translate(calc(6rem - 50vw), 3rem); }
+[data-fly='true'][data-layout='wide'] .event text { text-anchor: start; }
+[data-fly='true'][data-layout='wide'] .event ellipse { visibility: hidden; }
+/* Solange die Lampen zu sehen sind, sagt der Abstand noch nichts */
+[data-lamps='4'] :is(.fore, .aft) { visibility: hidden !important; }
+/* Hochkant sind die Lampen fast so breit wie das Bild, Worte stehen darunter */
+[data-layout='tall']:is([data-lamps='1'], [data-lamps='2'], [data-lamps='3'], [data-lamps='4']) :is(.message, .event) { transform: translateY(5.4rem); }
 [data-choosing='true'] .curtain { transition: opacity 0.25s, visibility 0s 0.25s; }
 [data-choosing='true'][data-fade='true'] .curtain { transition: opacity 0.25s; }
 .title .name { font-size: 6.6rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; stroke-width: 0.7rem; }

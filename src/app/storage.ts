@@ -10,6 +10,7 @@ const CHOICE = 'vibe-zero.choice.v1';
 const MODE = 'vibe-zero.mode.v1';
 const CUP = 'vibe-zero.cup.v1';
 const TROPHIES = 'vibe-zero.trophies.v1';
+const ROCKET = 'vibe-zero.rocket';
 const MUTED = 'vibe-zero.muted';
 const RELOADED = 'vibe-zero.reloaded';
 /** Bis 0.3.0 hieß das Spiel anders. Wer damals gefahren ist, behält seine Bestzeit. */
@@ -84,6 +85,10 @@ export function loadRun(world: string): Run | null {
     return null;
   }
 }
+
+/** Der Raketenstart ist schon einmal gelungen, er muss nicht mehr erklärt werden. */
+export const loadRocket = (): boolean => read(ROCKET) === '1';
+export const saveRocket = (): void => write(ROCKET, '1');
 
 export const loadMuted = (): boolean => read(MUTED) === '1';
 export const saveMuted = (muted: boolean): void => write(MUTED, muted ? '1' : '0');

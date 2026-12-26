@@ -1,7 +1,7 @@
 import { Vector3, type Object3D } from 'three';
 import type { Game } from '../../app/game';
 import type { Screen } from '../../app/screen';
-import { saveBest } from '../../app/storage';
+import { loadRocket, saveBest, saveRocket } from '../../app/storage';
 import { EnergyAlarm } from '../../game/alarm';
 import { CUP, YOU } from '../../game/cup';
 import { LEVELS, type Choice } from '../../game/drivers';
@@ -16,6 +16,7 @@ import { FIXED_DT, NEUTRAL_INPUT, type ShipInput } from '../../sim/ship-sim';
 import type { Craft } from './craft';
 import { Ears } from './ears';
 import { feel } from './feel';
+import { Flight } from './flight';
 import { Ghost } from './ghost';
 import { Pause } from './pause';
 
@@ -37,6 +38,8 @@ const NEWS = { after: 2.2, until: 10, stays: 2.4 } as const;
 const LOCK = 0.9;
 /** Das angehaltene Bild wird so oft erneuert, in Sekunden: Der Browser könnte es verloren haben. */
 const REFRESH = 1;
+/** Steht an der Ampel, bis der Raketenstart einmal gelungen ist. */
+const TIP = 'Boost right on green for a rocket start';
 /** Funken zwischen zwei Gegnern sieht man nur bis hier, in Metern. */
 const SIGHT = 400;
 
@@ -59,6 +62,8 @@ export class RaceScreen implements Screen {
   private released = true;
   /** Schon einmal losgefahren, die Tasten sind bekannt. */
   private driven = false;
+  /** Der Raketenstart ist ihm schon einmal gelungen. */
+  private rocketeer = loadRocket();
   /** So lange steht der Gleiter schon, nach ein paar Sekunden erscheint die Tastenhilfe wieder. */
   private idleFor = 0;
   private wrongWayFor = 0;
@@ -80,6 +85,7 @@ export class RaceScreen implements Screen {
   /** Noch nicht gerechnete Zeit, weniger als ein Physik-Tick. */
   private rest = 0;
   private readonly pause: Pause;
+  private readonly flight: Flight;
   /** Bis zur nächsten Erneuerung des angehaltenen Bildes. */
   private stillFor = 0;
   /** Im Spiegel nicht zu sehen: der eigene Gleiter und was nur um die Kamera herum schwebt. */
@@ -96,8 +102,9 @@ export class RaceScreen implements Screen {
     this.panel = {
       kmh: 0, energy: 0, maxEnergy: 100, boosting: false, draft: false, boostReady: true, recharging: false, lap: 1,
       lapTime: 0, lastLap: 0, bestLap: 0, wrongWay: false, message: '', detail: '', record: false, showHelp: false, x: 0, z: 0,
-      alarm: 0, pulse: 0, race: null, trial: null, me: game.venue.me, fastest: 0, event: '', level: this.choice, cup: false,
+      alarm: 0, pulse: 0, race: null, trial: null, me: game.venue.me, fastest: 0, event: '', tip: '', level: this.choice, cup: false,
     };
+    this.flight = new Flight(game.root);
     // Am Touchscreen startet der Finger beim Aufsetzen, der Ton öffnet erst beim Loslassen. Die erste Lampe kommt dann nach
     this.pause = new Pause(game);
     // Anruf, anderes Fenster, anderer Tab: Niemand soll zurückkommen und gestürzt sein
@@ -160,6 +167,7 @@ export class RaceScreen implements Screen {
     this.game.gather();
     this.settle();
     this.restart();
+    if (!this.alone) this.flight.begin();
   }
 
   /** Bricht das Rennen ab und geht dorthin zurück, wo es gewählt wurde: im Cup zu den Karten, sonst zur Strecke. */
@@ -190,7 +198,7 @@ export class RaceScreen implements Screen {
     this.panel.maxEnergy = venue.sim.params.maxEnergy;
     this.bestBefore = venue.sim.bestLap;
     this.ghost.visit(venue.world.id, venue.track);
-    this.notInMirror = [this.craft.object, display.streaks.object, display.sparks.object, venue.wreck.blast.object];
+    this.notInMirror = [this.craft.object, display.streaks.object, display.sparks.object, display.ribbons.object, venue.wreck.blast.object];
     // Auch in der Auswahl fahren sie, dort ist davon nichts zu hören
     venue.field.onBang = (other) => { if (this.game.screen === this) this.ears.bang(other); };
   }
@@ -199,6 +207,7 @@ export class RaceScreen implements Screen {
   restart(fresh = true): void {
     const { pads, panel, venues, venue: { field, sim, pilot, cruise, cruiseEyes } } = this.game;
     panel.hide();
+    this.flight.stop();
     pads.go = false; // am Touchscreen gibt es kein Gas zum Festhalten, dort wartet „Start“
     this.choice = this.game.session.choice;
     this.waiting = true;
@@ -218,6 +227,7 @@ export class RaceScreen implements Screen {
     Object.assign(this.input, NEUTRAL_INPUT);
     this.rest = this.fastest = this.lamps = this.wrongWayFor = this.warnAt = this.told = this.look.flash = 0;
     this.craft.settle();
+    this.game.display.ribbons.clear();
     this.say('', 0);
     this.alarm.reset();
     this.game.audio.quiet('wake');
@@ -274,6 +284,7 @@ export class RaceScreen implements Screen {
       reader.drive(input, sim.grounded);
       input.boost ||= held;
     }
+    if (this.flight.on) this.flight.update(dt, pressed);
     const over = this.racing && this.finished;
     if (over && !pilot) {
       this.after(dt, pressed);
@@ -361,6 +372,7 @@ export class RaceScreen implements Screen {
       this.game.openSound();
       audio.startMusic();
     }
+    this.flight.stop();
     if (this.racing) race.start();
   }
 
@@ -373,6 +385,7 @@ export class RaceScreen implements Screen {
       cruise.read(input);
     } else pilot?.read(input);
     if (this.racing) {
+      if (input.boost && !finished) this.ignite();
       // Bis Grün steht alles still, nur die Triebwerke laufen hoch
       const green = race.phase === 'green';
       if (green) {
@@ -394,6 +407,24 @@ export class RaceScreen implements Screen {
     sim.events.length = 0;
   }
 
+  /** Boost an der Ampel oder gleich danach: Raketenstart oder zu früh. Sonst bleibt es ein gewöhnlicher Boost. */
+  private ignite(): void {
+    const { audio, venue: { race, me } } = this.game;
+    const launch = race.ignite(me);
+    if (!launch) return;
+    this.input.boost = false;
+    if (launch === 'early') {
+      audio.play('hit', 0.5, 0, 0.6);
+      this.say('Too early', 1.2);
+    } else if (race.phase === 'green') this.soar();
+  }
+
+  private soar(): void {
+    this.say('Rocket start', 1.4);
+    if (!this.rocketeer && !this.game.venue.pilot) saveRocket();
+    this.rocketeer = true;
+  }
+
   private lampLit(): void {
     const { audio, time, venue: { race } } = this.game;
     this.lamps = race.lamps;
@@ -404,7 +435,10 @@ export class RaceScreen implements Screen {
     }
     audio.play('go');
     audio.perform('voice', 'start');
-    this.say('Go', 0.9);
+    const { launch } = this.game.venue.me;
+    if (launch === 'rocket') this.soar();
+    else if (launch !== 'early') this.say('Go', 0.9);
+    else if (this.messageLeft < 0.9) this.say('Too early', 0.9);
   }
 
   private callLamp(): void {
@@ -491,7 +525,7 @@ export class RaceScreen implements Screen {
       dt = 0;
     }
     const { game, craft, look, racing, alone } = this;
-    const { venue, time, config, display: { renderer, scene, chase, fx, rear, streaks, sparks } } = game;
+    const { venue, time, config, display: { renderer, scene, chase, fx, rear, streaks, sparks, ribbons } } = game;
     const { sim, race, field, wreck } = venue;
     const { target } = craft;
     const alpha = this.rest / FIXED_DT;
@@ -502,12 +536,16 @@ export class RaceScreen implements Screen {
     if (this.trial) this.ghost.draw(race.phase === 'green' ? race.clock - FIXED_DT + this.rest : 0, target.pos, time);
 
     chase.update(target, dt, time);
+    if (this.flight.on) this.flight.move(chase, target, venue.track, sim.local.s, race.order[0]!.sim.local.s);
     // Im Windschatten zieht die Luft sichtbar dichter vorbei
     const draft = wreck.blast.active ? 0 : sim.draft;
     streaks.update(chase.camera.position, target.vel, target.speed + draft * 0.35, Math.max(craft.glow, draft * 0.7));
     venue.draw(chase.camera, dt, time, racing ? race.lamps : 0, !racing ? 99 : race.phase === 'green' ? race.clock : -1);
     if (!alone) field.place(race, alpha, dt, race.phase === 'lights' ? 0.55 + 0.45 * Math.sin(time * 9) ** 2 : 0.2);
-    if (!alone) field.spray(sparks, chase.camera.position, dt);
+    if (!alone) {
+      field.spray(sparks, chase.camera.position, dt);
+      field.trail(ribbons, chase.camera.position, dt);
+    }
     if (rear.tick(dt)) {
       rear.aim(target.pos, chase.fwd, chase.up, venue.environment.rear);
       if (!alone) field.show(rear.camera, time);
@@ -519,7 +557,7 @@ export class RaceScreen implements Screen {
     look.rush = craft.glow;
     look.flash *= Math.exp(-5 * dt);
     fx.render(look);
-    rear.draw(renderer);
+    if (!this.flight.on) rear.draw(renderer);
   }
 
   /** Funken, wo sich seit dem letzten Bild zwei Gleiter berührt haben. */
@@ -551,9 +589,9 @@ export class RaceScreen implements Screen {
   /** Gibt Anzeige und Ton den neuesten Stand. */
   private report(): void {
     const { audio, pads, hud, venue } = this.game;
-    const { panel, craft, alarm, waiting, racing, input, ghost } = this;
-    const { sim, race, pilot, wreck } = venue;
-    if (audio.ready) this.ears.update(venue, input.throttle, !this.alone, this.game.time);
+    const { panel, craft, alarm, waiting, racing, ghost } = this;
+    const { sim, race, pilot, wreck, world } = venue;
+    if (audio.ready) this.ears.update(venue, craft.throttle, !this.alone, this.game.time);
     panel.kmh = craft.target.vel.length() * 3.6;
     panel.energy = sim.energy;
     panel.boosting = craft.boosting;
@@ -576,6 +614,7 @@ export class RaceScreen implements Screen {
     panel.race = racing ? race : null;
     panel.fastest = this.fastest;
     panel.event = !pilot && waiting ? this.event : '';
+    panel.tip = this.flight.on ? world.layout.name : !pilot && !this.rocketeer && !this.alone && race.phase === 'lights' && this.messageLeft <= 0 ? TIP : '';
     panel.level = this.choice;
     panel.cup = this.game.session.mode === 'cup';
     hud.update(panel);
