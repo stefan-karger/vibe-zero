@@ -17,7 +17,7 @@ const track = new Track(moondogRidge); const STEP = 5;
 let frames: TrackFrame[]; let mountain: Mountain; let posts: Post[]; let built: Triangles; let snow: Triangles; let tiles: BufferGeometry[]; let points = 0;
 beforeAll(() => {
   mountain = new Mountain(track); const n = Math.floor(track.length / STEP); frames = Array.from({ length: n }, (_, i) => track.frameAt((i / n) * track.length)); const near = nearRoad(frames);
-  const b = buildBodies(track, mountain); posts = b.posts; built = new Triangles([b.arch, b.under, b.drifts].map((q) => q.geometry()), near);
+  const b = buildBodies(track, mountain); posts = b.posts; built = new Triangles([b.arch, b.base, b.under, b.drifts].map((q) => q.geometry()), near);
   tiles = groundTiles(track, mountain); points = tiles.reduce((sum, g) => sum + g.attributes.position!.count, 0); snow = new Triangles(tiles, near);
 }, 30000);
 

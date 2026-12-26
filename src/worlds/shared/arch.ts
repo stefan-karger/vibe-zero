@@ -1,0 +1,35 @@
+import { Vector3 } from 'three';
+import type { TrackFrame } from '../../track/track';
+import { Skin, type Body, type Look } from './body';
+import type { Ground } from './sunmap';
+
+const UP = new Vector3(0, 1, 0);
+/** Länge und Lücke der Röhren im Wechsel, in Metern: eine lange, eine kurze. */
+const TUBES = [[6.3, 1.4], [2.4, 1.2]] as const;
+/** Breite in Fahrtrichtung, Dicke, Zahl der Segmente und Abstand der Bernsteinmarken in Metern. */
+const WIDE = 4.6; const THICK = 3.8; const SEGS = 26; const TICKS = 10.5;
+
+export interface ArchLook { steel: Look; tube: Look; tick: Look }
+
+/**
+ * Lichtbogen wie in der ersten Strecke: ein Halbkreis aus dunklem Stahl über der Fahrbahn, vorn, hinten und innen eine unterbrochene
+ * Leuchtröhre, außen Bernsteinmarken. Die Beine gehen gerade weiter bis in den Boden. `wide` ist der Abstand der Beine von der Fahrbahnkante.
+ */
+export function arch(b: Body, f: TrackFrame, land: Ground, { steel, tube, tick }: ArchLook, wide = 13): void {
+  const ahead = f.tangent.clone().setY(0).normalize(); const right = new Vector3().crossVectors(ahead, UP); const r = f.width / 2 + wide;
+  /** Punkt aus Winkel, Halbmesser und Metern in Fahrtrichtung. */
+  const at = (a: number, q: number, z: number): Vector3 => f.pos.clone().addScaledVector(right, Math.cos(a) * q).addScaledVector(UP, 1 + Math.sin(a) * q).addScaledVector(ahead, z);
+  const box = (a: number, drop = 0): Vector3[] => [[r, -WIDE / 2], [r + THICK, -WIDE / 2], [r + THICK, WIDE / 2], [r, WIDE / 2]].map(([q, z]) => at(a, q!, z!).addScaledVector(UP, -drop));
+  const deep = (a: number): number => { const p = at(a, r + THICK / 2, 0); return Math.max(2, p.y - land.height(p.x, p.z) + 3); };
+  // Der Ring läuft von links nach rechts, damit die Flächen nach außen zeigen
+  b.skin([box(Math.PI, deep(Math.PI)), ...Array.from({ length: SEGS + 1 }, (_, i) => box(Math.PI * (1 - i / SEGS))), box(0, deep(0))], steel, { smooth: false, caps: false });
+  const bar = (from: number, to: number, q: number, z: number, w: number, t: number): void => { const [p0, p1] = [at(from, q, z), at(to, q, z)]; const out = at((from + to) / 2, 1, 0).sub(at((from + to) / 2, 0, 0)); b.beam(p0, p1, out, w, t, tube); };
+  const run = Math.PI * r; let s = 1.2;
+  for (let k = 0; ; k++) { const [long, gap] = TUBES[k % 2]!; if (s + long > run - 1) break; const [a0, a1] = [s / r, (s + long) / r]; for (const z of [-1, 1]) bar(a0, a1, r + 1.15, z * (WIDE / 2 + 0.05), 0.95, 0.3); bar(a0, a1, r + 0.02, 0, 0.3, 1.0); s += long + gap; }
+  for (let q = TICKS / 2; q < run; q += TICKS) for (const z of [-1, 1]) { const a = q / r; b.beam(at(a - 0.008, r + THICK * 0.8, z * (WIDE / 2 + 0.05)), at(a + 0.008, r + THICK * 0.8, z * (WIDE / 2 + 0.05)), at(a, 1, 0).sub(at(a, 0, 0)), 0.5, 0.3, tick); }
+  // Schuh, in dem das Bein steht
+  for (const a of [0, Math.PI]) { const foot = at(a, r + THICK / 2, 0); const y = land.height(foot.x, foot.z); b.beam(foot.clone().setY(y - 2), foot.clone().setY(y + 1.6), right, THICK + 2.6, WIDE + 2.6, steel, THICK + 1.4, WIDE + 1.4); }
+}
+
+/** Licht einer Röhre: Farbe wie auf der ganzen Strecke. */
+export const glow = (r: number, g: number, b: number): Look => ({ skin: Skin.Light, color: [r, g, b] });

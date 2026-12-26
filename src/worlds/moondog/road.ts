@@ -7,8 +7,8 @@ import { SUNMAP_FRAGMENT, type SunMap } from '../shared/sunmap';
 import { MOONSHINE, SNOW, v3, type Prints } from './polar/ground';
 import { AURORA } from './polar/sky';
 
-/** Bande in Anthrazit mit eisblauer Kante. Die Linien bleiben, wie man sie kennt. */
-const FROST: Paint = { ...CYAN, glass: [0.022, 0.095, 0.130], arrow: [0.42, 1.10, 1.16], rail: [0.95, 2.05, 2.05], foot: [0.16, 0.70, 0.76], post: [0.012, 0.018, 0.028], opacity: 0.55 };
+/** Bande in Türkis wie überall, nur eisiger. Die Linien bleiben, wie man sie kennt. */
+const FROST: Paint = { ...CYAN, glass: [0.030, 0.360, 0.420], arrow: [0.42, 1.10, 1.16], rail: [0.95, 2.05, 2.05], foot: [0.16, 0.70, 0.76], post: [0.012, 0.018, 0.028], opacity: 0.55 };
 /** So viele Meter vor und hinter einem Feld läuft das Eis im Bild als Zunge an der Bande aus. Die Regel gilt erst im Feld selbst. */
 const TONGUE = 90;
 

@@ -53,9 +53,9 @@ export const moondog: Plan = {
   plain: track.zones.map(({ s0, s1 }) => [s0 - 60, s1 + 60]),
 
   backdrop(sheet) {
-    const mountain = new Mountain(track); const { arch, under, drifts } = buildBodies(track, mountain);
+    const mountain = new Mountain(track); const { arch, base, under, drifts } = buildBodies(track, mountain);
     return relief(sheet, moondog, {
-      land: mountain, lamp: NIGHT, reach: NIGHT.shade.along, soft: 45, bodies: [arch, under, drifts], // ferne Gipfel beschatten auch im Spiel nichts
+      land: mountain, lamp: NIGHT, reach: NIGHT.shade.along, soft: 45, bodies: [arch, base, under, drifts], // ferne Gipfel beschatten auch im Spiel nichts
       // Wie in ground.ts: Steile Wände halten keinen Schnee, auf dem Meer liegt er nur dünn
       ground(lit, n, x, y, z) {
         const wide = snow(z / 710, x / 710, 3); const steep = 1 - n[1] + (wide - 0.5) * 0.16;
